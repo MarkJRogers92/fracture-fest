@@ -63,6 +63,18 @@ const SFX = (() => {
     return h;
   }
   function stopFall(fade = 0.1) { if (falling) { falling.stop(fade); falling = null; } }
+  // spoken lines: each one at most once per run, said after whatever the rider is already yelling
+  let said = new Set(), lineTimer = 0;
+  function line(name, after = 0, opts = {}) {
+    if (!AU.ctx || said.has(name) || !buffers[name]) return false;
+    said.add(name);
+    clearTimeout(lineTimer);
+    const wait = Math.max(0, voiceUntil - AU.ctx.currentTime) + after;
+    lineTimer = setTimeout(() => voice(name, { gain: 0.95, vary: 0.03, force: true, ...opts }), wait * 1000);
+    return true;
+  }
+  const PART_LINE = p => /head|neck/.test(p) ? 'vo_head' : /Arm|hand|forearm/i.test(p) ? 'vo_arm' : /thigh|shin|foot/.test(p) ? 'vo_leg'
+    : /pelvis|spine|abdomen/.test(p) ? 'vo_back' : /chest/.test(p) ? 'vo_breathe' : null;
 
   return {
     load, play, recent, loaded: () => Object.keys(buffers).length,
@@ -79,12 +91,14 @@ const SFX = (() => {
         const yelled = voice('scream', { cool: 1.8, rate: xray ? 0.62 : 1, gain: 0.95, delay: xray ? 0.05 : 0.08 });
         if (!yelled) voice('oof', { gain: 0.7, delay: 0.04, cool: 0.6 });
         crowd('ooh', { gain: 0.7, delay: xray ? 0.55 : 0.3 });
+        // then, once the scream is out, the complaint about what just broke
+        const what = PART_LINE(part); if (what) line(what, xray ? 0.9 : 0.35);
       } else if (Math.random() < 0.7) voice('oof', { gain: 0.85, delay: 0.05 });
     },
     // a heavy unbroken hit: fleshy slap, maybe a grunt
     bodyHit(speed, surfaceName, quiet) {
       if (!quiet && speed > 6.5) play('slam', { gain: clamp((speed - 5) / 8, 0.3, 1), rate: rand(0.85, 1.05), cool: 0.12 });
-      if (!quiet && speed > 5.5 && Math.random() < 0.45) voice('oof', { gain: 0.75 });
+      if (!quiet && speed > 5.5 && Math.random() < 0.45) { if (speed > 8 && Math.random() < 0.3) line('vo_ow', 0.15); else voice('oof', { gain: 0.75 }); }
       const name = /car|bus|windshield/i.test(surfaceName) ? 'car' : /bench|pallet|box|crate/i.test(surfaceName) ? 'bench'
         : /foam|cushion|padding/i.test(surfaceName) ? 'foam' : null;
       if (name && speed > 3) play(name, { gain: clamp(speed / 10, 0.35, 1), cool: 0.18, vary: 0.1 });
@@ -98,9 +112,16 @@ const SFX = (() => {
     stopFall,
     bulletTime(deep) { play('bullet', { gain: deep ? 0.9 : 0.6, rate: deep ? 0.85 : 1, dry: true, vary: 0, cool: 1 }); },
     spin(rate) { play('whoosh', { gain: 0.42, rate: clamp(rate, 0.75, 1.35), vary: 0.08, cool: 0.12 }); },
-    knockout() { play('birds', { gain: 0.55, dry: true, cool: 3 }); },
+    knockout() { play('birds', { gain: 0.55, dry: true, cool: 3 }); line('vo_head', 0.6); },
+    // the rider comes to rest: a verdict on how it went
+    settle(run, knockedOut) {
+      if (knockedOut) return;
+      if (run.fractures === 0 && run.injuries.length <= 2) line('vo_okay', 0.2);
+      else if ((run.tricks?.length || run.huck) && Math.random() < 0.6) line('vo_meant', 0.3);
+      else if (run.fractures <= 3 && Math.random() < 0.7) line('vo_ow', 0.25);
+    },
     cheer(gain = 0.6, delay = 0) { crowd('cheer', { gain, delay }); },
     ooh(gain = 0.6, delay = 0) { crowd('ooh', { gain, delay }); },
-    reset() { stopFall(0.05); voiceUntil = crowdUntil = 0; },
+    reset() { stopFall(0.05); voiceUntil = crowdUntil = 0; said = new Set(); clearTimeout(lineTimer); },
   };
 })();

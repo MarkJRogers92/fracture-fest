@@ -174,13 +174,15 @@ function newRun() {
 function weighted(list) { let s = 0; for (const b of list) s += b.w; let r = Math.random() * s; for (const b of list) { if ((r -= b.w) <= 0) return b; } return list[0]; }
 const SCORE_TUNE = { comboCap: 8, fatigueStep: 0.15, fatigueFloor: 0.5 };   // fatigue: CV 0.74 → 0.33 on plaza, median unchanged
 const comboMult = () => Math.min(SCORE_TUNE.comboCap, 1 + RUN.chain * 0.25);
+// Crowd Hype (Arcade): a full crowd pays 40% more on everything scored from then on
+const hypeMult = () => isSafety() || !RUN ? 1 : 1 + 0.4 * RUN.hype;
 
 // Each new diagnosis on a body part that's already been hurt this run pays a little less, so one
 // unlucky limb pinballing around can't swing a run as far as a crash that spreads the damage.
 const partFatigue = n => Math.max(SCORE_TUNE.fatigueFloor, 1 - SCORE_TUNE.fatigueStep * (n - 1));
 function award(part, key, label, detail, tier, base, extraBill = 0) {
   const n = RUN.partAwards[part] = (RUN.partAwards[part] || 0) + 1;
-  const pts = Math.round(base * comboMult() * partFatigue(n));
+  const pts = Math.round(base * comboMult() * partFatigue(n) * hypeMult());
   RUN.score += pts; RUN.bill += (TIER[tier]?.bill || 0) + extraBill;
   RUN.injuries.push({ part, key, label, detail, tier, pts });
   RUN.parts[part] = Math.max(RUN.parts[part] || 0, tier);

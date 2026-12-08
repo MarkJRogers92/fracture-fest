@@ -407,7 +407,7 @@ function buildGarage() {
 
   // ---- surroundings ----
   for (const [x, z, s] of [[-26, 4, 1.4], [-24, 20, 1.2], [-27, 34, 1.5], [25, 6, 1.3], [26, 22, 1.6], [24, 36, 1.1], [-12, 47, 1.3], [12, 48, 1.5]]) farTree(x, z, s);
-  const tower = std(0x8996a6, 0.9, 0, { map: TX.windows });
+  const tower = cityFacade(std(0x8996a6, 0.9, 0, { map: TX.windows }));
   for (const [x, z, w, h, d] of [[-32, -14, 14, 18, 14], [31, -10, 12, 24, 12], [-38, 22, 12, 14, 18], [38, 30, 14, 20, 16], [-14, 62, 18, 26, 12], [16, 66, 16, 32, 12], [44, 62, 18, 22, 14], [-46, 54, 16, 18, 14]]) {
     box(x, h / 2, z, w, h, d, x % 2 ? tower : MAT.cityB, { uv: 0.16, cast: false });
     box(x, h + 0.15, z, w + 0.3, 0.3, d + 0.3, hazard, { cast: false });

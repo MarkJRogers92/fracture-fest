@@ -41,33 +41,45 @@ camera.position.set(14, 9, 4);
 // ---------- sky ----------
 // sun comes from the side/front so the main cameras see long shadows and modelled forms
 const SUN_DIR = new THREE.Vector3(-0.15, 0.52, 0.84).normalize();
-const FOG_COLOR = 0xe6ddcf;
+const FOG_COLOR = 0xcdd8e2;
 const skyUniforms = {
-  top: { value: new THREE.Color(0x2a66cc) }, mid: { value: new THREE.Color(0x8fbfee) },
-  horizon: { value: new THREE.Color(FOG_COLOR) }, ground: { value: new THREE.Color(0x8d8a72) },
-  sunDir: { value: SUN_DIR }, sunColor: { value: new THREE.Color(1.0, 0.82, 0.58) }, sunBoost: { value: 1 }, uCloud: { value: 1 },
+  top: { value: new THREE.Color(0x1b57b8) }, mid: { value: new THREE.Color(0x6fa6e2) },
+  horizon: { value: new THREE.Color(FOG_COLOR) }, ground: { value: new THREE.Color(0xb9b49e) },
+  sunDir: { value: SUN_DIR }, sunColor: { value: new THREE.Color(1.0, 0.82, 0.58) }, sunBoost: { value: 1 }, uCloud: { value: 1 }, uTime: { value: 0 },
 };
+// Sky dome: a three-band gradient, warm haze toward the sun, lit cumulus that drift with the wind, high cirrus streaks
+// and a sun disc with a soft halo. Clouds are a 2D noise field projected onto a plane overhead.
 const skyMat = new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyUniforms,
   vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = projectionMatrix*modelViewMatrix*vec4(position,1.); gl_Position = p.xyww; }`,
-  fragmentShader: `uniform vec3 top,mid,horizon,ground,sunDir,sunColor; uniform float sunBoost,uCloud; varying vec3 vDir;
-  float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
+  fragmentShader: `uniform vec3 top,mid,horizon,ground,sunDir,sunColor; uniform float sunBoost,uCloud,uTime; varying vec3 vDir;
+  float hash(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
   float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
     return mix(mix(hash(i),hash(i+vec2(1,0)),f.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x), f.y); }
-  float fbm(vec2 p){ float a=0.5, s=0.; for(int i=0;i<4;i++){ s+=a*vnoise(p); p=p*2.03+vec2(17.1,9.3); a*=0.5; } return s; }
+  float fbm(vec2 p){ float a=0.5, s=0.; mat2 r=mat2(0.8,-0.6,0.6,0.8); for(int i=0;i<5;i++){ s+=a*vnoise(p); p=r*p*2.02+vec2(17.1,9.3); a*=0.5; } return s; }
   void main(){ vec3 d=normalize(vDir); float h=d.y;
-    vec3 col = mix(horizon, mid, smoothstep(-0.02,0.22,h)); col = mix(col, top, smoothstep(0.2,0.85,h));
-    col = mix(col, ground, smoothstep(0.0,-0.1,h));
     float s=max(dot(d,sunDir),0.);
-    // soft fair-weather clouds
+    vec3 col = mix(horizon, mid, smoothstep(-0.01,0.14,h)); col = mix(col, top, smoothstep(0.1,0.7,h));
+    col += sunColor*pow(s,6.)*0.28*(1.-smoothstep(0.,0.45,h));          // warm haze on the sun side
+    col = mix(col, ground, smoothstep(0.0,-0.06,h));
     if (h > 0.0 && uCloud > 0.0) {
-      vec2 uv = d.xz/(h+0.15)*1.6;
-      float n = fbm(uv + vec2(3.0,1.0));
-      float c = smoothstep(0.52, 0.78, n) * smoothstep(0.02, 0.25, h) * uCloud;
-      vec3 cc = mix(vec3(0.92,0.93,0.97), vec3(1.0,0.97,0.9), pow(s,4.)) * (0.85 + 0.25*smoothstep(0.5,0.9,n));
-      col = mix(col, cc, c*0.85);
+      vec2 uv = d.xz/(h+0.1);
+      vec2 wind = vec2(uTime*0.006, uTime*0.0022);
+      vec2 p = uv*0.75 + wind;
+      float n = fbm(p);
+      float cov = smoothstep(0.5, 0.74, n);
+      // self-shadowing: denser cloud toward the sun means a darker underside here
+      float n2 = fbm(p + normalize(sunDir.xz + 1e-4)*0.09);
+      float lit = clamp(0.62 + (n - n2)*5.5, 0., 1.);
+      vec3 cc = mix(vec3(0.56,0.62,0.74), vec3(1.08,1.04,0.98), lit);
+      cc = mix(cc, horizon*1.04, smoothstep(0.22, 0.0, h)*0.65);                 // far clouds sink into the haze
+      cc += sunColor*pow(s,5.)*0.6*smoothstep(0.74,0.5,n);                        // silver lining
+      float fade = smoothstep(0.0, 0.16, h);
+      col = mix(col, cc, cov*fade*0.95*uCloud);
+      float ci = fbm(vec2(uv.x*0.22, uv.y*1.6) + wind*1.8 + 40.);
+      col = mix(col, vec3(1.0,0.99,0.97), smoothstep(0.58,0.86,ci)*0.32*fade*(1.-cov)*uCloud);
     }
-    col += sunColor*(pow(s,1400.)*40.*sunBoost + pow(s,60.)*0.6*sunBoost + pow(s,5.)*0.22);
+    col += sunColor*(pow(s,1800.)*48.*sunBoost + pow(s,90.)*0.55*sunBoost + pow(s,12.)*0.16);
     gl_FragColor=vec4(col,1.); }`,
 });
 const sky = new THREE.Mesh(new THREE.SphereGeometry(500, 48, 24), skyMat);
@@ -291,13 +303,33 @@ TX.cardboard = makeTex(512, 512, (g, w, h) => {
   g.fillText('FRAGILE', 0, 0); g.font = 'bold 30px Arial, sans-serif'; g.fillText('▲ THIS SIDE UP ▲', 0, 46);
   g.strokeStyle = '#c0262d'; g.lineWidth = 5; g.strokeRect(-170, -78, 340, 140); g.restore();
 });
-TX.windows = makeTex(256, 256, (g, w, h) => {
-  g.fillStyle = '#8796a8'; g.fillRect(0, 0, w, h);
-  for (let y = 0; y < 8; y++) for (let x = 0; x < 6; x++) {
-    g.fillStyle = Math.random() < 0.25 ? 'rgba(255,230,170,.9)' : `rgba(${30 + rand(0, 30) | 0},${45 + rand(0, 30) | 0},${70 + rand(0, 40) | 0},.95)`;
-    g.fillRect(x * 42 + 8, y * 32 + 7, 28, 19);
-  }
-});
+// office facade: 4 bays x 4 floors per tile (one tile = 12 m), floor bands, mullions, glass that reflects the sky,
+// a few warm lit windows; matching roughness (glass smooth) and glow (lit windows only) maps share the layout
+{
+  const N = 4, cell = 128, lit = [], blind = [];
+  for (let i = 0; i < N * N * 2; i++) { lit.push(Math.random() < 0.07); blind.push(Math.random()); }
+  const layout = (g, w, h, kind) => {
+    g.fillStyle = kind === 'color' ? '#c9cbcf' : kind === 'rough' ? '#e6e6e6' : '#000'; g.fillRect(0, 0, w, h);
+    if (kind === 'color') { speckle(g, w, h, 1400, ['rgba(0,0,0,.05)', 'rgba(255,255,255,.06)'], 1, 3); }
+    for (let fy = 0; fy < N; fy++) for (let bx = 0; bx < N; bx++) {
+      const x = bx * cell + 10, y = fy * cell + 26, ww = cell - 20, wh = cell - 44, k = fy * N + bx;
+      if (kind === 'color') {
+        g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(bx * cell, fy * cell + cell - 14, cell, 14);           // floor band shadow
+        const gr = g.createLinearGradient(0, y, 0, y + wh);
+        if (lit[k]) { gr.addColorStop(0, '#ffe2a8'); gr.addColorStop(1, '#e9b56a'); }
+        else { gr.addColorStop(0, '#d2e2f0'); gr.addColorStop(0.5, '#9db5cc'); gr.addColorStop(1, '#5f7a96'); }
+        g.fillStyle = gr; g.fillRect(x, y, ww, wh);
+        if (!lit[k] && blind[k] > 0.86) { g.fillStyle = 'rgba(232,234,236,.8)'; g.fillRect(x, y, ww, wh * (0.25 + blind[k] * 0.4)); }
+        g.fillStyle = '#80848b'; g.fillRect(x + ww / 2 - 2, y, 4, wh); g.fillRect(x, y + wh * 0.62, ww, 3);  // mullions
+        g.strokeStyle = '#6f737a'; g.lineWidth = 4; g.strokeRect(x, y, ww, wh);
+      } else if (kind === 'rough') { g.fillStyle = lit[k] ? '#999' : '#4a4a4a'; g.fillRect(x, y, ww, wh); }
+      else if (lit[k]) { g.fillStyle = '#ffd59a'; g.fillRect(x, y, ww, wh); }
+    }
+  };
+  TX.windows = makeTex(512, 512, (g, w, h) => layout(g, w, h, 'color'));
+  TX.windowsRough = makeTex(512, 512, (g, w, h) => layout(g, w, h, 'rough'), false);
+  TX.windowsGlow = makeTex(512, 512, (g, w, h) => layout(g, w, h, 'glow'));
+}
 TX.logo = makeTex(256, 192, (g, w, h) => {
   g.clearRect(0, 0, w, h); g.textAlign = 'center';
   g.font = '900 118px "Bungee", Impact, sans-serif'; g.lineWidth = 12; g.strokeStyle = '#2a1206';

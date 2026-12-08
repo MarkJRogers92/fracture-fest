@@ -32,7 +32,7 @@ const Replay = (() => {
     });
     const air = typeof Aerial === 'undefined' ? null : Aerial.read();
     return {
-      time, transforms, marks, face: currentFace, fov: camera.fov, wheelPhase: cartGroup.userData.wheelPhase,
+      time, sim: G.simT, transforms, marks, face: currentFace, fov: camera.fov, wheelPhase: cartGroup.userData.wheelPhase,
       target: G.cam.tgt.toArray(), grade: gradeKeys.map(key => grade.uniforms[key].value),
       score: isSafety() ? safetyCondition() : RUN.score, diagnoses: RUN.injuries.length,
       visibleProps: propBodies.map(prop => prop.mesh.visible),
@@ -49,7 +49,7 @@ const Replay = (() => {
   // Real elapsed time is recorded, so slow motion and hit-stop play back at their original timing.
   function record(dt) {
     recording ??= {
-      course: activeCourse.id, safety: isSafety(), time: 0, nodes: objects(), frames: [], impacts: [], peak: null, pendingHit: null,
+      course: activeCourse.id, safety: isSafety(), time: 0, nodes: objects(), frames: [], impacts: [], peak: null, pendingHit: null, tricks: [],
       shirt: CM.shirt.color.getHex(), cap: CM.cap.color.getHex(),
     };
     const run = recording;
@@ -73,6 +73,14 @@ const Replay = (() => {
     recording.pendingHit = { speed, sound: surface.metal ? 'clang' : 'thud', tier, effect };
   }
 
+  // a landed air trick, so the report can replay the best one in slow motion
+  // airT is game time in the air; the clip starts at the recorded frame from that moment
+  function trick(name, pts, airT) {
+    if (!recording) return;
+    const from = G.simT - airT, frame = recording.frames.find(f => f.sim >= from);
+    recording.tricks.push({ name, pts, start: frame?.time ?? recording.time - airT, time: recording.time });
+  }
+
   function finish(total) {
     const run = recording;
     recording = null;
@@ -83,6 +91,7 @@ const Replay = (() => {
     const peakInjury = run.injuries.reduce((best, entry) => !best || entry.pts > best.pts ? entry : best, null);
     const peakIndex = peakInjury ? run.injuries.indexOf(peakInjury) : -1;
     run.highlight = Math.min(run.end, run.peak?.time ?? run.frames.find(frame => frame.diagnoses > peakIndex)?.time ?? 0);
+    run.bestTrick = run.tricks.reduce((best, t) => !best || t.pts > best.pts ? t : best, null);
     delete run.nodes;
     latest = run;
     const key = `${run.course}:${run.safety}`;
@@ -116,7 +125,16 @@ const Replay = (() => {
     propBodies.forEach((prop, index) => { prop.mesh.visible = a.visibleProps[index]; });
     if (Number.isFinite(a.wheelPhase) && Number.isFinite(b.wheelPhase)) setCartWheelPhase(mix(a.wheelPhase, b.wheelPhase));
     scratchTarget.fromArray(a.target).lerp(nextTarget.fromArray(b.target), blend);
-    if (wide) {
+    if (playback.closeup) {
+      // slow orbit around the rider, slightly below chest height so the trick reads against the sky
+      const rider = RV.chest.g.position, k = (playback.time - playback.low) / Math.max(0.5, playback.high - playback.low);
+      const ang = playback.orbit + k * 1.9, r = 3.1 - k * 0.5;
+      scratchTarget.lerp(rider, 0.85);
+      camera.position.set(rider.x + Math.cos(ang) * r, rider.y + 0.15 + k * 0.5, rider.z + Math.sin(ang) * r);
+      const floor = groundAt(camera.position.x, camera.position.z);
+      if (Number.isFinite(floor)) camera.position.y = Math.max(camera.position.y, floor + 0.6);
+      camera.lookAt(scratchTarget);
+    } else if (wide) {
       const riderPosition = RV.chest.g.position;
       // Lean on the recorded target for smooth tracking, with the rider still
       // centered when Director zooms into an injury.
@@ -127,7 +145,7 @@ const Replay = (() => {
       if (Number.isFinite(floor)) camera.position.y = Math.max(camera.position.y, floor + 1.1);
       camera.lookAt(scratchTarget);
     }
-    camera.fov = wide ? 54 : mix(a.fov, b.fov);
+    camera.fov = playback.closeup ? 46 : wide ? 54 : mix(a.fov, b.fov);
     camera.updateProjectionMatrix();
     sky.position.copy(camera.position);
     sun.target.position.copy(scratchTarget);
@@ -167,7 +185,7 @@ const Replay = (() => {
       </div>
       <div class="replay-actions"><button id="replay-play" type="button">Pause</button>
       <button id="replay-full" type="button">Full run</button><button id="replay-highlight" type="button">Biggest hit</button>
-      <button id="replay-best" type="button">Top run</button></div>
+      <button id="replay-best" type="button">Top run</button><button id="replay-trick" type="button">Best trick</button></div>
       <div class="replay-options">
       <label for="replay-camera">Camera</label><select id="replay-camera"><option value="director">Director</option><option value="wide">Wide</option></select>
       <label for="replay-speed">Speed</label><select id="replay-speed"><option value="1">1×</option><option value="0.5">½×</option><option value="0.25">¼×</option></select>
@@ -204,17 +222,18 @@ const Replay = (() => {
     $('replay-full').onclick = () => select(latest, 'full');
     $('replay-highlight').onclick = () => select(playback.run, 'highlight');
     $('replay-best').onclick = () => select(bestRuns.get(`${latest.course}:${latest.safety}`), 'best');
+    $('replay-trick').onclick = () => select(latest, 'trick');
     $('replay-time').oninput = event => seek(+event.currentTarget.value);
     $('replay-peak').onclick = () => seek(playback.run.highlight);
     $('replay-camera').onchange = event => {
       playback.wide = event.currentTarget.value === 'wide';
       draw();
     };
-    $('replay-speed').onchange = event => { playback.speed = Number(event.currentTarget.value); };
+    $('replay-speed').onchange = event => { playback.speed = playback.userSpeed = Number(event.currentTarget.value); };
     return overlay;
   }
 
-  function open() {
+  function open(mode = 'full') {
     if (!latest || playback) return;
     const nodes = objects(), ribMeshes = ribs();
     const decorations = [...decals, ...ORDER.flatMap(key => RV[key].limb?.extras || []), FX.stars,
@@ -235,21 +254,28 @@ const Replay = (() => {
     $('replay-best').hidden = bestRuns.get(`${latest.course}:${latest.safety}`) === latest;
     $('replay-highlight').hidden = !latest.peak && !latest.injuries.length;
     controls.hidden = false;
-    select(latest, 'full');
+    select(latest, mode === 'trick' && latest.bestTrick ? 'trick' : 'full');
     $('replay-back').focus();
   }
 
   function select(run, mode) {
     if (!run) return;
-    const highlight = mode === 'highlight';
+    const highlight = mode === 'highlight', best = mode === 'trick' ? run.bestTrick : null;
+    if (mode === 'trick' && !best) return;
     Object.assign(playback, { run, playing: true,
-      low: highlight ? Math.max(0, run.highlight - 1.5) : 0,
-      high: highlight ? Math.min(run.end, run.highlight + 3.2) : run.end,
+      low: best ? Math.max(0, best.start - 0.25) : highlight ? Math.max(0, run.highlight - 1.5) : 0,
+      high: best ? Math.min(run.end, best.time + 0.9) : highlight ? Math.min(run.end, run.highlight + 3.2) : run.end,
+      closeup: !!best, orbit: Math.random() * Math.PI * 2,
     });
+    // the best trick plays at half speed (on top of any slow motion recorded in the run)
+    if (best || playback.trickSpeed) { playback.speed = best ? 0.5 : playback.userSpeed ?? 1; $('replay-speed').value = String(playback.speed); }
+    playback.trickSpeed = !!best;
     CM.shirt.color.set(run.shirt);
     CM.cap.color.set(run.cap);
     const bestLabel = !run.safety ? `${fmt(run.total)} pts` : `${run.frames.at(-1).score}% condition`;
-    $('replay-mode').textContent = mode === 'best' ? `Session best · ${bestLabel}` : highlight ? 'Biggest hit' : 'Last run';
+    $('replay-mode').textContent = best ? `Best trick · ${best.name} · ${fmt(best.pts)} pts` : mode === 'best' ? `Session best · ${bestLabel}` : highlight ? 'Biggest hit' : 'Last run';
+    $('replay-trick').setAttribute('aria-pressed', String(!!best));
+    $('replay-trick').hidden = !latest.bestTrick;
     $('replay-full').setAttribute('aria-pressed', String(mode === 'full'));
     $('replay-highlight').setAttribute('aria-pressed', String(highlight));
     $('replay-best').setAttribute('aria-pressed', String(mode === 'best'));
@@ -364,7 +390,12 @@ const Replay = (() => {
   return { reset, record, impact, finish, key, update,
     get active() { return Boolean(playback); },
     get playing() { return Boolean(playback?.playing); },
-    reportButtons: () => latest ? '<button class="btn ff-replay-launch" id="replaybtn" type="button">Watch replay</button>' : '',
-    bindReport() { const button = $('replaybtn'); if (button) button.onclick = open; },
+    reportButtons: () => latest ? '<button class="btn ff-replay-launch" id="replaybtn" type="button">Watch replay</button>'
+      + (latest.bestTrick ? '<button class="btn ff-replay-launch" id="trickbtn" type="button">Best trick</button>' : '') : '',
+    bindReport() {
+      const button = $('replaybtn'); if (button) button.onclick = () => open();
+      const t = $('trickbtn'); if (t) t.onclick = () => open('trick');
+    },
+    trick,
   };
 })();

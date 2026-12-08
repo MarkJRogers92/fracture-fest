@@ -38,6 +38,7 @@ canvas#c:active{cursor:grabbing}
 #hype b i{position:absolute;inset:0;background:linear-gradient(90deg,#ffd166,#ff5a36 60%,#ff2e88);transform-origin:left;transform:scaleX(0);transition:transform .25s}
 #hype.flash b{box-shadow:0 0 10px #ffb347}
 #hype.max{color:#ffd166}
+#hype span{min-width:34px;text-align:left;font-family:Bungee;font-size:11px;letter-spacing:0;color:#ffd166}
 #hype.max b i{animation:hypepulse .5s ease-in-out infinite alternate}
 @keyframes hypepulse{to{filter:brightness(1.5)}}
 #feed{position:absolute;right:18px;top:16px;width:330px;display:flex;flex-direction:column;gap:7px}
@@ -303,7 +304,7 @@ canvas#c{touch-action:none}
 </script>
 <div id="hud" class="hud hidden">
   <div id="logo">FRACTURE<span>FEST</span><small id="hud-course">Civic Center Steps</small></div>
-  <div id="scorebox"><div id="score">0</div><div id="scorelbl">POINTS</div><div id="ghostline" hidden></div><div id="trickline" hidden></div><div id="combo">×1.0 <span style="font-family:Inter;font-weight:800;font-size:11px;letter-spacing:2px">COMBO</span></div><div id="combobar"><i></i></div><div id="hype" aria-hidden="true">CROWD <b><i></i></b></div></div>
+  <div id="scorebox"><div id="score">0</div><div id="scorelbl">POINTS</div><div id="ghostline" hidden></div><div id="trickline" hidden></div><div id="combo">×1.0 <span style="font-family:Inter;font-weight:800;font-size:11px;letter-spacing:2px">COMBO</span></div><div id="combobar"><i></i></div><div id="hype" aria-hidden="true">CROWD <b><i></i></b><span>×1</span></div></div>
   <div id="feed"></div>
   <div id="bodymap"><div class="ttl">DAMAGE</div><svg id="bodysvg" viewBox="0 0 100 180" width="98"></svg></div>
   <div id="hint"></div>

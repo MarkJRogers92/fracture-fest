@@ -610,7 +610,8 @@ function bonuses() {
   if (RUN.huck) b.push(['Huck It', `Perfect bail at the ${activeCourse.lipName}`, 750]);
   if (RUN.airSteerSeconds >= 0.50 && RUN.airFlailSeconds >= 0.34 && RUN.fractures >= 2) b.push(['Air Mail', 'Guided a flailing landing into two fractures', 600]);
   if (RUN.huck && RUN.sideBail && RUN.surfaces.size >= 3) b.push(['Side Hustle', 'Side huck into three different surfaces', 500]);
-  if (RUN.hype >= 0.25) b.push(RUN.hype >= 1 ? ['Standing Ovation', 'Maxed out the crowd', 3000] : [RUN.hype >= 0.6 ? 'Crowd Went Wild' : 'Crowd Pleaser', `${Math.round(RUN.hype * 100)}% hype`, Math.round(RUN.hype * 2400 / 50) * 50]);
+  // hype already multiplied points during the run; the end bonus is smaller on top
+  if (RUN.hype >= 0.25) b.push(RUN.hype >= 1 ? ['Standing Ovation', 'Maxed out the crowd', 2000] : [RUN.hype >= 0.6 ? 'Crowd Went Wild' : 'Crowd Pleaser', `${Math.round(RUN.hype * 100)}% hype`, Math.round(RUN.hype * 1500 / 50) * 50]);
   return b;
 }
 function boneColor(key) {
@@ -706,7 +707,7 @@ function updateHype(dt) {
   const el = $('hype'), on = !isSafety() && RUN.hype > 0;
   G.hypeFlash = Math.max(0, (G.hypeFlash || 0) - dt);
   el.classList.toggle('on', on); el.classList.toggle('flash', G.hypeFlash > 0); el.classList.toggle('max', RUN.hype >= 1);
-  if (on) el.querySelector('i').style.transform = `scaleX(${RUN.hype})`;
+  if (on) { el.querySelector('i').style.transform = `scaleX(${RUN.hype})`; const t = '×' + hypeMult().toFixed(2).replace(/0$/, ''); if (el.lastChild.textContent !== t) el.lastChild.textContent = t; }
 }
 function updateGhostLine() {
   const el = $('ghostline'), pace = !isSafety() && ['rolling', 'ragdoll', 'settle'].includes(G.state) ? Ghost.pace() : null;
@@ -1182,7 +1183,7 @@ function update(dt) {
       RUN.maxAir = Math.max(RUN.maxAir, G.simT - RUN.lastContact);
       let sp = 0; for (const k of ORDER) { const v = RB[k].linvel(); sp += Math.hypot(v.x, v.y, v.z); } sp /= ORDER.length;
       G.stillT = sp < 0.35 ? G.stillT + dt * G.timeScale : 0;
-      if (G.stillT > 1.3 || G.releaseT > 16 || RB.chest.translation().y < -5) { G.state = 'settle'; G.endT = 0; G.titleT = 0; if (currentFace !== 'ko') setFace(RUN.injuries.length ? 'pain' : 'happy'); }
+      if (G.stillT > 1.3 || G.releaseT > 16 || RB.chest.translation().y < -5) { G.state = 'settle'; G.endT = 0; G.titleT = 0; if (currentFace !== 'ko') setFace(RUN.injuries.length ? 'pain' : 'happy'); SFX.settle(RUN, currentFace === 'ko'); }
       if (G.state === 'ragdoll' && G.painT <= 0 && currentFace === 'pain') setFace('scared');
     }
     const reporting = G.state === 'settle' && (G.endT += dt) > 1.25;
@@ -1224,7 +1225,7 @@ function update(dt) {
   U.uRadial.value = settings.motion ? 0 : damp(U.uRadial.value, clamp((rs - 8) / 10, 0, 1) * 0.35 + (G.timeScale < 0.5 ? 0.2 : 0), 4, dt) * (1 - G.xray);
   U.uSat.value = 1.06 - (1 - G.timeScale) * 0.1; U.uSlow.value = 1 - G.timeScale;
   bloom.strength = 0.32 + G.xray * 0.15; bloom.threshold = 0.95 + G.xray * 3.0;
-  syncBodies(); updateCamera(dt); Trails.update(dt); Crowd.update(dt); updateFX(dt, dt * G.timeScale, t);
+  syncBodies(); updateCamera(dt); Trails.update(dt); Crowd.update(dt); Backdrop.update(dt); updateFX(dt, dt * G.timeScale, t);
   Feedback.update(dt, settings.motion, G.xrayOn);
   Aerial.draw(dt, settings.landingGuide, G.xrayOn);
   Ghost.update();
@@ -1234,6 +1235,6 @@ function update(dt) {
 }
 requestAnimationFrame(frame);
 $('loading').style.opacity = 0; setTimeout(() => $('loading').remove(), 600);
-window.FF = { G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails };
+window.FF = { THREE, Backdrop, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails };
 FF.advance = (sec, fps = 60, render = true) => { for (let i = 0; i < sec * fps; i++) update(1 / fps); if (render) composer.render(1 / fps); };
 FF.key = (code, type = 'keydown') => dispatchEvent(new KeyboardEvent(type, { code }));

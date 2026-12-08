@@ -122,7 +122,7 @@ const CarWash = (() => {
   function finale() {
     wash.done = true;
     const scrubs = Math.min(FINALE_MAX_SCRUBS, wash.scrubs), mult = comboMult();
-    const pts = Math.round((FINALE_BASE + FINALE_PER_SCRUB * scrubs) * mult);
+    const pts = Math.round((FINALE_BASE + FINALE_PER_SCRUB * scrubs) * mult * hypeMult());
     RUN.score += pts; RUN.chain += 1; RUN.comboT = 1.8; RUN.fullService = scrubs;
     const detail = scrubs ? `${scrubs} scrub${scrubs > 1 ? 's' : ''} · rinse & dry` : 'rinse & dry';
     HUD.card('FULL SERVICE', detail, '#6fe3ff', pts, mult);

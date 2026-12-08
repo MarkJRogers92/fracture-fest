@@ -4,7 +4,7 @@
 // Each full turn, within a little slack, scores on the first touchdown. Trick points also feed the combo
 // chain, so a flip before the crash multiplies the injuries that follow.
 const Tricks = (() => {
-  const TAU = Math.PI * 2, SLACK = 0.4, MIN_AIR = 0.35, LAND_GRACE = 0.12;
+  const TAU = Math.PI * 2, SLACK = 0.55, MIN_AIR = 0.35, LAND_GRACE = 0.12;
   const KINDS = {
     flip: { base: 650, color: '#7cf0ff' },
     roll: { base: 500, color: '#b7a2ff' },
@@ -61,9 +61,10 @@ const Tricks = (() => {
     const name = parts.map(p => p.name).join(' + ');
     const style = STYLES[a.landing] ?? null;
     const mult = comboMult();
-    const pts = Math.round(raw * mult * (style?.mult ?? 1));
+    const pts = Math.round(raw * mult * (style?.mult ?? 1) * hypeMult());
     RUN.score += pts;
     RUN.chain += Math.min(4, parts.reduce((sum, p) => sum + p.n, 0)); RUN.comboT = 1.8;
+    Replay.trick(name, pts, a.t);
     RUN.tricks.push({ name, pts, air: +a.t.toFixed(2), kinds: parts.map(p => p.kind), turns: parts.reduce((s, p) => s + p.n, 0), landing: style?.name ?? '' });
     HUD.card(name, style ? `${style.name} · ×${style.mult}` : `Air trick · ${a.t.toFixed(1)} s`, KINDS[parts[0].kind].color, pts, mult);
     HUD.pop(name, style ? `${style.name} · ${a.t.toFixed(1)} s of air` : `${a.t.toFixed(1)} s of air`);

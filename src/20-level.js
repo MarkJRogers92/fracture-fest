@@ -57,6 +57,22 @@ function boxUV(g, s) { // world-space box projection so textures keep a constant
   }
   uv.needsUpdate = true;
 }
+// shared facade setup: glass picks up the sky through the roughness map, lit windows glow a little
+function cityFacade(m) {
+  m.map = TX.windows; m.roughnessMap = TX.windowsRough; m.roughness = 1; m.metalness = 0;
+  m.emissive = new THREE.Color(0xffffff); m.emissiveMap = TX.windowsGlow; m.emissiveIntensity = 0.22; m.envMapIntensity = 1.3;
+  // box UVs put windows on the roof too: upward faces get plain roofing instead
+  m.onBeforeCompile = sh => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      float roofK = smoothstep(0.6, 0.8, inverseTransformDirection(normal, viewMatrix).y);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.31, 0.33), roofK);
+      roughnessFactor = mix(roughnessFactor, 0.92, roofK);
+      totalEmissiveRadiance *= 1.0 - roofK;`);
+  };
+  m.customProgramCacheKey = () => 'cityFacade';
+  return m;
+}
+let FOOT = null;   // footprint boxes of the course being built, for the backdrop terrain
 function addStatic(geo, mat, { cast = true, receive = true, uv = 0 } = {}) {
   let g = geo.index ? geo.toNonIndexed() : geo;
   for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', ...(mat.vertexColors ? ['color'] : [])].includes(k)) g.deleteAttribute(k);
@@ -64,6 +80,7 @@ function addStatic(geo, mat, { cast = true, receive = true, uv = 0 } = {}) {
   if (!g.attributes.normal) g.computeVertexNormals();
   if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
   if (uv) boxUV(g, uv);
+  if (FOOT) { g.computeBoundingBox(); const b = g.boundingBox; FOOT.push([b.min.x, b.max.x, b.min.z, b.max.z]); }
   const key = mat.uuid + (cast ? 'c' : '') + (receive ? 'r' : '');
   if (!buckets.has(key)) buckets.set(key, { mat, cast, receive, list: [] });
   buckets.get(key).list.push(g);
@@ -124,7 +141,7 @@ const MAT = {
   hill: std(0x7d9a5c, 1), cloud: std(0xffffff, 1, 0, { emissive: 0xeef3ff, emissiveIntensity: 0.55, fog: false }),
 };
 MAT.cityC = std(0xc9bba6, 0.9, 0, { map: TX.windows }); MAT.cityD = std(0x7f8fa3, 0.6, 0.3, { map: TX.windows });
-for (const k of ['cityA', 'cityB', 'cityC', 'cityD']) { MAT[k].map = TX.windows.clone(); MAT[k].map.repeat.set(1, 1); MAT[k].emissive = new THREE.Color(FOG_COLOR); MAT[k].emissiveIntensity = 0.28; MAT[k].envMapIntensity = 0.3; } // aerial perspective
+for (const k of ['cityA', 'cityB', 'cityC', 'cityD']) cityFacade(MAT[k]);
 // world-space macro variation (breaks up visible texture tiling) + optional mowing stripes
 function macroVar(mat, amt, scl, stripes = 0) {
   const f = x => x.toFixed(4);
@@ -687,8 +704,9 @@ function selectCourse(id) {
   let cached = courseCache.get(id);
   if (!cached) {
     courseGroup = new THREE.Group(); courseGroup.name = id; scene.add(courseGroup);
-    STATIC = []; PROPS = []; flags = [];
+    STATIC = []; PROPS = []; flags = []; FOOT = [];
     activeCourse.build(); flushStatic();
+    Backdrop.build(activeCourse, FOOT); FOOT = null;
     cached = { group: courseGroup, static: STATIC, props: PROPS, flags };
     courseCache.set(id, cached);
   }
