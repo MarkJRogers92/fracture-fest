@@ -32,6 +32,10 @@ Bail when the edge lights up and **Bail Now** appears for extra airtime and a sc
 
 Spin the rider in the air for **air tricks**. A full front or back flip, barrel roll or flat spin scores when you land, and doubles, triples and mixed tricks pay more. Leaning forward or back in flight is the easiest way to start a flip. Trick points join the combo, so a flip before the crash multiplies the injuries that follow.
 
+While the rider is turning, the line under your score counts up the trick in progress, such as **FLIP 70%**, and then names it, such as **DOUBLE BACKFLIP**.
+
+Toggle **Mutators** under the course list to change the rules: **Moon Day** (low gravity), **Rocket Cart** (40% faster launch), **Bouncy Castle** (the rider bounces off everything) and **Glass Bones** (every hit lands harder). Mix them freely. Each combination keeps its own course best, challenge clears and ghost, so your standard records stay clean. Safety Trials always run without mutators.
+
 **Skyline Parkade** starts on a rooftop with three lanes. The middle **EXPRESS** lane kicks you off the roof toward parked cars and the airport shuttle. The left **LEVEL 4** lane takes the ramp past the concrete pillars. The right **EXIT** lane is the slow ramp with speed bumps. Parked cars set off their alarms when you hit them.
 
 Pick a stunt contract on the course menu for optional goals and a payout. Course records use the course score before contract payouts. On Freight Yard, steer toward the lane you want to hit. Try different speeds and launch angles to clear the three challenges on each course.

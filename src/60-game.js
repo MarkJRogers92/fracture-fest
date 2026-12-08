@@ -242,7 +242,7 @@ function startRun() {
   Replay.reset(); cancelInput(); quietBeds();
   newRun();
   RUN.contractId = isSafety() ? '' : Contracts.selected(activeCourse.id);
-  buildPhysics(); resetVisuals(); positionIdleRider(); Ghost.reset(); activeCourse.reset?.();
+  buildPhysics(); resetVisuals(); positionIdleRider(); Ghost.reset(); activeCourse.reset?.(); updateHudCourse();
   Object.assign(G, { parkT: 0, state: 'aim', aimYaw: 0, xrayCool: 0, charge: 0, charging: false, slowT: 0, slowScale: 1, timeScale: 1, hitStop: 0, xrayT: 0, xray: 0, flash: 0, shake: 0, cartIgnoreT: 0, lastClang: -1, stillT: 0, endT: 0, focusT: 0, shownScore: 0, painT: 0 });
   Object.assign(G.cam, { userYaw: 0, userPitch: 0, zoom: 1 });
   showLayer('report', false); $('hud').classList.remove('hidden');
@@ -262,7 +262,7 @@ function startRun() {
 }
 
 function launch() {
-  const speed = (4.5 + G.charge * 9) * (Vehicles.current.speed ?? 1);
+  const speed = (4.5 + G.charge * 9) * (Vehicles.current.speed ?? 1) * Mutators.launch();
   cartBody.setLinvel({ x: Math.sin(G.aimYaw) * speed, y: 0, z: Math.cos(G.aimYaw) * speed }, true);
   G.state = 'rolling'; G.releaseT = 0; AU.whoosh(); setFace('happy'); aimArrow.visible = false; aimPips.visible = false;
   if (isSafety()) HUD.hint('Guide the cart · Brake on approach or brace before impact<small class="key-hint">← / → steer &nbsp; · &nbsp; Shift brake &nbsp; · &nbsp; Hold Space to brace</small>');
@@ -358,7 +358,7 @@ function handleForce(e) {
 }
 function onImpact(part, dv, surf) {
   RUN.lastHit[part] = G.simT;
-  const v = dv * surf.hard;
+  const v = dv * surf.hard * Mutators.hit();
   (RUN.dbg || (RUN.dbg = [])).push(+v.toFixed(1));
   const t = RB[part].translation(), pos = V3(t.x, t.y, t.z);
   const pv = prevVel[part] || V3(0, -1, 0);
@@ -708,7 +708,7 @@ function showReport() {
   const t = RUN.admitted;
   $('report').innerHTML = `<div class="board"><div class="clip"></div><div class="paper" tabindex="-1">
     <header><div><div class="sub">CIVIC GENERAL HOSPITAL</div><h2>EMERGENCY DEPT. INTAKE</h2></div><div class="sub">FORM ER-206</div></header>
-    <div class="meta"><div><b>PATIENT</b>${RUN.name}</div><div><b>ADMITTED</b>${t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div><div><b>COURSE</b>${activeCourse.name}</div></div>
+    <div class="meta"><div><b>PATIENT</b>${RUN.name}</div><div><b>ADMITTED</b>${t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div><div><b>COURSE</b>${activeCourse.name}${Mutators.label() ? `<small class="mutator-tag">${Mutators.label()}</small>` : ''}</div></div>
     <div class="totals"><div><div class="lbl">TOTAL SCORE</div><div class="big">${fmt(total)}</div>${contract.bonus ? `<small class="base-score">Course score ${fmt(baseTotal)}</small>` : ''}</div>
     <div><div class="lbl">${newBest ? 'NEW COURSE BEST' : 'COURSE BEST'}</div><div class="big" style="font-size:24px">${fmt(best)}</div></div>
     <div><div class="lbl">ESTIMATED BILL</div><div class="big" style="font-size:24px;color:#c0392b">$${fmt(bill)}</div></div>
@@ -826,6 +826,21 @@ function chooseRide(id) {
   $('tagline').textContent = Vehicles.current.id === 'wheelchair' ? 'Hospital wheelchair. Discharged early.' : 'Shopping cart. Questionable judgment.';
 }
 for (const button of rideButtons) button.onclick = () => chooseRide(button.dataset.ride);
+// Mutator chips: each combination keeps its own records and ghost, so refresh both on a toggle.
+const mutatorPicker = $('mutator-picker');
+for (const id of Mutators.ORDER) {
+  const m = Mutators.LIST[id], button = document.createElement('button');
+  Object.assign(button, { type: 'button', textContent: m.name, title: m.detail });
+  button.dataset.mutator = id;
+  button.setAttribute('aria-label', `${m.name}: ${m.detail}`);
+  button.onclick = () => { Mutators.toggle(id); Replay.reset(); buildPhysics(); positionIdleRider(); Ghost.reset(); Ghost.hide(); updateCoursePicker(); };
+  mutatorPicker.append(button);
+}
+function updateMutatorPicker() {
+  const picker = $('mutator-picker');
+  picker.hidden = isSafety();
+  for (const button of picker.querySelectorAll('[data-mutator]')) button.setAttribute('aria-pressed', Mutators.selected(button.dataset.mutator));
+}
 chooseRide(Vehicles.current.id);
 $('gearbtn').onclick = () => Gear.open(() => { updateCoursePicker(); updateSafetyGear(); });
 function showLayer(id, visible) {
@@ -833,6 +848,7 @@ function showLayer(id, visible) {
   $(id).inert = !visible;
 }
 function updateCoursePicker() {
+  updateMutatorPicker();
   for (const button of modeButtons) button.setAttribute('aria-pressed', button.dataset.mode === mode);
   for (const button of courseButtons) {
     const locked = isSafety() && !Safety.isUnlocked(button.dataset.course);
@@ -844,7 +860,7 @@ function updateCoursePicker() {
   }
   const { best } = courseProgress(activeCourse.id);
   $('course-goals').innerHTML = isSafety() ? Safety.previewHTML(activeCourse.id) :
-    courseGoalsHTML(activeCourse.id) + Contracts.previewHTML(activeCourse.id) + (best ? `<p class="course-best">Best: ${fmt(best)} points</p>` : '');
+    courseGoalsHTML(activeCourse.id) + Contracts.previewHTML(activeCourse.id) + (best ? `<p class="course-best">Best${Mutators.label() ? ` with ${Mutators.label()}` : ''}: ${fmt(best)} points</p>` : Mutators.label() ? '<p class="course-best">Mutator runs keep their own best, challenges and ghost.</p>' : '');
   if (!isSafety()) Contracts.bindPreview($('course-goals'), activeCourse.id);
   $('gearbtn').hidden = !isSafety();
   $('gearbtn').querySelector('[data-gear-balance]').textContent = Gear.balance();
@@ -857,6 +873,7 @@ function positionIdleRider() {
   poseRiderInCart();
   syncBodies(true);
 }
+function updateHudCourse() { $('hud-course').textContent = activeCourse.name + (Mutators.label() ? ' · ' + Mutators.label() : ''); }
 function chooseCourse(id) {
   if (isSafety() && !Safety.isUnlocked(id)) return;
   if (id !== activeCourse.id) {
@@ -864,7 +881,7 @@ function chooseCourse(id) {
     selectCourse(id); buildPhysics(); positionIdleRider();
     G.cam.tgt.copy(activeCourse.previewTarget);
   }
-  $('hud-course').textContent = activeCourse.name;
+  updateHudCourse();
   placeCheckpointMarker();
   updateCoursePicker();
 }
@@ -1106,6 +1123,8 @@ function update(dt) {
       const on = !isSafety() && RUN.chain > 0 && comboMult() > 1.01;
       $('combo').classList.toggle('on', on); $('combobar').classList.toggle('on', on);
       if (on) { $('combo').firstChild.nodeValue = '×' + comboMult().toFixed(2).replace(/0$/, '') + ' '; $('combobar').firstChild.style.transform = `scaleX(${clamp(RUN.comboT / 1.8, 0, 1)})`; }      updateGhostLine();
+      const trick = isSafety() || G.state !== 'ragdoll' ? '' : Tricks.pending();
+      if ($('trickline').textContent !== trick) { $('trickline').textContent = trick; $('trickline').hidden = !trick; }
     }
   }
   // audio beds
@@ -1138,6 +1157,6 @@ function update(dt) {
 }
 requestAnimationFrame(frame);
 $('loading').style.opacity = 0; setTimeout(() => $('loading').remove(), 600);
-window.FF = { G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks };
+window.FF = { G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators };
 FF.advance = (sec, fps = 60, render = true) => { for (let i = 0; i < sec * fps; i++) update(1 / fps); if (render) composer.render(1 / fps); };
 FF.key = (code, type = 'keydown') => dispatchEvent(new KeyboardEvent(type, { code }));

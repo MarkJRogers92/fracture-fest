@@ -5,7 +5,7 @@
 const Ghost = (() => {
   const STORE_KEY = 'ff-ghost-v1';
   const FORMAT = 1;                      // bump when the frame layout changes; old ghosts are then ignored
-  const RATE = 20, MAX_TIME = 14;        // samples per sim second, longest recording kept
+  const RATE = 20, MAX_TIME = 22;        // samples per sim second, longest recording kept
   const BODIES = ORDER.length + 1;       // cart + 13 ragdoll parts
   const STRIDE = BODIES * 7;             // position xyz + quaternion xyzw per body
   const POS_SCALE = 100;                 // centimetre precision, ±327 m range in an Int16
@@ -72,7 +72,7 @@ const Ghost = (() => {
   let rec = null;           // current recording
   let launchT = 0, savedThisRun = false;
   // Shopping cart keeps the original key; other rides get their own ghost per course and mode.
-  const key = () => `${activeCourse.id}:${isSafety() ? 'safety' : 'arcade'}${Vehicles.current.id === 'cart' ? '' : ':' + Vehicles.current.id}`;
+  const key = () => `${activeCourse.id}:${isSafety() ? 'safety' : 'arcade'}${Vehicles.current.id === 'cart' ? '' : ':' + Vehicles.current.id}${Mutators.suffix()}`;
   const enabled = () => typeof settings === 'undefined' || settings.ghost !== false;
 
   function buildTrail() {

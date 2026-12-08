@@ -12,6 +12,8 @@ window.runOnce = (charge, opts = {}) => {
     document.querySelector(`[data-course="${opts.course}"]`)?.click();
     if (FF.course.id !== opts.course) throw Error('Unknown course.');
   }
+  // opts.mutators: e.g. ['moon', 'rocket'] (Crash Arcade only); leave out to keep the menu's selection
+  if (Array.isArray(opts.mutators)) { FF.Mutators.clear(); for (const id of opts.mutators) FF.Mutators.toggle(id); }
   if (FF.G.state === 'title') document.getElementById('startbtn').click();
   else FF.key('KeyR');
   FF.advance(0.3, 60, false);
@@ -51,6 +53,6 @@ window.runOnce = (charge, opts = {}) => {
   const c = FF.RB.chest.translation();
   const dbg = (R.dbg || []).slice().sort((a, b) => b - a);
   const safety = FF.mode === 'safety' ? FF.Safety.assess(FF.course.id, R, FF.G.furthestZ) : null;
-  return { course: FF.course.name, ...(safety ? { medal: safety.medal, burden: safety.burden, reached: safety.checkpointReached } : {}), parked: !!R.parked, why: R.releaseCause, tricks: (R.tricks || []).map(t => t.name).join(','), ride: FF.Vehicles.current.id, charge, finished: FF.G.state === 'report', huck: !!R.huck, airSteer: +R.airSteerSeconds.toFixed(2), airFlail: +R.airFlailSeconds.toFixed(2), surfaces: [...R.surfaces], score: R.score, n: R.injuries.length, hist: hist.slice(1).join('/'), conc: R.concussion, xrays: xr, rel: rel && +rel.toFixed(1), slow: +slow.toFixed(1), maxV: +maxV.toFixed(1), end: c.x.toFixed(1) + ',' + c.z.toFixed(1), dur: +t.toFixed(1), hits: dbg.length, top: dbg.slice(0, 8).join(' ') };
+  return { course: FF.course.name, ...(safety ? { medal: safety.medal, burden: safety.burden, reached: safety.checkpointReached } : {}), parked: !!R.parked, why: R.releaseCause, tricks: (R.tricks || []).map(t => t.name).join(','), mutators: FF.Mutators.suffix(), ride: FF.Vehicles.current.id, charge, finished: FF.G.state === 'report', huck: !!R.huck, airSteer: +R.airSteerSeconds.toFixed(2), airFlail: +R.airFlailSeconds.toFixed(2), surfaces: [...R.surfaces], score: R.score, n: R.injuries.length, hist: hist.slice(1).join('/'), conc: R.concussion, xrays: xr, rel: rel && +rel.toFixed(1), slow: +slow.toFixed(1), maxV: +maxV.toFixed(1), end: c.x.toFixed(1) + ',' + c.z.toFixed(1), dur: +t.toFixed(1), hits: dbg.length, top: dbg.slice(0, 8).join(' ') };
 };
 'ready'

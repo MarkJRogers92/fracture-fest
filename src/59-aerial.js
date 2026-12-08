@@ -120,7 +120,7 @@ const Aerial = (() => {
     for (let i = 1; i <= 28; i++) {
       let t = i * 0.10;
       const x = p.x + v.x * t, z = p.z + v.z * t;
-      const gap = p.y + v.y * t - 4.905 * t * t - groundAt(x, z) - 0.29;
+      const gap = p.y + v.y * t + 0.5 * Mutators.gravity() * t * t - groundAt(x, z) - 0.29;
       if (gap <= 0) {
         if (previous > 0) t -= 0.10 * -gap / (previous - gap);
         const spotX = p.x + v.x * t, spotZ = p.z + v.z * t;

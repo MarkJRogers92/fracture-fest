@@ -64,10 +64,14 @@ const Tricks = (() => {
     }
   }
 
-  // Live readout for the air panel: the turns completed so far in this jump.
+  // Live readout while airborne: the turns completed so far, or how far round the first one is.
   function pending() {
-    if (!acc) return '';
-    return describe(acc).map(p => p.name).join(' + ');
+    if (!acc || acc.t < MIN_AIR * 0.5) return '';
+    const done = describe(acc).map(p => p.name).join(' + ');
+    if (done) return done;
+    const axes = [['FLIP', acc.pitch], ['ROLL', acc.roll], ['SPIN', acc.yaw]].sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
+    const frac = Math.abs(axes[0][1]) / TAU;
+    return frac >= 0.35 ? `${axes[0][0]} ${Math.round(frac * 100)}%` : '';
   }
 
   return { reset, step, pending };

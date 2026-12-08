@@ -42,7 +42,7 @@ function validBestScore(value) {
 
 // The shopping cart keeps the original record keys. Other rides keep their own best score and
 // challenge clears per course, e.g. "plaza:wheelchair", so a different ride can't overwrite cart records.
-const recordKey = courseId => Vehicles.current.id === 'cart' ? courseId : `${courseId}:${Vehicles.current.id}`;
+const recordKey = courseId => (Vehicles.current.id === 'cart' ? courseId : `${courseId}:${Vehicles.current.id}`) + Mutators.suffix();
 
 function courseRecord(courseId, records = storedCourseRecords()) {
   const key = recordKey(courseId), legacyPlaza = courseId === 'plaza' && key === courseId;

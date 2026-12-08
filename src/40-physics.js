@@ -17,7 +17,7 @@ function buildPhysics() {
   eq?.free();
   world?.free();
   const start = activeCourse.start;
-  world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+  world = new RAPIER.World({ x: 0, y: Mutators.gravity(), z: 0 });
   if ('numSolverIterations' in world) world.numSolverIterations = 8;
   eq = new RAPIER.EventQueue(true);
   riderByHandle.clear(); surfByHandle.clear(); riderColliders.length = 0; sphJoints.length = 0; cartHandles.clear(); propBodies.length = 0;
@@ -49,8 +49,9 @@ function buildPhysics() {
       .setLinearDamping(0.02).setAngularDamping(0.25).setCcdEnabled(true));
     const c = P.col;
     const d = c.t === 'ball' ? RAPIER.ColliderDesc.ball(c.r) : c.t === 'cap' ? RAPIER.ColliderDesc.capsule(c.hh, c.r) : RAPIER.ColliderDesc.roundCuboid(c.h[0], c.h[1], c.h[2], c.r);
-    d.setMass(P.mass).setFriction(0.75).setRestitution(0.06).setCollisionGroups(RIDER_GHOST)
+    d.setMass(P.mass).setFriction(0.75).setRestitution(Mutators.bounce() ?? 0.06).setCollisionGroups(RIDER_GHOST)
       .setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(P.mass * 110);
+    if (Mutators.bounce()) d.setRestitutionCombineRule(RAPIER.CoefficientCombineRule.Max);
     const col = world.createCollider(d, b);
     riderByHandle.set(col.handle, k); riderColliders.push(col); RB[k] = b;
   }

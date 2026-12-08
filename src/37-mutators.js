@@ -1,0 +1,35 @@
+// ================= ARCADE MUTATORS =================
+// Optional rule changes for Crash Arcade, toggled on the course menu. Each combination keeps its own
+// course best, challenge clears and ghost (the record key gains a "+moon+rocket" style suffix), so a
+// mutator never inflates the standard records. Safety Trials always run with no mutators.
+const Mutators = (() => {
+  const STORE_KEY = 'ff-mutators-v1';
+  const LIST = {
+    moon: { name: 'Moon Day', detail: 'Low gravity. Long hang time for air tricks.', gravity: 0.42 },
+    rocket: { name: 'Rocket Cart', detail: 'Launches 40% faster.', launch: 1.4 },
+    bouncy: { name: 'Bouncy Castle', detail: 'The rider bounces off everything.', bounce: 0.62 },
+    glass: { name: 'Glass Bones', detail: 'Every hit lands 30% harder.', hit: 1.3 },
+  };
+  const ORDER_IDS = Object.keys(LIST);
+  let on = new Set();
+  try { const saved = JSON.parse(localStorage.getItem(STORE_KEY)); if (Array.isArray(saved)) on = new Set(saved.filter(id => Object.hasOwn(LIST, id))); } catch {}
+  const save = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify([...on])); } catch {} };
+
+  const safetyMode = () => typeof isSafety === 'function' && isSafety();
+  const active = () => safetyMode() ? [] : ORDER_IDS.filter(id => on.has(id));
+  const has = id => active().includes(id);
+
+  return {
+    LIST, ORDER: ORDER_IDS,
+    active, has,
+    selected: id => on.has(id),
+    toggle(id) { if (!Object.hasOwn(LIST, id)) return; on.has(id) ? on.delete(id) : on.add(id); save(); },
+    clear() { on.clear(); save(); },
+    gravity: () => -9.81 * (has('moon') ? LIST.moon.gravity : 1),
+    launch: () => has('rocket') ? LIST.rocket.launch : 1,
+    bounce: () => has('bouncy') ? LIST.bouncy.bounce : null,
+    hit: () => has('glass') ? LIST.glass.hit : 1,
+    suffix: () => active().map(id => '+' + id).join(''),
+    label: () => active().map(id => LIST[id].name).join(' · '),
+  };
+})();
