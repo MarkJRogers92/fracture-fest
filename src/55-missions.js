@@ -15,6 +15,11 @@ const courseChallenges = {
     { id: 'park-rail', name: 'Rail Rattle', detail: 'Hit the skate rail with the rider.', test: run => run.surfaces.has('Grind rail') },
     { id: 'airtime', name: 'Hang Time', detail: 'Stay airborne for at least one second.', test: run => run.maxAir >= 1 },
   ],
+  garage: [
+    { id: 'bus', name: 'Next Stop', detail: 'Fly the express lane into the shuttle bus.', test: run => run.surfaces.has('Shuttle bus') },
+    { id: 'pillars', name: 'Load Bearing', detail: 'Hit concrete pillars three times.', test: run => (run.hits?.['Concrete pillar'] ?? 0) >= 3 },
+    { id: 'alarms', name: 'Neighbourhood Watch', detail: 'Set off two different car alarms.', test: run => (run.alarms?.size ?? 0) >= 2 },
+  ],
 };
 
 const courseRecordKey = 'ff-course-records-v1';

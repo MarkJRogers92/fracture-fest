@@ -119,7 +119,7 @@ const Ghost = (() => {
     return f;
   }
 
-  function startRecording() { launchT = G.simT; rec = { frames: [sample()], peak: null, peakSpeed: 0 }; }
+  function startRecording() { launchT = G.simT; rec = { frames: [sample()], scores: [RUN?.score ?? 0], peak: null, peakSpeed: 0 }; }
 
   function impact(speed) {
     if (!rec || speed <= rec.peakSpeed) return;
@@ -149,7 +149,7 @@ const Ghost = (() => {
     if (running) {
       if (!rec) startRecording();
       const t = G.simT - launchT;
-      if (t <= MAX_TIME && t >= rec.frames.length / RATE) rec.frames.push(sample());
+      if (t <= MAX_TIME && t >= rec.frames.length / RATE) { rec.frames.push(sample()); rec.scores.push(RUN?.score ?? 0); }
     }
     setVisible(G.state === 'aim' || running);
     root.visible = running && enabled() && Boolean(active);
@@ -164,16 +164,24 @@ const Ghost = (() => {
     if (!run || run.frames.length < 2 || !(score > 0) || savedThisRun) return false;
     const k = key(), old = store[k];
     if (old && old.v === FORMAT && old.score >= score) return false;
-    const entry = { v: FORMAT, build: '1.3', course: activeCourse.id, mode: isSafety() ? 'safety' : 'arcade', rate: RATE, bodies: BODIES,
-      n: run.frames.length, score, peak: run.peak, savedAt: Date.now(), frames: encode(run.frames) };
+    const entry = { v: FORMAT, build: '1.4', course: activeCourse.id, mode: isSafety() ? 'safety' : 'arcade', rate: RATE, bodies: BODIES,
+      n: run.frames.length, score, peak: run.peak, scores: isSafety() ? undefined : run.scores, savedAt: Date.now(), frames: encode(run.frames) };
     const previous = store[k]; store[k] = entry;
     if (!save()) { if (previous) store[k] = previous; else delete store[k]; return false; }
     savedThisRun = true; active = decode(entry); buildTrail(); setVisible(false);
     return true;
   }
 
+  // Racing readout: the ghost's running score at the current moment of this run, and its final total.
+  function pace() {
+    if (!active || !enabled() || !rec) return null;
+    const t = G.simT - launchT, s = active.scores;
+    const now = Array.isArray(s) && s.length ? s[clamp(Math.floor(t * RATE), 0, s.length - 1)] : null;
+    return { now, final: active.score, t };
+  }
+
   function clear() { store = {}; save(); active = null; buildTrail(); setVisible(false); }
 
-  return { reset, update, impact, finish, clear, hide: () => setVisible(false),
+  return { reset, update, impact, finish, clear, pace, hide: () => setVisible(false),
     get best() { return active ? { score: active.score, frames: active.n, seconds: (active.n - 1) / RATE, peak: active.peak } : null; } };
 })();

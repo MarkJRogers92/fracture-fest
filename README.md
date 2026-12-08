@@ -18,17 +18,21 @@ Open **index.html** in a current desktop Chrome browser. Choose **Crash Arcade**
 
 Pick **Shopping cart** or **Wheelchair** on the course menu. The wheelchair is lighter, turns on the spot and carves where you steer, and it keeps turning after you let go. It also tends to pitch you out at a stair lip on its own. Each ride keeps its own course records, challenge clears and ghost, so the wheelchair never overwrites your cart bests.
 
-Your best run on each course, mode and ride is saved as a **ghost**. On your next attempt a thin blue tube shows the ghost's route, a blue ring marks its hardest hit, and a see-through rider races you. Beat the run to replace it; the report says **New ghost saved**. Turn ghosts off in **Settings → Best-run ghost**.
+Your best run on each course, mode and ride is saved as a **ghost**. On your next attempt a thin blue tube shows the ghost's route, a blue ring marks its hardest hit, and a see-through rider races you. In Crash Arcade the line under your score races it live: **▲ ahead** in green, **▼ behind** in red, and **Ghost beaten** once you pass its final total. The report says how far you beat it or fell short, and **New ghost saved** when your run replaces it. Turn ghosts off in **Settings → Best-run ghost**.
 
 ## Safety Trials
 
 Get the rider to the green landing checkpoint within the damage limit. Severe injuries block a medal. A straight launch near the green mark on the power meter and a brace just before impact are a good starting point. Your brace has its own reserve. Guide yourself toward a softer landing and save the brace for impact.
 
-Clear Civic Center Steps to unlock Freight Yard, then medal there to unlock Drainpipe Skatepark. Use the skatepark’s green runoff to reach the final checkpoint. Trials earn credits for the Gear Shop, where you can buy and level up a helmet, crash pads, and body armor. Gear equips automatically and protects different parts of the rider. Choose Agile, Balanced, or Armored in the Gear Shop to trade steering power for impact protection. Complete the medal circuit for one-time credit rewards. Medals and gear save separately from Arcade scores.
+Clear Civic Center Steps to unlock Freight Yard, then medal there to unlock Drainpipe Skatepark. Use the skatepark’s green runoff to reach its checkpoint, and medal there to unlock Skyline Parkade. On the parkade you ride the cart down the ramps instead of flying off them: steer right into the **EXIT** lane, hold the brake through the speed bumps, and let the foam wall at the bottom stop you. Trials earn credits for the Gear Shop, where you can buy and level up a helmet, crash pads, and body armor. Gear equips automatically and protects different parts of the rider. Choose Agile, Balanced, or Armored in the Gear Shop to trade steering power for impact protection. Complete the medal circuit for one-time credit rewards. Medals and gear save separately from Arcade scores.
 
 ## Crash Arcade
 
 Bail when the edge lights up and **Bail Now** appears for extra airtime and a score bonus. Hold a direction while you bail to kick sideways. In flight, hold a direction to guide the landing. Hold Space again to roll the rider and present a different side to obstacles. Steering and flailing share a finite air-control reserve. The landing ring updates as you steer.
+
+Spin the rider in the air for **air tricks**. A full front or back flip, barrel roll or flat spin scores when you land, and doubles, triples and mixed tricks pay more. Leaning forward or back in flight is the easiest way to start a flip. Trick points join the combo, so a flip before the crash multiplies the injuries that follow.
+
+**Skyline Parkade** starts on a rooftop with three lanes. The middle **EXPRESS** lane kicks you off the roof toward parked cars and the airport shuttle. The left **LEVEL 4** lane takes the ramp past the concrete pillars. The right **EXIT** lane is the slow ramp with speed bumps. Parked cars set off their alarms when you hit them.
 
 Pick a stunt contract on the course menu for optional goals and a payout. Course records use the course score before contract payouts. On Freight Yard, steer toward the lane you want to hit. Try different speeds and launch angles to clear the three challenges on each course.
 

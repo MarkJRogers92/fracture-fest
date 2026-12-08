@@ -24,6 +24,9 @@ canvas#c:active{cursor:grabbing}
 #scorelbl{font-weight:800;font-size:10px;letter-spacing:4px;opacity:.75}
 #combo{margin:8px auto 0;display:inline-flex;align-items:center;gap:8px;padding:5px 14px;border-radius:999px;background:linear-gradient(90deg,#ff5a36,#ff9f1c);font-family:Bungee;font-size:18px;box-shadow:0 6px 18px rgba(255,90,54,.45);opacity:0;transform:scale(.6);transition:opacity .2s,transform .25s cubic-bezier(.2,1.6,.4,1)}
 #combo.on{opacity:1;transform:scale(1)}
+#ghostline{margin-top:4px;font-weight:800;font-size:11px;letter-spacing:2px;color:#8fe9ff;text-shadow:0 2px 6px rgba(0,0,0,.6)}
+#ghostline.ahead{color:#7dff9a}
+#ghostline.behind{color:#ffb0a0}
 #combobar{height:4px;width:120px;margin:6px auto 0;border-radius:4px;background:rgba(255,255,255,.18);overflow:hidden;opacity:0;transition:opacity .2s}
 #combobar.on{opacity:1}
 #combobar i{display:block;height:100%;width:100%;background:#fff;transform-origin:left}
@@ -131,13 +134,14 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
   #safety-dashboard{left:10px;top:84px;min-width:0;width:160px;padding:6px}
   #safety-dashboard>div:first-child{gap:5px}
 }
-#course-picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.course{background:rgba(12,18,32,.83);border:1px solid #596575;border-radius:9px;color:#fff;cursor:pointer;padding:11px 12px;text-align:left}
+#course-picker{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.course{background:rgba(12,18,32,.83);border:1px solid #596575;border-radius:9px;color:#fff;cursor:pointer;padding:10px 9px;text-align:left}
 .course strong,.course small{display:block}
 .course strong{line-height:1.15}
 .course[data-course=plaza]{--route:#9eb3d4}
 .course[data-course=loading-dock]{--route:#e3a465}
 .course[data-course=skatepark]{--route:#87e3ba}
+.course[data-course=garage]{--route:#c9a6ff}
 .course strong:before{content:'';display:block;height:3px;background:var(--route);width:22px;border-radius:3px;margin-bottom:7px}
 .course strong{font-size:13px}
 .course small{font-size:11px;color:#c8d0db;margin-top:4px}
@@ -253,7 +257,7 @@ canvas#c{touch-action:none}
 </script>
 <div id="hud" class="hud hidden">
   <div id="logo">FRACTURE<span>FEST</span><small id="hud-course">Civic Center Steps</small></div>
-  <div id="scorebox"><div id="score">0</div><div id="scorelbl">POINTS</div><div id="combo">×1.0 <span style="font-family:Inter;font-weight:800;font-size:11px;letter-spacing:2px">COMBO</span></div><div id="combobar"><i></i></div></div>
+  <div id="scorebox"><div id="score">0</div><div id="scorelbl">POINTS</div><div id="ghostline" hidden></div><div id="combo">×1.0 <span style="font-family:Inter;font-weight:800;font-size:11px;letter-spacing:2px">COMBO</span></div><div id="combobar"><i></i></div></div>
   <div id="feed"></div>
   <div id="bodymap"><div class="ttl">DAMAGE</div><svg id="bodysvg" viewBox="0 0 100 180" width="98"></svg></div>
   <div id="hint"></div>
@@ -283,6 +287,7 @@ canvas#c{touch-action:none}
       <button class="course" type="button" data-course="plaza" aria-pressed="true"><strong>Civic Center Steps</strong><small>24 steps · Rails · Planters</small></button>
       <button class="course" type="button" data-course="loading-dock" aria-pressed="false"><strong>Freight Yard</strong><small>Loading drop · Barrels · Boxes</small></button>
       <button class="course" type="button" data-course="skatepark" aria-pressed="false"><strong>Drainpipe Skatepark</strong><small>Roll-in · Rails · Runoff</small></button>
+      <button class="course" type="button" data-course="garage" aria-pressed="false"><strong>Skyline Parkade</strong><small>Ramps · Pillars · Car alarms</small></button>
     </div>
     <div id="course-goals"></div>
     <div class="menu-actions">

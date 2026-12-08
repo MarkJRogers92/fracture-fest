@@ -10,6 +10,7 @@ const Contracts = (() => {
   });
   const surface = (name, text) => ({ text, met: run => run.surfaces.has(name) });
   const perfectBail = { text: 'Hit a perfect bail', met: run => run.huck };
+  const trick = (kind, text) => ({ text, met: run => (run.tricks || []).some(t => !kind || t.kinds.includes(kind)) });
 
   const courses = {
     plaza: [
@@ -19,6 +20,9 @@ const Contracts = (() => {
       { id: 'city-liability', name: 'City Liability', payout: 1800, goals: [
         perfectBail, flail(0.30), { text: 'Score 12,000 before the contract payout', met: (_run, score) => score >= 12_000 },
       ] },
+      { id: 'civic-gymnastics', name: 'Civic Gymnastics', payout: 1600, goals: [
+        perfectBail, trick('flip', 'Land a front or back flip'),
+      ] },
     ],
     'loading-dock': [
       { id: 'fragile-freight', name: 'Fragile Freight', payout: 1300, goals: [
@@ -27,6 +31,9 @@ const Contracts = (() => {
       { id: 'forklift-free', name: 'Forklift Free', payout: 2100, goals: [
         perfectBail, flail(0.30), { text: 'Hit a cargo barrel or pallet stack', met: run => run.surfaces.has('Cargo barrel') || run.surfaces.has('Pallet stack') },
       ] },
+      { id: 'crate-roll', name: 'Crate Roll', payout: 1700, goals: [
+        trick('roll', 'Land a barrel roll'), surface('Cardboard box', 'Hit a cardboard box'),
+      ] },
     ],
     skatepark: [
       { id: 'turf-transit', name: 'Turf Transit', payout: 1400, goals: [
@@ -34,6 +41,20 @@ const Contracts = (() => {
       ] },
       { id: 'yard-sale', name: 'Yard Sale', payout: 2100, goals: [
         flail(0.35), { text: 'Hit a grind rail or loose tire', met: run => run.surfaces.has('Grind rail') || run.surfaces.has('Loose tire') },
+      ] },
+      { id: 'bowl-flip', name: 'Bowl Flip', payout: 1800, goals: [
+        trick('', 'Land any air trick'), flail(0.25),
+      ] },
+    ],
+    garage: [
+      { id: 'valet', name: 'Valet Service', payout: 1500, goals: [
+        guide(0.30), { text: 'Set off a car alarm', met: run => run.alarms?.size > 0 },
+      ] },
+      { id: 'express-delivery', name: 'Express Delivery', payout: 2200, goals: [
+        perfectBail, guide(0.40), surface('Shuttle bus', 'Hit the airport shuttle'),
+      ] },
+      { id: 'pillar-pirouette', name: 'Pillar Pirouette', payout: 2000, goals: [
+        trick('', 'Land any air trick'), surface('Concrete pillar', 'Hit a concrete pillar'),
       ] },
     ],
   };

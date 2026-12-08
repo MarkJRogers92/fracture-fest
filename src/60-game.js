@@ -86,7 +86,8 @@ function placeCheckpointMarker() {
   checkpointMarker.visible = isSafety();
   if (!isSafety()) return;
   const stage = Safety.stage(activeCourse.id);
-  checkpointMarker.position.set(0, groundAt(0, stage.checkpoint), stage.checkpoint);
+  const x = stage.x ?? 0;
+  checkpointMarker.position.set(x, groundAt(x, stage.checkpoint) + (activeCourse.rideRamps ? 0.01 : 0), stage.checkpoint);
   checkpointLine.scale.x = stage.width;
   checkpointMarker.children[1].position.x = -stage.width / 2;
   checkpointMarker.children[2].position.x = stage.width / 2;
@@ -116,16 +117,23 @@ const foreAftInput = () => (((G.keys.ArrowUp || G.keys.KeyW) ? 1 : 0) - ((G.keys
 const wheelForward = V3();
 const AIM_MAX = 0.32;
 const brakeInput = () => padBrake || G.keys.ShiftLeft || G.keys.ShiftRight;
+// On most courses the cart only steers and brakes on the start deck. Courses with rideRamps keep the
+// rider seated down their ramps, so the wheels work wherever they touch the ground.
+function cartOnGround() {
+  const t = cartBody.translation();
+  if (!activeCourse.rideRamps) return t.y > activeCourse.start.y - 0.1;
+  return t.y - groundAt(t.x, t.z) < 0.35;
+}
 function updateBrake(h) {
   G.braking = false;
   if (!isSafety() || G.state !== 'rolling' || !brakeInput()) return;
-  if (cartBody.translation().y < activeCourse.start.y - 0.1) return;
+  if (!cartOnGround()) return;
   const velocity = cartBody.linvel();
   const speed = Math.hypot(velocity.x, velocity.z);
   const loss = Math.min(speed - 3.4, 5.8 * h);
   if (loss <= 0) return;
   const retain = 1 - loss / speed;
-  cartBody.setLinvel({ x: velocity.x * retain, y: velocity.y, z: velocity.z * retain }, true);
+  cartBody.setLinvel({ x: velocity.x * retain, y: velocity.y * retain, z: velocity.z * retain }, true);   // y too, or braking on a slope drives the cart into it
   G.braking = true;
 }
 // ground arrow shown while aiming
@@ -207,6 +215,7 @@ function resetVisuals() {
   setXray(false);
   Feedback.reset();
   Aerial.reset();
+  Tricks.reset();
   for (const k of ORDER) {
     const R = RV[k];
     if (R.limb) { const L = R.limb; L.kinked = false; L.cur = 0; L.target = 0; L.up.quaternion.identity(); L.lo.quaternion.identity(); }
@@ -233,8 +242,8 @@ function startRun() {
   Replay.reset(); cancelInput(); quietBeds();
   newRun();
   RUN.contractId = isSafety() ? '' : Contracts.selected(activeCourse.id);
-  buildPhysics(); resetVisuals(); positionIdleRider(); Ghost.reset();
-  Object.assign(G, { state: 'aim', aimYaw: 0, xrayCool: 0, charge: 0, charging: false, slowT: 0, slowScale: 1, timeScale: 1, hitStop: 0, xrayT: 0, xray: 0, flash: 0, shake: 0, cartIgnoreT: 0, lastClang: -1, stillT: 0, endT: 0, focusT: 0, shownScore: 0, painT: 0 });
+  buildPhysics(); resetVisuals(); positionIdleRider(); Ghost.reset(); activeCourse.reset?.();
+  Object.assign(G, { parkT: 0, state: 'aim', aimYaw: 0, xrayCool: 0, charge: 0, charging: false, slowT: 0, slowScale: 1, timeScale: 1, hitStop: 0, xrayT: 0, xray: 0, flash: 0, shake: 0, cartIgnoreT: 0, lastClang: -1, stillT: 0, endT: 0, focusT: 0, shownScore: 0, painT: 0 });
   Object.assign(G.cam, { userYaw: 0, userPitch: 0, zoom: 1 });
   showLayer('report', false); $('hud').classList.remove('hidden');
   $('settingsbtn').hidden = false; $('pop').classList.remove('show');
@@ -261,9 +270,10 @@ function launch() {
   updateTouchControls();
   Replay.record(0);
 }
-function releaseRider(bail) {
+function releaseRider(bail, cause = bail ? 'bail' : 'unknown') {
   if (!G.riderAttached) return;
   G.riderAttached = false;
+  RUN.releaseCause = cause;
   const cv = cartBody.linvel(), cw = cartBody.angvel(), cp = cartBody.translation();
   // bailing in the last stretch before the top step launches you off the lip
   const huck = bail && canHuck(cp);
@@ -337,8 +347,13 @@ function handleForce(e) {
     return;
   }
   if (cartHandles.has(h1) || cartHandles.has(h2)) {
-    if (G.state === 'rolling' && F > 2200) releaseRider(false);
-    if (F > 2500 && G.simT - G.lastClang > 0.09) { G.lastClang = G.simT; AU.clang(Math.min(10, F / 900)); }
+    const hitSurf = surfByHandle.get(cartHandles.has(h1) ? h2 : h1);
+    if (G.state === 'rolling' && F > 2200 * (hitSurf?.jolt ?? 1)) releaseRider(false, 'impact:' + (hitSurf?.name ?? '?') + ':' + Math.round(F));
+    if (F > 2500 && G.simT - G.lastClang > 0.09) {
+      G.lastClang = G.simT; AU.clang(Math.min(10, F / 900));
+      const t = cartBody.translation();
+      if (hitSurf) activeCourse.onHit?.(hitSurf, F / 900, V3(t.x, t.y + 0.6, t.z));
+    }
   }
 }
 function onImpact(part, dv, surf) {
@@ -351,6 +366,8 @@ function onImpact(part, dv, surf) {
   const P = PARTS[part], rad = P.col.r || 0.1;
   const cpt = pos.clone().addScaledVector(dir, rad);
   RUN.surfaces.add(surf.name);
+  RUN.hits[surf.name] = (RUN.hits[surf.name] || 0) + 1;
+  activeCourse.onHit?.(surf, v, cpt);
   if (!RUN.firstHit && v > 3) RUN.firstHit = part;
   if (!settings.motion && surf.dust && v > 2.7 && v < 3.4) spawnDust(cpt, 3, v, surf.grass ? 0x9ab878 : 0xdccfb8);
   G.shake = Math.min(1.2, G.shake + v * 0.028);
@@ -378,6 +395,30 @@ function onImpact(part, dv, surf) {
   } else if (v > 5.5) spawnText(cpt, pick(['OOF!', 'THUD!', 'WHAM!', 'BONK!']), '', '#ffffff');
 }
 
+// Cosine of the cart's tilt. Ramp courses measure it against the surface under the wheels, not world up,
+// or a 15 degree ramp would use up most of the tipping allowance before the first bump.
+function cartUpright() {
+  const r = cartBody.rotation();
+  const ux = 2 * (r.x * r.y - r.w * r.z), uy = 1 - 2 * (r.x * r.x + r.z * r.z), uz = 2 * (r.y * r.z + r.w * r.x);
+  if (!activeCourse.rideRamps) return uy;
+  const t = cartBody.translation(), d = 0.3;
+  const nx = groundAt(t.x - d, t.z) - groundAt(t.x + d, t.z), nz = groundAt(t.x, t.z - d) - groundAt(t.x, t.z + d), ny = 2 * d;
+  if (t.y - groundAt(t.x, t.z) > 0.6) return uy;
+  return (ux * nx + uy * ny + uz * nz) / Math.hypot(nx, ny, nz);
+}
+
+// Past the lip of a ramp course the lane funnels the cart: sideways drift bleeds off and the nose swings
+// round to follow the travel direction. Steering input switches this off, so you can still change line.
+function alignOnRamp(h) {
+  const p = cartBody.translation();
+  if (p.z < activeCourse.lip - 0.5 || !cartOnGround()) return;
+  const v = cartBody.linvel(), k = 1 - Math.exp(-2.4 * h);
+  cartBody.setLinvel({ x: v.x * (1 - k), y: v.y, z: v.z }, true);
+  const r = cartBody.rotation(), f = _v.set(0, 0, 1).applyQuaternion(_q.set(r.x, r.y, r.z, r.w));
+  const err = Math.atan2(f.x, f.z) - Math.atan2(v.x, Math.max(0.5, v.z)), w = cartBody.angvel();
+  cartBody.setAngvel({ x: w.x, y: w.y + (-err * 4 - w.y) * k, z: w.z }, true);
+}
+
 // ---------- main physics step ----------
 function physicsStep(simDt) {
   const n = Math.max(1, Math.ceil(simDt / (1 / 120) - 1e-6)), h = simDt / n;
@@ -388,12 +429,13 @@ function physicsStep(simDt) {
     if (!G.riderAttached) applyJointLimits(h, G.braced ? 10 : currentFace === 'ko' ? 1.2 : 2.6);
     for (const k of ORDER) { const v = RB[k].linvel(); (prevVel[k] || (prevVel[k] = V3())).set(v.x, v.y, v.z); }
     const st = steerInput();
-    if (st && G.state === 'rolling' && G.riderAttached && cartBody.translation().y > activeCourse.start.y - 0.1) {
+    if (st && G.state === 'rolling' && G.riderAttached && cartOnGround()) {
       const ride = Vehicles.current, a = 4.2 * ride.steer * cartBody.mass() * h * st;
       cartBody.applyImpulse({ x: -Math.cos(G.aimYaw) * a, y: 0, z: Math.sin(G.aimYaw) * a }, true);
       if (ride.yaw) cartBody.applyTorqueImpulse({ x: 0, y: -ride.yaw * h * st, z: 0 }, true);
     }
     Vehicles.step(h);
+    if (activeCourse.rideRamps && G.state === 'rolling' && G.riderAttached && !st) alignOnRamp(h);
     Aerial.step(h, st, foreAftInput(), G.wantsFlail && !isSafety());
     world.step(eq);
     G.simT += h;
@@ -404,17 +446,22 @@ function physicsStep(simDt) {
     pending.clear();
     eq.drainContactForceEvents(handleForce);
     for (const [part, p] of pending) if (p.dv >= 2.0 && G.simT - (RUN.lastHit[part] ?? -1) > 0.12) onImpact(part, p.dv, p.surf);
+    Tricks.step(h);
     if (G.riderAttached) {
       poseRiderInCart(G.state === 'rolling' ? Math.sin(G.simT * 40) * 0.004 : 0, G.braced ? BRACE_POSE : SEAT_POSE);
       if (G.state === 'rolling') {
-        const r = cartBody.rotation(), uy = 1 - 2 * (r.x * r.x + r.z * r.z), cy = cartBody.translation().y;
-        if (uy < 0.9 || cy < activeCourse.start.y - 0.15) releaseRider(false);
+        const cy = cartBody.translation().y, uy = cartUpright();
+        // ramp courses keep the rider aboard until the cart is genuinely falling
+        const dropping = activeCourse.rideRamps ? cartBody.linvel().y < -5.5 : cy < activeCourse.start.y - 0.15;
+        const tipLimit = activeCourse.rideRamps ? 0.85 : 0.9;
+        if (uy < tipLimit || dropping) releaseRider(false, uy < tipLimit ? 'tipped:' + uy.toFixed(2) : 'falling');
       }
     }
     if (isSafety() && G.state !== 'aim') {
       const chest = RB.chest.translation();
       const stage = Safety.stage(activeCourse.id);
-      if (chest.z < stage.checkpoint || (Math.abs(chest.x) <= stage.width / 2 && !G.riderAttached)) {
+      const inLane = Math.abs(chest.x - (stage.x ?? 0)) <= stage.width / 2;
+      if (chest.z < stage.checkpoint || (inLane && (!G.riderAttached || activeCourse.rideRamps))) {
         G.furthestZ = Math.max(G.furthestZ, chest.z);
       }
     }
@@ -627,6 +674,20 @@ function showSafetyReport() {
   if ($('nextstage')) $('nextstage').onclick = () => { chooseCourse(next); startRun(); };
 }
 
+// Live race against the saved best run: how far ahead or behind its score was at this same moment.
+let ghostLineText = '';
+function updateGhostLine() {
+  const el = $('ghostline'), pace = !isSafety() && ['rolling', 'ragdoll', 'settle'].includes(G.state) ? Ghost.pace() : null;
+  let text = '', cls = '';
+  if (pace) {
+    if (RUN.score > pace.final) { text = `GHOST BEATEN · +${fmt(RUN.score - pace.final)}`; cls = 'ahead'; }
+    else if (pace.now == null || Math.abs(RUN.score - pace.now) < 1) text = `GHOST BEST ${fmt(pace.final)}`;
+    else if (RUN.score > pace.now) { text = `▲ ${fmt(RUN.score - pace.now)} AHEAD OF GHOST`; cls = 'ahead'; }
+    else { text = `▼ ${fmt(pace.now - RUN.score)} BEHIND GHOST`; cls = 'behind'; }
+  }
+  if (text === ghostLineText) return;
+  ghostLineText = text; el.textContent = text; el.className = cls; el.hidden = !text;
+}
 function showReport() {
   if (isSafety()) { showSafetyReport(); return; }
   const bon = bonuses();
@@ -635,12 +696,15 @@ function showReport() {
   const total = baseTotal + (contract.bonus?.[2] ?? 0);
   const { best, newBest, objectivesHTML } = finishCourseRun(activeCourse.id, RUN, baseTotal);
   Replay.finish(baseTotal);
+  const ghostBest = Ghost.best?.score;
   const ghostSaved = Ghost.finish(baseTotal);
+  const ghostNote = ghostBest == null ? '' : baseTotal > ghostBest ? `Beat your ghost by ${fmt(baseTotal - ghostBest)}` : `${fmt(ghostBest - baseTotal)} short of your ghost`;
   const bill = RUN.bill + 2300 + 1850;
   const inj = [...RUN.injuries].sort((a, b) => b.tier - a.tier || b.pts - a.pts);
   const rows = inj.length ? inj.map(i => `<div class="row"><div class="dot" style="background:${TIER[Math.min(5, i.tier)].color}"></div><div><span>${i.label}</span><small>${i.detail}</small></div><div class="p">+${fmt(i.pts)}</div></div>`).join('')
     : '<div class="row"><div></div><div><span>No injuries recorded</span><small>Try more speed</small></div><div></div></div>';
   const bonRows = bon.map(b => `<div class="row"><div class="dot" style="background:#3a86ff"></div><div><span>${b[0]}</span><small>${b[1]}</small></div><div class="p">+${fmt(b[2])}</div></div>`).join('');
+  const trickRows = (RUN.tricks || []).map(k => `<div class="row"><div class="dot" style="background:#7cf0ff"></div><div><span>${k.name}</span><small>${k.air.toFixed(1)} s of air</small></div><div class="p">+${fmt(k.pts)}</div></div>`).join('');
   const t = RUN.admitted;
   $('report').innerHTML = `<div class="board"><div class="clip"></div><div class="paper" tabindex="-1">
     <header><div><div class="sub">CIVIC GENERAL HOSPITAL</div><h2>EMERGENCY DEPT. INTAKE</h2></div><div class="sub">FORM ER-206</div></header>
@@ -649,11 +713,11 @@ function showReport() {
     <div><div class="lbl">${newBest ? 'NEW COURSE BEST' : 'COURSE BEST'}</div><div class="big" style="font-size:24px">${fmt(best)}</div></div>
     <div><div class="lbl">ESTIMATED BILL</div><div class="big" style="font-size:24px;color:#c0392b">$${fmt(bill)}</div></div>
     <div class="report-actions"><button class="btn" id="againbtn">Retry (R)</button>${Replay.reportButtons()}<button class="quiet" id="coursesbtn">Courses</button></div></div>
-    ${ghostSaved ? '<p class="trial-tip ghost-note"><strong>New ghost saved</strong> · Your next attempt here races this run.</p>' : ''}
+    ${ghostSaved ? `<p class="trial-tip ghost-note"><strong>New ghost saved</strong> · ${ghostNote ? ghostNote + '. ' : ''}Your next attempt here races this run.</p>` : ghostNote ? `<p class="trial-tip ghost-note">${ghostNote}.</p>` : ''}
     ${objectivesHTML}
     ${contract.html}
     <div class="cols"><div class="xray">${skeletonSVG()}</div>
-    <div class="inj"><h4>DIAGNOSES (${inj.length})</h4>${rows}${bon.length ? `<h4>STYLE BONUSES</h4>${bonRows}` : ''}
+    <div class="inj"><h4>DIAGNOSES (${inj.length})</h4>${rows}${bon.length ? `<h4>STYLE BONUSES</h4>${bonRows}` : ''}${trickRows ? `<h4>AIR TRICKS (${RUN.tricks.length})</h4>${trickRows}` : ''}
     <div class="note">Dr's note: ${doctorNote()}</div></div></div>
     </div></div>`;
   showReportLayer();
@@ -821,7 +885,7 @@ $('course-picker').addEventListener('keydown', event => {
 function openCoursePicker(focus = false) {
   Replay.reset();
   cancelInput(); quietBeds();
-  newRun(); buildPhysics(); resetVisuals(); positionIdleRider();
+  newRun(); buildPhysics(); resetVisuals(); positionIdleRider(); activeCourse.reset?.();
   Object.assign(G, { state: 'title', xray: 0, xrayT: 0, flash: 0, shake: 0, focusT: 0, slowT: 0, slowScale: 1, timeScale: 1, hitStop: 0, titleT: 0 });
   Object.assign(G.cam, { userYaw: 0, userPitch: 0, zoom: 1 });
   showLayer('report', false); $('hud').classList.add('hidden');
@@ -1010,7 +1074,16 @@ function update(dt) {
     } else { aimArrow.visible = false; aimPips.visible = false; }
     if (G.state === 'aim') { const m = document.querySelector('#meter i'), mb = document.querySelector('#meter b'); if (m) { m.style.width = (G.charge * 100) + '%'; mb.style.left = `calc(${G.charge * 100}% - 2px)`; } }
     physicsStep(dt * G.timeScale);
-    if (G.state === 'rolling' && (G.releaseT += dt) > 7) releaseRider(false);
+    if (G.state === 'rolling' && (G.releaseT += dt) > (activeCourse.rideRamps ? 12 : 7)) releaseRider(false, 'timeout');
+    if (G.state === 'rolling' && activeCourse.rideRamps) {
+      // rolled to a stop on the lower level with the rider still aboard: the run ends there
+      const v = cartBody.linvel(), p = cartBody.translation();
+      G.parkT = Math.hypot(v.x, v.y, v.z) < 0.45 && p.z > activeCourse.lip ? G.parkT + dt * G.timeScale : 0;
+      if (G.parkT > 1) {
+        RUN.parked = true; G.state = 'settle'; G.endT = 0; G.titleT = 0;
+        HUD.pop('PARKED IT', isSafety() ? 'rider never left the seat' : 'the cart stopped. so did the fun');
+      }
+    }
     updateBailCue();
     if (G.state === 'ragdoll') {
       G.releaseT += dt * G.timeScale;
@@ -1032,7 +1105,7 @@ function update(dt) {
       } else $('score').textContent = fmt(G.shownScore + 0.4);
       const on = !isSafety() && RUN.chain > 0 && comboMult() > 1.01;
       $('combo').classList.toggle('on', on); $('combobar').classList.toggle('on', on);
-      if (on) { $('combo').firstChild.nodeValue = '×' + comboMult().toFixed(2).replace(/0$/, '') + ' '; $('combobar').firstChild.style.transform = `scaleX(${clamp(RUN.comboT / 1.8, 0, 1)})`; }
+      if (on) { $('combo').firstChild.nodeValue = '×' + comboMult().toFixed(2).replace(/0$/, '') + ' '; $('combobar').firstChild.style.transform = `scaleX(${clamp(RUN.comboT / 1.8, 0, 1)})`; }      updateGhostLine();
     }
   }
   // audio beds
@@ -1059,11 +1132,12 @@ function update(dt) {
   Feedback.update(dt, settings.motion, G.xrayOn);
   Aerial.draw(dt, settings.landingGuide, G.xrayOn);
   Ghost.update();
+  activeCourse.update?.(dt);
   if (['rolling', 'ragdoll', 'settle'].includes(G.state)) Replay.record(dt);
   if (G.reportPending) { G.reportPending = false; G.state = 'report'; showReport(); }
 }
 requestAnimationFrame(frame);
 $('loading').style.opacity = 0; setTimeout(() => $('loading').remove(), 600);
-window.FF = { G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles };
+window.FF = { G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks };
 FF.advance = (sec, fps = 60, render = true) => { for (let i = 0; i < sec * fps; i++) update(1 / fps); if (render) composer.render(1 / fps); };
 FF.key = (code, type = 'keydown') => dispatchEvent(new KeyboardEvent(type, { code }));

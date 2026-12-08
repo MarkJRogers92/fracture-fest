@@ -1,0 +1,74 @@
+// ================= AIR TRICKS (Crash Arcade) =================
+// While the rider is airborne, the torso's spin is integrated about three axes taken from the launch heading:
+//   pitch (lateral axis): front and back flips      roll (heading axis): barrel rolls      yaw (up): flat spins
+// Each full turn, within a little slack, scores on the first touchdown. Trick points also feed the combo
+// chain, so a flip before the crash multiplies the injuries that follow.
+const Tricks = (() => {
+  const TAU = Math.PI * 2, SLACK = 0.4, MIN_AIR = 0.35, LAND_GRACE = 0.12;
+  const KINDS = {
+    flip: { base: 650, color: '#7cf0ff' },
+    roll: { base: 500, color: '#b7a2ff' },
+    spin: { base: 300, color: '#9cffc8' },
+  };
+  let acc = null, groundT = 0;
+
+  function reset() { acc = null; groundT = 0; }
+
+  const turns = angle => Math.floor((Math.abs(angle) + SLACK) / TAU);
+  const multi = n => n === 1 ? '' : n === 2 ? 'DOUBLE ' : n === 3 ? 'TRIPLE ' : `${n}× `;
+
+  function describe(a) {
+    const parts = [];
+    const flips = turns(a.pitch), rolls = turns(a.roll), spins = turns(a.yaw);
+    if (flips) parts.push({ kind: 'flip', n: flips, name: multi(flips) + (a.pitch > 0 ? 'FRONTFLIP' : 'BACKFLIP') });
+    if (rolls) parts.push({ kind: 'roll', n: rolls, name: multi(rolls) + 'BARREL ROLL' });
+    if (spins) parts.push({ kind: 'spin', n: spins, name: `${spins * 360} SPIN` });
+    return parts;
+  }
+
+  function land(a) {
+    if (a.t < MIN_AIR || !RUN) return;
+    const parts = describe(a);
+    if (!parts.length) return;
+    // multiple turns score more than linearly; mixing different tricks adds a quarter per extra kind
+    const raw = parts.reduce((sum, p) => sum + KINDS[p.kind].base * p.n * (1 + 0.5 * (p.n - 1)), 0) * (1 + 0.25 * (parts.length - 1));
+    const name = parts.map(p => p.name).join(' + ');
+    const mult = comboMult();
+    const pts = Math.round(raw * mult);
+    RUN.score += pts;
+    RUN.chain += parts.reduce((sum, p) => sum + p.n, 0); RUN.comboT = 1.8;
+    RUN.tricks.push({ name, pts, air: +a.t.toFixed(2), kinds: parts.map(p => p.kind), turns: parts.reduce((s, p) => s + p.n, 0) });
+    HUD.card(name, `Air trick · ${a.t.toFixed(1)} s`, KINDS[parts[0].kind].color, pts, mult);
+    HUD.pop(name, `${a.t.toFixed(1)} s of air`);
+    const c = RB.chest.translation();
+    spawnText(V3(c.x, c.y + 0.7, c.z), parts.length > 1 ? 'COMBO!' : parts[0].kind === 'flip' ? 'FLIP!' : parts[0].kind === 'roll' ? 'ROLL!' : 'SPIN!', name.toLowerCase(), KINDS[parts[0].kind].color, true);
+    if (AU.ctx) { AU.tone('triangle', 520, 1040, 0.12, 0.22); AU.tone('triangle', 780, 1560, 0.08, 0.26, 0.07); }
+  }
+
+  // Called once per physics substep, after the world step.
+  function step(h) {
+    if (isSafety() || G.state !== 'ragdoll') { acc = null; return; }
+    if (Aerial.read().airborne) {
+      if (!acc) acc = { pitch: 0, roll: 0, yaw: 0, t: 0 };
+      groundT = 0;
+      const w1 = RB.chest.angvel(), w2 = RB.pelvis.angvel();
+      const wx = (w1.x + w2.x) / 2, wy = (w1.y + w2.y) / 2, wz = (w1.z + w2.z) / 2;
+      const c = Math.cos(G.aimYaw), s = Math.sin(G.aimYaw);
+      // lateral axis l = (c, 0, -s): positive spin carries the head toward the launch heading (a front flip)
+      acc.pitch += (wx * c - wz * s) * h;
+      acc.roll += (wx * s + wz * c) * h;
+      acc.yaw += wy * h;
+      acc.t += h;
+    } else if (acc && (groundT += h) > LAND_GRACE) {
+      land(acc); acc = null;
+    }
+  }
+
+  // Live readout for the air panel: the turns completed so far in this jump.
+  function pending() {
+    if (!acc) return '';
+    return describe(acc).map(p => p.name).join(' + ');
+  }
+
+  return { reset, step, pending };
+})();

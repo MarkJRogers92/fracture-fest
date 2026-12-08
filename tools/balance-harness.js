@@ -22,7 +22,9 @@ window.runOnce = (charge, opts = {}) => {
   const airKeys = [...new Set([...(opts.airKeys || []), ...(opts.flail && FF.mode === 'arcade' ? ['Space'] : [])])];
   const bailCue = document.getElementById('huckCue');
   while (t < 35 && FF.G.state !== 'report') {
-    if (opts.steerKey && FF.G.state === 'rolling') FF.key(opts.steerKey, 'keydown');
+    const steering = opts.steerKey && FF.G.state === 'rolling' && (opts.steerSeconds == null || t < opts.steerSeconds);
+    if (steering) FF.key(opts.steerKey, 'keydown'); else if (opts.steerKey && FF.G.keys[opts.steerKey]) FF.key(opts.steerKey, 'keyup');
+    if (opts.brake) FF.key('ShiftLeft', FF.G.state === 'rolling' && t >= (opts.brakeAt ?? 0) ? 'keydown' : 'keyup');
     FF.advance(1 / 60, 60, false); t += 1 / 60;
     if (FF.G.state === 'rolling' && ((opts.perfectBail && !bailCue.hidden) || (opts.bailAt != null && t >= opts.bailAt))) { FF.key('Space', 'keydown'); FF.key('Space', 'keyup'); }
     if (rel == null && FF.G.state === 'ragdoll') {
@@ -43,10 +45,12 @@ window.runOnce = (charge, opts = {}) => {
     const v = FF.RB.chest.linvel(); maxV = Math.max(maxV, Math.hypot(v.x, v.y, v.z));
   }
   if (opts.steerKey) FF.key(opts.steerKey, 'keyup');
+  if (opts.brake) FF.key('ShiftLeft', 'keyup');
   if (airHeld) for (const key of airKeys) FF.key(key, 'keyup');
   const R = FF.run, hist = [0, 0, 0, 0, 0, 0]; R.injuries.forEach(i => hist[i.tier]++);
   const c = FF.RB.chest.translation();
   const dbg = (R.dbg || []).slice().sort((a, b) => b - a);
-  return { course: FF.course.name, ride: FF.Vehicles.current.id, charge, finished: FF.G.state === 'report', huck: !!R.huck, airSteer: +R.airSteerSeconds.toFixed(2), airFlail: +R.airFlailSeconds.toFixed(2), surfaces: [...R.surfaces], score: R.score, n: R.injuries.length, hist: hist.slice(1).join('/'), conc: R.concussion, xrays: xr, rel: rel && +rel.toFixed(1), slow: +slow.toFixed(1), maxV: +maxV.toFixed(1), end: c.x.toFixed(1) + ',' + c.z.toFixed(1), dur: +t.toFixed(1), hits: dbg.length, top: dbg.slice(0, 8).join(' ') };
+  const safety = FF.mode === 'safety' ? FF.Safety.assess(FF.course.id, R, FF.G.furthestZ) : null;
+  return { course: FF.course.name, ...(safety ? { medal: safety.medal, burden: safety.burden, reached: safety.checkpointReached } : {}), parked: !!R.parked, why: R.releaseCause, tricks: (R.tricks || []).map(t => t.name).join(','), ride: FF.Vehicles.current.id, charge, finished: FF.G.state === 'report', huck: !!R.huck, airSteer: +R.airSteerSeconds.toFixed(2), airFlail: +R.airFlailSeconds.toFixed(2), surfaces: [...R.surfaces], score: R.score, n: R.injuries.length, hist: hist.slice(1).join('/'), conc: R.concussion, xrays: xr, rel: rel && +rel.toFixed(1), slow: +slow.toFixed(1), maxV: +maxV.toFixed(1), end: c.x.toFixed(1) + ',' + c.z.toFixed(1), dur: +t.toFixed(1), hits: dbg.length, top: dbg.slice(0, 8).join(' ') };
 };
 'ready'
