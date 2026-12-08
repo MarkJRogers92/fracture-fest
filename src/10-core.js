@@ -346,10 +346,12 @@ TX.cardboard = makeTex(512, 512, (g, w, h) => {
 // office facade: 4 bays x 4 floors per tile (one tile = 12 m), floor bands, mullions, glass that reflects the sky,
 // a few warm lit windows; matching roughness (glass smooth) and glow (lit windows only) maps share the layout
 {
-  const N = 4, cell = 128, lit = [], blind = [];
-  for (let i = 0; i < N * N * 2; i++) { lit.push(Math.random() < 0.07); blind.push(Math.random()); }
+  const N = 4, cell = 128, lit = [], blind = [], rank = [], tone = [];
+  for (let i = 0; i < N * N * 2; i++) { lit.push(Math.random() < 0.07); blind.push(Math.random()); tone.push(Math.random()); }
+  // the order windows switch on as it gets dark: the ones drawn lit by day go first
+  for (let i = 0; i < N * N * 2; i++) rank.push(lit[i] ? Math.random() * 0.06 : 0.07 + Math.random() * 0.93);
   const layout = (g, w, h, kind) => {
-    g.fillStyle = kind === 'color' ? '#c9cbcf' : kind === 'rough' ? '#e6e6e6' : '#000'; g.fillRect(0, 0, w, h);
+    g.fillStyle = kind === 'color' ? '#c9cbcf' : kind === 'rough' ? '#e6e6e6' : kind === 'rank' ? '#fff' : '#000'; g.fillRect(0, 0, w, h);
     if (kind === 'color') { speckle(g, w, h, 1400, ['rgba(0,0,0,.05)', 'rgba(255,255,255,.06)'], 1, 3); }
     for (let fy = 0; fy < N; fy++) for (let bx = 0; bx < N; bx++) {
       const x = bx * cell + 10, y = fy * cell + 26, ww = cell - 20, wh = cell - 44, k = fy * N + bx;
@@ -363,12 +365,19 @@ TX.cardboard = makeTex(512, 512, (g, w, h) => {
         g.fillStyle = '#80848b'; g.fillRect(x + ww / 2 - 2, y, 4, wh); g.fillRect(x, y + wh * 0.62, ww, 3);  // mullions
         g.strokeStyle = '#6f737a'; g.lineWidth = 4; g.strokeRect(x, y, ww, wh);
       } else if (kind === 'rough') { g.fillStyle = lit[k] ? '#999' : '#4a4a4a'; g.fillRect(x, y, ww, wh); }
-      else if (lit[k]) { g.fillStyle = '#ffd59a'; g.fillRect(x, y, ww, wh); }
+      else if (kind === 'rank') { const v = Math.round(rank[k] * 255); g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(bx * cell, fy * cell, cell, cell); }
+      else {   // every window has a glow colour; the rank map decides which are on. Mostly warm, some cool office light
+        g.fillStyle = tone[k] < 0.18 ? '#dfe9ff' : tone[k] < 0.6 ? '#ffd59a' : tone[k] < 0.85 ? '#ffc278' : '#ffe6bd'; g.fillRect(x, y, ww, wh);
+        if (!lit[k] && blind[k] > 0.7) { g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(x, y, ww, wh * (0.25 + blind[k] * 0.4)); }
+        g.fillStyle = '#000'; g.fillRect(x + ww / 2 - 2, y, 4, wh); g.fillRect(x, y + wh * 0.62, ww, 3);
+      }
     }
   };
   TX.windows = makeTex(512, 512, (g, w, h) => layout(g, w, h, 'color'));
   TX.windowsRough = makeTex(512, 512, (g, w, h) => layout(g, w, h, 'rough'), false);
   TX.windowsGlow = makeTex(512, 512, (g, w, h) => layout(g, w, h, 'glow'));
+  TX.windowsRank = makeTex(512, 512, (g, w, h) => layout(g, w, h, 'rank'), false);
+  TX.windowsRank.minFilter = TX.windowsRank.magFilter = THREE.NearestFilter; TX.windowsRank.generateMipmaps = false;
 }
 TX.logo = makeTex(256, 192, (g, w, h) => {
   g.clearRect(0, 0, w, h); g.textAlign = 'center';

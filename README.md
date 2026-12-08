@@ -10,6 +10,7 @@ Open **index.html** in a current desktop Chrome browser. Choose **Crash Arcade**
 | Bail in Crash Arcade | Press Space | Bottom face button | Bail button |
 | Flip or roll in Crash Arcade | Keep Space held after the bail + an arrow | Keep the bottom face button held + left stick | Keep Bail held + an arrow |
 | Brace in Safety Trials | Hold Space during the run | Hold the bottom face button | Hold the brace button |
+| Turn your body in Safety Trials | Hold Space + an arrow in flight | Hold the bottom face button + left stick | Hold Brace + an arrow |
 | Brake in Safety Trials | Hold Shift on the approach | Hold left trigger | Hold Brake |
 | Retry | R | Top face button | Retry in the ER report |
 | Pause | Esc or P | Start | Settings |
@@ -23,6 +24,10 @@ Your best run on each course, mode and ride is saved as a **ghost**. On your nex
 ## Safety Trials
 
 Get the rider to the green landing checkpoint within the damage limit. Severe injuries block a medal. A straight launch near the green mark on the power meter and a brace just before impact are a good starting point. Your brace has its own reserve. Guide yourself toward a softer landing and save the brace for impact.
+
+In the air, arrows steer where you land. Hold Space **with** an arrow to tuck and turn your body: ↑ and ↓ pitch you forward and back, ← and → roll you sideways. Turning uses the air-control reserve, and you are not braced while you turn. Let go of the arrow (keep Space held) to brace. The air card calls the body part that will hit first, **Feet first** in green, **Head first!** flashing red with a warning beep, and the landing ring turns red too. Brace in the last moment before a hard hit for a **Perfect Brace**, which stops more of the impact than a long brace. Turn a head-first fall into a safe landing for a **Mid-Air Save**. The report lists your **safety skills** (Feet first, Back slap, Perfect brace, Mid-air save, Head protected), and each one pays extra Gear Shop credits.
+
+**Iron Patient** sits at the top of the Safety course menu once you have a medal at Civic Center Steps. It runs the five circuit stages back to back on one health bar, looping until the bar runs out. Damage carries over. One stage can take at most 45% of the bar. Missing a landing costs health, and you go again. A Silver run heals you a little and a Gold run heals more. From lap 2, a crosswind pushes you around in the air, stronger every lap. The HUD shows the stage, lap, wind and health. Each stage cleared pays credits when the gauntlet ends, and your best number of stages is saved. Retry (or R) during a stage restarts the gauntlet from stage 1.
 
 Clear Civic Center Steps to unlock Freight Yard, then medal there to unlock Drainpipe Skatepark. Use the skatepark’s green runoff to reach its checkpoint, and medal there to unlock Skyline Parkade. On the parkade you ride the cart down the ramps instead of flying off them: steer right into the **EXIT** lane, hold the brake through the speed bumps, and let the foam wall at the bottom stop you. Medal on the parkade to unlock Suds City Car Wash, where you brake on the ski-jump in-run so the kicker drops you into the foam pit instead of the brush tunnel.
 
@@ -58,7 +63,7 @@ Pick a stunt contract on the course menu for optional goals and a payout. Course
 
 The ER report includes your score, diagnoses, challenges, **Watch replay**, and **Best trick** when you landed one: it replays your highest-scoring trick at half speed with an orbiting close-up camera. The replay can show the full run, jump to the biggest hit, or play the highest-scoring attempt on that course from this session. Use the slider to scrub or select the impact marker. The Wide camera frames the cart and rider from farther out. Replay supports normal, half, and quarter speed. Scores, completed challenges, and settings save in the browser when storage is available.
 
-Each course has its own **time of day**: midday on Civic Center Steps and Skyline Parkade, golden hour on Freight Yard and Mercy General Ramp, sunset at Drainpipe Skatepark and Suds City. **Settings → Time of day** can force Midday, Golden hour or Sunset everywhere. Cloud shadows drift across the course and the hills, and looking toward the sun gives a lens flare that dims when a building, the rider or a cloud covers the sun.
+Each course has its own **time of day**: midday on Civic Center Steps and Skyline Parkade, golden hour on Freight Yard and Mercy General Ramp, sunset at Drainpipe Skatepark and Suds City. The sun then keeps setting while you play (about five minutes per step, plus a nudge every run), through sunset into dusk, while the city windows switch on one by one. After dusk, the next run starts a new day. **Settings → Time of day** can pin Midday, Golden hour, Sunset or Dusk instead. Cloud shadows drift across the course and the hills, and looking toward the sun gives a lens flare that dims when a building, the rider or a cloud covers the sun.
 
 If the scene feels slow, use **Settings → Graphics → Performance**, which also turns off cloud shadows. Settings also control sound, landing guide, camera motion, and impact effects. Choose Standard impact effects to disable the stylized blood and marks. Choose Shaggy for the supplied rigged rider, or Classic for the original animated expressions and bruises.
 

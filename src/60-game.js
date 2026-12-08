@@ -108,7 +108,7 @@ function updateSafetyDashboard() {
   dashboard.classList.toggle('braking', G.braking);
 }
 function updateBrace(h) {
-  G.braced = isSafety() && G.wantsBrace && G.braceTime > 0 && (G.state === 'rolling' || G.state === 'ragdoll');
+  G.braced = isSafety() && G.wantsBrace && G.braceTime > 0 && (G.state === 'rolling' || G.state === 'ragdoll') && !Aerial.turning();
   if (G.braced) G.braceTime = Math.max(0, G.braceTime - h);
 }
 // left/right input: +1 = screen-right, -1 = screen-left
@@ -245,8 +245,10 @@ function resetVisuals() {
 }
 
 function startRun() {
-  Replay.reset(); cancelInput(); quietBeds(); SFX.reset(); Trails.clear();
+  if (Iron.active && isSafety()) { Iron.onStart(); if (activeCourse.id !== Iron.course()) chooseCourse(Iron.course(), true); }
+  Replay.reset(); cancelInput(); quietBeds(); SFX.reset(); Trails.clear(); SafetyAir.reset();
   newRun(); G.airSlowCue = false;
+  const dayNote = Lighting.nextRun();
   RUN.contractId = isSafety() ? '' : Contracts.selected(activeCourse.id);
   buildPhysics(); resetVisuals(); positionIdleRider(); Ghost.reset(); activeCourse.reset?.(); updateHudCourse();
   RV.head.g.scale.setScalar(Mutators.headScale());
@@ -265,6 +267,8 @@ function startRun() {
   $('hud').classList.toggle('safety-hud', isSafety()); HUD.bodymap();
   $('combo').classList.remove('on'); $('combobar').classList.remove('on'); $('hype').classList.remove('on', 'max');
   canvas.focus({ preventScroll: true });
+  if (dayNote) HUD.pop(dayNote.toUpperCase(), 'the sun is back up');
+  Iron.hud();
   HUD.hint((isSafety() ? 'Aim for the landing · ' : `Aim the ${Vehicles.current.id === 'wheelchair' ? 'chair' : 'cart'} · `) + 'Hold to charge, release to launch<div id="meter" aria-hidden="true"><i></i><b></b></div><span class="safety-power">Start near the green power mark.</span><small class="key-hint">← / → aim &nbsp; · &nbsp; Space or A on a controller</small>');
 }
 
@@ -317,7 +321,7 @@ function releaseRider(bail, cause = bail ? 'bail' : 'unknown') {
   if (G.actionHeld && !isSafety()) G.wantsFlail = true;
   Aerial.begin(G.aimYaw);
   setFace('scared'); AU.whoosh(); SFX.fall();
-  HUD.hint(isSafety() ? 'Steer your landing · Brace before impact<small class="key-hint">Arrows / WASD / left stick steer &nbsp; · &nbsp; Hold Space or controller A to brace</small>' :
+  HUD.hint(isSafety() ? 'Steer your landing · Space + arrow turns your body · Brace before impact<small class="key-hint">Arrows steer &nbsp; · &nbsp; hold Space + arrow to turn &nbsp; · &nbsp; hold Space alone to brace</small>' :
     (coarsePointer.matches ? 'Hold Flail + an arrow to flip<small class="key-hint">arrows alone steer your landing</small>' :
       'Hold Space + an arrow to flip<small class="key-hint">arrows alone steer &nbsp; · &nbsp; controller: hold A + left stick</small>'));
   updateBailCue(); updateTouchControls();
@@ -385,7 +389,7 @@ function onImpact(part, dv, surf) {
   if (v >= 3.4) addDecal(part, cpt, dir, clamp(0.05 + v * 0.008, 0.06, 0.13));
   const cr = RB.chest.rotation(); _q.set(cr.x, cr.y, cr.z, cr.w).invert();
   const side = dir.clone().applyQuaternion(_q).x > 0 ? 'L' : 'R';
-  const protectedSpeed = isSafety() ? v * (G.braced ? 0.51 : 0.90) * Gear.mitigation(part) : v;
+  const protectedSpeed = isSafety() ? v * SafetyAir.braceFactor(v, cpt, part) * Gear.mitigation(part) : v;
   const tier = injure(part, protectedSpeed, side);
   if (partType(part) === 'head' && protectedSpeed >= 5) concuss(protectedSpeed);
   const impactTier = Math.max(tier, part === 'head' && protectedSpeed >= 5 && RUN.concussion ? RUN.concussion + 2 : 0);
@@ -456,9 +460,11 @@ function physicsStep(simDt) {
     Vehicles.step(h);
     if (activeCourse.rideRamps && G.state === 'rolling' && G.riderAttached && !st) alignOnRamp(h);
     activeCourse.step?.(h);
-    Aerial.step(h, st, foreAftInput(), G.wantsFlail && !isSafety(), G.wantsFlail || G.braced);
+    Aerial.step(h, st, foreAftInput(), G.wantsFlail && !isSafety(), G.wantsFlail || G.braced || (isSafety() && G.wantsBrace), isSafety() && G.wantsBrace);
+    Iron.applyWind(h);
     world.step(eq);
     G.simT += h;
+    SafetyAir.step(h);
     if (!G.riderAttached) for (const k of ORDER) { // safety net: a solver hiccup must never fling the body across the map
       const v = RB[k].linvel(), sp = Math.hypot(v.x, v.y, v.z);
       if (sp > 28) { const f = 28 / sp; RB[k].setLinvel({ x: v.x * f, y: v.y * f, z: v.z * f }, true); }
@@ -669,9 +675,14 @@ function showSafetyReport() {
   const result = Safety.finish(activeCourse.id, RUN, G.furthestZ);
   const stage = Safety.stage(activeCourse.id);
   const progress = clamp((G.furthestZ - activeCourse.start.z) / (stage.checkpoint - activeCourse.start.z), 0, 1);
-  const earned = Gear.reward(result, progress);
+  const skills = SafetyAir.skills(result);
+  const skillCredits = Gear.grant(skills.reduce((sum, s) => sum + s[2], 0));
+  const iron = Iron.finish(result);
+  const earned = Gear.reward(result, progress) + skillCredits + (iron?.credits ?? 0);
   const condition = safetyCondition();
   const next = Safety.nextCourse(activeCourse.id);
+  const skillsHTML = skills.length ? `<section class="safety-trial skills"><h3>Safety skills · +${skillCredits} credits</h3><ul>${skills.map(([name, detail, credits]) =>
+    `<li><b>${name}</b> <span>${detail}</span> <em>+${credits}</em></li>`).join('')}</ul></section>` : '';
   Replay.finish(result.checkpointReached ? condition + 1 : 0);
   const ghostSaved = Ghost.finish(result.checkpointReached ? condition + 1 : 0);
   const injuries = [...RUN.injuries].sort((a, b) => b.tier - a.tier);
@@ -685,13 +696,17 @@ function showSafetyReport() {
     <div><div class="lbl">CREDITS EARNED</div><div class="big">${earned}</div></div>
     <div><div class="lbl">GEAR WALLET</div><div class="big"><span data-gear-balance>${Gear.balance()}</span></div></div>
     <div class="report-actions">
-      ${next && result.passed ? '<button class="btn nextstage" id="nextstage">Next trial</button>' : ''}
+      ${iron && !iron.over ? `<button class="btn nextstage" id="ironnext">${iron.cleared ? 'Next stage' : 'Go again'}</button>` :
+        iron ? '<button class="btn nextstage" id="ironagain">New gauntlet</button>' :
+        next && result.passed ? '<button class="btn nextstage" id="nextstage">Next trial</button>' : ''}
       ${Replay.reportButtons()}
-      <button class="quiet" id="againbtn">Retry (R)</button>
+      <button class="quiet" id="againbtn">${Iron.active ? 'Restart gauntlet' : 'Retry (R)'}</button>
       <button class="quiet" id="reportgear">Gear Shop</button>
       <button class="quiet" id="coursesbtn">Courses</button>
     </div></div>
+    ${Iron.reportHTML(iron)}
     ${result.objectivesHTML}
+    ${skillsHTML}
     ${result.claimedMilestones?.map(award => `<p class="trial-tip"><strong>${award.name}</strong> · +${fmt(award.credits)} credits</p>`).join('') ?? ''}
     ${tip ? `<p class="trial-tip">${tip}</p>` : ''}
     ${ghostSaved ? '<p class="trial-tip ghost-note"><strong>New ghost saved</strong> · Your next attempt here races this run.</p>' : ''}
@@ -701,6 +716,9 @@ function showSafetyReport() {
   showReportLayer();
   $('reportgear').onclick = () => Gear.open(() => { updateSafetyGear(); sceneDirty = true; });
   if ($('nextstage')) $('nextstage').onclick = () => { chooseCourse(next); startRun(); };
+  if ($('ironnext')) $('ironnext').onclick = () => startRun();
+  if ($('ironagain')) $('ironagain').onclick = startIron;
+  if (Iron.active) $('againbtn').onclick = startIron;
 }
 
 // Live race against the saved best run: how far ahead or behind its score was at this same moment.
@@ -785,7 +803,7 @@ try { savedSettings = JSON.parse(localStorage.getItem(settingsKey)) || {}; } cat
 const settings = {
   quality: ['performance', 'balanced', 'high'].includes(savedSettings.quality) ? savedSettings.quality : defaultQuality,
   rider: savedSettings.rider === 'classic' ? 'classic' : 'meshy',
-  tod: ['auto', 'day', 'golden', 'sunset'].includes(savedSettings.tod) ? savedSettings.tod : 'auto',
+  tod: ['auto', 'day', 'golden', 'sunset', 'dusk'].includes(savedSettings.tod) ? savedSettings.tod : 'auto',
   volume: Number.isFinite(savedSettings.volume) ? clamp(savedSettings.volume, 0, 100) : 85,
   impactDetail: savedSettings.impactDetail === 'standard' ? 'standard' : 'graphic',
   landingGuide: savedSettings.landingGuide !== false,
@@ -926,11 +944,13 @@ function updateCoursePicker() {
     button.setAttribute('aria-pressed', selected);
   }
   const { best } = courseProgress(activeCourse.id);
-  $('course-goals').innerHTML = isSafety() ? Safety.previewHTML(activeCourse.id) :
+  $('course-goals').innerHTML = isSafety() ? Iron.cardHTML() + Safety.previewHTML(activeCourse.id) :
     Daily.previewHTML() + courseGoalsHTML(activeCourse.id) + Contracts.previewHTML(activeCourse.id) + (best ? `<p class="course-best">Best${Mutators.label() ? ` with ${Mutators.label()}` : ''}: ${fmt(best)} points</p>` : Mutators.label() ? '<p class="course-best">Mutator runs keep their own best, challenges and ghost.</p>' : '');
   if (!isSafety()) Contracts.bindPreview($('course-goals'), activeCourse.id);
   const dailyButton = $('dailybtn');
   if (dailyButton) dailyButton.onclick = startDailyShift;
+  const ironButton = $('ironbtn');
+  if (ironButton) ironButton.onclick = startIron;
   $('gearbtn').hidden = !isSafety();
   $('gearbtn').querySelector('[data-gear-balance]').textContent = Gear.balance();
   $('startbtn').textContent = isSafety() ? 'Start trial' : 'Admit Patient';
@@ -943,8 +963,8 @@ function positionIdleRider() {
   syncBodies(true);
 }
 function updateHudCourse() { $('hud-course').textContent = (Daily.active ? 'Daily shift · ' : '') + activeCourse.name + (Mutators.label() ? ' · ' + Mutators.label() : ''); }
-function chooseCourse(id) {
-  if (isSafety() && !Safety.isUnlocked(id)) return;
+function chooseCourse(id, force = false) {
+  if (isSafety() && !force && !Safety.isUnlocked(id)) return;
   if (COURSES[id].ride && COURSES[id].ride !== Vehicles.current.id) chooseRide(COURSES[id].ride);
   if (id !== activeCourse.id) {
     Replay.reset();
@@ -970,7 +990,7 @@ $('course-picker').addEventListener('keydown', event => {
   cycleCourse(event.code === 'ArrowRight' ? 1 : -1).focus();
 });
 function openCoursePicker(focus = false) {
-  Daily.end();
+  Daily.end(); Iron.end(); Iron.hud();
   Replay.reset();
   cancelInput(); quietBeds();
   newRun(); buildPhysics(); resetVisuals(); positionIdleRider(); activeCourse.reset?.();
@@ -996,6 +1016,11 @@ function begin() {
   startRun();
 }
 $('startbtn').onclick = begin;
+function startIron() {
+  Iron.begin();
+  chooseCourse(Iron.course(), true);
+  begin();
+}
 function startDailyShift() {
   const plan = Daily.begin();
   chooseCourse(plan.course);
@@ -1071,8 +1096,8 @@ function updateTouchControls() {
   $('touch-brake').hidden = !isSafety() || G.state !== 'rolling';
   $('touch-action').textContent = G.state === 'aim' ? 'Hold to charge' : isSafety() ? 'Hold to brace' : G.state === 'rolling' ? 'Bail' : 'Hold to flail';
   if (isSafety()) {
-    $('title-controls').innerHTML = coarsePointer.matches ? 'Launch toward the green marker. Tap or hold Brake to slow down. Hold <kbd>Brace</kbd> before impact.' :
-      'Launch toward the green marker. Hold <kbd>Shift</kbd> to brake, steer with the arrows in the air, and hold <kbd>Space</kbd> to brace before impact.';
+    $('title-controls').innerHTML = coarsePointer.matches ? 'Launch toward the green marker. Tap or hold Brake to slow down. Hold <kbd>Brace</kbd> + an arrow in the air to turn your body, and <kbd>Brace</kbd> alone before impact.' :
+      'Launch toward the green marker. Hold <kbd>Shift</kbd> to brake. In the air, arrows steer, <kbd>Space</kbd> + an arrow turns your body, and <kbd>Space</kbd> alone braces. Brace at the last moment for a perfect brace.';
     return;
   }
   $('title-controls').innerHTML = coarsePointer.matches ? 'Hold <kbd>Charge</kbd> and release to launch. Press <kbd>Bail</kbd> and keep holding it, plus an arrow, to flip.' :
@@ -1147,6 +1172,7 @@ function update(dt) {
   if (pauseDialog.open || Gear.isOpen()) return;
   if (Replay.active) { Replay.update(dt); return; }
   if (G.state === 'report') return;
+  Lighting.tick(dt, ['aim', 'rolling', 'ragdoll', 'settle'].includes(G.state));
   simClock += dt; const t = simClock;
   // time scale (hit-stop, slow motion)
   if (G.hitStop > 0) { G.hitStop -= dt; G.timeScale = 0.02; }
@@ -1244,6 +1270,6 @@ function update(dt) {
 }
 requestAnimationFrame(frame);
 $('loading').style.opacity = 0; setTimeout(() => $('loading').remove(), 600);
-window.FF = { THREE, Backdrop, Lighting, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails };
+window.FF = { THREE, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails };
 FF.advance = (sec, fps = 60, render = true) => { for (let i = 0; i < sec * fps; i++) update(1 / fps); if (render) composer.render(1 / fps); };
 FF.key = (code, type = 'keydown') => dispatchEvent(new KeyboardEvent(type, { code }));

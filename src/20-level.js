@@ -63,11 +63,16 @@ function cityFacade(m) {
   m.emissive = new THREE.Color(0xffffff); m.emissiveMap = TX.windowsGlow; m.envMapIntensity = 1.3; Lighting.register(m);
   // box UVs put windows on the roof too: upward faces get plain roofing instead
   m.onBeforeCompile = sh => {
-    sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+    sh.uniforms.ffRank = { value: TX.windowsRank };
+    sh.fragmentShader = 'uniform sampler2D ffRank;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       float roofK = smoothstep(0.6, 0.8, inverseTransformDirection(normal, viewMatrix).y);
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.31, 0.33), roofK);
       roughnessFactor = mix(roughnessFactor, 0.92, roofK);
-      totalEmissiveRadiance *= 1.0 - roofK;`);
+      // windows switch on in rank order as the light goes; each tile and building shuffles the order so tiles don't repeat
+      float ffR = texture2D(ffRank, vEmissiveMapUv).r;
+      float ffS = ffH(floor(vEmissiveMapUv) + floor(vFFWorld.xz / 37.0) * 7.31);
+      ffR = ffR < 0.065 ? ffR : 0.07 + fract((ffR - 0.07) / 0.93 + ffS) * 0.93;
+      totalEmissiveRadiance *= (1.0 - roofK) * step(ffR, ffLit.x);`);
   };
   m.customProgramCacheKey = () => 'cityFacade';
   return m;

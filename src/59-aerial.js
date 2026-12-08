@@ -17,10 +17,10 @@ const Aerial = (() => {
   scene.add(marker);
   const up = V3(0, 1, 0), normal = V3();
   const markedPoint = V3();
-  const air = { airborne: false, steer: 0, flail: false, brace: false, side: 0, lean: 0, reserve: 1, inSide: 0, inLean: 0, inAction: false };
+  const air = { airborne: false, steer: 0, flail: false, brace: false, turn: false, side: 0, lean: 0, reserve: 1, inSide: 0, inLean: 0, inAction: false };
   let timeLeft = capacity, started = -Infinity, contacted = -Infinity, yaw = 0, spotted = false;
   let slowArmed = false, flew = false, landIn = Infinity;
-  const airPanel = $('air-panel'), airMeter = $('air-meter'), airMode = $('air-mode'), airKeys = $('air-keys');
+  const airPanel = $('air-panel'), airMeter = $('air-meter'), airMode = $('air-mode'), airKeys = $('air-keys'), airCall = $('air-call');
   const keyChips = {};
   let keysFor = '';
 
@@ -58,7 +58,7 @@ const Aerial = (() => {
   function end() {
     air.airborne = false;
     air.steer = air.side = air.lean = 0;
-    air.flail = air.brace = false;
+    air.flail = air.brace = air.turn = false;
     marker.visible = false;
     airPanel.hidden = true;
     spotted = false;
@@ -92,7 +92,9 @@ const Aerial = (() => {
     }
   }
 
-  function step(h, side, lean, wantsFlail, wantsAction) {
+  // Safety Trials: holding brace with an arrow tucks and turns the body instead of drifting, so you can get your
+  // feet or back under you. While turning you are not braced: finish the turn and let go of the arrow to brace.
+  function step(h, side, lean, wantsFlail, wantsAction, wantsTurn = false) {
     air.inSide = side; air.inLean = lean; air.inAction = !!wantsAction;
     if (G.state !== 'ragdoll') {
       if (air.airborne) end();
@@ -102,6 +104,8 @@ const Aerial = (() => {
     air.airborne = G.simT - contacted > contactGrace && chest.y > groundAt(chest.x, chest.z) + 0.34;
     air.side = air.lean = air.steer = 0;
     air.flail = false;
+    const wantTurn = isSafety() && wantsTurn && Math.hypot(side, lean) > 0.3;
+    air.turn = air.airborne && wantTurn && timeLeft > 0;
     air.brace = air.airborne && G.braced;
     if (!air.airborne) return;
     flew = true;
@@ -116,6 +120,18 @@ const Aerial = (() => {
 
     const magnitude = Math.hypot(side, lean);
     const steer = Math.min(1, magnitude);
+    if (air.turn) {
+      const applied = Math.min(h, timeLeft / 0.62);
+      timeLeft -= applied * 0.62;
+      air.reserve = Math.max(0, timeLeft / capacity);
+      air.steer = steer;
+      air.side = side / Math.max(1, magnitude); air.lean = lean / Math.max(1, magnitude);
+      const c = Math.cos(yaw), s = Math.sin(yaw), rate = 3.6 * Gear.airControl();
+      const pitch = air.lean * rate, roll = air.side * rate;
+      spinWhole(c * pitch + s * roll, c * roll - s * pitch, 1 - Math.exp(-5 * applied));
+      RUN.airSteerSeconds += applied;
+      return;
+    }
     const flail = wantsFlail && !air.brace;
     const trick = flail && steer > 0.3;
     const cost = trick ? 0.95 : steer * 0.78 + (flail ? 0.48 : 0);
@@ -189,13 +205,13 @@ const Aerial = (() => {
       keysFor = mode;
       const act = touch ? (isSafety() ? 'Brace' : 'Flail') : 'Space';
       const rows = isSafety()
-        ? [['steer', '<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd>', 'steer'], ['act', `hold <kbd>${act}</kbd>`, 'brace']]
+        ? [['steer', '<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd>', 'steer'], ['act', `hold <kbd>${act}</kbd>`, 'brace'], ['turn', `<kbd>${act}</kbd>+<kbd>↑↓←→</kbd>`, 'turn body']]
         : [['act', `hold <kbd>${act}</kbd> +`, ''], ['up', '<kbd>↑</kbd>', 'front flip'], ['down', '<kbd>↓</kbd>', 'back flip'], ['side', '<kbd>←</kbd><kbd>→</kbd>', 'roll']];
       airKeys.innerHTML = rows.map(([id, keys, label]) => `<span data-k="${id}">${keys}${label ? ` <b>${label}</b>` : ''}</span>`).join('');
       for (const el of airKeys.children) keyChips[el.dataset.k] = el;
       for (const id of Object.keys(keyChips)) if (!airKeys.contains(keyChips[id])) delete keyChips[id];
     }
-    const lit = { act: air.inAction, up: air.inLean > 0.3, down: air.inLean < -0.3, side: Math.abs(air.inSide) > 0.3, steer: Math.abs(air.inSide) > 0.3 || Math.abs(air.inLean) > 0.3 };
+    const lit = { turn: air.turn, act: air.inAction && !air.turn, up: air.inLean > 0.3, down: air.inLean < -0.3, side: Math.abs(air.inSide) > 0.3, steer: Math.abs(air.inSide) > 0.3 || Math.abs(air.inLean) > 0.3 };
     for (const [id, el] of Object.entries(keyChips)) el.classList.toggle('on', !!lit[id] && air.reserve > 0);
   }
 
@@ -205,10 +221,18 @@ const Aerial = (() => {
     if (live) {
       airMeter.style.setProperty('--air', air.reserve.toFixed(3));
       airMode.textContent = air.flail ? (air.lean > 0.3 ? 'Front flip!' : air.lean < -0.3 ? 'Back flip!' : Math.abs(air.side) > 0.3 ? 'Barrel roll!' : 'Flailing') :
-        air.brace ? 'Braced' : air.steer ? 'Steering' : air.reserve > 0 ? (isSafety() ? 'Steer your landing' : 'Air time') : 'Air control spent';
+        air.turn ? 'Turning' : air.brace ? 'Braced' : air.steer ? 'Steering' : air.reserve > 0 ? (isSafety() ? 'Steer your landing' : 'Air time') : 'Air control spent';
       drawKeys();
     }
     const point = live ? predict() : null;
+    // Safety: call out which part of the body is about to hit, so you can turn away from a head-first landing
+    let call = null;
+    if (live && isSafety()) {
+      call = SafetyAir.forecast(landIn);
+      airCall.textContent = call ? `Landing: ${call.label}` : '';
+      airCall.dataset.k = call?.kind ?? '';
+    }
+    airCall.hidden = !call;
     if (point && (!showGuide || xray)) { marker.visible = false; spotted = false; return; }
     marker.visible = !!point;
     if (!point) { spotted = false; return; }
@@ -219,12 +243,14 @@ const Aerial = (() => {
     marker.position.y = groundAt(x, z) + lift;
     normal.set(groundAt(x - d, z) - groundAt(x + d, z), d * 2, groundAt(x, z - d) - groundAt(x, z + d)).normalize();
     marker.quaternion.setFromUnitVectors(up, normal);
-    guideMaterial.color.setHex(isSafety() ? 0x86f4cb : 0xffde75);
+    guideMaterial.color.setHex(!isSafety() ? 0xffde75 : call?.kind === 'bad' ? 0xff6a5a : 0x86f4cb);
   }
 
   return {
     reset, begin, contact, step, draw, end, timeTarget,
     read: () => ({ ...air }),
+    airborne: () => air.airborne,
+    turning: () => air.turn,
     landing: () => marker.visible ? marker.position.toArray() : null,
   };
 })();

@@ -186,6 +186,8 @@ const Gear = (() => {
     refresh();
   });
 
-  return { level, mitigation, reward, open, balance: () => credits, airControl: () => kits[kit].air, airSlow: () => items.focus.factors[level('focus')],
+  // extra credits for skills and gauntlet progress, on top of reward()
+  function grant(n) { if (!(n > 0)) return 0; readWallet(); credits += Math.round(n); saveWallet(); return Math.round(n); }
+  return { level, mitigation, reward, grant, open, balance: () => credits, airControl: () => kits[kit].air, airSlow: () => items.focus.factors[level('focus')],
     kitName: () => kits[kit].name, isOpen: () => Boolean(shop?.open) };
 })();
