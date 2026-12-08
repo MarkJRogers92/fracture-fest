@@ -1,0 +1,21 @@
+const { chromium } = require('playwright');
+(async () => {
+  const b = await chromium.launch({ args: ['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-blink-features=AutomationControlled'] });
+  const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
+  const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
+  await p.goto('http://127.0.0.1:8038/');
+  const t0 = Date.now();
+  await p.waitForTimeout(500); await p.screenshot({ path: 'sp-0.png' });
+  await p.waitForTimeout(1000); await p.screenshot({ path: 'sp-1.png' });
+  await p.waitForFunction(() => window.FF, null, { timeout: 120000 });
+  console.log('ready after', Date.now() - t0, 'ms');
+  await p.waitForSelector('#boot-go:not([hidden])', { timeout: 10000 });
+  await p.screenshot({ path: 'sp-2.png' });
+  await p.keyboard.press('KeyX');
+  await p.waitForTimeout(300); await p.screenshot({ path: 'sp-3.png' });
+  await p.waitForTimeout(2500); await p.screenshot({ path: 'sp-4.png' });
+  console.log('state', await p.evaluate(() => [FF.G.state, !!document.getElementById('loading'), FF.AU.ctx?.state]));
+  await p.waitForTimeout(3000); await p.screenshot({ path: 'sp-5.png' });
+  console.log('errors', JSON.stringify(errs));
+  await b.close();
+})();
