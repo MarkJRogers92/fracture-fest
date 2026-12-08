@@ -80,7 +80,30 @@ canvas#c:active{cursor:grabbing}
 .btn:active{transform:translateY(3px);box-shadow:0 2px 0 #9e2a12}
 #title .ctrls{margin-top:28px;display:flex;flex-wrap:wrap;gap:12px 18px;justify-content:center;font-size:13px;text-shadow:0 1px 6px rgba(0,0,0,.6);opacity:.85;font-weight:600}
 #title .ctrls kbd{padding:2px 8px;border-radius:5px;background:rgba(255,255,255,.92);color:#111;font-weight:800;margin-right:5px}
-#loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#0b0f18;font-family:Bungee;font-size:22px;letter-spacing:2px;z-index:50;transition:opacity .5s}
+#loading{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;background:radial-gradient(ellipse at 50% 42%,#1b2638 0%,#0b0f18 62%,#06080e 100%);z-index:50;transition:opacity .6s,transform .6s;color:#fff;text-align:center;padding:20px;cursor:default}
+#loading.out{opacity:0;transform:scale(1.04);pointer-events:none}
+.splash-logo{position:relative;font-family:Bungee,system-ui;line-height:.9;user-select:none}
+.sl-top{font-size:clamp(46px,9vw,112px);letter-spacing:-.03em;text-shadow:0 8px 0 #c2361a,0 16px 30px rgba(0,0,0,.6)}
+.sl-top span{display:inline-block;opacity:0;transform:translateY(-60px) rotate(-8deg);animation:sl-drop .42s cubic-bezier(.2,1.6,.4,1) forwards;animation-delay:calc(.12s + var(--i) * .06s)}
+.sl-bottom{font-size:clamp(46px,9vw,112px);color:var(--yel);text-shadow:0 8px 0 #b36b00,0 16px 30px rgba(0,0,0,.6);opacity:0;transform:scale(2.6);animation:sl-slam .32s cubic-bezier(.3,1.4,.5,1) .78s forwards}
+.sl-crack{position:absolute;left:-4%;width:108%;top:44%;height:clamp(18px,3vw,40px);overflow:visible}
+.sl-crack path{fill:none;stroke:#fff;stroke-width:3;stroke-linejoin:bevel;filter:drop-shadow(0 0 6px #fff8);stroke-dasharray:700;stroke-dashoffset:700;animation:sl-crack .28s ease-out 1.05s forwards,sl-fade .6s ease-in 1.5s forwards}
+.splash-logo{animation:sl-shake .36s linear 1.05s}
+.splash-sub{margin:18px 0 26px;font:600 15px Inter,system-ui,sans-serif;opacity:0;animation:sl-in .5s ease 1.3s forwards;color:#dbe3ee}
+.splash-bar{width:min(380px,70vw);height:8px;border-radius:6px;background:#273246;overflow:hidden;box-shadow:inset 0 1px 2px #0008}
+.splash-bar i{display:block;height:100%;width:100%;transform:scaleX(var(--p,0.04));transform-origin:left;background:linear-gradient(90deg,#ff6b3d,#ffd23f);transition:transform .35s ease}
+.splash-step{margin:10px 0 0;font:700 11px Inter,system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#9fb0c6}
+.splash-tip{min-height:2.6em;max-width:520px;margin:22px auto 0;font:500 14px/1.35 Inter,system-ui,sans-serif;color:#e7edf5;opacity:.9;transition:opacity .3s}
+.splash-tip b{color:var(--yel)}
+.splash-go{margin:18px 0 0;font:800 14px Bungee,system-ui;letter-spacing:.12em;color:var(--yel);animation:sl-pulse 1.1s ease-in-out infinite}
+@keyframes sl-drop{to{opacity:1;transform:none}}
+@keyframes sl-slam{to{opacity:1;transform:none}}
+@keyframes sl-crack{to{stroke-dashoffset:0}}
+@keyframes sl-fade{to{opacity:0}}
+@keyframes sl-in{to{opacity:.95}}
+@keyframes sl-shake{20%{transform:translate(-6px,3px)}40%{transform:translate(5px,-4px)}60%{transform:translate(-3px,2px)}80%{transform:translate(2px,-1px)}}
+@keyframes sl-pulse{50%{opacity:.45}}
+@media (prefers-reduced-motion:reduce){.sl-top span,.sl-bottom,.splash-sub{animation-duration:.01s;animation-delay:0s}.splash-logo,.sl-crack path{animation:none}}
 /* ER report */
 #report{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(6,10,18,.55);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);transition:opacity .4s;pointer-events:auto}
 .board{position:relative;width:min(880px,94vw);max-height:92vh;background:linear-gradient(160deg,#9a6b3f,#7b5230);border-radius:18px;padding:34px 18px 18px;box-shadow:0 30px 80px rgba(0,0,0,.6),inset 0 2px 0 rgba(255,255,255,.2);animation:boardIn .6s cubic-bezier(.2,1.3,.4,1)}
@@ -206,6 +229,54 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #pause label{display:flex;gap:12px;justify-content:space-between;align-items:center;padding:13px 0;border-top:1px solid #344254;font-size:14px}
 #pause select{color:#fff;background:#28384b;border:1px solid #667689;border-radius:5px;padding:5px}
 #pause input{accent-color:#ffd23f}
+#pause[open]{animation:ui-pop .24s cubic-bezier(.2,1.3,.4,1)}
+#pause[open]::backdrop{animation:ui-fade .24s ease}
+.pause-pane:not([hidden]){animation:ui-slide .22s ease both}
+#pause-main{display:flex;flex-direction:column;gap:8px}
+#pause-main .btn{font-size:18px;padding:12px 18px;border-radius:10px;margin-bottom:6px}
+.pm{display:flex;justify-content:space-between;align-items:center;width:100%;padding:12px 14px;border:1px solid #3d4d62;border-radius:9px;background:#1c2738;color:#f3f6fa;font:800 15px Inter,system-ui,sans-serif;text-align:left;cursor:pointer;transition:background .12s,transform .12s,border-color .12s}
+.pm small{font-size:11px;color:#9aa8bb;font-weight:700}
+.pm:hover,.pm:focus-visible{background:#2b3b52;border-color:#ffd23f;transform:translateX(3px)}
+.pm-quit{color:#ffb3a3}
+.help-table{width:100%;border-collapse:collapse;font-size:13px}
+.help-table th{text-align:left;color:#9fb0c6;font-size:11px;letter-spacing:.08em;text-transform:uppercase;padding:0 6px 8px}
+.help-table td{padding:8px 6px;border-top:1px solid #344254;vertical-align:middle}
+.help-table td:first-child{font-weight:800;color:#e7edf5}
+.help-table kbd{display:inline-block;padding:1px 6px;border-radius:4px;background:#e9eef5;color:#111;font:800 11px Inter,system-ui,sans-serif;margin:1px 0}
+.pad-nav :focus{outline:3px solid #ffd23f!important;outline-offset:3px;box-shadow:0 0 0 7px #ffd23f2e!important}
+.btn{transition:transform .12s,box-shadow .12s,filter .12s}
+.btn:hover,.btn:focus-visible{filter:brightness(1.08)}
+.quiet{transition:background .12s,transform .12s}
+.quiet:active,.pm:active,.course:active{transform:scale(.97)}
+.course{transition:transform .12s,border-color .12s,background .12s}
+.course:not(:disabled):hover{transform:translateY(-2px);border-color:#9aa8bb}
+#title.enter .inner>*{animation:ui-rise .5s cubic-bezier(.2,1,.3,1) both}
+#title.enter .inner>*:nth-child(2){animation-delay:.04s}#title.enter .inner>*:nth-child(3){animation-delay:.08s}
+#title.enter .inner>*:nth-child(4){animation-delay:.12s}#title.enter .inner>*:nth-child(5){animation-delay:.16s}
+#title.enter .inner>*:nth-child(6){animation-delay:.2s}#title.enter .inner>*:nth-child(7){animation-delay:.24s}
+#title.enter .inner>*:nth-child(n+8){animation-delay:.28s}
+#tutorial-card{position:fixed;z-index:13;left:50%;bottom:clamp(120px,24vh,230px);transform:translateX(-50%);width:min(440px,calc(100% - 28px));padding:14px 18px 16px;border-radius:14px;background:rgba(12,18,32,.92);border:1px solid #ffd23f88;box-shadow:0 14px 40px #0009,0 0 0 4px #ffd23f1a;color:#fff;pointer-events:auto}
+#tutorial-card.in{animation:tut-in .38s cubic-bezier(.2,1.4,.4,1)}
+#tutorial-card.urgent{border-color:#ffd23f;box-shadow:0 14px 40px #0009,0 0 0 4px #ffd23f40,0 0 40px #ffd23f40}
+#tutorial-card.urgent h3{animation:sl-pulse .7s ease-in-out infinite}
+#tutorial-card.modal{bottom:auto;top:50%;transform:translate(-50%,-50%);z-index:20}
+#tutorial-card .tut-top{display:flex;justify-content:space-between;align-items:center;font:800 10px Inter,system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#9fb0c6}
+#tutorial-card .tut-skip{background:none;border:0;color:#9fb0c6;font:700 11px Inter,system-ui,sans-serif;cursor:pointer;text-decoration:underline;padding:2px}
+#tutorial-card h3{margin:6px 0 4px;font:400 22px Bungee,system-ui;color:var(--yel)}
+#tutorial-card p{margin:0;font:600 14px/1.45 Inter,system-ui,sans-serif;color:#e7edf5}
+#tutorial-card kbd{padding:1px 7px;border-radius:5px;background:#f3f6fa;color:#111;font-weight:800;font-size:12px}
+#tutorial-card .tut-pad{display:none;color:#b8c4d4}
+#tutorial-card.pad .tut-pad{display:inline}
+#tutorial-card .tut-actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+#tutorial-card .tut-actions:empty{display:none}
+#tutorial-card .tut-actions .btn{font-size:14px;padding:10px 16px;border-radius:9px}
+@keyframes tut-in{from{opacity:0;translate:0 18px;scale:.94}}
+.gear-shop[open]{animation:ui-pop .24s cubic-bezier(.2,1.3,.4,1)}
+@keyframes ui-pop{from{opacity:0;transform:scale(.92) translateY(10px)}}
+@keyframes ui-fade{from{opacity:0}}
+@keyframes ui-slide{from{opacity:0;transform:translateX(14px)}}
+@keyframes ui-rise{from{opacity:0;transform:translateX(-28px)}}
+@media (prefers-reduced-motion:reduce){#pause[open],.pause-pane:not([hidden]),#title.enter .inner>*{animation:none}}
 .pause-controls,.report-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .pause-controls{margin-top:10px}
 .pause-controls .btn,.report-actions .btn{font-size:13px;padding:9px 14px;border-radius:8px}
@@ -302,11 +373,46 @@ canvas#c{touch-action:none}
 </head>
 <body>
 <canvas id="c" tabindex="-1" aria-label="Fracture Fest game"></canvas>
-<div id="loading" role="status">WARMING UP THE ER…</div>
+<div id="loading" role="status" aria-live="polite">
+  <div class="splash-logo" aria-label="Fracture Fest">
+    <div class="sl-top"><span style="--i:0">F</span><span style="--i:1">R</span><span style="--i:2">A</span><span style="--i:3">C</span><span style="--i:4">T</span><span style="--i:5">U</span><span style="--i:6">R</span><span style="--i:7">E</span></div>
+    <div class="sl-bottom">FEST</div>
+    <svg class="sl-crack" viewBox="0 0 600 60" aria-hidden="true"><path d="M0 34 L70 30 L96 42 L140 22 L188 36 L230 18 L262 40 L318 26 L352 44 L400 20 L446 38 L490 24 L530 40 L600 28" /></svg>
+  </div>
+  <p class="splash-sub">Shopping cart. Questionable judgment.</p>
+  <div class="splash-bar" aria-hidden="true"><i id="boot-bar"></i></div>
+  <p class="splash-step" id="boot-step">Warming up the ER…</p>
+  <p class="splash-tip" id="boot-tip"></p>
+  <p class="splash-go" id="boot-go" hidden>Press any key to start</p>
+</div>
 <script>
   function showStartupError() {
     const loading = document.getElementById('loading');
     if (loading) loading.textContent = 'Fracture Fest could not start. Try opening this file in an updated Chrome browser with graphics acceleration enabled.';
+  }
+  // loading progress and tips, driven by the game module as it starts up
+  {
+    const tips = [
+      'Bail when the lip lights up for <b>extra air</b> and a perfect-bail bonus.',
+      'Keep <b>Space</b> held after the bail and add an arrow to <b>flip</b>.',
+      'Landing on your <b>head</b> pays big in Crash Arcade. In Safety Trials it ends careers.',
+      'In Safety Trials, hold <b>Space + an arrow</b> in the air to turn your feet under you.',
+      'Brace at the <b>last moment</b> for a Perfect Brace.',
+      'The crowd gets louder the gnarlier you go. A full <b>Crowd</b> bar multiplies everything.',
+      'Your best run is saved as a <b>ghost</b>. Beat it.',
+      'Daily Shift: one course, one twist, the same for everyone today.',
+      'Iron Patient: every Safety stage on one health bar. How far can you go?',
+      'The sun keeps setting while you play. Stay for the city lights.',
+      'Medical bills are not covered. <b>Neither is the cart.</b>',
+      'Gear from the shop protects the parts you hit most.',
+    ];
+    let tip = Math.floor(Math.random() * tips.length);
+    const showTip = () => { const el = document.getElementById('boot-tip'); if (!el) return; el.style.opacity = 0; setTimeout(() => { el.innerHTML = 'Tip · ' + tips[tip++ % tips.length]; el.style.opacity = .9; }, 250); };
+    showTip(); window.__tipTimer = setInterval(showTip, 3400);
+    window.__boot = (p, label) => {
+      document.getElementById('boot-bar')?.style.setProperty('--p', Math.max(0.04, Math.min(1, p)));
+      if (label) { const el = document.getElementById('boot-step'); if (el) el.textContent = label; }
+    };
   }
   addEventListener('error', showStartupError);
   addEventListener('unhandledrejection', showStartupError);
@@ -359,19 +465,45 @@ canvas#c{touch-action:none}
 </main>
 <button id="settingsbtn" class="quiet" type="button">Settings</button>
 <dialog id="pause" aria-labelledby="pause-title">
-  <h2 id="pause-title">Settings</h2>
-  <label>Graphics <select id="quality"><option value="performance">Performance</option><option value="balanced">Balanced</option><option value="high">High</option></select></label>
-  <label>Time of day <select id="tod"><option value="auto">Course default · sun sets as you play</option><option value="day">Midday</option><option value="golden">Golden hour</option><option value="sunset">Sunset</option><option value="dusk">Dusk</option></select></label>
-  <label>Rider <select id="rider-style"><option value="meshy">Shaggy</option><option value="classic">Classic</option></select></label>
-  <label>Sound <input id="volume" type="range" min="0" max="100" step="5"></label>
-  <label>Impact effects <select id="impact-detail"><option value="graphic">Graphic</option><option value="standard">Standard</option></select></label>
-  <label>Landing guide <input id="landing-guide" type="checkbox"></label>
-  <label>Slow motion in the air <input id="air-slow" type="checkbox"></label>
-  <label>Best-run ghost <input id="ghost" type="checkbox"></label>
-  <label>Reduce camera shake and flashes <input id="motion" type="checkbox"></label>
-  <div class="pause-controls">
-    <button class="btn" id="resume" type="button">Resume</button>
-    <button class="quiet" id="exit-run" type="button">Courses</button>
+  <h2 id="pause-title">Paused</h2>
+  <div class="pause-pane" id="pause-main">
+    <button class="btn pm-main" id="resume" type="button" data-pad-default>Resume</button>
+    <button class="pm" id="pm-restart" type="button">Restart run <small>R</small></button>
+    <button class="pm" id="pm-settings" type="button">Settings</button>
+    <button class="pm" id="pm-controls" type="button">Controls</button>
+    <button class="pm" id="pm-tutorial" type="button">Play the tutorial</button>
+    <button class="pm pm-quit" id="exit-run" type="button">Quit to courses</button>
+  </div>
+  <div class="pause-pane" id="pause-settings" hidden>
+    <label>Graphics <select id="quality"><option value="performance">Performance</option><option value="balanced">Balanced</option><option value="high">High</option></select></label>
+    <label>Time of day <select id="tod"><option value="auto">Course default · sun sets as you play</option><option value="day">Midday</option><option value="golden">Golden hour</option><option value="sunset">Sunset</option><option value="dusk">Dusk</option></select></label>
+    <label>Rider <select id="rider-style"><option value="meshy">Shaggy</option><option value="classic">Classic</option></select></label>
+    <label>Sound <input id="volume" type="range" min="0" max="100" step="5"></label>
+    <label>Impact effects <select id="impact-detail"><option value="graphic">Graphic</option><option value="standard">Standard</option></select></label>
+    <label>Landing guide <input id="landing-guide" type="checkbox"></label>
+    <label>Slow motion in the air <input id="air-slow" type="checkbox"></label>
+    <label>Best-run ghost <input id="ghost" type="checkbox"></label>
+    <label>Controller rumble <input id="rumble" type="checkbox"></label>
+    <label>Reduce camera shake and flashes <input id="motion" type="checkbox"></label>
+    <div class="pause-controls"><button class="btn back" id="settings-back" type="button" data-pad-default>Back</button></div>
+  </div>
+  <div class="pause-pane" id="pause-help" hidden>
+    <table class="help-table">
+      <thead><tr><th></th><th>Keyboard</th><th>Controller</th></tr></thead>
+      <tbody>
+        <tr><td>Charge, launch</td><td><kbd>Space</kbd> hold, release</td><td><kbd>A</kbd> hold, release</td></tr>
+        <tr><td>Steer, guide</td><td><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></td><td>Left stick, d-pad</td></tr>
+        <tr><td>Brake</td><td><kbd>Shift</kbd></td><td><kbd>LT</kbd></td></tr>
+        <tr><td>Bail</td><td><kbd>Space</kbd></td><td><kbd>A</kbd></td></tr>
+        <tr><td>Flip, twist</td><td>Hold <kbd>Space</kbd> + arrow</td><td>Hold <kbd>A</kbd> + stick</td></tr>
+        <tr><td>Safety: brace</td><td><kbd>Space</kbd></td><td><kbd>A</kbd></td></tr>
+        <tr><td>Safety: turn body</td><td><kbd>Space</kbd> + arrow</td><td><kbd>A</kbd> + stick</td></tr>
+        <tr><td>Retry</td><td><kbd>R</kbd></td><td><kbd>Y</kbd></td></tr>
+        <tr><td>Pause</td><td><kbd>Esc</kbd> <kbd>P</kbd></td><td><kbd>Start</kbd></td></tr>
+        <tr><td>Camera</td><td>Drag, scroll</td><td>Right stick</td></tr>
+      </tbody>
+    </table>
+    <div class="pause-controls"><button class="btn back" id="help-back" type="button" data-pad-default>Back</button></div>
   </div>
 </dialog>
 <div id="touch-controls" hidden>

@@ -251,6 +251,7 @@ const Aerial = (() => {
     read: () => ({ ...air }),
     airborne: () => air.airborne,
     turning: () => air.turn,
+    landIn: () => landIn,
     landing: () => marker.visible ? marker.position.toArray() : null,
   };
 })();

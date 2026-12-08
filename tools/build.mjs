@@ -2,7 +2,22 @@ import { readFile, readdir, rename, writeFile } from 'node:fs/promises';
 import { build } from 'esbuild';
 
 const files = (await readdir('src')).filter(file => file.endsWith('.js')).sort();
-const source = (await Promise.all(files.map(file => readFile('src/' + file, 'utf8')))).join('\n');
+// Loading progress: between source files the module yields to the page so the splash screen can paint its
+// progress bar. Each step names what the next file builds; files without a label share the previous step.
+const bootLabels = {
+  '11': 'Setting the sun', '19': 'Planting the trees', '20': 'Pouring the concrete', '21': 'Waxing the skatepark',
+  '22': 'Painting parking lines', '23': 'Filling the car wash', '24': 'Mopping the hospital ramp', '30': 'Assembling the patient',
+  '36': 'Oiling the wheels', '40': 'Calibrating gravity', '50': 'Tuning the screams', '54': 'Stocking the gear shop',
+  '56': 'Briefing the safety inspector', '57': 'Rewinding the tapes', '59': 'Teaching the crowd to cheer', '60': 'Opening the doors',
+};
+const texts = await Promise.all(files.map(file => readFile('src/' + file, 'utf8')));
+const bootPrelude = 'const __bootStep = (p, label) => { try { window.__boot?.(p, label); } catch {} return new Promise(r => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 60); }); };\n';
+const usedLabels = new Set();
+const source = bootPrelude + texts.map((text, i) => {
+  const label = bootLabels[files[i].slice(0, 2)];
+  const fresh = label && !usedLabels.has(label) && usedLabels.add(label);
+  return (fresh && i ? `await __bootStep(${(0.08 + 0.8 * i / files.length).toFixed(3)}, ${JSON.stringify(label + '…')});\n` : '') + text;
+}).join('\n');
 const result = await build({
   stdin: { contents: source, sourcefile: 'fracture-fest.js', resolveDir: process.cwd() },
   bundle: true,

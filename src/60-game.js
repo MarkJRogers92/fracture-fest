@@ -71,6 +71,29 @@ const BRACE_POSE = {
   upperArmL: qE(0.7, 0, 2.62), upperArmR: qE(0.7, 0, -2.62),
   forearmL: qE(0.18, 0, 1.2), forearmR: qE(0.18, 0, -1.2),
 };
+// Title screen idle: the rider waits in the cart, breathing, looking around and now and then waving at the camera.
+const IDLE_POSE = Object.fromEntries(Object.keys(SEAT_POSE).map(k => [k, new THREE.Quaternion()]));
+const IDLE_ARMS = {
+  upperArmL: qE(-0.62, 0, 0.32), forearmL: qE(-1.25, 0, 0.18), upperArmR: qE(-0.62, 0, -0.32), forearmR: qE(-1.25, 0, -0.18),
+};
+const _idleQ = new THREE.Quaternion();
+function idlePose(t) {
+  for (const k in SEAT_POSE) IDLE_POSE[k].copy(IDLE_ARMS[k] || SEAT_POSE[k]);
+  const breathe = Math.sin(t * 1.7);
+  IDLE_POSE.chest.multiply(_idleQ.setFromEuler(new THREE.Euler(breathe * 0.035, Math.sin(t * 0.23) * 0.08, 0)));
+  // the head drifts between looks, with a quick glance every few seconds
+  const glance = Math.sin(t * 0.37) * 0.45 + Math.sin(t * 0.91 + 1.3) * 0.18 + (Math.sin(t * 0.13) > 0.82 ? 0.5 : 0);
+  IDLE_POSE.head.copy(qE(-0.1 + Math.sin(t * 0.53) * 0.12 + breathe * 0.02, glance, Math.sin(t * 0.29) * 0.08));
+  // a wave every nine seconds, eased in and out
+  const w = (t % 9) / 1.9, wave = w < 1 ? Math.sin(Math.PI * w) ** 0.6 : 0;
+  if (wave > 0.001) {
+    IDLE_POSE.upperArmR.slerp(_idleQ.copy(qE(-0.35, 0, -2.55)), wave);
+    IDLE_POSE.forearmR.slerp(_idleQ.copy(qE(-0.35, 0, -2.35 + Math.sin(t * 13) * 0.42)), wave);
+  }
+  // hands drum on the cart rim between waves
+  IDLE_POSE.forearmL.multiply(_idleQ.setFromEuler(new THREE.Euler(Math.max(0, Math.sin(t * 9)) * 0.06, 0, 0)));
+  return IDLE_POSE;
+}
 const checkpointMarker = new THREE.Group();
 const checkpointMaterial = new THREE.MeshBasicMaterial({ color: 0x75f4b4 });
 const checkpointLine = new THREE.Mesh(new THREE.BoxGeometry(1, 0.02, 0.27), checkpointMaterial);
@@ -248,10 +271,12 @@ function startRun() {
   if (Iron.active && isSafety()) { Iron.onStart(); if (activeCourse.id !== Iron.course()) chooseCourse(Iron.course(), true); }
   Replay.reset(); cancelInput(); quietBeds(); SFX.reset(); Trails.clear(); SafetyAir.reset();
   newRun(); G.airSlowCue = false;
+  Tutorial.onStart();
   const dayNote = Lighting.nextRun();
   RUN.contractId = isSafety() ? '' : Contracts.selected(activeCourse.id);
   buildPhysics(); resetVisuals(); positionIdleRider(); Ghost.reset(); activeCourse.reset?.(); updateHudCourse();
   RV.head.g.scale.setScalar(Mutators.headScale());
+  G.cut = null; G.fovKick = 0; G.react = null;
   Object.assign(G, { parkT: 0, state: 'aim', aimYaw: 0, xrayCool: 0, charge: 0, charging: false, slowT: 0, slowScale: 1, timeScale: 1, hitStop: 0, xrayT: 0, xray: 0, flash: 0, shake: 0, cartIgnoreT: 0, lastClang: -1, stillT: 0, endT: 0, focusT: 0, shownScore: 0, painT: 0 });
   Object.assign(G.cam, { userYaw: 0, userPitch: 0, zoom: 1 });
   showLayer('report', false); $('hud').classList.remove('hidden');
@@ -327,13 +352,95 @@ function releaseRider(bail, cause = bail ? 'bail' : 'unknown') {
   updateBailCue(); updateTouchControls();
 }
 
+// Controller rumble, scaled by how hard the hit was. Browsers without vibration support simply ignore it.
+function rumble(strong, weak, ms) {
+  if (!settings.rumble) return;
+  const pad = Array.from(navigator.getGamepads?.() || []).find(p => p?.vibrationActuator);
+  pad?.vibrationActuator.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: clamp(strong, 0, 1), weakMagnitude: clamp(weak, 0, 1) })?.catch?.(() => {});
+}
+// The crash camera: the biggest x-ray break of the run cuts straight to a low close-up from the side
+// while the clock crawls, then hands back to the chase camera.
+function crashCut(part, dur) {
+  const v = RB.chest.linvel();
+  const heading = Math.hypot(v.x, v.z) > 0.5 ? Math.atan2(v.x, v.z) : G.aimYaw;
+  G.cut = { part, t: dur + 0.25, yaw: heading + (Math.random() < 0.5 ? 1.35 : -1.35), fresh: true };
+}
 function slowmo(scale, dur, xray, focusPart) {
   if (G.slowCool > 0 && !xray) return;
   G.slowT = Math.max(G.slowT, dur); G.slowScale = Math.min(G.slowScale, scale); G.slowCool = dur + 0.9;
-  G.hitStop = xray ? 0.08 : 0.04;
+  G.hitStop = xray ? 0.12 : 0.05;
   if (xray) { G.xrayT = dur; G.flash = 0.2; }
   if (focusPart) { G.focus = focusPart; G.focusT = dur + 0.2; }
   AU.slowmo();
+}
+
+// ---------- settling: the rider reacts to what just happened ----------
+// Gentle springs and torques on the ragdoll after it comes to rest: hands clutch the worst injury, the body
+// rocks and curls up, broken legs mean dragging yourself along on your arms, a clean landing earns a dazed
+// head shake and a thumbs up, and a knockout stays down. Forces stay soft so nothing here can injure anything.
+const LEG_PARTS = new Set(['thighL', 'thighR', 'shinL', 'shinR', 'footL', 'footR']);
+function startReaction() {
+  G.react = null;
+  if (G.riderAttached || !RUN) return;
+  const worst = RUN.injuries.reduce((a, b) => (b.tier > (a?.tier ?? 0) ? b : a), null);
+  const arms = RUN.injuries.filter(i => i.tier >= 3 && /Arm/.test(i.part)).length;
+  const crawl = worst && worst.tier >= 4 && LEG_PARTS.has(worst.part) && arms < 2 && Math.random() < 0.7;
+  const kind = currentFace === 'ko' ? 'ko' : !worst || worst.tier < 2 ? 'daze' : crawl ? 'crawl' : 'clutch';
+  G.react = { kind, part: worst?.part ?? 'chest', t: 0, phase: Math.random() * 6 };
+}
+const _ra = new THREE.Vector3(), _rb = new THREE.Vector3(), _rc = new THREE.Vector3();
+function bodyAxes() {
+  const r = RB.chest.rotation(); _q.set(r.x, r.y, r.z, r.w);
+  return { up: _ra.set(0, 1, 0).applyQuaternion(_q), front: _rb.set(0, 0, 1).applyQuaternion(_q), left: _rc.set(1, 0, 0).applyQuaternion(_q) };
+}
+function reachToward(k, x, y, z, gain, scale) {
+  const b = RB[k], p = b.translation(), v = b.linvel(), m = PARTS[k].mass;
+  const ax = (x - p.x) * gain - v.x * 7, ay = (y - p.y) * gain - v.y * 7 + 9.81 * 0.85, az = (z - p.z) * gain - v.z * 7;
+  b.applyImpulse({ x: ax * m * scale, y: ay * m * scale, z: az * m * scale }, true);
+}
+function settleReaction(h) {
+  const R = G.react; if (!R || G.riderAttached || settings.motion && R.kind !== 'daze') return;
+  R.t += h;
+  const ease = clamp((R.t - 0.15) / 0.5, 0, 1), fade = clamp((3.2 - R.t) / 0.6, 0, 1), k = ease * fade * h;
+  if (k <= 0) return;
+  const { up, front, left } = bodyAxes(), wave = Math.sin(R.t * 2.6 + R.phase);
+  const chest = RB.chest.translation();
+  if (R.kind === 'ko') {
+    // one twitch of a hand, then nothing
+    if (R.t > 1.1 && R.t < 1.18) RB.forearmR.applyImpulse({ x: 0, y: 0.6, z: 0 }, true);
+    return;
+  }
+  if (R.kind === 'daze') {
+    RB.head.applyTorqueImpulse({ x: up.x * Math.sin(R.t * 9) * 0.9 * k, y: up.y * Math.sin(R.t * 9) * 0.9 * k, z: up.z * Math.sin(R.t * 9) * 0.9 * k }, true);
+    if (R.t > 0.9) reachToward('forearmR', chest.x + up.x * 0.5 + front.x * 0.35, chest.y + 0.65, chest.z + up.z * 0.5 + front.z * 0.35, 30, k);
+    return;
+  }
+  // clutch and crawl both rock the body side to side about its length
+  const roll = (R.kind === 'crawl' ? 1.2 : 3.2) * wave * k;
+  RB.chest.applyTorqueImpulse({ x: up.x * roll, y: up.y * roll, z: up.z * roll }, true);
+  if (R.kind === 'clutch') {
+    const t = RB[R.part].translation();
+    const hurtArm = /^(upperArm|forearm)([LR])$/.exec(R.part);
+    for (const hand of ['forearmL', 'forearmR']) {
+      if (hand === R.part || (hurtArm && hand.endsWith(hurtArm[2]))) continue;
+      reachToward(hand, t.x + up.x * 0.06, t.y + 0.08, t.z + up.z * 0.06, 34, k);
+    }
+    // curl up: knees toward the chest
+    if (LEG_PARTS.has(R.part) || R.part === 'pelvis' || R.part === 'chest') for (const shin of ['shinL', 'shinR']) {
+      if (shin === R.part) continue;
+      reachToward(shin, chest.x - up.x * 0.25 + front.x * 0.4, chest.y + 0.05, chest.z - up.z * 0.25 + front.z * 0.4, 14, k * 0.7);
+    }
+    return;
+  }
+  // crawl: hands take turns reaching past the head, and each pull drags the body a little that way
+  const stroke = (R.t * 1.4) % 2, hand = stroke < 1 ? 'forearmL' : 'forearmR', s = stroke % 1;
+  const side = hand === 'forearmL' ? 0.22 : -0.22;
+  const hx = chest.x + up.x * 0.75 + left.x * side, hz = chest.z + up.z * 0.75 + left.z * side;
+  if (s < 0.45) reachToward(hand, hx, groundAt(hx, hz) + 0.15, hz, 30, k);
+  else {
+    const flat = Math.hypot(up.x, up.z) || 1, pull = 34 * k;
+    for (const part of ['chest', 'pelvis']) RB[part].applyImpulse({ x: up.x / flat * pull * PARTS[part].mass * 0.12, y: 0.4 * pull, z: up.z / flat * pull * PARTS[part].mass * 0.12 }, true);
+  }
 }
 
 // ---------- contact handling ----------
@@ -398,17 +505,22 @@ function onImpact(part, dv, surf) {
   if (tier >= 2 && currentFace !== 'ko') { setFace('pain'); G.painT = 1.3; }
   SFX.land(v);
   SFX.bodyHit(v, surf.name, tier >= 3);
+  if (v > 2.5) rumble((v - 3) / 12 + (tier >= 3 ? 0.3 : 0), v / 10, 50 + Math.min(v, 15) * 10);
   if (tier >= 4) {
     const last = RUN.injuries[RUN.injuries.length - 1];
     // one big x-ray moment at a time; breaks during the cooldown get a short hit-stop instead
     const xray = G.xrayCool <= 0;
-    if (xray) { slowmo(0.12, 1.0, true, part); G.xrayCool = 1.7; } else { G.hitStop = Math.max(G.hitStop, 0.06); G.flash = 0.12; }
+    if (xray) {
+      slowmo(0.12, 1.0, true, part); G.xrayCool = 1.7;
+      if (v > (RUN.cutV || 0) * 1.15) { RUN.cutV = v; crashCut(part, 1.0); }
+    } else { G.hitStop = Math.max(G.hitStop, 0.09); G.flash = 0.12; G.fovKick = 7; }
+    rumble(1, 0.9, xray ? 380 : 240);
     AU.crack(v); SFX.fracture(part, v, true, xray); Crowd.hype(xray ? 0.12 : 0.07);
     spawnText(cpt, pick(['CRACK!', 'SNAP!', 'KRAK!', 'CRUNCH!']), last ? last.label : '', '#ff5a5a');
     spawnRing(cpt, 0.9, 0xffe6a0);
     HUD.pop(last.detail.toUpperCase().replace('RE-INJURED: ', ''), last.label);
   } else if (tier === 3) {
-    slowmo(0.25, 0.65, false, part); AU.crack(v * 0.7); SFX.fracture(part, v, false, false); Crowd.hype(0.04);
+    slowmo(0.25, 0.65, false, part); G.fovKick = Math.max(G.fovKick || 0, 5); AU.crack(v * 0.7); SFX.fracture(part, v, false, false); Crowd.hype(0.04);
     spawnText(cpt, pick(['CRACK!', 'TINK!', 'POP!']), '', '#ffb347'); spawnRing(cpt, 0.6);
   } else if (v > 5.5) spawnText(cpt, pick(['OOF!', 'THUD!', 'WHAM!', 'BONK!']), '', '#ffffff');
 }
@@ -502,9 +614,17 @@ function riderCenter(out) { const t = RB.chest.translation(); return out.set(t.x
 function updateCamera(dt) {
   const C = G.cam; let target = _v2, yaw, pitch, dist, fov = 50;
   if (G.state === 'title') {
-    G.titleT += dt; target.copy(activeCourse.previewTarget);
-    yaw = (activeCourse.previewYaw ?? 1.23) + (settings.motion ? 0 : Math.sin(G.titleT * 0.15) * 0.25);
-    pitch = activeCourse.previewPitch ?? 0.36; dist = activeCourse.previewDist ?? 22;
+    // a three-quarter close-up of the rider waiting in the cart, set to the right of the menu panel
+    G.titleT += dt;
+    const c = cartBody.translation(), r = cartBody.rotation();
+    _v.set(0, 0, 1).applyQuaternion(_q.set(r.x, r.y, r.z, r.w));
+    yaw = Math.atan2(_v.x, _v.z) + 0.78 + (settings.motion ? 0 : Math.sin(G.titleT * 0.12) * 0.16);
+    const wide = innerWidth / innerHeight > 1.15, side = wide ? 1.35 : 0;
+    target.set(c.x, c.y + (wide ? 1.0 : 1.25), c.z);
+    target.x -= Math.cos(yaw) * side; target.z += Math.sin(yaw) * side;
+    pitch = 0.2; dist = wide ? 5.6 : 7.4; fov = 46;
+    const o = activeCourse.titleCamera?.(target);
+    if (o) { yaw += o.yaw ?? 0; pitch = o.pitch ?? pitch; dist = o.dist ?? dist; }
   } else if (G.state === 'aim' || G.state === 'rolling') {
     const t = cartBody.translation(); target.set(t.x + 0.3, t.y + 1.0, t.z + 1.6);
     yaw = 2.72; pitch = 0.38; dist = 6.2;
@@ -527,10 +647,25 @@ function updateCamera(dt) {
   if (G.focusT > 0 && G.focus) {
     const t = RB[G.focus].translation(); target.lerp(_v.set(t.x, t.y, t.z), 0.7); dist *= 0.5; fov = 40;
   }
+  const cut = G.cut && G.cut.t > 0 && G.state !== 'title' ? G.cut : null;
+  if (cut) {
+    cut.t -= dt;
+    const t = RB[cut.part].translation(), c = RB.chest.translation();
+    target.set((t.x + c.x) / 2, (t.y + c.y) / 2 + 0.1, (t.z + c.z) / 2);
+    yaw = cut.yaw; pitch = 0.16; dist = 2.6; fov = 34;
+  }
+  if (G.fovKick > 0.01 && !settings.motion) { fov -= G.fovKick; dist *= 1 - G.fovKick * 0.02; }
+  G.fovKick = damp(G.fovKick || 0, 0, 7, dt);
   yaw += C.userYaw; pitch = clamp(pitch + C.userPitch, 0.05, 1.2); dist *= C.zoom;
-  const k = G.state === 'title' ? 1.5 : 5;
+  // the chase camera trails a falling rider a little, so big tumbles have weight
+  const k = cut ? 12 : G.state === 'title' ? 1.5 : G.state === 'ragdoll' ? 3.4 : 5;
+  if (cut?.fresh) {
+    cut.fresh = false;
+    C.tgt.copy(target); C.yaw = yaw; C.pitch = pitch; C.dist = dist; C.fov = fov;
+  }
   C.tgt.x = damp(C.tgt.x, target.x, k, dt); C.tgt.y = damp(C.tgt.y, target.y, k, dt); C.tgt.z = damp(C.tgt.z, target.z, k, dt);
-  C.yaw = damp(C.yaw, yaw, 2.5, dt); C.pitch = damp(C.pitch, pitch, 3, dt); C.dist = damp(C.dist, dist, G.focusT > 0 ? 6 : 2.5, dt); C.fov = damp(C.fov, fov, 5, dt);
+  const hold = cut ? 9 : 1;
+  C.yaw = damp(C.yaw, yaw, 2.5 * hold, dt); C.pitch = damp(C.pitch, pitch, 3 * hold, dt); C.dist = damp(C.dist, dist, (G.focusT > 0 ? 6 : 2.5) * hold, dt); C.fov = damp(C.fov, fov, G.fovKick > 0.5 ? 18 : 5, dt);
   const cp = Math.cos(C.pitch);
   camera.position.set(C.tgt.x + Math.sin(C.yaw) * cp * C.dist, C.tgt.y + Math.sin(C.pitch) * C.dist, C.tgt.z + Math.cos(C.yaw) * cp * C.dist);
   camera.position.y = Math.max(camera.position.y, groundAt(camera.position.x, camera.position.z) + 0.6);
@@ -809,6 +944,7 @@ const settings = {
   landingGuide: savedSettings.landingGuide !== false,
   airSlow: savedSettings.airSlow !== false,
   ghost: savedSettings.ghost !== false,
+  rumble: savedSettings.rumble !== false,
   motion: typeof savedSettings.motion === 'boolean' ? savedSettings.motion : matchMedia('(prefers-reduced-motion: reduce)').matches,
 };
 let padSteer = 0, padForward = 0, padBrake = false, previousPad = [], padOwnsCharge = false;
@@ -833,6 +969,7 @@ function applySettings() {
   $('landing-guide').checked = settings.landingGuide;
   $('air-slow').checked = settings.airSlow;
   $('ghost').checked = settings.ghost;
+  $('rumble').checked = settings.rumble;
   Feedback.setGraphic(settings.impactDetail === 'graphic');
   applyGraphicsQuality(settings.quality);
   AU.setVolume(settings.volume / 100);
@@ -847,10 +984,11 @@ function changeSettings() {
   settings.landingGuide = $('landing-guide').checked;
   settings.airSlow = $('air-slow').checked;
   settings.ghost = $('ghost').checked;
+  settings.rumble = $('rumble').checked;
   applySettings();
   try { localStorage.setItem(settingsKey, JSON.stringify(settings)); } catch {}
 }
-for (const name of ['quality', 'tod', 'rider-style', 'volume', 'motion', 'landing-guide', 'air-slow', 'ghost', 'impact-detail']) $(name).addEventListener('input', changeSettings);
+for (const name of ['quality', 'tod', 'rider-style', 'volume', 'motion', 'landing-guide', 'air-slow', 'ghost', 'impact-detail', 'rumble']) $(name).addEventListener('input', changeSettings);
 function cancelInput() {
   G.keys = {}; G.charging = false; G.wantsBrace = false; G.wantsFlail = false; G.actionHeld = false; G.braced = false; G.charge = G.state === 'aim' ? 0 : G.charge;
   padSteer = 0; padForward = 0; padBrake = false; padOwnsCharge = false; drag = null;
@@ -859,16 +997,39 @@ function cancelInput() {
 function quietBeds() {
   if (AU.ctx) { AU.wind.g.gain.value = 0; AU.rattle.g.gain.value = 0; }
 }
-function openSettings() {
-  cancelInput(); quietBeds();
-  $('pause-title').textContent = G.state === 'title' ? 'Settings' : 'Paused';
-  $('resume').textContent = G.state === 'title' ? 'Done' : 'Resume';
-  $('exit-run').hidden = G.state === 'title';
-  pauseDialog.showModal();
+// The pause menu has three panes: the main list (in a run), settings and controls. From the title the dialog
+// opens straight onto settings, and Back closes it.
+let pausePane = 'main', pauseFromTitle = false;
+function showPausePane(name) {
+  pausePane = name;
+  for (const [id, pane] of [['pause-main', 'main'], ['pause-settings', 'settings'], ['pause-help', 'help']]) $(id).hidden = pane !== name;
+  $('pause-title').textContent = name === 'settings' ? 'Settings' : name === 'help' ? 'Controls' : 'Paused';
+  $('settings-back').textContent = pauseFromTitle && name === 'settings' ? 'Done' : 'Back';
+  UI.arrive(pauseDialog);
 }
-$('settingsbtn').onclick = openSettings;
+function openSettings(pane) {
+  cancelInput(); quietBeds();
+  pauseFromTitle = G.state === 'title';
+  showPausePane(typeof pane === 'string' ? pane : pauseFromTitle ? 'settings' : 'main');
+  $('pm-tutorial').textContent = Tutorial.active ? 'Skip tutorial' : 'Play the tutorial';
+  pauseDialog.showModal();
+  UI.sound('open');
+  UI.arrive(pauseDialog);
+}
+function pauseBack() {
+  if (pausePane !== 'main' && !pauseFromTitle) { UI.sound('back'); showPausePane('main'); }
+  else pauseDialog.close();
+}
+$('settingsbtn').onclick = () => openSettings();
 $('resume').onclick = () => pauseDialog.close();
-pauseDialog.addEventListener('close', () => { if (isDriving()) canvas.focus({ preventScroll: true }); });
+$('settings-back').onclick = pauseBack;
+$('help-back').onclick = () => (pauseFromTitle ? pauseDialog.close() : showPausePane('main'));
+$('pm-settings').onclick = () => showPausePane('settings');
+$('pm-controls').onclick = () => showPausePane('help');
+$('pm-restart').onclick = () => { pauseDialog.close(); startRun(); };
+$('pm-tutorial').onclick = () => { const skip = Tutorial.active; pauseDialog.close(); if (skip) Tutorial.finish(false); else Tutorial.start(true); };
+pauseDialog.addEventListener('cancel', event => { if (pausePane !== 'main' && !pauseFromTitle) { event.preventDefault(); pauseBack(); } });
+pauseDialog.addEventListener('close', () => { UI.sound('close'); if (isDriving()) canvas.focus({ preventScroll: true }); else if (G.state === 'title') UI.arrive($('title')); });
 $('exit-run').onclick = () => { pauseDialog.close(); openCoursePicker(true); };
 
 const courseButtons = [...document.querySelectorAll('[data-course]')];
@@ -927,8 +1088,11 @@ chooseRide(Vehicles.current.id);
 Unlocks.apply();
 $('gearbtn').onclick = () => Gear.open(() => { updateCoursePicker(); updateSafetyGear(); });
 function showLayer(id, visible) {
-  $(id).classList.toggle('hidden', !visible);
-  $(id).inert = !visible;
+  const el = $(id), was = !el.classList.contains('hidden');
+  el.classList.toggle('hidden', !visible);
+  el.inert = !visible;
+  if (visible && !was && id === 'title' && !settings.motion) { el.classList.add('enter'); setTimeout(() => el.classList.remove('enter'), 900); }
+  if (visible) UI.arrive(el);
 }
 function updateCoursePicker() {
   updateMutatorPicker();
@@ -991,6 +1155,7 @@ $('course-picker').addEventListener('keydown', event => {
 });
 function openCoursePicker(focus = false) {
   Daily.end(); Iron.end(); Iron.hud();
+  if (Tutorial.active) Tutorial.finish(false);
   Replay.reset();
   cancelInput(); quietBeds();
   newRun(); buildPhysics(); resetVisuals(); positionIdleRider(); activeCourse.reset?.();
@@ -1011,8 +1176,9 @@ function begin() {
     AU.setVolume(settings.volume / 100);
   }
   if (AU.ctx?.state === 'suspended') AU.ctx.resume().catch(() => {});
-  showLayer('title', false);
   $('startbtn').blur();
+  if (Tutorial.shouldStart() && Tutorial.start()) return;
+  showLayer('title', false);
   startRun();
 }
 $('startbtn').onclick = begin;
@@ -1033,6 +1199,7 @@ function actionDown() {
   else if (isSafety() && (G.state === 'rolling' || G.state === 'ragdoll')) G.wantsBrace = true;
   else if (G.state === 'rolling') releaseRider(true);
   else if (G.state === 'ragdoll') G.wantsFlail = true;
+  else if (G.state === 'settle' && G.endT > 0.35) G.reportPending = true;
   else if (G.state === 'report') startRun();
 }
 function actionUp() {
@@ -1113,25 +1280,51 @@ function pollGamepad() {
   }
   const pressed = pad.buttons.map(button => button.pressed);
   const just = i => pressed[i] && !previousPad[i];
-  if (Gear.isOpen()) { previousPad = pressed; return; }
+  // splash: any button starts
+  if (G.splash) { if (pressed.some((p, i) => p && !previousPad[i])) G.splashDismiss?.(); previousPad = pressed; return; }
+  // menus: the d-pad and stick move focus, A presses, B backs out
+  if (Gear.isOpen()) {
+    UI.pad(pad, pressed, just);
+    if (just(0)) UI.press();
+    if (just(1) || just(9)) Gear.close?.();
+    previousPad = pressed; return;
+  }
+  if (!Replay.active && pauseDialog.open) {
+    UI.pad(pad, pressed, just);
+    if (just(0)) UI.press();
+    if (just(1)) pauseBack();
+    if (just(9)) pauseDialog.close();
+    previousPad = pressed; return;
+  }
+  if (!Replay.active && (G.state === 'title' || G.state === 'report' || Tutorial.blocking())) {
+    UI.pad(pad, pressed, just);
+    if (just(0) && UI.press()) { previousPad = pressed; return; }
+    if (G.state === 'title') {
+      if (just(9)) begin();
+      else if (just(8) || just(3)) openSettings();
+      else if (just(2)) chooseMode(isSafety() ? 'arcade' : 'safety');
+      else if (!isSafety() && (just(4) || just(5))) Contracts.cyclePreview($('course-goals'), just(5) ? 1 : -1);
+      else if (just(0)) begin();
+      previousPad = pressed; return;
+    }
+    if (G.state === 'report') {
+      if (just(1) || just(9)) openCoursePicker(true);
+      else if (just(2)) $('replaybtn')?.click();
+      else if (just(3) || just(0)) startRun();
+      previousPad = pressed; return;
+    }
+  }
   if (!Replay.active) {
-    if (just(9)) {
-      if (pauseDialog.open) pauseDialog.close();
-      else if (G.state === 'report') openCoursePicker(true);
-      else openSettings();
-    } else if (!pauseDialog.open) {
+    if (just(9)) openSettings();
+    else {
       const axis = pad.axes[0] || 0;
       padSteer = pressed[15] ? 1 : pressed[14] ? -1 : Math.abs(axis) > 0.24 ? axis : 0;
       const vertical = -(pad.axes[1] || 0);
       padForward = pressed[12] ? 1 : pressed[13] ? -1 : Math.abs(vertical) > 0.24 ? vertical : 0;
       padBrake = (pad.buttons[6]?.value ?? 0) > 0.3;
-      if (G.state === 'title' && (just(14) || just(15))) cycleCourse(just(15) ? 1 : -1);
-      if (G.state === 'title' && just(2)) chooseMode(isSafety() ? 'arcade' : 'safety');
-      if (G.state === 'title' && !isSafety() && (just(4) || just(5))) Contracts.cyclePreview($('course-goals'), just(5) ? 1 : -1);
       if (just(0)) { padOwnsCharge = G.state === 'aim' || G.state === 'ragdoll' || (isSafety() && isDriving()); actionDown(); }
       if (padOwnsCharge && !pressed[0] && previousPad[0]) { padOwnsCharge = false; actionUp(); }
-      if (just(3) && G.state !== 'title') startRun();
-      if (just(2) && G.state === 'report') $('replaybtn')?.click();
+      if (just(3)) startRun();
     }
   } else {
     if (just(1) || just(9)) $('replay-back').click();
@@ -1165,6 +1358,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   pollGamepad();
+  if (!pauseDialog.open) Tutorial.update(dt);
   if (pauseDialog.open || Gear.isOpen() || (G.state === 'report' && !Replay.playing && !sceneDirty)) return;
   update(dt); composer.render(dt); sceneDirty = false;
 }
@@ -1184,8 +1378,10 @@ function update(dt) {
     const rate = target < G.timeScale ? (impact <= air ? 30 : 7) : (G.slowT > 0 ? 3.5 : 10);
     G.timeScale = damp(G.timeScale, target, rate, dt);
   }
+  G.timeScale = Math.min(G.timeScale, Tutorial.scale());
   if (G.slowT > 0 && (G.slowT -= dt) <= 0) G.slowScale = 1;
   G.slowCool -= dt; G.focusT -= dt; G.xrayT -= dt; G.painT -= dt; G.xrayCool -= dt;
+  if (G.state === 'title' && G.riderAttached && !settings.motion) poseRiderInCart(0, idlePose(simClock));
   if (G.state !== 'title') {
     if (G.state === 'aim' && G.charging) { G.charge += G.chargeDir * dt * 1.15; if (G.charge >= 1) { G.charge = 1; G.chargeDir = -1; } if (G.charge <= 0) { G.charge = 0; G.chargeDir = 1; } }
     if (G.state === 'aim') {
@@ -1218,10 +1414,11 @@ function update(dt) {
       RUN.maxAir = Math.max(RUN.maxAir, G.simT - RUN.lastContact);
       let sp = 0; for (const k of ORDER) { const v = RB[k].linvel(); sp += Math.hypot(v.x, v.y, v.z); } sp /= ORDER.length;
       G.stillT = sp < 0.35 ? G.stillT + dt * G.timeScale : 0;
-      if (G.stillT > 1.3 || G.releaseT > 16 || RB.chest.translation().y < -5) { G.state = 'settle'; G.endT = 0; G.titleT = 0; if (currentFace !== 'ko') setFace(RUN.injuries.length ? 'pain' : 'happy'); SFX.settle(RUN, currentFace === 'ko'); }
+      if (G.stillT > 1.3 || G.releaseT > 16 || RB.chest.translation().y < -5) { G.state = 'settle'; G.endT = 0; G.titleT = 0; if (currentFace !== 'ko') setFace(RUN.injuries.length ? 'pain' : 'happy'); SFX.settle(RUN, currentFace === 'ko'); if (RB.chest.translation().y > -5) startReaction(); }
       if (G.state === 'ragdoll' && G.painT <= 0 && currentFace === 'pain') setFace('scared');
     }
-    const reporting = G.state === 'settle' && (G.endT += dt) > 1.25;
+    if (G.state === 'settle') settleReaction(dt * G.timeScale);
+    const reporting = G.state === 'settle' && (G.endT += dt) > (G.react && G.react.kind !== 'ko' ? 2.6 : 1.6);
     if (reporting) G.reportPending = true;
     // HUD score + combo
     if (RUN) {
@@ -1269,7 +1466,40 @@ function update(dt) {
   if (G.reportPending) { G.reportPending = false; G.state = 'report'; showReport(); }
 }
 requestAnimationFrame(frame);
-$('loading').style.opacity = 0; setTimeout(() => $('loading').remove(), 600);
-window.FF = { THREE, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails };
+// ---------- splash: warm up shaders, then wait for a key so the title arrives with sound ----------
+await __bootStep(0.92, 'Warming up the shaders…');
+try { renderer.compile(scene, camera); composer.render(1 / 60); } catch (error) { console.warn('Shader warm-up skipped', error); }
+window.__boot?.(1, 'Ready');
+{
+  const splash = $('loading');
+  const skip = navigator.webdriver || new URLSearchParams(location.search).has('nointro');
+  let gone = false;
+  const dismiss = event => {
+    if (gone) return; gone = true;
+    if (event) { event.preventDefault?.(); event.stopImmediatePropagation?.(); }
+    clearInterval(window.__tipTimer);
+    removeEventListener('keydown', dismiss, true); removeEventListener('pointerdown', dismiss, true);
+    if (!skip) {
+      if (!AU.ctx) { try { AU.init(); } catch (error) { console.warn('Audio unavailable', error); } AU.setVolume(settings.volume / 100); }
+      if (AU.ctx?.state === 'suspended') AU.ctx.resume().catch(() => {});
+      UI.sound('start');
+    }
+    splash.classList.add('out');
+    $('title').classList.add('enter');
+    setTimeout(() => { splash.remove(); $('title').classList.remove('enter'); }, 700);
+    G.splash = false;
+  };
+  G.splash = !skip;
+  const minT = 1900 - performance.now();
+  setTimeout(() => {
+    if (skip) return dismiss();
+    $('boot-step').hidden = true; splash.querySelector('.splash-bar').hidden = true;
+    const go = $('boot-go'); go.hidden = false;
+    go.textContent = matchMedia('(pointer: coarse)').matches ? 'Tap to start' : 'Press any key to start';
+    addEventListener('keydown', dismiss, true); addEventListener('pointerdown', dismiss, true);
+    G.splashDismiss = dismiss;
+  }, Math.max(0, minT));
+}
+window.FF = { THREE, Tutorial, UI, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails };
 FF.advance = (sec, fps = 60, render = true) => { for (let i = 0; i < sec * fps; i++) update(1 / fps); if (render) composer.render(1 / fps); };
 FF.key = (code, type = 'keydown') => dispatchEvent(new KeyboardEvent(type, { code }));
