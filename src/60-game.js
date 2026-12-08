@@ -198,7 +198,7 @@ function updateBailCue() {
     return;
   }
   $('huckCue').classList.remove('safety-cue');
-  $('huckLabel').textContent = 'BAIL WINDOW';
+  $('huckLabel').textContent = 'BAIL WINDOW · HOLD + ARROW TO FLIP';
   $('huckPrompt').textContent = 'BAIL NOW';
   if (rolling) {
     const meter = $('bail-meter');
@@ -313,6 +313,8 @@ function releaseRider(bail, cause = bail ? 'bail' : 'unknown') {
   }
   setRiderGroups(RIDER_NOCART); G.cartIgnoreT = dockSpill ? 0.92 : 0.45;
   G.state = 'ragdoll'; G.releaseT = 0; G.braking = false; RUN.lastContact = G.simT;
+  // the press that bails (or one already held when the rider flies off) carries straight into the flip/flail hold
+  if (G.actionHeld && !isSafety()) G.wantsFlail = true;
   Aerial.begin(G.aimYaw);
   setFace('scared'); AU.whoosh(); SFX.fall();
   HUD.hint(isSafety() ? 'Steer your landing · Brace before impact<small class="key-hint">Arrows / WASD / left stick steer &nbsp; · &nbsp; Hold Space or controller A to brace</small>' :
@@ -783,6 +785,7 @@ try { savedSettings = JSON.parse(localStorage.getItem(settingsKey)) || {}; } cat
 const settings = {
   quality: ['performance', 'balanced', 'high'].includes(savedSettings.quality) ? savedSettings.quality : defaultQuality,
   rider: savedSettings.rider === 'classic' ? 'classic' : 'meshy',
+  tod: ['auto', 'day', 'golden', 'sunset'].includes(savedSettings.tod) ? savedSettings.tod : 'auto',
   volume: Number.isFinite(savedSettings.volume) ? clamp(savedSettings.volume, 0, 100) : 85,
   impactDetail: savedSettings.impactDetail === 'standard' ? 'standard' : 'graphic',
   landingGuide: savedSettings.landingGuide !== false,
@@ -795,6 +798,9 @@ const pauseDialog = $('pause');
 const isDriving = () => ['aim', 'rolling', 'ragdoll'].includes(G.state);
 function applySettings() {
   $('quality').value = settings.quality;
+  $('tod').value = settings.tod;
+  Lighting.setMode(settings.tod);
+  Lighting.setQuality(settings.quality);
   $('rider-style').value = settings.rider;
   MeshyRider.enable(settings.rider === 'meshy');
   if (settings.rider === 'meshy') MeshyRider.load().then(loaded => {
@@ -815,6 +821,7 @@ function applySettings() {
 }
 function changeSettings() {
   settings.quality = $('quality').value;
+  settings.tod = $('tod').value;
   settings.rider = $('rider-style').value;
   settings.volume = Number($('volume').value);
   settings.motion = $('motion').checked;
@@ -825,9 +832,9 @@ function changeSettings() {
   applySettings();
   try { localStorage.setItem(settingsKey, JSON.stringify(settings)); } catch {}
 }
-for (const name of ['quality', 'rider-style', 'volume', 'motion', 'landing-guide', 'air-slow', 'ghost', 'impact-detail']) $(name).addEventListener('input', changeSettings);
+for (const name of ['quality', 'tod', 'rider-style', 'volume', 'motion', 'landing-guide', 'air-slow', 'ghost', 'impact-detail']) $(name).addEventListener('input', changeSettings);
 function cancelInput() {
-  G.keys = {}; G.charging = false; G.wantsBrace = false; G.wantsFlail = false; G.braced = false; G.charge = G.state === 'aim' ? 0 : G.charge;
+  G.keys = {}; G.charging = false; G.wantsBrace = false; G.wantsFlail = false; G.actionHeld = false; G.braced = false; G.charge = G.state === 'aim' ? 0 : G.charge;
   padSteer = 0; padForward = 0; padBrake = false; padOwnsCharge = false; drag = null;
   touchPresses.clear();
 }
@@ -995,6 +1002,7 @@ function startDailyShift() {
   begin();
 }
 function actionDown() {
+  G.actionHeld = true;
   if (G.state === 'title') begin();
   else if (G.state === 'aim' && !G.charging) { G.charging = true; G.charge = 0; G.chargeDir = 1; }
   else if (isSafety() && (G.state === 'rolling' || G.state === 'ragdoll')) G.wantsBrace = true;
@@ -1003,6 +1011,7 @@ function actionDown() {
   else if (G.state === 'report') startRun();
 }
 function actionUp() {
+  G.actionHeld = false;
   G.wantsBrace = G.wantsFlail = false;
   if (G.state === 'aim' && G.charging) { G.charging = false; launch(); }
 }
@@ -1047,7 +1056,7 @@ for (const button of document.querySelectorAll('[data-drive]')) {
     G.keys[code] = false;
     if (code === 'Space') {
       if (launchIfCharging) actionUp();
-      else { G.charging = false; G.wantsBrace = G.wantsFlail = false; }
+      else { G.charging = false; G.actionHeld = false; G.wantsBrace = G.wantsFlail = false; }
     }
   };
   button.onpointerup = e => release(e, true);
@@ -1066,14 +1075,14 @@ function updateTouchControls() {
       'Launch toward the green marker. Hold <kbd>Shift</kbd> to brake, steer with the arrows in the air, and hold <kbd>Space</kbd> to brace before impact.';
     return;
   }
-  $('title-controls').innerHTML = coarsePointer.matches ? 'Hold <kbd>Charge</kbd> and release to launch. Tap <kbd>Bail</kbd>. In the air, hold <kbd>Flail</kbd> + an arrow to flip.' :
-    'Hold <kbd>Space</kbd> to charge, release to launch, tap again to bail. In the air, hold <kbd>Space</kbd> + an arrow to flip.';
+  $('title-controls').innerHTML = coarsePointer.matches ? 'Hold <kbd>Charge</kbd> and release to launch. Press <kbd>Bail</kbd> and keep holding it, plus an arrow, to flip.' :
+    'Hold <kbd>Space</kbd> to charge, release to launch, press again to bail. Keep it held and add an arrow to flip.';
 }
 coarsePointer.addEventListener('change', updateTouchControls);
 function pollGamepad() {
   const pad = Array.from(navigator.getGamepads?.() || []).find(p => p?.mapping === 'standard');
   if (!pad) {
-    if (padOwnsCharge) { padOwnsCharge = false; G.charging = false; G.wantsBrace = G.wantsFlail = false; }
+    if (padOwnsCharge) { padOwnsCharge = false; G.charging = false; G.actionHeld = false; G.wantsBrace = G.wantsFlail = false; }
     padSteer = 0; padForward = 0; padBrake = false; previousPad = [];
     return;
   }
@@ -1235,6 +1244,6 @@ function update(dt) {
 }
 requestAnimationFrame(frame);
 $('loading').style.opacity = 0; setTimeout(() => $('loading').remove(), 600);
-window.FF = { THREE, Backdrop, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails };
+window.FF = { THREE, Backdrop, Lighting, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails };
 FF.advance = (sec, fps = 60, render = true) => { for (let i = 0; i < sec * fps; i++) update(1 / fps); if (render) composer.render(1 / fps); };
 FF.key = (code, type = 'keydown') => dispatchEvent(new KeyboardEvent(type, { code }));

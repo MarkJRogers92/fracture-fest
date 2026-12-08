@@ -7,8 +7,8 @@ Open **index.html** in a current desktop Chrome browser. Choose **Crash Arcade**
 | Aim or lean the cart | Left and right arrows, or A and D | Left stick or D-pad | Left and right buttons |
 | Guide the rider in flight | Arrows or WASD | Left stick or D-pad | Direction buttons |
 | Launch | Hold Space and release | Hold the bottom face button and release | Hold the charge button and release |
-| Bail in Crash Arcade | Tap Space | Bottom face button | Bail button |
-| Flip or roll in Crash Arcade | Hold Space + an arrow in flight | Hold the bottom face button + left stick | Hold Flail + an arrow |
+| Bail in Crash Arcade | Press Space | Bottom face button | Bail button |
+| Flip or roll in Crash Arcade | Keep Space held after the bail + an arrow | Keep the bottom face button held + left stick | Keep Bail held + an arrow |
 | Brace in Safety Trials | Hold Space during the run | Hold the bottom face button | Hold the brace button |
 | Brake in Safety Trials | Hold Shift on the approach | Hold left trigger | Hold Brake |
 | Retry | R | Top face button | Retry in the ER report |
@@ -30,7 +30,7 @@ A Freight Yard medal also unlocks the bonus **wheelchair stage** at **Mercy Gene
 
 ## Crash Arcade
 
-Bail when the edge lights up and **Bail Now** appears for extra airtime and a score bonus. Hold a direction while you bail to kick sideways. The first flight after a launch plays in **slow motion**, easing back to full speed just before you land (turn it off in Settings). In flight, arrows alone steer the landing. In Crash Arcade, hold Space with an arrow for a trick: ↑ front flip, ↓ back flip, ← or → barrel roll. Hold Space with no arrow to flail. A card at the bottom of the screen lists the controls and lights each one while you hold it. Steering, tricks and flailing share a finite air-control reserve, shown on the card. The landing ring updates as you steer.
+Bail when the edge lights up and **Bail Now** appears for extra airtime and a score bonus. Hold a direction while you bail to kick sideways. The first flight after a launch plays in **slow motion**, easing back to full speed just before you land (turn it off in Settings). In flight, arrows alone steer the landing. In Crash Arcade, hold Space with an arrow for a trick: ↑ front flip, ↓ back flip, ← or → barrel roll. Hold Space with no arrow to flail. The press that bails counts: keep Space held through the bail and add an arrow, with no second press needed. A card at the bottom of the screen lists the controls and lights each one while you hold it. Steering, tricks and flailing share a finite air-control reserve, shown on the card. The landing ring updates as you steer.
 
 Spin the rider in the air for **air tricks**. A full front or back flip, barrel roll or flat spin scores when you land, and doubles, triples and mixed tricks pay more. A held trick turns the whole body, so one full flip fits in an ordinary bail. Trick points join the combo, so a flip before the crash multiplies the injuries that follow. How you land multiplies the trick: a **Skull Landing** pays 1.5×, **Stuck It** (feet first) 1.35×, a **Belly Flop** 1.3×, and tailbone, arm, knee and flat-back landings pay a little extra too.
 
@@ -58,7 +58,9 @@ Pick a stunt contract on the course menu for optional goals and a payout. Course
 
 The ER report includes your score, diagnoses, challenges, **Watch replay**, and **Best trick** when you landed one: it replays your highest-scoring trick at half speed with an orbiting close-up camera. The replay can show the full run, jump to the biggest hit, or play the highest-scoring attempt on that course from this session. Use the slider to scrub or select the impact marker. The Wide camera frames the cart and rider from farther out. Replay supports normal, half, and quarter speed. Scores, completed challenges, and settings save in the browser when storage is available.
 
-If the scene feels slow, use **Settings → Graphics → Performance**. Settings also control sound, landing guide, camera motion, and impact effects. Choose Standard impact effects to disable the stylized blood and marks. Choose Shaggy for the supplied rigged rider, or Classic for the original animated expressions and bruises.
+Each course has its own **time of day**: midday on Civic Center Steps and Skyline Parkade, golden hour on Freight Yard and Mercy General Ramp, sunset at Drainpipe Skatepark and Suds City. **Settings → Time of day** can force Midday, Golden hour or Sunset everywhere. Cloud shadows drift across the course and the hills, and looking toward the sun gives a lens flare that dims when a building, the rider or a cloud covers the sun.
+
+If the scene feels slow, use **Settings → Graphics → Performance**, which also turns off cloud shadows. Settings also control sound, landing guide, camera motion, and impact effects. Choose Standard impact effects to disable the stylized blood and marks. Choose Shaggy for the supplied rigged rider, or Classic for the original animated expressions and bruises.
 
 ## Rebuild from source
 

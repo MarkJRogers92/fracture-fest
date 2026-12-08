@@ -60,7 +60,7 @@ function boxUV(g, s) { // world-space box projection so textures keep a constant
 // shared facade setup: glass picks up the sky through the roughness map, lit windows glow a little
 function cityFacade(m) {
   m.map = TX.windows; m.roughnessMap = TX.windowsRough; m.roughness = 1; m.metalness = 0;
-  m.emissive = new THREE.Color(0xffffff); m.emissiveMap = TX.windowsGlow; m.emissiveIntensity = 0.22; m.envMapIntensity = 1.3;
+  m.emissive = new THREE.Color(0xffffff); m.emissiveMap = TX.windowsGlow; m.envMapIntensity = 1.3; Lighting.register(m);
   // box UVs put windows on the roof too: upward faces get plain roofing instead
   m.onBeforeCompile = sh => {
     sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
@@ -701,6 +701,7 @@ function selectCourse(id) {
   if (!Object.hasOwn(COURSES, id) || activeCourse?.id === id) return;
   if (courseGroup) courseGroup.visible = false;
   activeCourse = COURSES[id];
+  Lighting.course(id);
   let cached = courseCache.get(id);
   if (!cached) {
     courseGroup = new THREE.Group(); courseGroup.name = id; scene.add(courseGroup);

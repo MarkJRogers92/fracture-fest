@@ -103,7 +103,7 @@ const Backdrop = (() => {
       prev.call(mat, sh, r);
       sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', `#ifdef USE_FOG
       float fogF = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth * 0.5 );
-      gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogF );
+      gl_FragColor.rgb = mix( gl_FragColor.rgb, ffFogTint( fogColor ), fogF );
     #endif`);
     };
     mat.customProgramCacheKey = () => 'thinFog|' + prevKey();

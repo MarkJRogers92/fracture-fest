@@ -345,13 +345,14 @@ canvas#c{touch-action:none}
       <button class="btn" id="startbtn" type="button">ADMIT PATIENT</button>
       <button class="quiet" id="gearbtn" type="button" hidden>Gear Shop <span data-gear-balance></span></button>
     </div>
-    <p class="ctrls" id="title-controls">Hold <kbd>Space</kbd> to charge. Release to launch. Tap again to bail.</p>
+    <p class="ctrls" id="title-controls">Hold <kbd>Space</kbd> to charge. Release to launch. Press again to bail.</p>
   </div>
 </main>
 <button id="settingsbtn" class="quiet" type="button">Settings</button>
 <dialog id="pause" aria-labelledby="pause-title">
   <h2 id="pause-title">Settings</h2>
   <label>Graphics <select id="quality"><option value="performance">Performance</option><option value="balanced">Balanced</option><option value="high">High</option></select></label>
+  <label>Time of day <select id="tod"><option value="auto">Course default</option><option value="day">Midday</option><option value="golden">Golden hour</option><option value="sunset">Sunset</option></select></label>
   <label>Rider <select id="rider-style"><option value="meshy">Shaggy</option><option value="classic">Classic</option></select></label>
   <label>Sound <input id="volume" type="range" min="0" max="100" step="5"></label>
   <label>Impact effects <select id="impact-detail"><option value="graphic">Graphic</option><option value="standard">Standard</option></select></label>
