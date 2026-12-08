@@ -177,7 +177,9 @@ huckStrip.visible = false;
 scene.add(huckStrip);
 function canHuck(p = cartBody.translation()) {
   const course = activeCourse;
-  return p.z >= course.lip - course.huckBack && p.z <= course.lip + course.huckForward && p.y > course.start.y - 0.3;
+  // ramp courses can put the lip below the start (the car wash kicker), so check the cart is still on its surface
+  const floor = course.rideRamps ? groundAt(p.x, p.z) : course.start.y;
+  return p.z >= course.lip - course.huckBack && p.z <= course.lip + course.huckForward && p.y > floor - 0.3;
 }
 function updateBailCue() {
   const rolling = G.state === 'rolling';
@@ -205,7 +207,9 @@ function updateBailCue() {
   $('huckCue').hidden = !ready;
   huckStrip.visible = ready;
   if (!ready) return;
-  huckStrip.position.set(0, activeCourse.start.y + 0.035, activeCourse.lip - 0.16);
+  const stripZ = activeCourse.lip - 0.16, stripY = activeCourse.rideRamps ? groundAt(0, stripZ) : activeCourse.start.y;
+  huckStrip.position.set(0, stripY + 0.035, stripZ);
+  huckStrip.rotation.x = -Math.PI / 2 - (activeCourse.rideRamps ? Math.atan2(groundAt(0, stripZ) - groundAt(0, stripZ - 0.3), 0.3) : 0);
   huckStrip.scale.x = activeCourse.huckWidth ?? (activeCourse.id === 'plaza' ? 9.6 : 9);
 }
 function aimQuat(yaw) { return new THREE.Quaternion().setFromAxisAngle(V3(0, 1, 0), yaw); }
@@ -398,6 +402,11 @@ function onImpact(part, dv, surf) {
 
 // Cosine of the cart's tilt. Ramp courses measure it against the surface under the wheels, not world up,
 // or a 15 degree ramp would use up most of the tipping allowance before the first bump.
+function rampDrop() {
+  const t = cartBody.translation(), v = cartBody.linvel(), g = groundAt(t.x, t.z);
+  const slope = (groundAt(t.x, t.z + 0.25) - groundAt(t.x, t.z - 0.25)) / 0.5;
+  return t.y - g > 0.6 && v.y - v.z * slope < -3.5;
+}
 function cartUpright() {
   const r = cartBody.rotation();
   const ux = 2 * (r.x * r.y - r.w * r.z), uy = 1 - 2 * (r.x * r.x + r.z * r.z), uz = 2 * (r.y * r.z + r.w * r.x);
@@ -454,7 +463,9 @@ function physicsStep(simDt) {
       if (G.state === 'rolling') {
         const cy = cartBody.translation().y, uy = cartUpright();
         // ramp courses keep the rider aboard until the cart is genuinely falling
-        const dropping = activeCourse.rideRamps ? cartBody.linvel().y < -5.5 : cy < activeCourse.start.y - 0.15;
+        // On ramp courses a steep in-run is fast but not a fall, and a cart floating over a brow lands back on
+        // the slope. Only a real drop counts: well clear of the surface and falling relative to its slope.
+        const dropping = activeCourse.rideRamps ? rampDrop() : cy < activeCourse.start.y - 0.15;
         const tipLimit = activeCourse.rideRamps ? 0.85 : 0.9;
         if (uy < tipLimit || dropping) releaseRider(false, uy < tipLimit ? 'tipped:' + uy.toFixed(2) : 'falling');
       }

@@ -136,7 +136,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
   #safety-dashboard{left:10px;top:84px;min-width:0;width:160px;padding:6px}
   #safety-dashboard>div:first-child{gap:5px}
 }
-#course-picker{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#course-picker{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
 .course{background:rgba(12,18,32,.83);border:1px solid #596575;border-radius:9px;color:#fff;cursor:pointer;padding:10px 9px;text-align:left}
 .course strong,.course small{display:block}
 .course strong{line-height:1.15}
@@ -144,6 +144,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .course[data-course=loading-dock]{--route:#e3a465}
 .course[data-course=skatepark]{--route:#87e3ba}
 .course[data-course=garage]{--route:#c9a6ff}
+.course[data-course=carwash]{--route:#6fe3ff}
 .course strong:before{content:'';display:block;height:3px;background:var(--route);width:22px;border-radius:3px;margin-bottom:7px}
 .course strong{font-size:13px}
 .course small{font-size:11px;color:#c8d0db;margin-top:4px}
@@ -304,6 +305,7 @@ canvas#c{touch-action:none}
       <button class="course" type="button" data-course="loading-dock" aria-pressed="false"><strong>Freight Yard</strong><small>Loading drop · Barrels · Boxes</small></button>
       <button class="course" type="button" data-course="skatepark" aria-pressed="false"><strong>Drainpipe Skatepark</strong><small>Roll-in · Rails · Runoff</small></button>
       <button class="course" type="button" data-course="garage" aria-pressed="false"><strong>Skyline Parkade</strong><small>Ramps · Pillars · Car alarms</small></button>
+      <button class="course" type="button" data-course="carwash" aria-pressed="false"><strong>Suds City Car Wash</strong><small>Ski jump · Foam pit · Brushes</small></button>
     </div>
     <div id="mutator-picker" role="group" aria-labelledby="mutator-label"><span id="mutator-label">Mutators</span></div>
     <div id="paint-picker" role="group" aria-labelledby="paint-label"></div>

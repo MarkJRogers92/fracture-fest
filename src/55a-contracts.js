@@ -46,6 +46,17 @@ const Contracts = (() => {
         trick('', 'Land any air trick'), flail(0.25),
       ] },
     ],
+    carwash: [
+      { id: 'rinse-cycle', name: 'Rinse Cycle', payout: 1600, goals: [
+        guide(0.30), surface('Wash brush', 'Get scrubbed by a brush'),
+      ] },
+      { id: 'hot-wax', name: 'Hot Wax', payout: 2400, goals: [
+        perfectBail, trick('', 'Land any air trick'), surface("Customer's car", "Hit the customer's car"),
+      ] },
+      { id: 'soft-landing', name: 'Soft Landing', payout: 1500, goals: [
+        trick('flip', 'Land a flip'), { text: 'Land it in the foam pit', met: run => (run.tricks || []).some(t => t.kinds.includes('flip')) && (run.surfaces.has('Foam pit') || run.surfaces.has('Foam cube')) },
+      ] },
+    ],
     garage: [
       { id: 'valet', name: 'Valet Service', payout: 1500, goals: [
         guide(0.30), { text: 'Set off a car alarm', met: run => run.alarms?.size > 0 },

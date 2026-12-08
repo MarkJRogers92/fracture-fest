@@ -20,6 +20,11 @@ const courseChallenges = {
     { id: 'pillars', name: 'Load Bearing', detail: 'Hit concrete pillars three times.', test: run => (run.hits?.['Concrete pillar'] ?? 0) >= 3 },
     { id: 'alarms', name: 'Neighbourhood Watch', detail: 'Set off two different car alarms.', test: run => (run.alarms?.size ?? 0) >= 2 },
   ],
+  carwash: [
+    { id: 'pit', name: 'Bubble Bath', detail: 'Land in the foam pit.', test: run => run.surfaces.has('Foam pit') || run.surfaces.has('Foam cube') },
+    { id: 'brushes', name: 'Full Service', detail: 'Get scrubbed by the brushes four times.', test: run => (run.hits?.['Wash brush'] ?? 0) >= 4 },
+    { id: 'customer', name: 'Tip Jar', detail: "Hit the customer's freshly washed car.", test: run => run.surfaces.has("Customer's car") },
+  ],
 };
 
 const courseRecordKey = 'ff-course-records-v1';

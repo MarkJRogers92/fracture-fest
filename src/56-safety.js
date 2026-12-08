@@ -4,7 +4,8 @@ const Safety = (() => {
     plaza: { checkpoint: 3, width: 6.8, name: 'Plaza', label: 'Lower staircase', budget: 11, number: 1, next: 'loading-dock' },
     'loading-dock': { checkpoint: 3, width: 17, name: 'Freight Yard', label: 'Yard landing', budget: 11, number: 2, previous: 'plaza', next: 'skatepark' },
     skatepark: { checkpoint: 7, width: 13, name: 'Skatepark', label: 'Bowl exit', budget: 11, number: 3, previous: 'loading-dock', next: 'garage', tip: 'Aim for the green runoff to carry speed through the bowl. Brake only if you need to.' },
-    garage: { checkpoint: 13, x: -5.7, width: 5.2, name: 'Parkade', label: 'Exit lane', budget: 11, number: 4, previous: 'skatepark', next: null, tip: 'Steer right into the EXIT lane and ride the brake down the ramp. You stay in the seat on the ramps, and the foam wall at the bottom is soft.' },
+    garage: { checkpoint: 13, x: -5.7, width: 5.2, name: 'Parkade', label: 'Exit lane', budget: 11, number: 4, previous: 'skatepark', next: 'carwash', tip: 'Steer right into the EXIT lane and ride the brake down the ramp. You stay in the seat on the ramps, and the foam wall at the bottom is soft.' },
+    carwash: { checkpoint: 9.4, width: 9, name: 'Car Wash', label: 'Foam pit', budget: 11, number: 5, previous: 'garage', next: null, tip: 'Brake on the in-run to control your speed, then brace for the foam pit. Too fast and the brushes get you.' },
   };
   const medals = ['Bronze', 'Silver', 'Gold'];
   const recordKey = 'ff-safety-records-v1';
@@ -114,7 +115,7 @@ const Safety = (() => {
     .safety-trial dl { display: flex; flex-wrap: wrap; gap: 7px 16px; margin: 0; font-size: 12px; }
     .safety-trial dt { font-size: 10px; opacity: .8; }
     .safety-trial dd { margin: 2px 0 0; font-weight: 800; }
-    .trial-medals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 9px 0 0; padding: 0; list-style: none; }
+    .trial-medals { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin: 9px 0 0; padding: 0; list-style: none; }
     .trial-medals li { padding: 5px; border: 1px solid currentColor; border-radius: 5px; color: #b2cccf; font-size: 11px; line-height: 1.25; }
     .trial-medals span, .trial-medals strong { display: block; overflow-wrap: anywhere; }
     .trial-medals [data-medal="Bronze"] { color: #ffd3a9; }
