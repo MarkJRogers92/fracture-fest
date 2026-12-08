@@ -11,12 +11,12 @@ const Mutators = (() => {
     glass: { name: 'Glass Bones', detail: 'Every hit lands 30% harder.', hit: 1.3 },
   };
   const ORDER_IDS = Object.keys(LIST);
-  let on = new Set();
+  let on = new Set(), forced = null;   // forced: a Daily Shift's mutators, overriding the menu for its runs
   try { const saved = JSON.parse(localStorage.getItem(STORE_KEY)); if (Array.isArray(saved)) on = new Set(saved.filter(id => Object.hasOwn(LIST, id))); } catch {}
   const save = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify([...on])); } catch {} };
 
   const safetyMode = () => typeof isSafety === 'function' && isSafety();
-  const active = () => safetyMode() ? [] : ORDER_IDS.filter(id => on.has(id));
+  const active = () => safetyMode() ? [] : forced ? [...forced] : ORDER_IDS.filter(id => on.has(id));
   const has = id => active().includes(id);
 
   return {
@@ -25,6 +25,7 @@ const Mutators = (() => {
     selected: id => on.has(id),
     toggle(id) { if (!Object.hasOwn(LIST, id)) return; on.has(id) ? on.delete(id) : on.add(id); save(); },
     clear() { on.clear(); save(); },
+    force(ids) { forced = Array.isArray(ids) ? ORDER_IDS.filter(id => ids.includes(id)) : null; },
     gravity: () => -9.81 * (has('moon') ? LIST.moon.gravity : 1),
     launch: () => has('rocket') ? LIST.rocket.launch : 1,
     bounce: () => has('bouncy') ? LIST.bouncy.bounce : null,

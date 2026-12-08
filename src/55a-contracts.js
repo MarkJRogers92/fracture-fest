@@ -53,6 +53,9 @@ const Contracts = (() => {
       { id: 'express-delivery', name: 'Express Delivery', payout: 2200, goals: [
         perfectBail, guide(0.40), surface('Shuttle bus', 'Hit the airport shuttle'),
       ] },
+      { id: 'stuck-it', name: 'Stick the Landing', payout: 2400, goals: [
+        perfectBail, { text: 'Land an air trick on your feet', met: run => (run.tricks || []).some(t => t.landing === 'STUCK IT') },
+      ] },
       { id: 'pillar-pirouette', name: 'Pillar Pirouette', payout: 2000, goals: [
         trick('', 'Land any air trick'), surface('Concrete pillar', 'Hit a concrete pillar'),
       ] },

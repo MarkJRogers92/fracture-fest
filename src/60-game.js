@@ -698,13 +698,14 @@ function showReport() {
   Replay.finish(baseTotal);
   const ghostBest = Ghost.best?.score;
   const ghostSaved = Ghost.finish(baseTotal);
+  const dailyHTML = Daily.finish(baseTotal);
   const ghostNote = ghostBest == null ? '' : baseTotal > ghostBest ? `Beat your ghost by ${fmt(baseTotal - ghostBest)}` : `${fmt(ghostBest - baseTotal)} short of your ghost`;
   const bill = RUN.bill + 2300 + 1850;
   const inj = [...RUN.injuries].sort((a, b) => b.tier - a.tier || b.pts - a.pts);
   const rows = inj.length ? inj.map(i => `<div class="row"><div class="dot" style="background:${TIER[Math.min(5, i.tier)].color}"></div><div><span>${i.label}</span><small>${i.detail}</small></div><div class="p">+${fmt(i.pts)}</div></div>`).join('')
     : '<div class="row"><div></div><div><span>No injuries recorded</span><small>Try more speed</small></div><div></div></div>';
   const bonRows = bon.map(b => `<div class="row"><div class="dot" style="background:#3a86ff"></div><div><span>${b[0]}</span><small>${b[1]}</small></div><div class="p">+${fmt(b[2])}</div></div>`).join('');
-  const trickRows = (RUN.tricks || []).map(k => `<div class="row"><div class="dot" style="background:#7cf0ff"></div><div><span>${k.name}</span><small>${k.air.toFixed(1)} s of air</small></div><div class="p">+${fmt(k.pts)}</div></div>`).join('');
+  const trickRows = (RUN.tricks || []).map(k => `<div class="row"><div class="dot" style="background:#7cf0ff"></div><div><span>${k.name}</span><small>${k.landing ? k.landing.toLowerCase().replace(/^./, c => c.toUpperCase()) + ' · ' : ''}${k.air.toFixed(1)} s of air</small></div><div class="p">+${fmt(k.pts)}</div></div>`).join('');
   const t = RUN.admitted;
   $('report').innerHTML = `<div class="board"><div class="clip"></div><div class="paper" tabindex="-1">
     <header><div><div class="sub">CIVIC GENERAL HOSPITAL</div><h2>EMERGENCY DEPT. INTAKE</h2></div><div class="sub">FORM ER-206</div></header>
@@ -714,6 +715,7 @@ function showReport() {
     <div><div class="lbl">ESTIMATED BILL</div><div class="big" style="font-size:24px;color:#c0392b">$${fmt(bill)}</div></div>
     <div class="report-actions"><button class="btn" id="againbtn">Retry (R)</button>${Replay.reportButtons()}<button class="quiet" id="coursesbtn">Courses</button></div></div>
     ${ghostSaved ? `<p class="trial-tip ghost-note"><strong>New ghost saved</strong> · ${ghostNote ? ghostNote + '. ' : ''}Your next attempt here races this run.</p>` : ghostNote ? `<p class="trial-tip ghost-note">${ghostNote}.</p>` : ''}
+    ${dailyHTML}
     ${objectivesHTML}
     ${contract.html}
     <div class="cols"><div class="xray">${skeletonSVG()}</div>
@@ -860,8 +862,10 @@ function updateCoursePicker() {
   }
   const { best } = courseProgress(activeCourse.id);
   $('course-goals').innerHTML = isSafety() ? Safety.previewHTML(activeCourse.id) :
-    courseGoalsHTML(activeCourse.id) + Contracts.previewHTML(activeCourse.id) + (best ? `<p class="course-best">Best${Mutators.label() ? ` with ${Mutators.label()}` : ''}: ${fmt(best)} points</p>` : Mutators.label() ? '<p class="course-best">Mutator runs keep their own best, challenges and ghost.</p>' : '');
+    Daily.previewHTML() + courseGoalsHTML(activeCourse.id) + Contracts.previewHTML(activeCourse.id) + (best ? `<p class="course-best">Best${Mutators.label() ? ` with ${Mutators.label()}` : ''}: ${fmt(best)} points</p>` : Mutators.label() ? '<p class="course-best">Mutator runs keep their own best, challenges and ghost.</p>' : '');
   if (!isSafety()) Contracts.bindPreview($('course-goals'), activeCourse.id);
+  const dailyButton = $('dailybtn');
+  if (dailyButton) dailyButton.onclick = startDailyShift;
   $('gearbtn').hidden = !isSafety();
   $('gearbtn').querySelector('[data-gear-balance]').textContent = Gear.balance();
   $('startbtn').textContent = isSafety() ? 'Start trial' : 'Admit Patient';
@@ -873,7 +877,7 @@ function positionIdleRider() {
   poseRiderInCart();
   syncBodies(true);
 }
-function updateHudCourse() { $('hud-course').textContent = activeCourse.name + (Mutators.label() ? ' · ' + Mutators.label() : ''); }
+function updateHudCourse() { $('hud-course').textContent = (Daily.active ? 'Daily shift · ' : '') + activeCourse.name + (Mutators.label() ? ' · ' + Mutators.label() : ''); }
 function chooseCourse(id) {
   if (isSafety() && !Safety.isUnlocked(id)) return;
   if (id !== activeCourse.id) {
@@ -900,6 +904,7 @@ $('course-picker').addEventListener('keydown', event => {
   cycleCourse(event.code === 'ArrowRight' ? 1 : -1).focus();
 });
 function openCoursePicker(focus = false) {
+  Daily.end();
   Replay.reset();
   cancelInput(); quietBeds();
   newRun(); buildPhysics(); resetVisuals(); positionIdleRider(); activeCourse.reset?.();
@@ -925,6 +930,11 @@ function begin() {
   startRun();
 }
 $('startbtn').onclick = begin;
+function startDailyShift() {
+  const plan = Daily.begin();
+  chooseCourse(plan.course);
+  begin();
+}
 function actionDown() {
   if (G.state === 'title') begin();
   else if (G.state === 'aim' && !G.charging) { G.charging = true; G.charge = 0; G.chargeDir = 1; }
@@ -1157,6 +1167,6 @@ function update(dt) {
 }
 requestAnimationFrame(frame);
 $('loading').style.opacity = 0; setTimeout(() => $('loading').remove(), 600);
-window.FF = { G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators };
+window.FF = { G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily };
 FF.advance = (sec, fps = 60, render = true) => { for (let i = 0; i < sec * fps; i++) update(1 / fps); if (render) composer.render(1 / fps); };
 FF.key = (code, type = 'keydown') => dispatchEvent(new KeyboardEvent(type, { code }));

@@ -163,16 +163,21 @@ let RUN = null;
 function newRun() {
   RUN = {
     score: 0, chain: 0, comboT: 0, injuries: [], bones: {}, parts: {}, ribs: { L: new Set(), R: new Set() },
-    concussion: 0, headHits: 0, surfaces: new Set(), hits: {}, alarms: new Set(), tricks: [], firstHit: null, lastHit: {}, fractures: 0, bill: 0,
+    concussion: 0, headHits: 0, surfaces: new Set(), hits: {}, alarms: new Set(), tricks: [], partAwards: {}, firstHit: null, lastHit: {}, fractures: 0, bill: 0,
     maxAir: 0, airSteerSeconds: 0, airFlailSeconds: 0, lastContact: 0, name: pick(['Chad', 'Brock', 'Dale', 'Gus', 'Rusty', 'Lenny', 'Biff', 'Todd', 'Kyle', 'Moe']) + ' ' + pick(['McFall', 'Tumbleton', 'Crumple', "O'Shatter", 'Wobbleby', 'Thudd', 'Brakowski', 'Splatz']),
     admitted: new Date(),
   };
 }
 function weighted(list) { let s = 0; for (const b of list) s += b.w; let r = Math.random() * s; for (const b of list) { if ((r -= b.w) <= 0) return b; } return list[0]; }
-const comboMult = () => Math.min(8, 1 + RUN.chain * 0.25);
+const SCORE_TUNE = { comboCap: 8, fatigueStep: 0.15, fatigueFloor: 0.5 };   // fatigue: CV 0.74 → 0.33 on plaza, median unchanged
+const comboMult = () => Math.min(SCORE_TUNE.comboCap, 1 + RUN.chain * 0.25);
 
+// Each new diagnosis on a body part that's already been hurt this run pays a little less, so one
+// unlucky limb pinballing around can't swing a run as far as a crash that spreads the damage.
+const partFatigue = n => Math.max(SCORE_TUNE.fatigueFloor, 1 - SCORE_TUNE.fatigueStep * (n - 1));
 function award(part, key, label, detail, tier, base, extraBill = 0) {
-  const pts = Math.round(base * comboMult());
+  const n = RUN.partAwards[part] = (RUN.partAwards[part] || 0) + 1;
+  const pts = Math.round(base * comboMult() * partFatigue(n));
   RUN.score += pts; RUN.bill += (TIER[tier]?.bill || 0) + extraBill;
   RUN.injuries.push({ part, key, label, detail, tier, pts });
   RUN.parts[part] = Math.max(RUN.parts[part] || 0, tier);

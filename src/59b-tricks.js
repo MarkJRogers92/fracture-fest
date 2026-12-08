@@ -10,6 +10,32 @@ const Tricks = (() => {
     roll: { base: 500, color: '#b7a2ff' },
     spin: { base: 300, color: '#9cffc8' },
   };
+  // How the trick ended, judged by the body part closest to the ground on the first touchdown.
+  const STYLES = {
+    head: { name: 'SKULL LANDING', mult: 1.5, color: '#ff5a5a' },
+    belly: { name: 'BELLY FLOP', mult: 1.3, color: '#ffb84d' },
+    back: { name: 'FLAT ON YOUR BACK', mult: 1.2, color: '#ffb84d' },
+    pelvis: { name: 'TAILBONE TOUCHDOWN', mult: 1.25, color: '#ffb84d' },
+    upperArm: { name: 'FOOSH', mult: 1.25, color: '#ff9f43' },     // "fall on outstretched hand", as ER notes put it
+    forearm: { name: 'FOOSH', mult: 1.25, color: '#ff9f43' },
+    thigh: { name: 'KNEE DROP', mult: 1.2, color: '#ffd23f' },
+    shin: { name: 'KNEE DROP', mult: 1.2, color: '#ffd23f' },
+    foot: { name: 'STUCK IT', mult: 1.35, color: '#7dff9a' },
+  };
+  const _fwd = new THREE.Vector3(), _rq = new THREE.Quaternion();
+  function touchdown() {
+    let best = null, gap = Infinity;
+    for (const k of ORDER) {
+      const t = RB[k].translation(), g = t.y - groundAt(t.x, t.z);
+      if (g < gap) { gap = g; best = k; }
+    }
+    let type = partType(best);
+    if (type === 'chest') {
+      const r = RB.chest.rotation();
+      type = _fwd.set(0, 0, 1).applyQuaternion(_rq.set(r.x, r.y, r.z, r.w)).y < 0 ? 'belly' : 'back';
+    }
+    return type;
+  }
   let acc = null, groundT = 0;
 
   function reset() { acc = null; groundT = 0; }
@@ -31,15 +57,16 @@ const Tricks = (() => {
     const parts = describe(a);
     if (!parts.length) return;
     // multiple turns score more than linearly; mixing different tricks adds a quarter per extra kind
-    const raw = parts.reduce((sum, p) => sum + KINDS[p.kind].base * p.n * (1 + 0.5 * (p.n - 1)), 0) * (1 + 0.25 * (parts.length - 1));
+    const raw = parts.reduce((sum, p) => sum + KINDS[p.kind].base * p.n * (1 + 0.25 * (p.n - 1)), 0) * (1 + 0.25 * (parts.length - 1));
     const name = parts.map(p => p.name).join(' + ');
+    const style = STYLES[a.landing] ?? null;
     const mult = comboMult();
-    const pts = Math.round(raw * mult);
+    const pts = Math.round(raw * mult * (style?.mult ?? 1));
     RUN.score += pts;
-    RUN.chain += parts.reduce((sum, p) => sum + p.n, 0); RUN.comboT = 1.8;
-    RUN.tricks.push({ name, pts, air: +a.t.toFixed(2), kinds: parts.map(p => p.kind), turns: parts.reduce((s, p) => s + p.n, 0) });
-    HUD.card(name, `Air trick · ${a.t.toFixed(1)} s`, KINDS[parts[0].kind].color, pts, mult);
-    HUD.pop(name, `${a.t.toFixed(1)} s of air`);
+    RUN.chain += Math.min(4, parts.reduce((sum, p) => sum + p.n, 0)); RUN.comboT = 1.8;
+    RUN.tricks.push({ name, pts, air: +a.t.toFixed(2), kinds: parts.map(p => p.kind), turns: parts.reduce((s, p) => s + p.n, 0), landing: style?.name ?? '' });
+    HUD.card(name, style ? `${style.name} · ×${style.mult}` : `Air trick · ${a.t.toFixed(1)} s`, KINDS[parts[0].kind].color, pts, mult);
+    HUD.pop(name, style ? `${style.name} · ${a.t.toFixed(1)} s of air` : `${a.t.toFixed(1)} s of air`);
     const c = RB.chest.translation();
     spawnText(V3(c.x, c.y + 0.7, c.z), parts.length > 1 ? 'COMBO!' : parts[0].kind === 'flip' ? 'FLIP!' : parts[0].kind === 'roll' ? 'ROLL!' : 'SPIN!', name.toLowerCase(), KINDS[parts[0].kind].color, true);
     if (AU.ctx) { AU.tone('triangle', 520, 1040, 0.12, 0.22); AU.tone('triangle', 780, 1560, 0.08, 0.26, 0.07); }
@@ -59,6 +86,8 @@ const Tricks = (() => {
       acc.roll += (wx * s + wz * c) * h;
       acc.yaw += wy * h;
       acc.t += h;
+    } else if (acc && groundT === 0 && (groundT += h)) {
+      acc.landing = touchdown();
     } else if (acc && (groundT += h) > LAND_GRACE) {
       land(acc); acc = null;
     }
