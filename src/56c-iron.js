@@ -18,7 +18,7 @@ const Iron = (() => {
 
   function rollWind() {
     const l = lap();
-    wind = l < 2 ? 0 : (Math.random() < 0.5 ? -1 : 1) * Math.min(4.2, 1.5 + (l - 2) * 0.9 + Math.random() * 0.8);
+    wind = l < 2 ? 0 : (runRandom() < 0.5 ? -1 : 1) * Math.min(4.2, 1.5 + (l - 2) * 0.9 + runRandom() * 0.8);
   }
   function begin() { active = true; cleared = 0; used = 0; pending = false; last = null; rollWind(); }
   function end() { active = false; pending = false; wind = 0; }

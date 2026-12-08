@@ -69,6 +69,8 @@ const UI = (() => {
   function container() {
     const dialogs = [...document.querySelectorAll('dialog[open]')];
     if (dialogs.length) return dialogs.at(-1);
+    const replay = document.getElementById('ff-replay');
+    if (visible(replay)) return replay;
     const tut = document.getElementById('tutorial-card');
     if (visible(tut) && tut.classList.contains('modal')) return tut;
     for (const id of ['report', 'title']) { const el = document.getElementById(id); if (visible(el) && !el.inert) return el; }
@@ -119,7 +121,7 @@ const UI = (() => {
       return true;
     }
     if (el?.matches('input[type=range]')) {
-      const step = Number(el.step) || 1;
+      const step = el.id === 'replay-time' ? 0.25 : Number(el.step) || 1;
       el.value = clamp(Number(el.value) + dir * step, Number(el.min), Number(el.max));
       el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
       return true;
@@ -163,7 +165,7 @@ const UI = (() => {
   // focus the menu's main button when a controller user arrives on a new screen
   function arrive(root) {
     if (!padMode || !root) return;
-    requestAnimationFrame(() => { if (!root.contains(document.activeElement) || document.activeElement === root) focus(preferred(root)); });
+    requestAnimationFrame(() => { if (container() === root && (!root.contains(document.activeElement) || document.activeElement === root)) focus(preferred(root)); });
   }
   return { sound, pad, press, adjust, move, arrive, container, focusables, get padMode() { return padMode; }, setPadMode };
 })();

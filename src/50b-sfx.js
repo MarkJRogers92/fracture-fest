@@ -47,13 +47,34 @@ const SFX = (() => {
 
   // One voice and one crowd reaction at a time: overlapping screams turn to mush.
   let voiceUntil = 0, crowdUntil = 0, falling = null;
+  const lines = {
+    vo_head: 'Ohhh… my head…', vo_arm: 'Aaah! My arm!', vo_leg: 'My leg! My leeeeg!',
+    vo_back: 'Ohhh… my back… my back!', vo_breathe: 'Can’t… breathe…',
+    vo_okay: 'I’m okay! …I’m okay.', vo_meant: 'Totally… meant to do that.', vo_ow: 'Ow. Ow! Ow ow ow ow OW!',
+  };
+  let captionTimer = 0;
+  function clearCaption() {
+    clearTimeout(captionTimer);
+    const el = document.getElementById('voice-caption');
+    el.hidden = true;
+    el.textContent = '';
+  }
   function voice(name, opts = {}) {
     if (!AU.ctx) return null;
     const now = AU.ctx.currentTime;
     if (now < voiceUntil && !opts.force) return null;
     if (opts.force) stopFall(0.06);
     const h = play(name, { dry: true, vary: 0.08, ...opts });
-    if (h) voiceUntil = now + (opts.delay ?? 0) + h.length * 0.85;
+    if (h) {
+      voiceUntil = now + (opts.delay ?? 0) + h.length * 0.85;
+      if (lines[name] && settings.captions) {
+        clearCaption();
+        const el = document.getElementById('voice-caption');
+        el.textContent = lines[name];
+        el.hidden = false;
+        captionTimer = setTimeout(clearCaption, Math.max(1400, h.length * 1000));
+      }
+    }
     return h;
   }
   function crowd(name, opts = {}) {
@@ -77,7 +98,7 @@ const SFX = (() => {
     : /pelvis|spine|abdomen/.test(p) ? 'vo_back' : /chest/.test(p) ? 'vo_breathe' : null;
 
   return {
-    load, play, recent, loaded: () => Object.keys(buffers).length,
+    load, play, clearCaption, recent, loaded: () => Object.keys(buffers).length,
     // a bone gives way: the snap, then (for the big ones) the scream and the crowd
     fracture(part, speed, big, xray) {
       const torso = part === 'chest' || part === 'pelvis';
@@ -122,6 +143,6 @@ const SFX = (() => {
     },
     cheer(gain = 0.6, delay = 0) { crowd('cheer', { gain, delay }); },
     ooh(gain = 0.6, delay = 0) { crowd('ooh', { gain, delay }); },
-    reset() { stopFall(0.05); voiceUntil = crowdUntil = 0; said = new Set(); clearTimeout(lineTimer); },
+    reset() { clearCaption(); stopFall(0.05); voiceUntil = crowdUntil = 0; said = new Set(); clearTimeout(lineTimer); },
   };
 })();

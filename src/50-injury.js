@@ -177,7 +177,7 @@ function newRun() {
     admitted: new Date(),
   };
 }
-function weighted(list) { let s = 0; for (const b of list) s += b.w; let r = Math.random() * s; for (const b of list) { if ((r -= b.w) <= 0) return b; } return list[0]; }
+function weighted(list) { let s = 0; for (const b of list) s += b.w; let r = runRandom() * s; for (const b of list) { if ((r -= b.w) <= 0) return b; } return list[0]; }
 const SCORE_TUNE = { comboCap: 8, fatigueStep: 0.15, fatigueFloor: 0.5 };   // fatigue: CV 0.74 → 0.33 on plaza, median unchanged
 const comboMult = () => Math.min(SCORE_TUNE.comboCap, 1 + RUN.chain * 0.25);
 // Crowd Hype (Arcade): a full crowd pays 40% more on everything scored from then on
@@ -213,11 +213,11 @@ function injure(part, v, contactSide) {
     RUN.bones[key] = 1;
     return award(part, key, SIDE[side] + PART_LABEL[type], 'Contusion', 1, 30) && 1;
   }
-  if (tier === 2 && J && Math.random() < 0.6) {
+  if (tier === 2 && J && runRandom() < 0.6) {
     const key = J.k + '-' + side; if ((RUN.bones[key] || 0) >= 2) { RUN.score += 20; return 2; }
     RUN.bones[key] = 2; award(part, key, SIDE[side] + J.sprain, 'Soft tissue', 2, 140); return 2;
   }
-  if (tier === 3 && J && J.disloc && Math.random() < 0.35) {
+  if (tier === 3 && J && J.disloc && runRandom() < 0.35) {
     const key = J.k + '-' + side; if ((RUN.bones[key] || 0) >= 3) { RUN.score += 40; return 3; }
     RUN.bones[key] = 3; award(part, key, SIDE[side] + J.disloc, 'Dislocation', 3, 450);
     loosenJoint(part, type === 'upperArm' ? 1.2 : 0.8); return 3;
@@ -229,7 +229,7 @@ function injure(part, v, contactSide) {
   let base = (tier === 2 ? 90 : TIER[tier].pts) * (bone.m || 1);
   if (bone.rib && tier >= 3) {
     const set = RUN.ribs[bSide]; const free = [3, 4, 5, 6, 7, 8, 9, 10].filter(n => !set.has(n));
-    if (free.length) { const n = pick(free); set.add(n); name = `${SIDE[bSide]}Rib #${n}`; markRib(bSide, n, tier); }
+    if (free.length) { const n = free[Math.floor(runRandom() * free.length)]; set.add(n); name = `${SIDE[bSide]}Rib #${n}`; markRib(bSide, n, tier); }
     else { base *= 0.2; detail = 'Re-fractured'; }
   } else if ((RUN.bones[key] || 0) >= tier) { // already broken this badly: quiet points, no new card or fanfare
     RUN.score += Math.round(base * 0.2 * comboMult()); return Math.min(tier, 2);

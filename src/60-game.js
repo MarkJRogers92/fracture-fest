@@ -1,3 +1,5 @@
+import { arcadeBonuses, arcadeVerdict } from './modules/report-results.mjs';
+
 // ================= HUD =================
 const BODY_SHAPES = {
   head: '<circle cx="50" cy="16" r="11"/>', chest: '<rect x="36" y="30" width="28" height="36" rx="9"/>', pelvis: '<rect x="37" y="67" width="26" height="15" rx="6"/>',
@@ -24,7 +26,22 @@ const HUD = {
       if (el) el.setAttribute('fill', t ? TIER[Math.min(5, t)].color : 'rgba(255,255,255,.18)');
     }
   },
-  hint(html) { $('hint').innerHTML = html; },
+  hint(html) {
+    const hint = $('hint');
+    hint.innerHTML = html;
+    const meter = hint.querySelector('#meter');
+    this.chargeFill = meter?.firstElementChild;
+    this.chargeMarker = meter?.lastElementChild;
+    this.lastCharge = -1;
+    this.bailMeter = hint.querySelector('#bail-meter');
+  },
+  charge(value) {
+    if (!this.chargeFill || this.lastCharge === value) return;
+    this.lastCharge = value;
+    const percent = value * 100 + '%';
+    this.chargeFill.style.width = percent;
+    this.chargeMarker.style.left = `calc(${percent} - 2px)`;
+  },
   pop(big, small) { const p = $('pop'); p.innerHTML = big + (small ? `<small>${small}</small>` : ''); p.classList.remove('show'); void p.offsetWidth; p.classList.add('show'); },
 };
 
@@ -115,19 +132,20 @@ function placeCheckpointMarker() {
   checkpointMarker.children[1].position.x = -stage.width / 2;
   checkpointMarker.children[2].position.x = stage.width / 2;
 }
-function updateSafetyDashboard() {
+function updateSafetyDashboard(burden) {
   const dashboard = $('safety-dashboard');
-  dashboard.hidden = !isSafety();
-  if (!isSafety()) return;
+  const hidden = !isSafety();
+  if (dashboard.hidden !== hidden) dashboard.hidden = hidden;
+  if (hidden) return;
   const stage = Safety.stage(activeCourse.id);
   const distance = Math.max(0, Math.ceil(stage.checkpoint - G.furthestZ));
-  const burden = Safety.burden(RUN);
-  $('safety-distance').textContent = distance ? `Landing ${distance} m` : 'Landing reached';
-  $('safety-condition').textContent = `${burden} / ${stage.budget} damage`;
+  burden ??= Safety.burden(RUN);
+  setHudText($('safety-distance'), distance ? `Landing ${distance} m` : 'Landing reached');
+  setHudText($('safety-condition'), `${burden} / ${stage.budget} damage`);
   $('safety-condition').classList.toggle('over-limit', burden > stage.budget);
   dashboard.style.setProperty('--reserve', G.braceTime / BRACE_LIMIT);
   dashboard.classList.toggle('bracing', G.braced);
-  $('brace-caption').textContent = G.braking ? 'Braking' : G.braced ? 'Braced' : G.braceTime > 0 ? 'Brace reserve' : 'Brace spent';
+  setHudText($('brace-caption'), G.braking ? 'Braking' : G.braced ? 'Braced' : G.braceTime > 0 ? 'Brace reserve' : 'Brace spent');
   dashboard.classList.toggle('braking', G.braking);
 }
 function updateBrace(h) {
@@ -206,30 +224,35 @@ function canHuck(p = cartBody.translation()) {
   const floor = course.rideRamps ? groundAt(p.x, p.z) : course.start.y;
   return p.z >= course.lip - course.huckBack && p.z <= course.lip + course.huckForward && p.y > floor - 0.3;
 }
+const bailCue = $('huckCue'), bailLabel = $('huckLabel'), bailPrompt = $('huckPrompt');
+function setHudText(node, text) {
+  if (node.textContent !== text) node.textContent = text;
+}
 function updateBailCue() {
   const rolling = G.state === 'rolling';
   const position = rolling ? cartBody.translation() : null;
   const ready = rolling && canHuck(position);
   if (isSafety()) {
     const falling = G.state === 'ragdoll' && G.releaseT < 0.7;
-    const cue = $('huckCue');
-    cue.hidden = G.braceTime <= 0 || (!ready && !falling && !G.braced);
-    cue.classList.add('safety-cue');
-    $('huckLabel').textContent = 'RIDER PROTECTION';
-    $('huckPrompt').textContent = G.braced ? 'BRACED' : 'HOLD TO BRACE';
+    const hidden = G.braceTime <= 0 || (!ready && !falling && !G.braced);
+    if (bailCue.hidden !== hidden) bailCue.hidden = hidden;
+    bailCue.classList.toggle('safety-cue', true);
+    setHudText(bailLabel, 'RIDER PROTECTION');
+    setHudText(bailPrompt, G.braced ? 'BRACED' : 'HOLD TO BRACE');
     huckStrip.visible = false;
     return;
   }
-  $('huckCue').classList.remove('safety-cue');
-  $('huckLabel').textContent = 'BAIL WINDOW · HOLD + ARROW TO FLIP';
-  $('huckPrompt').textContent = 'BAIL NOW';
-  if (rolling) {
-    const meter = $('bail-meter');
+  bailCue.classList.toggle('safety-cue', false);
+  setHudText(bailLabel, 'BAIL WINDOW · HOLD + ARROW TO FLIP');
+  setHudText(bailPrompt, 'BAIL NOW');
+  if (rolling && HUD.bailMeter) {
+    const meter = HUD.bailMeter;
     const distance = activeCourse.lip - activeCourse.huckBack - activeCourse.start.z;
     meter.style.setProperty('--progress', clamp((position.z - activeCourse.start.z) / distance, 0, 1));
     meter.classList.toggle('ready', ready);
   }
-  $('huckCue').hidden = !ready;
+  const hidden = !ready;
+  if (bailCue.hidden !== hidden) bailCue.hidden = hidden;
   huckStrip.visible = ready;
   if (!ready) return;
   const stripZ = activeCourse.lip - 0.16, stripY = activeCourse.rideRamps ? groundAt(0, stripZ) : activeCourse.start.y;
@@ -268,6 +291,10 @@ function resetVisuals() {
 }
 
 function startRun() {
+  if (balanceSeed !== null) {
+    runRandom = seededRandom(balanceSeed + ':run');
+    G.simT = 0;
+  }
   if (Iron.active && isSafety()) { Iron.onStart(); if (activeCourse.id !== Iron.course()) chooseCourse(Iron.course(), true); }
   Replay.reset(); cancelInput(); quietBeds(); SFX.reset(); Trails.clear(); SafetyAir.reset();
   newRun(); G.airSlowCue = false;
@@ -277,6 +304,8 @@ function startRun() {
   buildPhysics(); resetVisuals(); positionIdleRider(); Ghost.reset(); activeCourse.reset?.(); updateHudCourse();
   RV.head.g.scale.setScalar(Mutators.headScale());
   G.cut = null; G.fovKick = 0; G.react = null;
+  G.reportPending = false; G.slowCool = 0;
+  pendingRumble = null; nextRumble = 0;
   Object.assign(G, { parkT: 0, state: 'aim', aimYaw: 0, xrayCool: 0, charge: 0, charging: false, slowT: 0, slowScale: 1, timeScale: 1, hitStop: 0, xrayT: 0, xray: 0, flash: 0, shake: 0, cartIgnoreT: 0, lastClang: -1, stillT: 0, endT: 0, focusT: 0, shownScore: 0, painT: 0 });
   Object.assign(G.cam, { userYaw: 0, userPitch: 0, zoom: 1 });
   showLayer('report', false); $('hud').classList.remove('hidden');
@@ -353,6 +382,21 @@ function releaseRider(bail, cause = bail ? 'bail' : 'unknown') {
 }
 
 // Controller rumble, scaled by how hard the hit was. Browsers without vibration support simply ignore it.
+let pendingRumble = null, nextRumble = 0;
+function queueImpactRumble(strong, weak, ms) {
+  if (!settings.rumble) return;
+  strong = clamp(strong, 0, 1);
+  if (!pendingRumble || strong > pendingRumble.strong || (strong === pendingRumble.strong && ms > pendingRumble.ms)) {
+    pendingRumble = { strong, weak, ms };
+  }
+}
+function flushImpactRumble() {
+  if (!pendingRumble || performance.now() < nextRumble) return;
+  const { strong, weak, ms } = pendingRumble;
+  pendingRumble = null;
+  nextRumble = performance.now() + 100;
+  rumble(strong, weak, ms);
+}
 function rumble(strong, weak, ms) {
   if (!settings.rumble) return;
   const pad = Array.from(navigator.getGamepads?.() || []).find(p => p?.vibrationActuator);
@@ -361,14 +405,25 @@ function rumble(strong, weak, ms) {
 // The crash camera: the biggest x-ray break of the run cuts straight to a low close-up from the side
 // while the clock crawls, then hands back to the chase camera.
 function crashCut(part, dur) {
+  if (settings.motion) return;
   const v = RB.chest.linvel();
   const heading = Math.hypot(v.x, v.z) > 0.5 ? Math.atan2(v.x, v.z) : G.aimYaw;
-  G.cut = { part, t: dur + 0.25, yaw: heading + (Math.random() < 0.5 ? 1.35 : -1.35), fresh: true };
+  const chest = RB.chest.translation(), hit = RB[part].translation();
+  const target = { x: (chest.x + hit.x) / 2, y: (chest.y + hit.y) / 2 + 0.1, z: (chest.z + hit.z) / 2 };
+  // Keep the camera on its current side unless that view cuts through scenery.
+  const angles = [heading + 1.35, heading - 1.35].sort((a, b) => Math.cos(b - G.cam.yaw) - Math.cos(a - G.cam.yaw));
+  for (const yaw of angles) {
+    const direction = { x: Math.cos(0.16) * Math.sin(yaw), y: Math.sin(0.16), z: Math.cos(0.16) * Math.cos(yaw) };
+    const ray = new RAPIER.Ray(target, direction);
+    if (world.castRay(ray, 2.6, true, undefined, undefined, undefined, undefined, collider => !riderByHandle.has(collider.handle))) continue;
+    G.cut = { part, t: dur + 0.12, yaw, fresh: true };
+    break;
+  }
 }
 function slowmo(scale, dur, xray, focusPart) {
   if (G.slowCool > 0 && !xray) return;
   G.slowT = Math.max(G.slowT, dur); G.slowScale = Math.min(G.slowScale, scale); G.slowCool = dur + 0.9;
-  G.hitStop = xray ? 0.12 : 0.05;
+  G.hitStop = xray ? 0.08 : 0.05;
   if (xray) { G.xrayT = dur; G.flash = 0.2; }
   if (focusPart) { G.focus = focusPart; G.focusT = dur + 0.2; }
   AU.slowmo();
@@ -383,15 +438,25 @@ function startReaction() {
   G.react = null;
   if (G.riderAttached || !RUN) return;
   const worst = RUN.injuries.reduce((a, b) => (b.tier > (a?.tier ?? 0) ? b : a), null);
-  const arms = RUN.injuries.filter(i => i.tier >= 3 && /Arm/.test(i.part)).length;
-  const crawl = worst && worst.tier >= 4 && LEG_PARTS.has(worst.part) && arms < 2 && Math.random() < 0.7;
+  const arms = new Set(RUN.injuries.filter(i => i.tier >= 3 && /^(upperArm|forearm)/.test(i.part)).map(i => i.part.slice(-1))).size;
+  const crawl = worst && worst.tier >= 4 && LEG_PARTS.has(worst.part) && arms < 2 && runRandom() < 0.7 && canCrawl();
   const kind = currentFace === 'ko' ? 'ko' : !worst || worst.tier < 2 ? 'daze' : crawl ? 'crawl' : 'clutch';
-  G.react = { kind, part: worst?.part ?? 'chest', t: 0, phase: Math.random() * 6 };
+  G.react = { kind, part: worst?.part ?? 'chest', t: 0, phase: runRandom() * 6 };
 }
 const _ra = new THREE.Vector3(), _rb = new THREE.Vector3(), _rc = new THREE.Vector3();
 function bodyAxes() {
   const r = RB.chest.rotation(); _q.set(r.x, r.y, r.z, r.w);
   return { up: _ra.set(0, 1, 0).applyQuaternion(_q), front: _rb.set(0, 0, 1).applyQuaternion(_q), left: _rc.set(1, 0, 0).applyQuaternion(_q) };
+}
+function canCrawl() {
+  const chest = RB.chest.translation(), up = bodyAxes().up;
+  const length = Math.hypot(up.x, up.z);
+  if (length < 0.7) return false;
+  const direction = { x: up.x / length, y: 0, z: up.z / length };
+  const floor = groundAt(chest.x, chest.z), ahead = groundAt(chest.x + direction.x, chest.z + direction.z);
+  if (Math.abs(floor - ahead) > 0.22 || chest.y - floor > 0.65) return false;
+  const ray = new RAPIER.Ray({ x: chest.x, y: chest.y + 0.1, z: chest.z }, direction);
+  return !world.castRay(ray, 1.0, true, undefined, undefined, undefined, undefined, collider => !riderByHandle.has(collider.handle));
 }
 function reachToward(k, x, y, z, gain, scale) {
   const b = RB[k], p = b.translation(), v = b.linvel(), m = PARTS[k].mass;
@@ -400,6 +465,7 @@ function reachToward(k, x, y, z, gain, scale) {
 }
 function settleReaction(h) {
   const R = G.react; if (!R || G.riderAttached || settings.motion && R.kind !== 'daze') return;
+  const previousT = R.t;
   R.t += h;
   const ease = clamp((R.t - 0.15) / 0.5, 0, 1), fade = clamp((3.2 - R.t) / 0.6, 0, 1), k = ease * fade * h;
   if (k <= 0) return;
@@ -407,7 +473,7 @@ function settleReaction(h) {
   const chest = RB.chest.translation();
   if (R.kind === 'ko') {
     // one twitch of a hand, then nothing
-    if (R.t > 1.1 && R.t < 1.18) RB.forearmR.applyImpulse({ x: 0, y: 0.6, z: 0 }, true);
+    if (previousT < 0.8 && R.t >= 0.8) RB.forearmR.applyImpulse({ x: 0, y: 0.6, z: 0 }, true);
     return;
   }
   if (R.kind === 'daze') {
@@ -445,6 +511,7 @@ function settleReaction(h) {
 
 // ---------- contact handling ----------
 function handleForce(e) {
+  if (G.state === 'settle') return;
   const h1 = e.collider1(), h2 = e.collider2();
   const p1 = riderByHandle.get(h1), p2 = riderByHandle.get(h2);
   const F = e.totalForceMagnitude();
@@ -505,16 +572,16 @@ function onImpact(part, dv, surf) {
   if (tier >= 2 && currentFace !== 'ko') { setFace('pain'); G.painT = 1.3; }
   SFX.land(v);
   SFX.bodyHit(v, surf.name, tier >= 3);
-  if (v > 2.5) rumble((v - 3) / 12 + (tier >= 3 ? 0.3 : 0), v / 10, 50 + Math.min(v, 15) * 10);
+  if (v > 2.5 && tier < 4) queueImpactRumble((v - 3) / 12 + (tier >= 3 ? 0.3 : 0), v / 10, 50 + Math.min(v, 15) * 10);
   if (tier >= 4) {
     const last = RUN.injuries[RUN.injuries.length - 1];
     // one big x-ray moment at a time; breaks during the cooldown get a short hit-stop instead
     const xray = G.xrayCool <= 0;
     if (xray) {
-      slowmo(0.12, 1.0, true, part); G.xrayCool = 1.7;
-      if (v > (RUN.cutV || 0) * 1.15) { RUN.cutV = v; crashCut(part, 1.0); }
-    } else { G.hitStop = Math.max(G.hitStop, 0.09); G.flash = 0.12; G.fovKick = 7; }
-    rumble(1, 0.9, xray ? 380 : 240);
+      slowmo(0.18, 0.75, true, part); G.xrayCool = 1.7;
+      if (v > (RUN.cutV || 0) * 1.30) { RUN.cutV = v; crashCut(part, 0.75); }
+    } else { G.hitStop = Math.max(G.hitStop, 0.055); G.flash = 0.12; G.fovKick = 4; }
+    queueImpactRumble(1, 0.9, xray ? 220 : 130);
     AU.crack(v); SFX.fracture(part, v, true, xray); Crowd.hype(xray ? 0.12 : 0.07);
     spawnText(cpt, pick(['CRACK!', 'SNAP!', 'KRAK!', 'CRUNCH!']), last ? last.label : '', '#ff5a5a');
     spawnRing(cpt, 0.9, 0xffe6a0);
@@ -576,7 +643,7 @@ function physicsStep(simDt) {
     Iron.applyWind(h);
     world.step(eq);
     G.simT += h;
-    SafetyAir.step(h);
+    if (G.state !== 'settle') SafetyAir.step(h);
     if (!G.riderAttached) for (const k of ORDER) { // safety net: a solver hiccup must never fling the body across the map
       const v = RB[k].linvel(), sp = Math.hypot(v.x, v.y, v.z);
       if (sp > 28) { const f = 28 / sp; RB[k].setLinvel({ x: v.x * f, y: v.y * f, z: v.z * f }, true); }
@@ -597,7 +664,7 @@ function physicsStep(simDt) {
         if (uy < tipLimit || dropping) releaseRider(false, uy < tipLimit ? 'tipped:' + uy.toFixed(2) : 'falling');
       }
     }
-    if (isSafety() && G.state !== 'aim') {
+    if (isSafety() && (G.state === 'rolling' || G.state === 'ragdoll')) {
       const chest = RB.chest.translation();
       const stage = Safety.stage(activeCourse.id);
       const inLane = Math.abs(chest.x - (stage.x ?? 0)) <= stage.width / 2;
@@ -638,15 +705,16 @@ function updateCamera(dt) {
     riderCenter(target); const v = RB.chest.linvel(); target.x += v.x * 0.12; target.y += v.y * 0.06 + 0.2; target.z += v.z * 0.15;
     yaw = 1.2; pitch = 0.27; dist = 7.2;
     // air time: a slow push in while the clock runs slow, released as it speeds back up for the landing
-    if (G.state === 'ragdoll' && G.slowT <= 0 && G.timeScale < 0.95) { const k = (1 - G.timeScale) / 0.7; dist *= 1 - 0.2 * k; fov = 50 - 7 * k; }
+    if (!settings.motion && G.state === 'ragdoll' && G.slowT <= 0 && G.timeScale < 0.95) { const k = (1 - G.timeScale) / 0.7; dist *= 1 - 0.2 * k; fov = 50 - 7 * k; }
     if (G.state === 'settle' || G.state === 'report') { G.titleT += dt; yaw = 1.2 + G.titleT * 0.12; dist = 5.2; pitch = 0.35; }
     // a course can lift the camera where walls would hide the rider (the car wash tunnel is open-topped)
     const o = activeCourse.camera?.(target);
     if (o) { pitch = o.pitch; dist = o.dist; if (o.yaw != null && G.state === 'ragdoll') yaw = o.yaw; }
   }
-  if (G.focusT > 0 && G.focus) {
+  if (!settings.motion && G.focusT > 0 && G.focus) {
     const t = RB[G.focus].translation(); target.lerp(_v.set(t.x, t.y, t.z), 0.7); dist *= 0.5; fov = 40;
   }
+  if (settings.motion) G.cut = null;
   const cut = G.cut && G.cut.t > 0 && G.state !== 'title' ? G.cut : null;
   if (cut) {
     cut.t -= dt;
@@ -737,26 +805,6 @@ function updateFX(dt, sdt, t) {
 }
 
 // ---------- end of run + ER report ----------
-function bonuses() {
-  const b = [], has = k => [...RUN.surfaces].includes(k);
-  const limbBroken = side => ['upperArm', 'forearm'].some(p => (RUN.parts[p + side] || 0) >= 3);
-  const legBroken = side => ['thigh', 'shin'].some(p => (RUN.parts[p + side] || 0) >= 3);
-  if (limbBroken('L') && limbBroken('R') && legBroken('L') && legBroken('R')) b.push(['Full Set', 'A break in every limb', 5000]);
-  if (RUN.fractures >= 6) b.push(['Ragdoll Royalty', `${RUN.fractures} fractures`, 2500]);
-  if (RUN.surfaces.size >= 5) b.push(['Pinball', `Hit ${RUN.surfaces.size} different things`, 1500]);
-  if (RUN.firstHit === 'head') b.push(['Head First', 'Led with the face', 500]);
-  if (has('Handrail')) b.push(['Rail Inspector', 'Tested the handrail', 400]);
-  if (has('Trash can')) b.push(['Trash Talk', 'Bodied a trash can', 300]);
-  if (has('Cardboard box')) b.push(['Fragile', 'Handle with care', 300]);
-  if (has('Traffic cone')) b.push(['Cone Zone', 'Scattered the cones', 200]);
-  if (RUN.concussion >= 3) b.push(['Seeing Stars', 'Grade 3 concussion', 800]);
-  if (RUN.huck) b.push(['Huck It', `Perfect bail at the ${activeCourse.lipName}`, 750]);
-  if (RUN.airSteerSeconds >= 0.50 && RUN.airFlailSeconds >= 0.34 && RUN.fractures >= 2) b.push(['Air Mail', 'Guided a flailing landing into two fractures', 600]);
-  if (RUN.huck && RUN.sideBail && RUN.surfaces.size >= 3) b.push(['Side Hustle', 'Side huck into three different surfaces', 500]);
-  // hype already multiplied points during the run; the end bonus is smaller on top
-  if (RUN.hype >= 0.25) b.push(RUN.hype >= 1 ? ['Standing Ovation', 'Maxed out the crowd', 2000] : [RUN.hype >= 0.6 ? 'Crowd Went Wild' : 'Crowd Pleaser', `${Math.round(RUN.hype * 100)}% hype`, Math.round(RUN.hype * 1500 / 50) * 50]);
-  return b;
-}
 function boneColor(key) {
   if (key.startsWith('ribs-')) { const [, side, n] = key.split('-'); return RUN.ribs[side].has(+n) ? TIER[4].color : null; }
   const t = RUN.bones[key]; return t >= 2 ? TIER[Math.min(5, t)].color : null;
@@ -805,7 +853,7 @@ function doctorNote() {
   notes.push('Patient insists it was "totally worth it."', 'Cart has been impounded.');
   return pick(notes.slice(0, Math.max(1, notes.length - 1)));
 }
-function safetyCondition() { return Math.max(0, 100 - Safety.burden(RUN) * 4); }
+function safetyCondition(burden = Safety.burden(RUN)) { return Math.max(0, 100 - burden * 4); }
 function showSafetyReport() {
   const result = Safety.finish(activeCourse.id, RUN, G.furthestZ);
   const stage = Safety.stage(activeCourse.id);
@@ -884,11 +932,11 @@ function updateGhostLine() {
 function showReport() {
   if (isSafety()) { showSafetyReport(); return; }
   const starsBefore = Unlocks.stars();
-  const bon = bonuses();
+  const bon = arcadeBonuses(RUN, activeCourse.lipName);
   const baseTotal = RUN.score + bon.reduce((s, b) => s + b[2], 0);
   const contract = Contracts.finish(activeCourse.id, RUN, baseTotal);
   const total = baseTotal + (contract.bonus?.[2] ?? 0);
-  const career = Career.finish({ safety: false, total, run: RUN });
+  const career = Career.finish({ safety: false, total: baseTotal, run: RUN });
   const { best, previous, newBest, objectivesHTML } = finishCourseRun(activeCourse.id, RUN, baseTotal);
   Replay.finish(baseTotal);
   const ghostBest = Ghost.best?.score;
@@ -903,16 +951,20 @@ function showReport() {
     : '<div class="row"><div></div><div><span>No injuries recorded</span><small>Try more speed</small></div><div></div></div>';
   const bonRows = bon.map(b => `<div class="row"><div class="dot" style="background:#3a86ff"></div><div><span>${b[0]}</span><small>${b[1]}</small></div><div class="p">+${fmt(b[2])}</div></div>`).join('');
   const trickRows = (RUN.tricks || []).map(k => `<div class="row"><div class="dot" style="background:#7cf0ff"></div><div><span>${k.name}</span><small>${k.landing ? k.landing.toLowerCase().replace(/^./, c => c.toUpperCase()) + ' · ' : ''}${k.air.toFixed(1)} s of air</small></div><div class="p">+${fmt(k.pts)}</div></div>`).join('');
+  const runTip = RUN.huck ? `Perfect bail · ${RUN.maxAir.toFixed(1)} s best airtime` : `Bail when the ${activeCourse.lipName} lights up for extra lift.`;
+  const courseFirst = Boolean(Career.active || Daily.active);
+  const headlineScore = courseFirst ? baseTotal : total;
   const t = RUN.admitted;
   $('report').innerHTML = `<div class="board"><div class="clip"></div><div class="paper" tabindex="-1">
     <header><div><div class="sub">CIVIC GENERAL HOSPITAL</div><h2>EMERGENCY DEPT. INTAKE</h2></div><div class="sub">FORM ER-206</div></header>
     <div class="meta"><div><b>PATIENT</b>${RUN.name}</div><div><b>ADMITTED</b>${t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div><div><b>COURSE</b>${activeCourse.name}${Mutators.label() ? `<small class="mutator-tag">${Mutators.label()}</small>` : ''}</div></div>
-    <div class="totals"><div><div class="lbl">TOTAL SCORE</div><div class="big">${fmt(total)}</div>${contract.bonus ? `<small class="base-score">Course score ${fmt(baseTotal)}</small>` : ''}</div>
+    <div class="totals"><div><div class="lbl">${courseFirst ? 'COURSE SCORE' : 'TOTAL SCORE'}</div><div class="big">${fmt(headlineScore)}</div>${contract.bonus ? `<small class="base-score">${courseFirst ? `Stunt payout +${fmt(contract.bonus[2])} · Total ${fmt(total)}` : `Course score ${fmt(baseTotal)}`}</small>` : ''}</div>
     <div><div class="lbl">${newBest ? 'NEW COURSE BEST' : 'COURSE BEST'}</div><div class="big" style="font-size:24px">${fmt(best)}</div></div>
     <div><div class="lbl">ESTIMATED BILL</div><div class="big" style="font-size:24px;color:#c0392b">$${fmt(bill)}</div></div>
     <div class="report-actions"><button class="btn" id="againbtn">Retry (R)</button>${Replay.reportButtons()}<button class="quiet" id="coursesbtn">Courses</button></div></div>
     ${career?.html ?? ''}
     ${ghostSaved ? `<p class="trial-tip ghost-note"><strong>New ghost saved</strong> · ${ghostNote ? ghostNote + '. ' : ''}Your next attempt here races this run.</p>` : ghostNote ? `<p class="trial-tip ghost-note">${ghostNote}.</p>` : ''}
+    <p class="trial-tip">${runTip}</p>
     ${unlockHTML}${dailyHTML}
     ${objectivesHTML}
     ${contract.html}
@@ -921,19 +973,23 @@ function showReport() {
     <div class="note">Dr's note: ${doctorNote()}</div></div></div>
     </div></div>`;
   showReportLayer(); bindCareerReport(career);
-  const [verdict, tone] = arcadeVerdict(total);
-  reportFlourish({ value: total, format: v => fmt(v), stamp: `<small>Condition</small>${verdict}`, tone, record: newBest && previous > 0 ? `New record! +${fmt(baseTotal - previous)}` : '' });
+  const [verdict, tone] = arcadeVerdict(total, RUN.fractures);
+  reportFlourish({ value: headlineScore, format: v => fmt(v), stamp: `<small>Condition</small>${verdict}`, tone, record: newBest && previous > 0 ? `New record! +${fmt(baseTotal - previous)}` : '' });
 }
 // The report's entrance: the score counts up with ticks, diagnoses slide in one by one, then a rubber stamp
 // slams down (the hospital's verdict in Crash Arcade, the medal in Safety) and a banner marks a new record.
-let flourishTimers = [], flourishFrame = 0;
+let flourishTimers = [], flourishFrame = 0, finishFlourish = null;
+function cancelReportFlourish() {
+  flourishTimers.forEach(clearTimeout); flourishTimers = []; cancelAnimationFrame(flourishFrame);
+  finishFlourish?.(); finishFlourish = null;
+}
 function reportFlourish({ value, format, stamp, tone, record }) {
   flourishTimers.forEach(clearTimeout); flourishTimers = []; cancelAnimationFrame(flourishFrame);
   const board = $('report').querySelector('.board'), paper = board.querySelector('.paper'), big = paper.querySelector('.totals .big');
   const quick = settings.motion;
   [...paper.querySelectorAll('.inj .row')].forEach((row, i) => { row.style.setProperty('--d', `${0.2 + Math.min(i, 16) * 0.05}s`); row.classList.add('reveal'); });
   const later = (ms, fn) => flourishTimers.push(setTimeout(fn, quick ? 0 : ms));
-  const dur = quick ? 0 : clamp(650 + Math.log10(Math.max(10, value)) * 220, 800, 1700);
+  const dur = quick ? 0 : clamp(430 + Math.log10(Math.max(10, value)) * 95, 550, 900);
   if (dur && big) {
     const t0 = performance.now(); let lastTick = 0;
     big.classList.add('counting');
@@ -945,30 +1001,40 @@ function reportFlourish({ value, format, stamp, tone, record }) {
     };
     flourishFrame = requestAnimationFrame(step);
   }
-  if (stamp) later(dur + 160, () => {
+  const addStamp = audible => {
+    if (!stamp || board.querySelector('.rstamp')) return;
     const el = document.createElement('div');
     el.className = `rstamp ${tone || ''}`; el.innerHTML = stamp;
     board.append(el);
-    board.classList.remove('thud'); void board.offsetWidth; board.classList.add('thud');
-    UI.sound('stamp'); rumble(0.5, 0.3, 120);
-  });
-  if (record) later(dur + 620, () => {
+    if (audible) {
+      if (!quick) { board.classList.remove('thud'); void board.offsetWidth; board.classList.add('thud'); }
+      UI.sound('stamp'); rumble(0.5, 0.3, 120);
+    }
+  };
+  const addRecord = audible => {
+    if (!record || board.querySelector('.record-banner')) return;
     const el = document.createElement('div');
     el.className = 'record-banner'; el.innerHTML = `<span>${record}</span>`;
     board.append(el);
-    UI.sound('record');
-  });
+    if (audible) UI.sound('record');
+  };
+  if (stamp) later(dur + 160, () => addStamp(true));
+  if (record) later(dur + 400, () => addRecord(true));
+  finishFlourish = () => {
+    if (big) { big.textContent = format(value); big.classList.remove('counting'); }
+    addStamp(false); addRecord(false);
+  };
 }
 function bindCareerReport(career) {
   if (!career) return;
-  if ($('career-next')) $('career-next').onclick = () => { Career.goNext(career.next); Career.start(); startRun(); };
+  const next = $('career-next');
+  if (next) {
+    $('report').querySelector('.report-actions').prepend(next);
+    next.dataset.padDefault = '';
+    next.onclick = () => { Career.goNext(career.next); Career.start(); startRun(); };
+    next.focus({ preventScroll: true });
+  }
   if ($('career-back')) $('career-back').onclick = () => openCoursePicker(true);
-}
-function arcadeVerdict(total) {
-  if (total >= 45000 || RUN.fractures >= 7) return ['CRITICAL', 'red'];
-  if (total >= 20000 || RUN.fractures >= 3) return ['SERIOUS', 'orange'];
-  if (total >= 6000) return ['STABLE', 'blue'];
-  return ['TREATED &amp; RELEASED', 'green'];
 }
 function showReportLayer() {
   showLayer('report', true);
@@ -1000,12 +1066,16 @@ const settings = {
   airSlow: savedSettings.airSlow !== false,
   ghost: savedSettings.ghost !== false,
   rumble: savedSettings.rumble !== false,
+  captions: savedSettings.captions !== false,
   motion: typeof savedSettings.motion === 'boolean' ? savedSettings.motion : matchMedia('(prefers-reduced-motion: reduce)').matches,
 };
 let padSteer = 0, padForward = 0, padBrake = false, previousPad = [], padOwnsCharge = false;
 const pauseDialog = $('pause');
 const isDriving = () => ['aim', 'rolling', 'ragdoll'].includes(G.state);
 function applySettings() {
+  document.documentElement.classList.toggle('reduce-motion', settings.motion);
+  $('captions').checked = settings.captions;
+  if (!settings.captions) SFX.clearCaption();
   $('quality').value = settings.quality;
   $('tod').value = settings.tod;
   Lighting.setMode(settings.tod);
@@ -1040,10 +1110,11 @@ function changeSettings() {
   settings.airSlow = $('air-slow').checked;
   settings.ghost = $('ghost').checked;
   settings.rumble = $('rumble').checked;
+  settings.captions = $('captions').checked;
   applySettings();
   try { localStorage.setItem(settingsKey, JSON.stringify(settings)); } catch {}
 }
-for (const name of ['quality', 'tod', 'rider-style', 'volume', 'motion', 'landing-guide', 'air-slow', 'ghost', 'impact-detail', 'rumble']) $(name).addEventListener('input', changeSettings);
+for (const name of ['quality', 'tod', 'rider-style', 'volume', 'motion', 'landing-guide', 'air-slow', 'ghost', 'impact-detail', 'rumble', 'captions']) $(name).addEventListener('input', changeSettings);
 function cancelInput() {
   G.keys = {}; G.charging = false; G.wantsBrace = false; G.wantsFlail = false; G.actionHeld = false; G.braced = false; G.charge = G.state === 'aim' ? 0 : G.charge;
   padSteer = 0; padForward = 0; padBrake = false; padOwnsCharge = false; drag = null;
@@ -1060,7 +1131,11 @@ function showPausePane(name) {
   for (const [id, pane] of [['pause-main', 'main'], ['pause-settings', 'settings'], ['pause-help', 'help']]) $(id).hidden = pane !== name;
   $('pause-title').textContent = name === 'settings' ? 'Settings' : name === 'help' ? 'Controls' : 'Paused';
   $('settings-back').textContent = pauseFromTitle && name === 'settings' ? 'Done' : 'Back';
-  UI.arrive(pauseDialog);
+  if (pauseDialog.open) focusPausePane();
+}
+function focusPausePane() {
+  const pane = $(pausePane === 'help' ? 'pause-help' : pausePane === 'settings' ? 'pause-settings' : 'pause-main');
+  pane.querySelector('[data-pad-default]')?.focus({ preventScroll: true });
 }
 function openSettings(pane) {
   cancelInput(); quietBeds();
@@ -1069,7 +1144,7 @@ function openSettings(pane) {
   $('pm-tutorial').textContent = Tutorial.active ? 'Skip tutorial' : 'Play the tutorial';
   pauseDialog.showModal();
   UI.sound('open');
-  UI.arrive(pauseDialog);
+  focusPausePane();
 }
 function pauseBack() {
   if (pausePane !== 'main' && !pauseFromTitle) { UI.sound('back'); showPausePane('main'); }
@@ -1092,14 +1167,24 @@ for (const button of courseButtons) {
   const label = button.querySelector('small');
   label.dataset.detail = label.textContent;
 }
+let beforeCareer = null;
 const modeButtons = [...document.querySelectorAll('[data-mode]')];
 function chooseMode(value, fromCareer = false) {
   // Career is a view on the title screen: the contract it starts decides the actual mode
-  if (value === 'career') { Career.viewing = true; Career.preview(); updateCoursePicker(); UI.arrive($('title')); return; }
+  if (value === 'career') {
+    if (!Career.viewing) beforeCareer = { mode, ride: Vehicles.current.id, course: activeCourse.id };
+    Career.viewing = true; Career.preview(); updateCoursePicker(); UI.arrive($('title')); return;
+  }
+  const previous = !fromCareer && Career.viewing ? beforeCareer : null;
   if (!fromCareer) { Career.viewing = false; Career.leave(); }
   mode = value;
+  if (previous) {
+    beforeCareer = null;
+    chooseRide(previous.ride, false);
+    chooseCourse(previous.course, true, false);
+  }
   if (isSafety() && !Safety.isUnlocked(activeCourse.id)) {
-    const latest = [...courseButtons].reverse().find(button => Safety.isUnlocked(button.dataset.course));
+    const latest = [...courseButtons].reverse().find(button => (!COURSES[button.dataset.course].ride || COURSES[button.dataset.course].ride === Vehicles.current.id) && Safety.isUnlocked(button.dataset.course));
     chooseCourse(latest.dataset.course);
   }
   else updateCoursePicker();
@@ -1109,8 +1194,8 @@ function chooseMode(value, fromCareer = false) {
 }
 for (const button of modeButtons) button.onclick = () => chooseMode(button.dataset.mode);
 const rideButtons = [...document.querySelectorAll('[data-ride]')];
-function chooseRide(id) {
-  if (Vehicles.set(id)) { Replay.reset(); buildPhysics(); positionIdleRider(); Ghost.reset(); Ghost.hide(); sceneDirty = true; }
+function chooseRide(id, persist = true) {
+  if (Vehicles.set(id, persist)) { Replay.reset(); buildPhysics(); positionIdleRider(); Ghost.reset(); Ghost.hide(); sceneDirty = true; }
   // a course built for one ride (the hospital ramp) hands back to the first course when the other ride is picked
   if (activeCourse.ride && activeCourse.ride !== Vehicles.current.id && typeof courseButtons !== 'undefined') chooseCourse('plaza');
   for (const button of rideButtons) button.setAttribute('aria-pressed', button.dataset.ride === Vehicles.current.id);
@@ -1145,12 +1230,14 @@ function updateMutatorPicker() {
 chooseRide(Vehicles.current.id);
 Unlocks.apply();
 $('gearbtn').onclick = () => Gear.open(() => { updateCoursePicker(); updateSafetyGear(); });
+G.splash = true;
 function showLayer(id, visible) {
+  if (id === 'report' && !visible) cancelReportFlourish();
   const el = $(id), was = !el.classList.contains('hidden');
   el.classList.toggle('hidden', !visible);
-  el.inert = !visible;
+  el.inert = !visible || (id === 'title' && G.splash);
   if (visible && !was && id === 'title' && !settings.motion) { el.classList.add('enter'); setTimeout(() => el.classList.remove('enter'), 900); }
-  if (visible) UI.arrive(el);
+  if (visible && !el.inert) UI.arrive(el);
 }
 function updateCoursePicker() {
   updateMutatorPicker();
@@ -1179,8 +1266,11 @@ function updateCoursePicker() {
   if (ironButton) ironButton.onclick = startIron;
   $('gearbtn').hidden = !isSafety() && !career;
   $('gearbtn').querySelector('[data-gear-balance]').textContent = Gear.balance();
-  $('startbtn').textContent = career ? 'Start contract' : isSafety() ? 'Start trial' : 'Admit Patient';
-  $('startbtn').setAttribute('aria-label', `${isSafety() ? 'Start trial at' : 'Admit Patient at'} ${activeCourse.name}`);
+  const startLabel = career ? 'Start contract' : isSafety() ? 'Start trial' : 'Crash now';
+  $('startbtn').textContent = startLabel;
+  $('startbtn').setAttribute('aria-label', career ? `${startLabel}: ${Career.selected.name}` : `${startLabel} at ${activeCourse.name}`);
+  $('learnbtn').hidden = career;
+  $('learnbtn').textContent = Tutorial.pendingSafety() ? 'Continue Safety lesson' : 'Learn the controls';
 }
 function positionIdleRider() {
   G.riderAttached = true;
@@ -1189,9 +1279,9 @@ function positionIdleRider() {
   syncBodies(true);
 }
 function updateHudCourse() { $('hud-course').textContent = (Career.active ? `Career · ${Career.active.name} · ` : '') + (Daily.active ? 'Daily shift · ' : '') + activeCourse.name + (Mutators.label() ? ' · ' + Mutators.label() : ''); }
-function chooseCourse(id, force = false) {
+function chooseCourse(id, force = false, persistRide = true) {
   if (isSafety() && !force && !Safety.isUnlocked(id)) return;
-  if (COURSES[id].ride && COURSES[id].ride !== Vehicles.current.id) chooseRide(COURSES[id].ride);
+  if (COURSES[id].ride && COURSES[id].ride !== Vehicles.current.id) chooseRide(COURSES[id].ride, persistRide);
   if (id !== activeCourse.id) {
     Replay.reset();
     selectCourse(id); buildPhysics(); positionIdleRider();
@@ -1216,8 +1306,14 @@ $('course-picker').addEventListener('keydown', event => {
   cycleCourse(event.code === 'ArrowRight' ? 1 : -1).focus();
 });
 function openCoursePicker(focus = false) {
+  G.reportPending = false;
   Daily.end(); Iron.end(); Iron.hud(); Career.leave();
-  if (Tutorial.active) Tutorial.finish(false);
+  const previous = Tutorial.leave();
+  if (previous) {
+    chooseMode(previous.mode);
+    chooseRide(previous.ride, false);
+    chooseCourse(previous.course, true, false);
+  }
   Replay.reset();
   cancelInput(); quietBeds();
   newRun(); buildPhysics(); resetVisuals(); positionIdleRider(); activeCourse.reset?.();
@@ -1230,21 +1326,30 @@ function openCoursePicker(focus = false) {
   $('settingsbtn').hidden = false;
   updateCoursePicker();
   placeCheckpointMarker();
-  if (focus) courseButtons.find(button => button.dataset.course === activeCourse.id).focus();
+  if (focus) {
+    const selected = Career.viewing
+      ? $('career-board').querySelector('[data-contract][aria-pressed="true"]')
+      : courseButtons.find(button => button.dataset.course === activeCourse.id && !button.disabled && !button.hidden);
+    (selected || $('startbtn')).focus({ preventScroll: true });
+  }
 }
-function begin() {
+function enableGameAudio() {
   if (!AU.ctx) {
     try { AU.init(); } catch (error) { console.warn('Audio unavailable', error); }
     AU.setVolume(settings.volume / 100);
   }
   if (AU.ctx?.state === 'suspended') AU.ctx.resume().catch(() => {});
+}
+function begin() {
+  enableGameAudio();
   $('startbtn').blur();
   if (Career.viewing) { if (!Career.start()) return; }
-  else if (Tutorial.shouldStart() && Tutorial.start()) return;
+  else if (!Daily.active && !Iron.active && Tutorial.shouldStart() && Tutorial.start()) return;
   showLayer('title', false);
   startRun();
 }
 $('startbtn').onclick = begin;
+$('learnbtn').onclick = () => { enableGameAudio(); Tutorial.start(true); };
 function startIron() {
   Iron.begin();
   chooseCourse(Iron.course(), true);
@@ -1271,6 +1376,17 @@ function actionUp() {
   if (G.state === 'aim' && G.charging) { G.charging = false; launch(); }
 }
 addEventListener('keydown', e => {
+  if (G.splash) return;
+  if (Tutorial.blocking()) {
+    if (e.code === 'Escape') { e.preventDefault(); $('tut-later')?.click(); }
+    else if (e.code === 'Tab') {
+      const actions = UI.focusables($('tutorial-card'));
+      const current = actions.indexOf(document.activeElement);
+      e.preventDefault();
+      actions[(current + (e.shiftKey ? -1 : 1) + actions.length) % actions.length]?.focus();
+    }
+    return;
+  }
   if (Replay.key(e) || Gear.isOpen() || pauseDialog.open || e.altKey || e.metaKey || e.ctrlKey) return;
   if (e.code === 'Escape' || e.code === 'KeyP') {
     if (!e.repeat) { e.preventDefault(); if (G.state === 'report') openCoursePicker(true); else openSettings(); }
@@ -1318,8 +1434,11 @@ for (const button of document.querySelectorAll('[data-drive]')) {
   button.onpointercancel = button.onlostpointercapture = e => release(e, false);
 }
 function updateTouchControls() {
-  $('touch-controls').hidden = !coarsePointer.matches || !isDriving() || Replay.active;
-  const falling = G.state === 'ragdoll';
+  $('touch-controls').hidden = !coarsePointer.matches || (!isDriving() && G.state !== 'settle') || Replay.active;
+  const falling = G.state === 'ragdoll', settling = G.state === 'settle';
+  $('touch-steering').hidden = settling;
+  $('touch-action').hidden = settling;
+  $('touch-report').hidden = !settling;
   $('touch-controls').classList.toggle('airborne', falling);
   $('touch-forward').hidden = !falling;
   $('touch-back').hidden = !falling;
@@ -1333,6 +1452,9 @@ function updateTouchControls() {
   $('title-controls').innerHTML = coarsePointer.matches ? 'Hold <kbd>Charge</kbd> and release to launch. Press <kbd>Bail</kbd> and keep holding it, plus an arrow, to flip.' :
     'Hold <kbd>Space</kbd> to charge, release to launch, press again to bail. Keep it held and add an arrow to flip.';
 }
+$('touch-report').onclick = () => {
+  if (G.state === 'settle' && G.endT > 0.35 && !pauseDialog.open) G.reportPending = true;
+};
 coarsePointer.addEventListener('change', updateTouchControls);
 function pollGamepad() {
   const pad = Array.from(navigator.getGamepads?.() || []).find(p => p?.mapping === 'standard');
@@ -1359,7 +1481,13 @@ function pollGamepad() {
     if (just(9)) pauseDialog.close();
     previousPad = pressed; return;
   }
-  if (!Replay.active && (G.state === 'title' || G.state === 'report' || Tutorial.blocking())) {
+  if (Tutorial.blocking()) {
+    UI.pad(pad, pressed, just);
+    if (just(0)) UI.press();
+    if (just(1)) $('tut-later')?.click();
+    previousPad = pressed; return;
+  }
+  if (!Replay.active && (G.state === 'title' || G.state === 'report')) {
     UI.pad(pad, pressed, just);
     if (just(0) && UI.press()) { previousPad = pressed; return; }
     if (G.state === 'title') {
@@ -1379,22 +1507,24 @@ function pollGamepad() {
   }
   if (!Replay.active) {
     if (just(9)) openSettings();
+    else if (just(2) && Tutorial.canContinue()) Tutorial.resumeSpeed();
     else {
       const axis = pad.axes[0] || 0;
       padSteer = pressed[15] ? 1 : pressed[14] ? -1 : Math.abs(axis) > 0.24 ? axis : 0;
       const vertical = -(pad.axes[1] || 0);
       padForward = pressed[12] ? 1 : pressed[13] ? -1 : Math.abs(vertical) > 0.24 ? vertical : 0;
       padBrake = (pad.buttons[6]?.value ?? 0) > 0.3;
-      if (just(0)) { padOwnsCharge = G.state === 'aim' || G.state === 'ragdoll' || (isSafety() && isDriving()); actionDown(); }
+      if (just(0)) { padOwnsCharge = isDriving(); actionDown(); }
       if (padOwnsCharge && !pressed[0] && previousPad[0]) { padOwnsCharge = false; actionUp(); }
       if (just(3)) startRun();
     }
   } else {
+    UI.pad(pad, pressed, just);
     if (just(1) || just(9)) $('replay-back').click();
-    if (just(0)) $('replay-play').click();
-    if (just(2)) $('replay-highlight').click();
-    if (just(3)) $('replay-full').click();
-    if (just(5)) $('replay-clip').click();
+    else if (just(0) && !UI.press()) $('replay-play').click();
+    else if (just(2) && !$('replay-highlight').hidden) $('replay-highlight').click();
+    else if (just(3)) $('replay-full').click();
+    else if (just(5)) $('replay-clip').click();
   }
   previousPad = pressed;
 }
@@ -1424,7 +1554,7 @@ function frame(now) {
   pollGamepad();
   if (!pauseDialog.open) Tutorial.update(dt);
   if (pauseDialog.open || Gear.isOpen() || (G.state === 'report' && !Replay.playing && !sceneDirty)) return;
-  update(dt); composer.render(dt); Replay.captureFrame(); sceneDirty = false;
+  update(dt); composer.render(dt); sceneDirty = false;
 }
 function update(dt) {
   if (pauseDialog.open || Gear.isOpen()) return;
@@ -1460,15 +1590,15 @@ function update(dt) {
       if (!aimPips.visible || st) updateAimPips();
       aimPips.visible = true;
     } else { aimArrow.visible = false; aimPips.visible = false; }
-    if (G.state === 'aim') { const m = document.querySelector('#meter i'), mb = document.querySelector('#meter b'); if (m) { m.style.width = (G.charge * 100) + '%'; mb.style.left = `calc(${G.charge * 100}% - 2px)`; } }
-    physicsStep(dt * G.timeScale);
+    if (G.state === 'aim') HUD.charge(G.charge);
+    physicsStep(dt * G.timeScale); flushImpactRumble();
     if (G.state === 'rolling' && (G.releaseT += dt) > (activeCourse.rideRamps ? activeCourse.rollTime ?? 12 : 7)) releaseRider(false, 'timeout');
     if (G.state === 'rolling' && activeCourse.rideRamps) {
       // rolled to a stop on the lower level with the rider still aboard: the run ends there
       const v = cartBody.linvel(), p = cartBody.translation();
       G.parkT = Math.hypot(v.x, v.y, v.z) < 0.45 && p.z > activeCourse.lip ? G.parkT + dt * G.timeScale : 0;
       if (G.parkT > 1) {
-        RUN.parked = true; G.state = 'settle'; G.endT = 0; G.titleT = 0;
+        RUN.parked = true; G.state = 'settle'; updateTouchControls(); G.endT = 0; G.titleT = 0;
         HUD.pop('PARKED IT', isSafety() ? 'rider never left the seat' : 'the cart stopped. so did the fun');
       }
     }
@@ -1478,20 +1608,21 @@ function update(dt) {
       RUN.maxAir = Math.max(RUN.maxAir, G.simT - RUN.lastContact);
       let sp = 0; for (const k of ORDER) { const v = RB[k].linvel(); sp += Math.hypot(v.x, v.y, v.z); } sp /= ORDER.length;
       G.stillT = sp < 0.35 ? G.stillT + dt * G.timeScale : 0;
-      if (G.stillT > 1.3 || G.releaseT > 16 || RB.chest.translation().y < -5) { G.state = 'settle'; G.endT = 0; G.titleT = 0; if (currentFace !== 'ko') setFace(RUN.injuries.length ? 'pain' : 'happy'); SFX.settle(RUN, currentFace === 'ko'); if (RB.chest.translation().y > -5) startReaction(); }
+      if (G.stillT > 1.3 || G.releaseT > 16 || RB.chest.translation().y < -5) { G.state = 'settle'; updateTouchControls(); G.endT = 0; G.titleT = 0; if (currentFace !== 'ko') setFace(RUN.injuries.length ? 'pain' : 'happy'); SFX.settle(RUN, currentFace === 'ko'); if (RB.chest.translation().y > -5) startReaction(); }
       if (G.state === 'ragdoll' && G.painT <= 0 && currentFace === 'pain') setFace('scared');
     }
     if (G.state === 'settle') settleReaction(dt * G.timeScale);
-    const reporting = G.state === 'settle' && (G.endT += dt) > (G.react && G.react.kind !== 'ko' ? 2.6 : 1.6);
+    const reporting = G.state === 'settle' && (G.endT += dt) > (G.react && G.react.kind !== 'ko' ? 1.8 : 1.1);
     if (reporting) G.reportPending = true;
     // HUD score + combo
     if (RUN) {
       RUN.comboT -= dt * G.timeScale; if (RUN.comboT <= 0) RUN.chain = 0;
       G.shownScore = damp(G.shownScore, RUN.score, 8, dt);
       if (isSafety()) {
-        $('score').textContent = `${safetyCondition()}%`;
-        updateSafetyDashboard();
-      } else $('score').textContent = fmt(G.shownScore + 0.4);
+        const burden = Safety.burden(RUN);
+        setHudText($('score'), `${safetyCondition(burden)}%`);
+        updateSafetyDashboard(burden);
+      } else setHudText($('score'), fmt(G.shownScore + 0.4));
       const on = !isSafety() && RUN.chain > 0 && comboMult() > 1.01;
       $('combo').classList.toggle('on', on); $('combobar').classList.toggle('on', on);
       if (on) { $('combo').firstChild.nodeValue = '×' + comboMult().toFixed(2).replace(/0$/, '') + ' '; $('combobar').firstChild.style.transform = `scaleX(${clamp(RUN.comboT / 1.8, 0, 1)})`; }
@@ -1537,32 +1668,53 @@ window.__boot?.(1, 'Ready');
 {
   const splash = $('loading');
   const skip = navigator.webdriver || new URLSearchParams(location.search).has('nointro');
-  let gone = false;
+  const go = $('boot-go');
   const dismiss = event => {
-    if (gone) return; gone = true;
-    if (event) { event.preventDefault?.(); event.stopImmediatePropagation?.(); }
+    if (!G.splash) return;
+    event?.preventDefault();
+    event?.stopImmediatePropagation();
     clearInterval(window.__tipTimer);
-    removeEventListener('keydown', dismiss, true); removeEventListener('pointerdown', dismiss, true);
+    removeEventListener('keydown', gateKey, true);
+    splash.inert = true;
+    G.splash = false; G.splashDismiss = null;
+    $('title').inert = false; $('settingsbtn').inert = false; canvas.inert = false;
     if (!skip) {
-      if (!AU.ctx) { try { AU.init(); } catch (error) { console.warn('Audio unavailable', error); } AU.setVolume(settings.volume / 100); }
-      if (AU.ctx?.state === 'suspended') AU.ctx.resume().catch(() => {});
-      UI.sound('start');
+      enableGameAudio(); UI.sound('start');
+      if (!settings.motion) $('title').classList.add('enter');
+      $('startbtn').focus({ preventScroll: true });
     }
     splash.classList.add('out');
-    $('title').classList.add('enter');
-    setTimeout(() => { splash.remove(); $('title').classList.remove('enter'); }, 700);
-    G.splash = false;
+    if (skip || settings.motion) splash.remove();
+    else setTimeout(() => { splash.remove(); $('title').classList.remove('enter'); }, 600);
   };
-  G.splash = !skip;
-  const minT = 1900 - performance.now();
-  setTimeout(() => {
-    if (skip) return dismiss();
+  function gateKey(e) {
+    if (e.code === 'Tab') { e.preventDefault(); go.focus(); return; }
+    if (e.repeat || e.altKey || e.metaKey || e.ctrlKey || ['Shift','Control','Meta','Alt'].includes(e.key)) return;
+    // Swallow repeats and the release of the opening key, including native Space activation.
+    const held = e.code;
+    const eat = key => {
+      if (key.code !== held) return;
+      key.preventDefault(); key.stopImmediatePropagation();
+      if (key.type === 'keyup') clear();
+    };
+    const clear = () => {
+      removeEventListener('keydown', eat, true); removeEventListener('keyup', eat, true);
+      removeEventListener('blur', clear);
+    };
+    addEventListener('keydown', eat, true); addEventListener('keyup', eat, true);
+    addEventListener('blur', clear, { once: true });
+    dismiss(e);
+  }
+  if (skip) dismiss();
+  else {
     $('boot-step').hidden = true; splash.querySelector('.splash-bar').hidden = true;
-    const go = $('boot-go'); go.hidden = false;
-    go.textContent = matchMedia('(pointer: coarse)').matches ? 'Tap to start' : 'Press any key to start';
-    addEventListener('keydown', dismiss, true); addEventListener('pointerdown', dismiss, true);
-    G.splashDismiss = dismiss;
-  }, Math.max(0, minT));
+    go.hidden = false; go.focus({ preventScroll: true });
+    go.textContent = coarsePointer.matches ? 'Tap to start' : 'Press any key to start';
+    // Handle the finished click so its release cannot land on a title button.
+    splash.addEventListener('click', dismiss, { once: true });
+    addEventListener('keydown', gateKey, true);
+    G.splashDismiss = () => dismiss();
+  }
 }
 window.FF = { THREE, Tutorial, UI, Career, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails };
 FF.advance = (sec, fps = 60, render = true) => { for (let i = 0; i < sec * fps; i++) update(1 / fps); if (render) composer.render(1 / fps); };

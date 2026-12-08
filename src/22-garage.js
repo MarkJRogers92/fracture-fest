@@ -325,7 +325,7 @@ function buildGarage() {
       g.add(new THREE.Mesh(lathe([[0, -0.46], [0.28, -0.46], [0.29, -0.3], [0.27, 0.3], [0.24, 0.44], [0, 0.46]]), drumMat));
       for (const y of [-0.12, 0.14]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.283 - y * 0.05, 0.287 - y * 0.05, 0.1, 24, 1, true), band); b.position.y = y; g.add(b); }
     });
-    addProp(m, V3(x, 0.465, z), rand(0, 6), [{ d: () => RAPIER.ColliderDesc.cylinder(0.46, 0.28), m: 9 }], GAR_SURF.drum);
+    addProp(m, V3(x, 0.465, z), layoutRange(0, 6), [{ d: () => RAPIER.ColliderDesc.cylinder(0.46, 0.28), m: 9 }], GAR_SURF.drum);
   }
 
   // ---- parked cars ----

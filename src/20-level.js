@@ -491,7 +491,7 @@ function buildPlazaProps() {
       const lid = new THREE.Mesh(lathe([[0, 0.4], [0.32, 0.4], [0.32, 0.43], [0.2, 0.5], [0.06, 0.53], [0, 0.53]]), lidMat); g.add(lid);
       const bag = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.03, 6, 24), std(0x111111, 0.35)); bag.rotation.x = Math.PI / 2; bag.position.y = 0.41; g.add(bag);
     });
-    addProp(m, V3(x, 0.45, z), rand(0, 6), [{ d: () => RAPIER.ColliderDesc.cylinder(0.47, 0.3), m: 14 }], SURF.can);
+    addProp(m, V3(x, 0.45, z), layoutRange(0, 6), [{ d: () => RAPIER.ColliderDesc.cylinder(0.47, 0.3), m: 14 }], SURF.can);
   }
   const coneMat = std(0xff6512, 0.55), band = std(0xf4f4f4, 0.3, 0, { emissive: 0x666666 });
   for (const x of [-2.9, -1.7, -0.5, 0.7]) {
@@ -500,13 +500,13 @@ function buildPlazaProps() {
       for (const [y, r] of [[-0.06, 0.112], [0.08, 0.075]]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(r - 0.02, r + 0.002, 0.07, 24, 1, true), band); b.position.y = y; g.add(b); }
       const base = new THREE.Mesh(new RoundedBoxGeometry(0.36, 0.035, 0.36, 2, 0.01), std(0x1d1d1d, 0.7)); base.position.y = -0.255; g.add(base);
     });
-    addProp(m, V3(x, 0.275, 13.3 + rand(-0.2, 0.2)), rand(0, 6), [{ d: () => RAPIER.ColliderDesc.cone(0.26, 0.16), m: 1.0 }, { d: () => RAPIER.ColliderDesc.cuboid(0.18, 0.018, 0.18).setTranslation(0, -0.255, 0), m: 0.5 }], SURF.cone);
+    addProp(m, V3(x, 0.275, 13.3 + layoutRange(-0.2, 0.2)), layoutRange(0, 6), [{ d: () => RAPIER.ColliderDesc.cone(0.26, 0.16), m: 1.0 }, { d: () => RAPIER.ColliderDesc.cuboid(0.18, 0.018, 0.18).setTranslation(0, -0.255, 0), m: 0.5 }], SURF.cone);
   }
   const boxMat = std(0xffffff, 0.9, 0, { map: TX.cardboard });
   const stack = [[-0.3, 0.2], [0.25, 0.2], [0.8, 0.2], [-0.02, 0.6], [0.52, 0.6], [0.25, 1.0]];
   for (const [x, y] of stack) {
     const m = propMesh(g => g.add(new THREE.Mesh(new RoundedBoxGeometry(0.5, 0.4, 0.42, 2, 0.02), boxMat)));
-    addProp(m, V3(x - 0.3, y + 0.001, 15.8), rand(-0.12, 0.12), [{ d: () => RAPIER.ColliderDesc.roundCuboid(0.23, 0.18, 0.19, 0.02), m: 2.2 }], SURF.box);
+    addProp(m, V3(x - 0.3, y + 0.001, 15.8), layoutRange(-0.12, 0.12), [{ d: () => RAPIER.ColliderDesc.roundCuboid(0.23, 0.18, 0.19, 0.02), m: 2.2 }], SURF.box);
   }
 }
 
@@ -667,7 +667,7 @@ function buildDock() {
   for (const [cx, z, scale] of [[0.15, 7.1, 1], [-0.7, 16.6, 1.15], [1.3, 22.9, 1.2]]) for (const [x, layer] of stack) {
     const w = 0.71 * scale, h = 0.52 * scale, d = 0.65 * scale;
     const m = propMesh(g => g.add(new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 2, 0.024), cardboard)));
-    addProp(m, V3(cx + x * scale, h * (layer + 0.5) + 0.005, z), rand(-0.055, 0.055), [{ d: () => RAPIER.ColliderDesc.roundCuboid(w / 2 - 0.024, h / 2 - 0.024, d / 2 - 0.024, 0.024), m: 4.8 }], SURF.box);
+    addProp(m, V3(cx + x * scale, h * (layer + 0.5) + 0.005, z), layoutRange(-0.055, 0.055), [{ d: () => RAPIER.ColliderDesc.roundCuboid(w / 2 - 0.024, h / 2 - 0.024, d / 2 - 0.024, 0.024), m: 4.8 }], SURF.box);
   }
   for (const [x, z] of [[2.9, 8.6], [3.9, 9.5], [5.1, 11.8], [4.0, 17.2], [6.3, 18.6], [7.5, 20.1]]) {
     const mesh = propMesh(g => {
@@ -711,6 +711,7 @@ function selectCourse(id) {
   if (!cached) {
     courseGroup = new THREE.Group(); courseGroup.name = id; scene.add(courseGroup);
     STATIC = []; PROPS = []; flags = []; FOOT = [];
+    if (balanceSeed !== null) layoutRandom = seededRandom(balanceSeed + ':layout:' + id);
     activeCourse.build(); flushStatic();
     Backdrop.build(activeCourse, FOOT); FOOT = null;
     cached = { group: courseGroup, static: STATIC, props: PROPS, flags };

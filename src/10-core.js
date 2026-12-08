@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { seededRandom } from './modules/seeded-random.mjs';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -11,6 +12,12 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
 await RAPIER.init();
+
+// Test runs can fix physics-affecting choices without touching visual or audio randomness.
+const balanceSeed = new URLSearchParams(location.search).get('balanceSeed');
+let layoutRandom = Math.random;
+let runRandom = Math.random;
+const layoutRange = (lo, hi) => lo + layoutRandom() * (hi - lo);
 
 // ---------- small helpers ----------
 const rand = (a = 0, b = 1) => a + Math.random() * (b - a);

@@ -1,4 +1,5 @@
 import { readFile, readdir, rename, writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { build } from 'esbuild';
 
 const files = (await readdir('src')).filter(file => file.endsWith('.js')).sort();
@@ -19,7 +20,7 @@ const source = bootPrelude + texts.map((text, i) => {
   return (fresh && i ? `await __bootStep(${(0.08 + 0.8 * i / files.length).toFixed(3)}, ${JSON.stringify(label + '…')});\n` : '') + text;
 }).join('\n');
 const result = await build({
-  stdin: { contents: source, sourcefile: 'fracture-fest.js', resolveDir: process.cwd() },
+  stdin: { contents: source, sourcefile: 'fracture-fest.js', resolveDir: resolve('src') },
   bundle: true,
   format: 'esm',
   target: ['chrome105', 'safari16', 'firefox115'],

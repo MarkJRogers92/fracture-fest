@@ -19,16 +19,24 @@ const Mutators = (() => {
 
   const safetyMode = () => typeof isSafety === 'function' && isSafety();
   const locked = id => Boolean(LIST[id].unlock) && (typeof Unlocks === 'undefined' || Unlocks.stars() < LIST[id].unlock);
-  const active = () => safetyMode() ? [] : forced ? [...forced] : ORDER_IDS.filter(id => on.has(id) && !locked(id));
-  const has = id => active().includes(id);
+  const none = [];
+  let selectedIds = null;
+  function effective() {
+    if (safetyMode()) return none;
+    if (forced) return forced;
+    return selectedIds ??= ORDER_IDS.filter(id => on.has(id) && !locked(id));
+  }
+  function invalidate() { selectedIds = null; }
+  const active = () => effective().slice();
+  const has = id => effective().includes(id);
 
   return {
     LIST, ORDER: ORDER_IDS,
-    active, has,
+    active, has, invalidate,
     selected: id => on.has(id) && !locked(id),
     locked,
-    toggle(id) { if (!Object.hasOwn(LIST, id) || locked(id)) return; on.has(id) ? on.delete(id) : on.add(id); save(); },
-    clear() { on.clear(); save(); },
+    toggle(id) { if (!Object.hasOwn(LIST, id) || locked(id)) return; on.has(id) ? on.delete(id) : on.add(id); invalidate(); save(); },
+    clear() { on.clear(); invalidate(); save(); },
     force(ids) { forced = Array.isArray(ids) ? ORDER_IDS.filter(id => ids.includes(id)) : null; },
     gravity: () => -9.81 * (has('moon') ? LIST.moon.gravity : 1),
     launch: () => has('rocket') ? LIST.rocket.launch : 1,

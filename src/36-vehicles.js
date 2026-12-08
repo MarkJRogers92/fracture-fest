@@ -72,13 +72,14 @@ const Vehicles = (() => {
   const RIDES = {
     cart: { id: 'cart', name: 'Shopping cart', speed: 1, steer: 1, yaw: 0, angularDamping: 0.2, rider: cartRider, seat: cartSeat, show: cartParts },
     // huckSpin: forward somersault (rad/s) added on a perfect bail; without it the seated rider floats down and lands softly
-    wheelchair: { id: 'wheelchair', name: 'Wheelchair', speed: 1, steer: 1.0, yaw: 2.0, grip: 7, angularDamping: 0.08, huckSpin: 3, rider: V3(0, 0.62, 0.0), seat: chairSeat, show: [chair] },
+    wheelchair: { id: 'wheelchair', name: 'Wheelchair', speed: 1, steer: 1.0, yaw: 2.0, grip: 7, angularDamping: 0.08, huckSpin: 3, rider: V3(0, 0.62, 0.0), seat: chairSeat, show: [chair], colliders: chairColliders },
   };
   let current = RIDES.cart;
-  try { current = RIDES[localStorage.getItem(STORE_KEY)] || RIDES.cart; } catch {}
+  try { const id = localStorage.getItem(STORE_KEY); if (Object.hasOwn(RIDES, id)) current = RIDES[id]; } catch {}
 
-  function colliders() {
-    if (current.id === 'cart') return null;   // 40-physics.js keeps its own shopping cart layout
+  function colliders() { return current.colliders?.() ?? null; }
+
+  function chairColliders() {
     // Thin cylinders rolling on flat boxes wobble in Rapier, so small balls under each rear wheel carry the
     // chair on the flat. The full wheel sits 1.5 cm higher and only touches step noses, kerbs and walls.
     const wheel = x => RAPIER.ColliderDesc.cylinder(0.022, REAR_R).setRotation({ x: 0, y: 0, z: Math.SQRT1_2, w: Math.SQRT1_2 }).setTranslation(x, REAR_R + 0.015, REAR_Z);
@@ -100,10 +101,11 @@ const Vehicles = (() => {
     for (const [k, q] of Object.entries(current.seat)) SEAT_POSE[k].copy(q);   // BRACE_POSE shares the untouched leg entries
   }
 
-  function set(id) {
-    if (!RIDES[id] || RIDES[id] === current) return false;
+  function set(id, persist = true) {
+    if (!Object.hasOwn(RIDES, id)) return false;
+    if (persist) { try { localStorage.setItem(STORE_KEY, id); } catch {} }
+    if (RIDES[id] === current) return false;
     current = RIDES[id];
-    try { localStorage.setItem(STORE_KEY, id); } catch {}
     apply();
     return true;
   }

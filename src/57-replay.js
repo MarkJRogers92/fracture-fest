@@ -49,7 +49,8 @@ const Replay = (() => {
   // Real elapsed time is recorded, so slow motion and hit-stop play back at their original timing.
   function record(dt) {
     recording ??= {
-      course: activeCourse.id, safety: isSafety(), time: 0, nodes: objects(), frames: [], impacts: [], peak: null, pendingHit: null, tricks: [],
+      course: activeCourse.id, safety: isSafety(), key: JSON.stringify([activeCourse.id, isSafety(), Vehicles.current.id, Mutators.suffix()]),
+      time: 0, nodes: objects(), frames: [], impacts: [], peak: null, pendingHit: null, tricks: [],
       shirt: CM.shirt.color.getHex(), cap: CM.cap.color.getHex(),
     };
     const run = recording;
@@ -94,7 +95,7 @@ const Replay = (() => {
     run.bestTrick = run.tricks.reduce((best, t) => !best || t.pts > best.pts ? t : best, null);
     delete run.nodes;
     latest = run;
-    const key = `${run.course}:${run.safety}`;
+    const key = run.key;
     if (!bestRuns.has(key) || total > bestRuns.get(key).total) bestRuns.set(key, run);
   }
 
@@ -183,7 +184,7 @@ const Replay = (() => {
       <input id="replay-time" type="range" min="0" step="0.01" aria-label="Replay position">
       <div id="replay-cues"><button id="replay-peak" type="button" aria-label="Seek to strongest impact" title="Strongest impact" hidden><i aria-hidden="true"></i></button></div>
       </div>
-      <div class="replay-actions"><button id="replay-play" type="button">Pause</button>
+      <div class="replay-actions"><button id="replay-play" data-pad-default type="button">Pause</button>
       <button id="replay-full" type="button">Full run</button><button id="replay-highlight" type="button">Biggest hit</button>
       <button id="replay-best" type="button">Top run</button><button id="replay-trick" type="button">Best trick</button><button id="replay-clip" type="button" title="Record this replay to a video file">● Save clip</button></div>
       <div class="replay-options">
@@ -224,9 +225,9 @@ const Replay = (() => {
     $('replay-play').onclick = togglePlay;
     $('replay-full').onclick = () => select(latest, 'full');
     $('replay-highlight').onclick = () => select(playback.run, 'highlight');
-    $('replay-best').onclick = () => select(bestRuns.get(`${latest.course}:${latest.safety}`), 'best');
+    $('replay-best').onclick = () => select(bestRuns.get(latest.key), 'best');
     $('replay-trick').onclick = () => select(latest, 'trick');
-    $('replay-clip').onclick = () => (clip ? stopClip(true) : saveClip());
+    $('replay-clip').onclick = () => clip ? stopClip(clip.phase !== 'recording') : saveClip();
     $('replay-time').oninput = event => seek(+event.currentTarget.value);
     $('replay-peak').onclick = () => seek(playback.run.highlight);
     $('replay-camera').onchange = event => {
@@ -255,11 +256,11 @@ const Replay = (() => {
     controls ??= createControls();
     $('replay-camera').value = playback.wide ? 'wide' : 'director';
     $('replay-speed').value = String(playback.speed);
-    $('replay-best').hidden = bestRuns.get(`${latest.course}:${latest.safety}`) === latest;
+    $('replay-best').hidden = bestRuns.get(latest.key) === latest;
     $('replay-highlight').hidden = !latest.peak && !latest.injuries.length;
     controls.hidden = false;
     select(latest, mode === 'trick' && latest.bestTrick ? 'trick' : 'full');
-    $('replay-back').focus();
+    $('replay-play').focus({ preventScroll: true });
   }
 
   function select(run, mode) {
@@ -269,7 +270,7 @@ const Replay = (() => {
     Object.assign(playback, { run, playing: true,
       low: best ? Math.max(0, best.start - 0.25) : highlight ? Math.max(0, run.highlight - 1.5) : 0,
       high: best ? Math.min(run.end, best.time + 0.9) : highlight ? Math.min(run.end, run.highlight + 3.2) : run.end,
-      closeup: !!best, orbit: Math.random() * Math.PI * 2,
+      closeup: !!best && !settings.motion, orbit: Math.random() * Math.PI * 2,
     });
     // the best trick plays at half speed (on top of any slow motion recorded in the run)
     if (best || playback.trickSpeed) { playback.speed = best ? 0.5 : playback.userSpeed ?? 1; $('replay-speed').value = String(playback.speed); }
@@ -342,13 +343,17 @@ const Replay = (() => {
     if (!playback.playing) return;
     const { run, time, high, speed } = playback;
     playback.time = Math.min(time + dt * speed, high);
-    for (const hit of run.impacts) if (hit.time > time && hit.time <= playback.time) {
+    playHits(run, time, playback.time);
+    if (playback.time >= high) playback.playing = false;
+    draw();
+  }
+
+  function playHits(run, from, to) {
+    for (const hit of run.impacts) if (hit.time > from && hit.time <= to) {
       if (hit.effect) Feedback.playImpact(hit.effect);
       else AU[hit.sound](hit.speed);
       if (hit.tier >= 3) AU.crack(hit.effect?.speed ?? hit.speed);
     }
-    if (playback.time >= high) playback.playing = false;
-    draw();
   }
 
   function togglePlay() {
@@ -358,45 +363,183 @@ const Replay = (() => {
   }
 
   // ---------- clip export ----------
-  // Plays the selected stretch from its start at the chosen speed while a MediaRecorder captures a copy of
-  // each rendered frame (plus a corner watermark) and the game's final audio mix, then downloads the file.
+  // Render snapshots first. Recording then only paints prepared frames and plays impact sounds:
+  // a slow WebGL readback can cost preparation time but cannot stretch the exported movie.
   let clip = null;
   function clipStatus(text) { $('replay-mode').textContent = text; }
-  function saveClip() {
-    const source = renderer.domElement;
-    if (!playback || !window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) { clipStatus('Clip saving is not supported in this browser'); return; }
-    const scale = Math.min(1, 1280 / source.width), cv = document.createElement('canvas');
-    cv.width = Math.round(source.width * scale / 2) * 2; cv.height = Math.round(source.height * scale / 2) * 2;
-    const stream = cv.captureStream(30);
-    const audio = AU.streamTap?.();
-    audio?.getAudioTracks().forEach(track => stream.addTrack(track));
-    const types = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
-    const mimeType = types.find(type => MediaRecorder.isTypeSupported(type));
-    if (!mimeType) { clipStatus('Clip saving is not supported in this browser'); return; }
-    let rec;
-    try { rec = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 6_000_000 }); } catch { clipStatus('Clip saving is not supported in this browser'); return; }
-    const chunks = [], run = playback.run;
-    rec.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
-    rec.onstop = () => {
-      const finished = clip; clip = null;
-      stream.getVideoTracks().forEach(track => track.stop());
-      $('replay-clip').classList.remove('rec'); $('replay-clip').textContent = '● Save clip';
-      if (!finished || finished.cancelled || !chunks.length) { if (playback) clipStatus('Clip cancelled'); return; }
-      const blob = new Blob(chunks, { type: mimeType.split(';')[0] }), ext = mimeType.startsWith('video/mp4') ? 'mp4' : 'webm';
-      const name = `fracture-fest-${run.course}-${run.safety ? run.frames.at(-1).score + 'pct' : Math.round(run.total)}.${ext}`;
-      const size = `${(blob.size / 1048576).toFixed(1)} MB`;
-      deliverClip(blob, name).then(
-        () => { if (playback) clipStatus(`Clip saved · ${name} · ${size}`); UI.sound('record'); },
-        error => { if (playback) clipStatus(error?.code === 'declined' ? 'Clip not saved' : 'Saving clips is not available here'); });
-    };
-    const label = `${COURSES[run.course]?.name ?? ''} · ${run.safety ? run.frames.at(-1).score + '% condition' : fmt(run.total) + ' pts'}`;
-    clip = { rec, cv, ctx: cv.getContext('2d'), label, cancelled: false };
-    seek(playback.low, false); playback.playing = true;
-    $('replay-clip').classList.add('rec'); $('replay-clip').textContent = '■ Stop';
-    clipStatus('Recording clip…');
-    rec.start(200);
-    UI.sound('click');
+  function setClipControls(locked) {
+    for (const el of controls.querySelectorAll('input, select, button')) {
+      if (el.id !== 'replay-clip' && el.id !== 'replay-back') el.disabled = locked;
+    }
+    $('replay-clip').classList.toggle('rec', locked);
+    $('replay-clip').disabled = false;
+    $('replay-clip').textContent = locked ? 'Cancel preparation' : '● Save clip';
   }
+
+  function paintLabel(ctx, cv, label) {
+    const s = cv.height / 720;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 8 * s;
+    ctx.font = `${Math.round(30 * s)}px Bungee, sans-serif`; ctx.fillStyle = '#fff';
+    ctx.fillText('FRACTURE', 22 * s, cv.height - 46 * s);
+    ctx.fillStyle = '#ffd23f'; ctx.fillText('FEST', 22 * s + ctx.measureText('FRACTURE ').width, cv.height - 46 * s);
+    ctx.font = `700 ${Math.round(15 * s)}px Inter, sans-serif`; ctx.fillStyle = '#e7edf5';
+    ctx.fillText(label, 24 * s, cv.height - 22 * s);
+    ctx.restore();
+  }
+
+  async function prepareClip(job) {
+    const source = renderer.domElement;
+    const { cv, ctx, duration, low, speed, label } = job;
+    let t = 0, bytes = 0;
+    while (clip === job) {
+      const before = performance.now();
+      seek(low + t * speed);
+      composer.render(1 / 30);
+      ctx.drawImage(source, 0, 0, cv.width, cv.height);
+      paintLabel(ctx, cv, label);
+      sceneDirty = false;
+      const blob = await new Promise(resolve => cv.toBlob(resolve, 'image/webp', 0.9));
+      if (clip !== job) return;
+      if (!blob) throw new Error('Frame capture failed');
+      bytes += blob.size;
+      if (bytes > 128 * 1024 * 1024) throw new Error('This selection is too long. Try the biggest hit or best trick.');
+      job.frames.push({ time: t, blob });
+      clipStatus(`Preparing clip · ${Math.round(100 * t / duration)}%`);
+      if (t >= duration) break;
+      // Cap memory on long full runs and spend a few extra seconds preparing a slow machine's highlights.
+      const step = Math.max(duration / 1800, clamp((performance.now() - before) / 2000, 1 / 30, 1 / 8));
+      t = Math.min(duration, t + step);
+    }
+    await recordPrepared(job);
+  }
+
+  async function decodeFrame(blob) {
+    if (window.createImageBitmap) return createImageBitmap(blob);
+    const image = new Image(), url = URL.createObjectURL(blob);
+    try { image.src = url; await image.decode(); return image; }
+    finally { URL.revokeObjectURL(url); }
+  }
+
+  async function recordPrepared(job) {
+    const { cv, ctx, frames, duration, run, low, speed } = job;
+    // Decode ahead without keeping a full run's worth of uncompressed images in memory.
+    let index = 0, current = await decodeFrame(frames[0].blob), pending = false;
+    if (clip !== job) { current.close?.(); return; }
+    job.current = current;
+    const stream = cv.captureStream(30);
+    job.videoTracks = stream.getVideoTracks();
+    for (const track of AU.streamTap()?.getAudioTracks() ?? []) stream.addTrack(track);
+    const rec = job.rec = new MediaRecorder(stream, { mimeType: job.type, videoBitsPerSecond: 6_000_000 });
+    const chunks = [];
+    rec.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+    rec.onerror = () => stopClip(true, 'The browser stopped recording. Try a shorter selection.');
+    rec.onstop = async () => {
+      if (clip !== job) return;
+      const message = job.message;
+      cleanupClip(job);
+      if (message || !chunks.length) { clipStatus(message || 'No video was recorded'); return; }
+      const type = (rec.mimeType || job.type).split(';')[0], ext = type === 'video/mp4' ? 'mp4' : 'webm';
+      const blob = new Blob(chunks, { type });
+      const name = `fracture-fest-${run.course}-${run.safety ? run.frames.at(-1).score + 'pct' : Math.round(run.total)}.${ext}`;
+      try {
+        await deliverClip(blob, name);
+        if (playback === job.owner && !clip) clipStatus(`Clip saved · ${(blob.size / 1048576).toFixed(1)} MB`);
+      } catch (error) {
+        if (playback === job.owner && !clip) clipStatus(error?.code === 'declined' ? 'Clip not saved' : 'Saving clips is not available here');
+      }
+    };
+    // Display the encoding canvas while WebGL is idle. MediaRecorder and the game audio mix both
+    // use elapsed wall time. Keep feeding frames even if a decoder temporarily falls behind.
+    cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0';
+    renderer.domElement.after(cv);
+    ctx.drawImage(current, 0, 0);
+    rec.start(200);
+    job.phase = 'recording';
+    $('replay-clip').textContent = 'Stop & save';
+    clipStatus('Recording clip…');
+    const started = performance.now();
+    let last = low - 0.00001;
+    const paint = () => {
+      if (clip !== job || job.phase !== 'recording') return;
+      const wallTime = (performance.now() - started) / 1000;
+      if (wallTime - duration > 0.4) {
+        stopClip(true, 'Recording was interrupted. Keep the tab active and try again.');
+        return;
+      }
+      const elapsed = Math.min(duration, wallTime);
+      let target = index;
+      while (target + 1 < frames.length && frames[target + 1].time <= elapsed + 1 / 30) target++;
+      if (!pending && target > index) {
+        pending = true;
+        decodeFrame(frames[target].blob).then(image => {
+          pending = false;
+          if (clip !== job || job.phase !== 'recording') { image.close?.(); return; }
+          current.close?.(); job.current = current = image; index = target;
+        }, () => { if (clip === job) stopClip(true, 'Could not decode a replay frame'); });
+      }
+      ctx.drawImage(current, 0, 0);
+      const time = Math.min(job.owner.high, low + elapsed * speed);
+      playHits(run, last, time); last = time;
+      $('replay-time').value = time;
+      $('replay-clock').textContent = `${elapsed.toFixed(1)} / ${duration.toFixed(1)} s`;
+      if (elapsed >= duration) { stopClip(false); return; }
+      job.timer = setTimeout(paint, Math.min(1000 / 30, (duration - elapsed) * 1000));
+    };
+    paint();
+  }
+
+  function cleanupClip(job) {
+    clearTimeout(job.timer);
+    for (const track of job.videoTracks ?? []) track.stop();
+    job.current?.close?.(); job.frames.length = 0; job.cv.remove();
+    if (clip !== job) return;
+    clip = null;
+    setClipControls(false);
+    if (playback === job.owner) { playback.playing = false; seek(Number($('replay-time').value)); }
+  }
+
+  function stopClip(cancel = false, message = 'Clip cancelled') {
+    const job = clip;
+    if (!job) return;
+    clearTimeout(job.timer);
+    if (cancel) job.message = message;
+    if (cancel || !job.rec || job.rec.state === 'inactive') {
+      if (job.rec?.state === 'recording') job.rec.stop();
+      cleanupClip(job);
+      if (cancel && playback === job.owner) clipStatus(message);
+      return;
+    }
+    job.phase = 'stopping';
+    $('replay-clip').disabled = true;
+    $('replay-clip').textContent = 'Finishing clip…';
+    job.rec.stop();
+  }
+
+  function saveClip() {
+    if (!playback || clip) return;
+    const source = renderer.domElement;
+    const types = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+    const type = types.find(t => window.MediaRecorder?.isTypeSupported?.(t));
+    if (!type || !HTMLCanvasElement.prototype.captureStream) { clipStatus('Clip saving is not supported in this browser'); return; }
+    const cv = document.createElement('canvas'), scale = Math.min(1, 1280 / source.width);
+    cv.width = Math.max(2, Math.round(source.width * scale / 2) * 2);
+    cv.height = Math.max(2, Math.round(source.height * scale / 2) * 2);
+    const { run, low, high, speed } = playback;
+    if (high <= low) return;
+    const label = `${COURSES[run.course].name} · ${run.safety ? run.frames.at(-1).score + '% condition' : fmt(run.total) + ' pts'}`;
+    const job = clip = { owner: playback, run, low, speed, type, cv, ctx: cv.getContext('2d', { alpha: false }), frames: [],
+      phase: 'preparing', duration: (high - low) / speed, label };
+    playback.playing = false;
+    setClipControls(true);
+    clipStatus('Preparing clip…');
+    prepareClip(job).catch(error => {
+      if (clip === job) stopClip(true, error.message || 'Could not prepare the clip');
+    });
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && clip) stopClip(true, 'Clip cancelled when the tab was hidden');
+  });
   // Inside the Claude artifact viewer files go through its downloads capability (the viewer confirms each
   // save); opened as a plain file, the browser download link is used.
   const downloadsReady = typeof window.claude?.use === 'function' ? window.claude.use('downloads').catch(() => null) : Promise.resolve(undefined);
@@ -408,28 +551,6 @@ const Replay = (() => {
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
   }
-  function stopClip(cancel = false) {
-    if (!clip) return;
-    clip.cancelled = cancel;
-    if (clip.rec.state !== 'inactive') clip.rec.stop();
-  }
-  // called right after each rendered frame, while the WebGL buffer still holds it
-  function captureFrame() {
-    if (!clip) return;
-    const { ctx, cv, label } = clip;
-    ctx.drawImage(renderer.domElement, 0, 0, cv.width, cv.height);
-    const s = cv.height / 720;
-    ctx.save();
-    ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 8 * s;
-    ctx.font = `${Math.round(30 * s)}px Bungee, sans-serif`; ctx.fillStyle = '#fff';
-    ctx.fillText('FRACTURE', 22 * s, cv.height - 46 * s);
-    ctx.fillStyle = '#ffd23f'; ctx.fillText('FEST', 22 * s + ctx.measureText('FRACTURE ').width, cv.height - 46 * s);
-    ctx.font = `700 ${Math.round(15 * s)}px Inter, sans-serif`; ctx.fillStyle = '#e7edf5';
-    ctx.fillText(label, 24 * s, cv.height - 22 * s);
-    ctx.restore();
-    if (!playback?.playing) stopClip(false);
-  }
-
   function close() {
     const saved = playback;
     if (!saved) return;
@@ -455,6 +576,7 @@ const Replay = (() => {
   function key(event) {
     if (!playback) return false;
     if (event.code === 'Escape') { event.preventDefault(); close(); }
+    else if (clip) return true;
     else if (event.code === 'KeyP' || (event.code === 'Space' && !event.target.matches?.('input,button,select'))) {
       event.preventDefault();
       if (!event.repeat) togglePlay();
@@ -465,7 +587,7 @@ const Replay = (() => {
     return true;
   }
 
-  return { reset, record, impact, finish, key, update, captureFrame, saveClip, get recording() { return Boolean(clip); },
+  return { reset, record, impact, finish, key, update, saveClip, get recording() { return Boolean(clip); },
     get active() { return Boolean(playback); },
     get playing() { return Boolean(playback?.playing); },
     reportButtons: () => latest ? '<button class="btn ff-replay-launch" id="replaybtn" type="button">Watch replay</button>'

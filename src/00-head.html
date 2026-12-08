@@ -4,9 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fracture Fest</title>
+<meta name="application-version" content="1.12.1">
 <meta name="claude:search" content="Fracture Fest is a 3D ragdoll physics crash game: launch a shopping cart or a hospital wheelchair down stairs, ramps, a parking garage and a car wash, bail at the edge and score points for every bruise and broken bone. It has a Crash Arcade with combos, air tricks, mutators and a daily challenge, and Safety Trials where you brake and brace to land softly. Cartoon city courses with an X-ray hit camera and an ER report card. Similar to stair-dismount and ragdoll stunt games.">
+<script>
+  let reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  try {
+    const saved = JSON.parse(localStorage.getItem('ff-settings-v1'));
+    if (typeof saved?.motion === 'boolean') reduceMotion = saved.motion;
+  } catch {}
+  document.documentElement.classList.toggle('reduce-motion', reduceMotion);
+</script>
 <style>
 /* OFFLINE_FONTS */
+#voice-caption{position:absolute;left:50%;bottom:clamp(90px,15vh,145px);transform:translateX(-50%);max-width:80vw;padding:5px 12px;border-radius:5px;background:#080e1be6;color:#fff;font:700 clamp(14px,2vw,19px)/1.3 Inter,system-ui;text-align:center}
+#voice-caption[hidden]{display:none}
 :root{--panel:rgba(12,18,32,.72);--line:rgba(255,255,255,.14);--acc:#ff5a36;--yel:#ffd23f;
   --t1:#c39bd3;--t2:#ffd23f;--t3:#ff9f43;--t4:#ff4757;--t5:#ff1f3d;}
 *{box-sizing:border-box}
@@ -103,7 +114,6 @@ canvas#c:active{cursor:grabbing}
 @keyframes sl-in{to{opacity:.95}}
 @keyframes sl-shake{20%{transform:translate(-6px,3px)}40%{transform:translate(5px,-4px)}60%{transform:translate(-3px,2px)}80%{transform:translate(2px,-1px)}}
 @keyframes sl-pulse{50%{opacity:.45}}
-@media (prefers-reduced-motion:reduce){.sl-top span,.sl-bottom,.splash-sub{animation-duration:.01s;animation-delay:0s}.splash-logo,.sl-crack path{animation:none}}
 /* ER report */
 #report{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(6,10,18,.55);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);transition:opacity .4s;pointer-events:auto}
 .board{position:relative;width:min(880px,94vw);max-height:92vh;background:linear-gradient(160deg,#9a6b3f,#7b5230);border-radius:18px;padding:34px 18px 18px;box-shadow:0 30px 80px rgba(0,0,0,.6),inset 0 2px 0 rgba(255,255,255,.2);animation:boardIn .6s cubic-bezier(.2,1.3,.4,1)}
@@ -288,7 +298,6 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 @keyframes r-thud{20%{transform:translate(3px,4px)}45%{transform:translate(-3px,-2px)}70%{transform:translate(1px,1px)}}
 @keyframes r-banner{from{opacity:0;transform:translateX(-50%) translateY(-30px) scale(.6) rotate(-6deg)}}
 @keyframes r-shine{50%{filter:brightness(1.25)}}
-@media (prefers-reduced-motion:reduce){.rstamp,.record-banner,.paper .inj .row.reveal,.board.thud,.totals .big.landed{animation:none}}
 #career-board{margin:4px 0 10px;text-align:left}
 .career-head{display:flex;justify-content:space-between;align-items:baseline;font:400 15px Bungee,system-ui;color:var(--yel)}
 .career-head span{font:800 13px Inter,system-ui,sans-serif;color:#ffe288}
@@ -336,7 +345,6 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 @keyframes ui-fade{from{opacity:0}}
 @keyframes ui-slide{from{opacity:0;transform:translateX(14px)}}
 @keyframes ui-rise{from{opacity:0;transform:translateX(-28px)}}
-@media (prefers-reduced-motion:reduce){#pause[open],.pause-pane:not([hidden]),#title.enter .inner>*{animation:none}}
 .pause-controls,.report-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .pause-controls{margin-top:10px}
 .pause-controls .btn,.report-actions .btn{font-size:13px;padding:9px 14px;border-radius:8px}
@@ -431,10 +439,18 @@ canvas#c{touch-action:none}
   #bodymap{display:none}
 }
 
+.reduce-motion :is(#title,#loading,#report,#tutorial-card,dialog,#ff-replay),
+.reduce-motion :is(#title,#loading,#report,#tutorial-card,dialog,#ff-replay) *,
+.reduce-motion dialog::backdrop,
+.reduce-motion :is(#air-call,#hype.max b i,.card){animation:none!important;transition:none!important}
+.reduce-motion :is(.sl-top span,.sl-bottom,.splash-sub){opacity:1;transform:none}
+.reduce-motion #loading.out,.reduce-motion #title button:hover,.reduce-motion button:active{transform:none}
+.reduce-motion .sl-crack{display:none}
+#touch-controls #touch-report{font-size:14px;padding-inline:12px}
 </style>
 </head>
 <body>
-<canvas id="c" tabindex="-1" aria-label="Fracture Fest game"></canvas>
+<canvas inert id="c" tabindex="-1" aria-label="Fracture Fest game"></canvas>
 <div id="loading" role="status" aria-live="polite">
   <div class="splash-logo" aria-label="Fracture Fest">
     <div class="sl-top"><span style="--i:0">F</span><span style="--i:1">R</span><span style="--i:2">A</span><span style="--i:3">C</span><span style="--i:4">T</span><span style="--i:5">U</span><span style="--i:6">R</span><span style="--i:7">E</span></div>
@@ -445,7 +461,7 @@ canvas#c{touch-action:none}
   <div class="splash-bar" aria-hidden="true"><i id="boot-bar"></i></div>
   <p class="splash-step" id="boot-step">Warming up the ER…</p>
   <p class="splash-tip" id="boot-tip"></p>
-  <p class="splash-go" id="boot-go" hidden>Press any key to start</p>
+  <button class="btn splash-go" id="boot-go" type="button" hidden>Start</button>
 </div>
 <script>
   function showStartupError() {
@@ -480,6 +496,7 @@ canvas#c{touch-action:none}
   addEventListener('unhandledrejection', showStartupError);
 </script>
 <div id="hud" class="hud hidden">
+  <div id="voice-caption" role="status" aria-live="polite" hidden></div>
   <div id="logo">FRACTURE<span>FEST</span><small id="hud-course">Civic Center Steps</small></div>
   <div id="scorebox"><div id="score">0</div><div id="scorelbl">POINTS</div><div id="ghostline" hidden></div><div id="iron-hud" hidden></div><div id="trickline" hidden></div><div id="combo">×1.0 <span style="font-family:Inter;font-weight:800;font-size:11px;letter-spacing:2px">COMBO</span></div><div id="combobar"><i></i></div><div id="hype" aria-hidden="true">CROWD <b><i></i></b><span>×1</span></div></div>
   <div id="feed"></div>
@@ -521,13 +538,14 @@ canvas#c{touch-action:none}
     <div id="paint-picker" role="group" aria-labelledby="paint-label"></div>
     <div id="course-goals"></div>
     <div class="menu-actions">
-      <button class="btn" id="startbtn" type="button">ADMIT PATIENT</button>
+      <button class="btn" id="startbtn" type="button" data-pad-default>Crash now</button>
+      <button class="quiet" id="learnbtn" type="button">Learn the controls</button>
       <button class="quiet" id="gearbtn" type="button" hidden>Gear Shop <span data-gear-balance></span></button>
     </div>
     <p class="ctrls" id="title-controls">Hold <kbd>Space</kbd> to charge. Release to launch. Press again to bail.</p>
   </div>
 </main>
-<button id="settingsbtn" class="quiet" type="button">Settings</button>
+<button inert id="settingsbtn" class="quiet" type="button">Settings</button>
 <dialog id="pause" aria-labelledby="pause-title">
   <h2 id="pause-title">Paused</h2>
   <div class="pause-pane" id="pause-main">
@@ -543,12 +561,13 @@ canvas#c{touch-action:none}
     <label>Time of day <select id="tod"><option value="auto">Course default · sun sets as you play</option><option value="day">Midday</option><option value="golden">Golden hour</option><option value="sunset">Sunset</option><option value="dusk">Dusk</option></select></label>
     <label>Rider <select id="rider-style"><option value="meshy">Shaggy</option><option value="classic">Classic</option></select></label>
     <label>Sound <input id="volume" type="range" min="0" max="100" step="5"></label>
+    <label>Voice captions <input id="captions" type="checkbox"></label>
     <label>Impact effects <select id="impact-detail"><option value="graphic">Graphic</option><option value="standard">Standard</option></select></label>
     <label>Landing guide <input id="landing-guide" type="checkbox"></label>
     <label>Slow motion in the air <input id="air-slow" type="checkbox"></label>
     <label>Best-run ghost <input id="ghost" type="checkbox"></label>
     <label>Controller rumble <input id="rumble" type="checkbox"></label>
-    <label>Reduce camera shake and flashes <input id="motion" type="checkbox"></label>
+    <label>Reduce motion and flashes <input id="motion" type="checkbox"></label>
     <div class="pause-controls"><button class="btn back" id="settings-back" type="button" data-pad-default>Back</button></div>
   </div>
   <div class="pause-pane" id="pause-help" hidden>
@@ -574,6 +593,7 @@ canvas#c{touch-action:none}
   <div id="touch-steering"><button type="button" data-drive="ArrowUp" id="touch-forward" aria-label="Guide forward" hidden>↑</button>
     <div><button type="button" data-drive="ArrowLeft" aria-label="Steer left">‹</button><button type="button" data-drive="ArrowDown" id="touch-back" aria-label="Guide back" hidden>↓</button><button type="button" data-drive="ArrowRight" aria-label="Steer right">›</button></div></div>
   <div class="touch-actions">
+    <button type="button" id="touch-report" hidden>View report</button>
     <button type="button" data-drive="ShiftLeft" id="touch-brake" hidden>Brake</button>
     <button type="button" data-drive="Space" id="touch-action">Launch</button>
   </div>

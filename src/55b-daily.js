@@ -12,15 +12,8 @@ const Daily = (() => {
   const dateKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const yesterdayKey = () => { const d = new Date(); d.setDate(d.getDate() - 1); return dateKey(d); };
 
-  // Small deterministic generator seeded from the date string.
-  function rng(seed) {
-    let h = 1779033703 ^ seed.length;
-    for (let i = 0; i < seed.length; i++) { h = Math.imul(h ^ seed.charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19); }
-    return () => { h = Math.imul(h ^ (h >>> 16), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); return ((h ^= h >>> 16) >>> 0) / 4294967296; };
-  }
-
   function plan(date = dateKey()) {
-    const r = rng('fracture-fest:' + date);
+    const r = seededRandom('fracture-fest:' + date);
     const courses = Object.keys(COURSES).filter(id => !COURSES[id].ride);   // ride-only courses never come up, so every shift works on either ride
     const course = courses[Math.floor(r() * courses.length)];
     const pool = Mutators.ORDER.filter(id => !Mutators.LIST[id].unlock);   // unlockables never appear, so every player can play every shift
@@ -33,8 +26,24 @@ const Daily = (() => {
     return { date, course, mutators, target, name: SHIFT_NAMES[Math.floor(r() * SHIFT_NAMES.length)] };
   }
 
-  let store = { days: {}, streak: 0, lastMet: '' };
-  try { const s = JSON.parse(localStorage.getItem(STORE_KEY)); if (s && typeof s === 'object') store = { days: s.days || {}, streak: s.streak | 0, lastMet: s.lastMet || '' }; } catch {}
+  const parseKey = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
+  const validDate = k => typeof k === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(k) && dateKey(parseKey(k)) === k;
+  const count = n => Number.isSafeInteger(n) && n >= 0 ? n : 0;
+  const store = { days: {}, streak: 0, lastMet: '', retiredClears: 0, retiredThrough: '' };
+  try {
+    const s = JSON.parse(localStorage.getItem(STORE_KEY));
+    if (s && typeof s === 'object') {
+      store.streak = count(s.streak);
+      store.lastMet = validDate(s.lastMet) ? s.lastMet : '';
+      store.retiredClears = count(s.retiredClears);
+      store.retiredThrough = validDate(s.retiredThrough) ? s.retiredThrough : '';
+      for (const [date, day] of Object.entries(s.days || {})) {
+        if (validDate(date) && Number.isFinite(day?.best) && day.best >= 0) {
+          store.days[date] = { best: day.best, met: day.met === true || day.best >= plan(date).target };
+        }
+      }
+    }
+  } catch {}
   const save = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch {} };
 
   const streak = () => store.lastMet === dateKey() || store.lastMet === yesterdayKey() ? store.streak : 0;
@@ -45,13 +54,12 @@ const Daily = (() => {
   // ---- the weekly board: Monday to Sunday, each day scored against its own target so different shifts compare ----
   // A day is worth up to 200 points (your best / that day's target, capped at double). Your best earlier week is the
   // ghost you race; the board keeps the last 60 days, so about eight weeks back.
-  const parseKey = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
   const weekStart = (d = new Date()) => { const m = new Date(d.getFullYear(), d.getMonth(), d.getDate()); m.setDate(m.getDate() - (m.getDay() + 6) % 7); return m; };
   const weekDates = (d = new Date()) => { const m = weekStart(d); return [...Array(7)].map((_, i) => { const x = new Date(m); x.setDate(m.getDate() + i); return dateKey(x); }); };
   const dayPoints = date => { const b = best(date); return b ? Math.round(Math.min(2, b / plan(date).target) * 100) : 0; };
   function week(d = new Date()) {
     const dates = weekDates(d), today = dateKey();
-    const days = dates.map(date => ({ date, points: dayPoints(date), met: best(date) >= plan(date).target && best(date) > 0, played: best(date) > 0, today: date === today, future: date > today }));
+    const days = dates.map(date => ({ date, points: dayPoints(date), met: store.days[date]?.met === true, played: best(date) > 0, today: date === today, future: date > today }));
     return { days, points: days.reduce((s, x) => s + x.points, 0), cleared: days.filter(x => x.met).length };
   }
   function bestPastWeek() {
@@ -94,26 +102,32 @@ const Daily = (() => {
     const p = active;
     if (p.date !== dateKey()) return `<section class="daily-shift daily-report"><p>That shift ended at midnight. Head back to the menu for today's shift.</p></section>`;
     const weekBefore = week().points, pastBest = bestPastWeek();
-    const before = best(p.date), firstMet = score >= p.target && before < p.target;
-    store.days[p.date] = { best: Math.max(before, score) };
+    const before = best(p.date), cleared = store.days[p.date]?.met === true, firstMet = score >= p.target && !cleared;
+    store.days[p.date] = { best: Math.max(before, score), met: cleared || firstMet };
     if (firstMet) {
       store.streak = store.lastMet === yesterdayKey() ? store.streak + 1 : store.lastMet === p.date ? store.streak : 1;
       store.lastMet = p.date;
     }
     // keep the last 60 days only
     const keys = Object.keys(store.days).sort();
-    for (const k of keys.slice(0, Math.max(0, keys.length - 60))) delete store.days[k];
+    for (const k of keys.slice(0, Math.max(0, keys.length - 60))) {
+      if (k > store.retiredThrough) {
+        if (store.days[k].met) store.retiredClears++;
+        store.retiredThrough = k;
+      }
+      delete store.days[k];
+    }
     save();
     const met = score >= p.target, s = streak();
     return `<section class="daily-shift daily-report${met ? ' met' : ''}" aria-label="Daily shift result">
       <h3>Daily shift · ${p.name} <span>${met ? (firstMet ? 'Target met' : 'Cleared') : 'Missed'}</span></h3>
-      <p>${fmt(score)} of ${fmt(p.target)}${met ? '' : ` · ${fmt(p.target - score)} short`} · Today's best ${fmt(best(p.date))}${s ? ` · Streak ${s} day${s === 1 ? '' : 's'}` : ''}</p>
+      <p>${fmt(score)} of ${fmt(p.target)} course points${met ? '' : ` · ${fmt(p.target - score)} short`} · Today's best ${fmt(best(p.date))}${s ? ` · Streak ${s} day${s === 1 ? '' : 's'}` : ''}</p>
       ${pastBest && weekBefore <= pastBest && week().points > pastBest ? '<p class="daily-week-pb">New best week!</p>' : ''}
       ${weekHTML()}
     </section>`;
   }
 
-  const metCount = () => Object.entries(store.days).filter(([date, d]) => d.best >= plan(date).target).length;
+  const metCount = () => store.retiredClears + Object.entries(store.days).filter(([date, day]) => date > store.retiredThrough && day.met).length;
   return { plan, previewHTML, begin, end, finish, streak, best, metCount, week, bestPastWeek, get active() { return active; }, dateKey };
 })();
 

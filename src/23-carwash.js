@@ -254,9 +254,9 @@ function buildCarWash() {
   let n = 0;
   for (let x = -3.6; x <= 3.6; x += 1.2) for (let z = WASH_PIT.z0 + 0.7; z <= WASH_PIT.z1 - 0.6; z += 1.5) {
     if ((n++ % 3) === 2) continue;
-    const mat = cubeMats[n % cubeMats.length], s = rand(0.5, 0.62);
+    const mat = cubeMats[n % cubeMats.length], s = layoutRange(0.5, 0.62);
     const m = propMesh(g => { g.add(new THREE.Mesh(new RoundedBoxGeometry(s, s, s, 2, 0.08), mat)); });
-    addProp(m, V3(x + rand(-0.2, 0.2), WASH_PIT.top + s / 2 + 0.01, z + rand(-0.3, 0.3)), rand(0, 6), [{ d: () => RAPIER.ColliderDesc.cuboid(s / 2, s / 2, s / 2), m: 1.2 }], WASH_SURF.cube);
+    addProp(m, V3(x + layoutRange(-0.2, 0.2), WASH_PIT.top + s / 2 + 0.01, z + layoutRange(-0.3, 0.3)), layoutRange(0, 6), [{ d: () => RAPIER.ColliderDesc.cuboid(s / 2, s / 2, s / 2), m: 1.2 }], WASH_SURF.cube);
   }
   sign('FOAM PIT', 0, 1.25, WASH_PIT.z0 - 0.52, 3.4, 0.6, '#ffffff', '#ff5fa8', 0, 'bold 80px sans-serif');
 

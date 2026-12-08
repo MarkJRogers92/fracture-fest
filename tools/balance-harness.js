@@ -1,3 +1,5 @@
+// For repeatable balance comparisons, open index.html?nointro&balanceSeed=trial-1 first.
+// Use the same build, engine, initial saves and input schedule for both measurements.
 await new Promise(r => { const t = setInterval(() => { if (window.FF) { clearInterval(t); r(); } }, 200); });
 window.runOnce = (charge, opts = {}) => {
   // opts.ride: 'cart' or 'wheelchair' (only switchable from the menu or the report)
@@ -53,6 +55,6 @@ window.runOnce = (charge, opts = {}) => {
   const c = FF.RB.chest.translation();
   const dbg = (R.dbg || []).slice().sort((a, b) => b - a);
   const safety = FF.mode === 'safety' ? FF.Safety.assess(FF.course.id, R, FF.G.furthestZ) : null;
-  return { course: FF.course.name, ...(safety ? { medal: safety.medal, burden: safety.burden, reached: safety.checkpointReached } : {}), parked: !!R.parked, fullService: R.fullService ?? null, why: R.releaseCause, tricks: (R.tricks || []).map(t => t.name).join(','), mutators: FF.Mutators.suffix(), ride: FF.Vehicles.current.id, charge, finished: FF.G.state === 'report', huck: !!R.huck, airSteer: +R.airSteerSeconds.toFixed(2), airFlail: +R.airFlailSeconds.toFixed(2), surfaces: [...R.surfaces], score: R.score, n: R.injuries.length, hist: hist.slice(1).join('/'), conc: R.concussion, xrays: xr, rel: rel && +rel.toFixed(1), slow: +slow.toFixed(1), maxV: +maxV.toFixed(1), end: c.x.toFixed(1) + ',' + c.z.toFixed(1), dur: +t.toFixed(1), hits: dbg.length, top: dbg.slice(0, 8).join(' ') };
+  return { seed: new URLSearchParams(location.search).get('balanceSeed'), course: FF.course.name, ...(safety ? { medal: safety.medal, burden: safety.burden, reached: safety.checkpointReached } : {}), parked: !!R.parked, fullService: R.fullService ?? null, why: R.releaseCause, tricks: (R.tricks || []).map(t => t.name).join(','), mutators: FF.Mutators.suffix(), ride: FF.Vehicles.current.id, charge, finished: FF.G.state === 'report', huck: !!R.huck, airSteer: +R.airSteerSeconds.toFixed(2), airFlail: +R.airFlailSeconds.toFixed(2), surfaces: [...R.surfaces], score: R.score, n: R.injuries.length, hist: hist.slice(1).join('/'), conc: R.concussion, xrays: xr, rel: rel && +rel.toFixed(1), slow: +slow.toFixed(1), maxV: +maxV.toFixed(1), end: c.x.toFixed(1) + ',' + c.z.toFixed(1), dur: +t.toFixed(1), hits: dbg.length, top: dbg.slice(0, 8).join(' ') };
 };
 'ready'

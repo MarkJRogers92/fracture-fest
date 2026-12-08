@@ -57,8 +57,16 @@ const Unlocks = (() => {
     return [...PAINTS.filter(p => p.stars && !p.career).map(p => ({ stars: p.stars, label: `${p.name} paint` })),
       ...Mutators.ORDER.filter(id => Mutators.LIST[id].unlock).map(id => ({ stars: Mutators.LIST[id].unlock, label: `${Mutators.LIST[id].name} mutator` }))];
   }
-  function newlyUnlocked(before) {
+  function invalidate() {
     cached = null;
+    Mutators.invalidate();
+  }
+  // A different tab may have cleared a course or stunt contract.
+  addEventListener('storage', event => {
+    if (!event.key || event.key === courseRecordKey || event.key.startsWith('ff-arcade-contracts-v1:')) invalidate();
+  });
+  function newlyUnlocked(before) {
+    invalidate();
     const after = stars();
     return rewards().filter(r => r.stars > before && r.stars <= after).map(r => r.label);
   }
@@ -74,5 +82,5 @@ const Unlocks = (() => {
       ${n ? `<small>Next: ${n.label} at ★ ${n.stars}</small>` : ''}`;
   }
 
-  return { PAINTS, stars, apply, choose, newlyUnlocked, pickerHTML, next, get paint() { return current().id; }, invalidate() { cached = null; } };
+  return { PAINTS, stars, apply, choose, newlyUnlocked, pickerHTML, next, get paint() { return current().id; }, invalidate };
 })();
