@@ -11,6 +11,11 @@ const Unlocks = (() => {
     { id: 'night', name: 'Night Shift', stars: 10, frame: [0x22252b, 0.6, 0.5], accent: [0xffd23f, 0.45, 0.05] },
     { id: 'gold', name: 'Gold Plated', stars: 15, frame: [0xffc24a, 0.17, 1], accent: [0x6d1d86, 0.45, 0.1] },
     { id: 'bubblegum', name: 'Bubblegum', stars: 20, frame: [0xff78c4, 0.38, 0.25], accent: [0x63e0ff, 0.4, 0.05] },
+    // career-only paint jobs, unlocked by Career stars
+    { id: 'ambulance', name: 'Ambulance', career: 8, frame: [0xf4f6f8, 0.35, 0.2], accent: [0xe0262c, 0.45, 0.05] },
+    { id: 'chrome', name: 'Chrome', career: 24, frame: [0xe8ecf0, 0.06, 1], accent: [0x2b6cff, 0.3, 0.3] },
+    { id: 'biohazard', name: 'Biohazard', career: 42, frame: [0xf2d21b, 0.4, 0.2], accent: [0x111111, 0.5, 0.1] },
+    { id: 'plaque', name: 'Hall of Pain', career: 60, frame: [0x5b1a1a, 0.3, 0.6], accent: [0xffc24a, 0.2, 1] },
   ];
   let paint = 'stock';
   try { const saved = localStorage.getItem(PAINT_KEY); if (PAINTS.some(p => p.id === saved)) paint = saved; } catch {}
@@ -30,7 +35,7 @@ const Unlocks = (() => {
     return cached;
   }
 
-  const unlocked = p => stars() >= p.stars;
+  const unlocked = p => p.career ? Career.stars() >= p.career : stars() >= p.stars;
   const current = () => PAINTS.find(p => p.id === paint && unlocked(p)) ?? PAINTS[0];
 
   function setMat(mat, [color, rough, metal]) { mat.color.setHex(color); mat.roughness = rough; mat.metalness = metal; }
@@ -49,7 +54,7 @@ const Unlocks = (() => {
 
   // Everything that unlocks at a star count, for the report's "Unlocked" line.
   function rewards() {
-    return [...PAINTS.filter(p => p.stars).map(p => ({ stars: p.stars, label: `${p.name} paint` })),
+    return [...PAINTS.filter(p => p.stars && !p.career).map(p => ({ stars: p.stars, label: `${p.name} paint` })),
       ...Mutators.ORDER.filter(id => Mutators.LIST[id].unlock).map(id => ({ stars: Mutators.LIST[id].unlock, label: `${Mutators.LIST[id].name} mutator` }))];
   }
   function newlyUnlocked(before) {
@@ -64,7 +69,7 @@ const Unlocks = (() => {
     const s = stars(), cur = current().id, n = next();
     return `<span id="paint-label" title="Stars come from challenge clears, contract clears and Daily Shift targets">Paint <b>★ ${s}</b></span>
       ${PAINTS.map(p => { const open = unlocked(p); return `<button type="button" data-paint="${p.id}" aria-pressed="${p.id === cur}" ${open ? '' : 'disabled'}
-        title="${p.name}${open ? '' : ` · unlocks at ★ ${p.stars}`}" aria-label="${p.name}${open ? '' : `, locked until ${p.stars} stars`}"
+        title="${p.name}${open ? '' : p.career ? ` · unlocks at Career ★ ${p.career}` : ` · unlocks at ★ ${p.stars}`}" aria-label="${p.name}${open ? '' : p.career ? `, locked until ${p.career} career stars` : `, locked until ${p.stars} stars`}"
         style="--a:${hex(p.frame[0])};--b:${hex(p.accent[0])}">${open ? '' : '🔒'}</button>`; }).join('')}
       ${n ? `<small>Next: ${n.label} at ★ ${n.stars}</small>` : ''}`;
   }

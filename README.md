@@ -1,6 +1,8 @@
 # Fracture Fest
 
-Open **index.html** in a current desktop Chrome browser. Choose **Crash Arcade** or **Safety Trials**, select a course and start your run. The built game runs offline with no installation or local server.
+Open **index.html** in a current desktop Chrome browser. After the splash screen, press any key (or tap, or press a controller button) to start. Choose **Crash Arcade**, **Safety Trials** or **Career**, select a course or contract and start your run. The built game runs offline with no installation or local server.
+
+Your first run is a short **guided tutorial** in two parts. Part one is Crash Arcade: charge and launch, bail, flip, and see how damage scores. Part two is Safety Trials: launch at the landing and brace before you land. At each step the game slows almost to a stop and a card shows what to press. **Skip tutorial** on the card ends it. To play it again later, open the pause menu during a run and choose **Play the tutorial**.
 
 | Action | Keyboard | Standard gamepad | Touch |
 | --- | --- | --- | --- |
@@ -14,6 +16,20 @@ Open **index.html** in a current desktop Chrome browser. Choose **Crash Arcade**
 | Brake in Safety Trials | Hold Shift on the approach | Hold left trigger | Hold Brake |
 | Retry | R | Top face button | Retry in the ER report |
 | Pause | Esc or P | Start | Settings |
+| Skip to the report | Space while the rider settles | Bottom face button | — |
+| Menus | Mouse, Tab and Enter | D-pad or left stick to move, bottom button to press, right button to go back, left/right to change a setting | Tap |
+
+On the title screen, **Start** on a controller begins the run, **Back** or the top face button opens Settings, and the left face button switches between Arcade and Safety. In the replay, the right bumper saves a clip. **Esc** (or **Start**) pauses a run. The pause menu has Resume, Restart run, Settings, Controls (a full keyboard and controller list), the tutorial, and Quit to courses.
+
+## Career
+
+**Career** on the title screen is a season of 24 contracts in four chapters: *Orientation Week*, *Night Shift*, *Discharged Early* and *Hall of Pain*. Each contract sets the course, the ride, Crash Arcade or Safety Trials, and sometimes a mutator. It has three goals, such as a target score, a medal, air time, a number of fractures or a feet-first landing. Every goal you meet is a star, and a contract keeps its best result. Stars open the next chapter (at 9, 22 and 38 stars). They unlock career-only paint jobs: **Ambulance** at 8, **Chrome** at 24, **Biohazard** at 42 and **Hall of Pain** at 60. Every new star also pays 8 Gear Shop credits, so your Arcade runs pay for Safety gear. The report shows which goals you met, the stars you earned, and a **Next** button for the next open contract. Safety contracts can use stages you have not unlocked in Safety Trials yet. Medals won there still need the free-play unlock to count toward the Safety circuit.
+
+## Feel
+
+The biggest X-ray break of a run cuts to a slow-motion close-up from the side. Other breaks punch the camera in for a moment and freeze the action briefly, and the chase camera trails a falling rider a little. A controller rumbles harder the harder the hit (**Settings → Controller rumble**). Once the rider stops moving, they react: they clutch the worst injury and rock in pain, drag themselves along on their arms when a leg is broken, give a dazed thumbs-up after a clean landing, or stay down when knocked out.
+
+The report counts your score up, slides each diagnosis in, then stamps a verdict on the form: the hospital's condition grade in Crash Arcade (Treated & Released, Stable, Serious, Critical) or your medal in Safety Trials. Beating your course best or winning a better medal adds a **New record** banner.
 
 ## Rides and ghosts
 
@@ -61,14 +77,14 @@ Every challenge you clear, contract you complete and daily target you beat earns
 
 Pick a stunt contract on the course menu for optional goals and a payout. Course records use the course score before contract payouts. On Freight Yard, steer toward the lane you want to hit. Try different speeds and launch angles to clear the three challenges on each course.
 
-The ER report includes your score, diagnoses, challenges, **Watch replay**, and **Best trick** when you landed one: it replays your highest-scoring trick at half speed with an orbiting close-up camera. The replay can show the full run, jump to the biggest hit, or play the highest-scoring attempt on that course from this session. Use the slider to scrub or select the impact marker. The Wide camera frames the cart and rider from farther out. Replay supports normal, half, and quarter speed. Scores, completed challenges, and settings save in the browser when storage is available.
+The ER report includes your score, diagnoses, challenges, **Watch replay**, and **Best trick** when you landed one: it replays your highest-scoring trick at half speed with an orbiting close-up camera. The replay can show the full run, jump to the biggest hit, or play the highest-scoring attempt on that course from this session. Use the slider to scrub or select the impact marker. The Wide camera frames the cart and rider from farther out. Replay supports normal, half, and quarter speed. **● Save clip** records the part of the replay you are watching, from the start, at the chosen speed, and downloads it as a video file with sound and a Fracture Fest watermark. The file is MP4 where the browser can make one, otherwise WebM. **■ Stop** cancels the recording. Scores, completed challenges, and settings save in the browser when storage is available.
 
 Each course has its own **time of day**: midday on Civic Center Steps and Skyline Parkade, golden hour on Freight Yard and Mercy General Ramp, sunset at Drainpipe Skatepark and Suds City. The sun then keeps setting while you play (about five minutes per step, plus a nudge every run), through sunset into dusk, while the city windows switch on one by one. After dusk, the next run starts a new day. **Settings → Time of day** can pin Midday, Golden hour, Sunset or Dusk instead. Cloud shadows drift across the course and the hills, and looking toward the sun gives a lens flare that dims when a building, the rider or a cloud covers the sun.
 
-If the scene feels slow, use **Settings → Graphics → Performance**, which also turns off cloud shadows. Settings also control sound, landing guide, camera motion, and impact effects. Choose Standard impact effects to disable the stylized blood and marks. Choose Shaggy for the supplied rigged rider, or Classic for the original animated expressions and bruises.
+If the scene feels slow, use **Settings → Graphics → Performance**, which also turns off cloud shadows. Settings also control sound, landing guide, camera motion, and impact effects. Choose Standard impact effects to disable the stylized blood and marks. Choose Shaggy for the supplied rigged rider, or Classic for the original animated expressions and bruises. On the title screen the rider waits in the cart: breathing, looking around and waving now and then. **Reduce camera shake and flashes** also holds the rider still and turns off the menu animations.
 
 ## Rebuild from source
 
 Install the pinned dependencies with `npm ci` and run `./build.sh`. The build writes a single HTML file with the renderer, physics, and fonts embedded. Edit files in `src/` to change the game. The game itself runs without Node.js.
 
-For development, serve the folder with `python3 -m http.server 8000`. In the browser console, evaluate `tools/balance-harness.js` to enable `runOnce()`. For example, `runOnce(0.95, {course: 'loading-dock', yaw: -0.04, perfectBail: true})` runs one simulation and returns its score, injuries, and surface contacts. Add `airKeys: ['ArrowLeft', 'ArrowUp'], flail: true` to exercise Arcade air controls. Bone selection and cosmetic details can vary between runs.
+For development, serve the folder with `python3 -m http.server 8000`. Add `?nointro` to the address to skip the splash screen and the first-run tutorial. Automated browsers skip them too, unless the address also has `?tutorial`. In the browser console, evaluate `tools/balance-harness.js` to enable `runOnce()`. For example, `runOnce(0.95, {course: 'loading-dock', yaw: -0.04, perfectBail: true})` runs one simulation and returns its score, injuries, and surface contacts. Add `airKeys: ['ArrowLeft', 'ArrowUp'], flail: true` to exercise Arcade air controls. Bone selection and cosmetic details can vary between runs.

@@ -815,7 +815,8 @@ function showSafetyReport() {
   const iron = Iron.finish(result);
   const earned = Gear.reward(result, progress) + skillCredits + (iron?.credits ?? 0);
   const condition = safetyCondition();
-  const next = Safety.nextCourse(activeCourse.id);
+  const career = Career.finish({ safety: true, result, condition, run: RUN });
+  const next = Career.active ? null : Safety.nextCourse(activeCourse.id);
   const skillsHTML = skills.length ? `<section class="safety-trial skills"><h3>Safety skills · +${skillCredits} credits</h3><ul>${skills.map(([name, detail, credits]) =>
     `<li><b>${name}</b> <span>${detail}</span> <em>+${credits}</em></li>`).join('')}</ul></section>` : '';
   Replay.finish(result.checkpointReached ? condition + 1 : 0);
@@ -839,6 +840,7 @@ function showSafetyReport() {
       <button class="quiet" id="reportgear">Gear Shop</button>
       <button class="quiet" id="coursesbtn">Courses</button>
     </div></div>
+    ${career?.html ?? ''}
     ${Iron.reportHTML(iron)}
     ${result.objectivesHTML}
     ${skillsHTML}
@@ -848,7 +850,7 @@ function showSafetyReport() {
     <div class="cols"><div class="xray">${skeletonSVG()}</div>
     <div class="inj"><h4>DIAGNOSES (${injuries.length})</h4>${rows || '<p>No injuries recorded.</p>'}</div></div>
     </div></div>`;
-  showReportLayer();
+  showReportLayer(); bindCareerReport(career);
   $('reportgear').onclick = () => Gear.open(() => { updateSafetyGear(); sceneDirty = true; });
   if ($('nextstage')) $('nextstage').onclick = () => { chooseCourse(next); startRun(); };
   if ($('ironnext')) $('ironnext').onclick = () => startRun();
@@ -886,6 +888,7 @@ function showReport() {
   const baseTotal = RUN.score + bon.reduce((s, b) => s + b[2], 0);
   const contract = Contracts.finish(activeCourse.id, RUN, baseTotal);
   const total = baseTotal + (contract.bonus?.[2] ?? 0);
+  const career = Career.finish({ safety: false, total, run: RUN });
   const { best, previous, newBest, objectivesHTML } = finishCourseRun(activeCourse.id, RUN, baseTotal);
   Replay.finish(baseTotal);
   const ghostBest = Ghost.best?.score;
@@ -908,6 +911,7 @@ function showReport() {
     <div><div class="lbl">${newBest ? 'NEW COURSE BEST' : 'COURSE BEST'}</div><div class="big" style="font-size:24px">${fmt(best)}</div></div>
     <div><div class="lbl">ESTIMATED BILL</div><div class="big" style="font-size:24px;color:#c0392b">$${fmt(bill)}</div></div>
     <div class="report-actions"><button class="btn" id="againbtn">Retry (R)</button>${Replay.reportButtons()}<button class="quiet" id="coursesbtn">Courses</button></div></div>
+    ${career?.html ?? ''}
     ${ghostSaved ? `<p class="trial-tip ghost-note"><strong>New ghost saved</strong> · ${ghostNote ? ghostNote + '. ' : ''}Your next attempt here races this run.</p>` : ghostNote ? `<p class="trial-tip ghost-note">${ghostNote}.</p>` : ''}
     ${unlockHTML}${dailyHTML}
     ${objectivesHTML}
@@ -916,7 +920,7 @@ function showReport() {
     <div class="inj"><h4>DIAGNOSES (${inj.length})</h4>${rows}${bon.length ? `<h4>STYLE BONUSES</h4>${bonRows}` : ''}${trickRows ? `<h4>AIR TRICKS (${RUN.tricks.length})</h4>${trickRows}` : ''}
     <div class="note">Dr's note: ${doctorNote()}</div></div></div>
     </div></div>`;
-  showReportLayer();
+  showReportLayer(); bindCareerReport(career);
   const [verdict, tone] = arcadeVerdict(total);
   reportFlourish({ value: total, format: v => fmt(v), stamp: `<small>Condition</small>${verdict}`, tone, record: newBest && previous > 0 ? `New record! +${fmt(baseTotal - previous)}` : '' });
 }
@@ -954,6 +958,11 @@ function reportFlourish({ value, format, stamp, tone, record }) {
     board.append(el);
     UI.sound('record');
   });
+}
+function bindCareerReport(career) {
+  if (!career) return;
+  if ($('career-next')) $('career-next').onclick = () => { Career.goNext(career.next); Career.start(); startRun(); };
+  if ($('career-back')) $('career-back').onclick = () => openCoursePicker(true);
 }
 function arcadeVerdict(total) {
   if (total >= 45000 || RUN.fractures >= 7) return ['CRITICAL', 'red'];
@@ -1084,7 +1093,10 @@ for (const button of courseButtons) {
   label.dataset.detail = label.textContent;
 }
 const modeButtons = [...document.querySelectorAll('[data-mode]')];
-function chooseMode(value) {
+function chooseMode(value, fromCareer = false) {
+  // Career is a view on the title screen: the contract it starts decides the actual mode
+  if (value === 'career') { Career.viewing = true; Career.preview(); updateCoursePicker(); UI.arrive($('title')); return; }
+  if (!fromCareer) { Career.viewing = false; Career.leave(); }
   mode = value;
   if (isSafety() && !Safety.isUnlocked(activeCourse.id)) {
     const latest = [...courseButtons].reverse().find(button => Safety.isUnlocked(button.dataset.course));
@@ -1142,7 +1154,11 @@ function showLayer(id, visible) {
 }
 function updateCoursePicker() {
   updateMutatorPicker();
-  for (const button of modeButtons) button.setAttribute('aria-pressed', button.dataset.mode === mode);
+  for (const button of modeButtons) button.setAttribute('aria-pressed', button.dataset.mode === (Career.viewing ? 'career' : mode));
+  const career = Career.viewing;
+  $('career-board').hidden = !career;
+  for (const id of ['ride-picker', 'course-picker', 'course-goals']) $(id).hidden = career;
+  if (career) { $('mutator-picker').hidden = true; Career.render($('career-board')); }
   for (const button of courseButtons) {
     const only = COURSES[button.dataset.course].ride;
     button.hidden = Boolean(only && only !== Vehicles.current.id);
@@ -1161,9 +1177,9 @@ function updateCoursePicker() {
   if (dailyButton) dailyButton.onclick = startDailyShift;
   const ironButton = $('ironbtn');
   if (ironButton) ironButton.onclick = startIron;
-  $('gearbtn').hidden = !isSafety();
+  $('gearbtn').hidden = !isSafety() && !career;
   $('gearbtn').querySelector('[data-gear-balance]').textContent = Gear.balance();
-  $('startbtn').textContent = isSafety() ? 'Start trial' : 'Admit Patient';
+  $('startbtn').textContent = career ? 'Start contract' : isSafety() ? 'Start trial' : 'Admit Patient';
   $('startbtn').setAttribute('aria-label', `${isSafety() ? 'Start trial at' : 'Admit Patient at'} ${activeCourse.name}`);
 }
 function positionIdleRider() {
@@ -1172,7 +1188,7 @@ function positionIdleRider() {
   poseRiderInCart();
   syncBodies(true);
 }
-function updateHudCourse() { $('hud-course').textContent = (Daily.active ? 'Daily shift · ' : '') + activeCourse.name + (Mutators.label() ? ' · ' + Mutators.label() : ''); }
+function updateHudCourse() { $('hud-course').textContent = (Career.active ? `Career · ${Career.active.name} · ` : '') + (Daily.active ? 'Daily shift · ' : '') + activeCourse.name + (Mutators.label() ? ' · ' + Mutators.label() : ''); }
 function chooseCourse(id, force = false) {
   if (isSafety() && !force && !Safety.isUnlocked(id)) return;
   if (COURSES[id].ride && COURSES[id].ride !== Vehicles.current.id) chooseRide(COURSES[id].ride);
@@ -1200,7 +1216,7 @@ $('course-picker').addEventListener('keydown', event => {
   cycleCourse(event.code === 'ArrowRight' ? 1 : -1).focus();
 });
 function openCoursePicker(focus = false) {
-  Daily.end(); Iron.end(); Iron.hud();
+  Daily.end(); Iron.end(); Iron.hud(); Career.leave();
   if (Tutorial.active) Tutorial.finish(false);
   Replay.reset();
   cancelInput(); quietBeds();
@@ -1223,7 +1239,8 @@ function begin() {
   }
   if (AU.ctx?.state === 'suspended') AU.ctx.resume().catch(() => {});
   $('startbtn').blur();
-  if (Tutorial.shouldStart() && Tutorial.start()) return;
+  if (Career.viewing) { if (!Career.start()) return; }
+  else if (Tutorial.shouldStart() && Tutorial.start()) return;
   showLayer('title', false);
   startRun();
 }
@@ -1547,6 +1564,6 @@ window.__boot?.(1, 'Ready');
     G.splashDismiss = dismiss;
   }, Math.max(0, minT));
 }
-window.FF = { THREE, Tutorial, UI, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails };
+window.FF = { THREE, Tutorial, UI, Career, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails };
 FF.advance = (sec, fps = 60, render = true) => { for (let i = 0; i < sec * fps; i++) update(1 / fps); if (render) composer.render(1 / fps); };
 FF.key = (code, type = 'keydown') => dispatchEvent(new KeyboardEvent(type, { code }));
