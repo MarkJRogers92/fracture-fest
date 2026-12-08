@@ -384,11 +384,10 @@ const Replay = (() => {
       if (!finished || finished.cancelled || !chunks.length) { if (playback) clipStatus('Clip cancelled'); return; }
       const blob = new Blob(chunks, { type: mimeType.split(';')[0] }), ext = mimeType.startsWith('video/mp4') ? 'mp4' : 'webm';
       const name = `fracture-fest-${run.course}-${run.safety ? run.frames.at(-1).score + 'pct' : Math.round(run.total)}.${ext}`;
-      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
-      document.body.append(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
-      if (playback) clipStatus(`Clip saved · ${name} · ${(blob.size / 1048576).toFixed(1)} MB`);
-      UI.sound('record');
+      const size = `${(blob.size / 1048576).toFixed(1)} MB`;
+      deliverClip(blob, name).then(
+        () => { if (playback) clipStatus(`Clip saved · ${name} · ${size}`); UI.sound('record'); },
+        error => { if (playback) clipStatus(error?.code === 'declined' ? 'Clip not saved' : 'Saving clips is not available here'); });
     };
     const label = `${COURSES[run.course]?.name ?? ''} · ${run.safety ? run.frames.at(-1).score + '% condition' : fmt(run.total) + ' pts'}`;
     clip = { rec, cv, ctx: cv.getContext('2d'), label, cancelled: false };
@@ -397,6 +396,17 @@ const Replay = (() => {
     clipStatus('Recording clip…');
     rec.start(200);
     UI.sound('click');
+  }
+  // Inside the Claude artifact viewer files go through its downloads capability (the viewer confirms each
+  // save); opened as a plain file, the browser download link is used.
+  const downloadsReady = typeof window.claude?.use === 'function' ? window.claude.use('downloads').catch(() => null) : Promise.resolve(undefined);
+  async function deliverClip(blob, name) {
+    const downloads = await downloadsReady;
+    if (downloads) return downloads.save({ filename: name, data: blob });
+    if (downloads === null) throw { code: 'unavailable' };
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
   }
   function stopClip(cancel = false) {
     if (!clip) return;
