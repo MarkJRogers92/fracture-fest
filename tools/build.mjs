@@ -1,0 +1,40 @@
+import { readFile, readdir, rename, writeFile } from 'node:fs/promises';
+import { build } from 'esbuild';
+
+const files = (await readdir('src')).filter(file => file.endsWith('.js')).sort();
+const source = (await Promise.all(files.map(file => readFile('src/' + file, 'utf8')))).join('\n');
+const result = await build({
+  stdin: { contents: source, sourcefile: 'fracture-fest.js', resolveDir: process.cwd() },
+  bundle: true,
+  format: 'esm',
+  target: ['chrome105', 'safari16', 'firefox115'],
+  minify: true,
+  legalComments: 'none',
+  write: false,
+});
+const fonts = [
+  ['Bungee', 'bungee', 400],
+  ['Inter', 'inter', 400],
+  ['Inter', 'inter', 600],
+  ['Inter', 'inter', 800],
+  ['Permanent Marker', 'permanent-marker', 400],
+];
+const fontCSS = (await Promise.all(fonts.map(async ([family, pkg, weight]) => {
+  const font = await readFile(`node_modules/@fontsource/${pkg}/files/${pkg}-latin-${weight}-normal.woff2`);
+  return `@font-face{font-family:"${family}";font-weight:${weight};font-display:swap;src:url(data:font/woff2;base64,${font.toString('base64')}) format("woff2")}`;
+}))).join('\n');
+const licenses = [
+  ['Three.js', 'three/LICENSE'],
+  ['Rapier', '@dimforge/rapier3d-compat/LICENSE'],
+  ['Bungee', '@fontsource/bungee/LICENSE'],
+  ['Inter', '@fontsource/inter/LICENSE'],
+  ['Permanent Marker', '@fontsource/permanent-marker/LICENSE'],
+];
+const notices = await Promise.all(licenses.map(async ([name, path]) => name + '\n' + await readFile('node_modules/' + path, 'utf8')));
+const head = (await readFile('src/00-head.html', 'utf8')).replace('/* OFFLINE_FONTS */', fontCSS);
+const script = result.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
+const rider = (await readFile('assets/rider.glb')).toString('base64');
+const html = head.replace('<!-- RIDER_ASSET -->', `<script type="application/octet-stream" id="meshy-rider-glb">${rider}</script>`) + script + '\n</script>\n<!--\n' + notices.join('\n\n') + '\n-->\n</body>\n</html>\n';
+await writeFile('index.html.tmp', html);
+await rename('index.html.tmp', 'index.html');
+console.log(`Built offline index.html (${(Buffer.byteLength(html) / 1024 / 1024).toFixed(1)} MB)`);

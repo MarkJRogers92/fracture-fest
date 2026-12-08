@@ -1,0 +1,189 @@
+// ================= SAFETY GEAR =================
+const Gear = (() => {
+  const storageKey = 'ff-safety-gear-v1';
+  const items = {
+    helmet: { name: 'Helmet', coverage: 'Head and concussion protection', costs: [30, 55], factors: [1, 0.72, 0.52] },
+    padding: { name: 'Crash Pads', coverage: 'Padded sleeves and trousers protect arms and legs', costs: [35, 60], factors: [1, 0.78, 0.62] },
+    armor: { name: 'Body Armor', coverage: 'Padded vest and hip plates protect the torso', costs: [40, 65], factors: [1, 0.78, 0.61] },
+  };
+  const itemList = Object.entries(items);
+  const medalReward = { Bronze: 18, Silver: 24, Gold: 32 };
+  const milestoneRewards = {
+    circuit: { name: 'Safety circuit cleared', credits: 40 },
+    gold: { name: 'All-gold circuit', credits: 70 },
+  };
+  const kits = {
+    agile: { name: 'Agile', air: 1.27, impact: 1.12 },
+    balanced: { name: 'Balanced', air: 1, impact: 1 },
+    armored: { name: 'Armored', air: 0.76, impact: 0.86 },
+  };
+  let credits = 0, equipped = {}, kit = 'balanced', milestoneClaims = new Set();
+  let shop, announce, shopBalance, shopKit, kitButtons, cards, afterPurchase, sessionOnly = false;
+
+  function readWallet() {
+    if (sessionOnly) return;
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey));
+      if (!saved) return;
+      credits = Number.isSafeInteger(saved.credits) && saved.credits >= 0 ? saved.credits : 0;
+      equipped = Object.fromEntries(itemList.map(([id]) => [id, [1, 2].includes(saved.equipped?.[id]) ? saved.equipped[id] : 0]));
+      kit = Object.hasOwn(kits, saved.kit) ? saved.kit : 'balanced';
+      const claims = Array.isArray(saved.milestoneClaims) ? saved.milestoneClaims : [];
+      milestoneClaims = new Set(claims.filter(id => Object.hasOwn(milestoneRewards, id)));
+    } catch { /* The wallet remains available for the session with storage blocked. */ }
+  }
+  readWallet();
+
+  function level(id) { return Object.hasOwn(equipped, id) ? equipped[id] : 0; }
+
+  function mitigation(part) {
+    const id = part === 'head' ? 'helmet' : part === 'chest' || part === 'pelvis' ? 'armor' : 'padding';
+    return items[id].factors[level(id)] * kits[kit].impact;
+  }
+
+  function effectLabel(factor, noun) {
+    const delta = Math.round((factor - 1) * 100);
+    return delta ? `${Math.abs(delta)}% ${delta > 0 ? 'more' : 'less'} ${noun}` : `Standard ${noun}`;
+  }
+
+  function refresh() {
+    for (const badge of document.querySelectorAll('[data-gear-balance]')) badge.textContent = String(credits);
+    if (!shop) return;
+    shopBalance.textContent = `${credits} ${credits === 1 ? 'credit' : 'credits'}`;
+    for (const button of kitButtons) button.setAttribute('aria-pressed', String(button.dataset.gearKit === kit));
+    shopKit.textContent = `${effectLabel(kits[kit].air, 'air control')} · ${effectLabel(kits[kit].impact, 'impact before gear')}`;
+    for (const [id, item] of itemList) {
+      const current = level(id), next = item.costs[current];
+      const { effect, action } = cards[id];
+      const protection = i => effectLabel(item.factors[i] * kits[kit].impact, 'impact');
+      effect.textContent = next ? `Current: ${protection(current)} · Next: ${protection(current + 1)}` :
+        `Equipped: ${protection(current)}`;
+      action.textContent = next ? `${current ? 'Upgrade' : 'Buy'} · ${next}` : 'Maxed out';
+      action.setAttribute('aria-label', next ? `${current ? 'Upgrade' : 'Buy'} ${item.name} for ${next} credits` : `${item.name} fully upgraded`);
+      action.disabled = !next || credits < next;
+    }
+  }
+
+  function saveWallet() {
+    try { if (!sessionOnly) localStorage.setItem(storageKey, JSON.stringify({ credits, equipped, kit, milestoneClaims: [...milestoneClaims] })); }
+    catch { sessionOnly = true; }
+    refresh();
+  }
+
+  function reward(assessment, progress = 0) {
+    if (!assessment.checkpointReached && !(progress >= 0.45)) return 0;
+    readWallet();
+    const milestones = [];
+    for (const id of assessment.milestones ?? []) {
+      if (!Object.hasOwn(milestoneRewards, id) || milestoneClaims.has(id)) continue;
+      milestoneClaims.add(id);
+      milestones.push(milestoneRewards[id]);
+    }
+    const earned = (assessment.checkpointReached ? 18 : 6) + (assessment.passed ? 8 : 0) +
+      (assessment.newBest ? 6 : 0) + (assessment.newMedal ? medalReward[assessment.medal] || 0 : 0) +
+      milestones.reduce((sum, milestone) => sum + milestone.credits, 0);
+    // The caller may display the one-time awards beside the total it already uses.
+    assessment.claimedMilestones = milestones;
+    credits += earned;
+    saveWallet();
+    return earned;
+  }
+
+  function buy(id) {
+    readWallet();
+    const item = items[id], current = level(id), cost = item.costs[current];
+    if (!cost || credits < cost) { refresh(); return; }
+    credits -= cost;
+    equipped[id] = current + 1;
+    saveWallet();
+    announce.textContent = `${item.name} ${current ? 'upgraded' : 'equipped'}.`;
+    if (cards[id].action.disabled) shop.querySelector('.gear-close').focus();
+    afterPurchase?.();
+  }
+
+  function chooseKit(id) {
+    readWallet();
+    if (!Object.hasOwn(kits, id) || kit === id) return;
+    kit = id;
+    saveWallet();
+    announce.textContent = `${kits[kit].name} loadout selected.`;
+    afterPurchase?.();
+  }
+
+  function buildShop() {
+    shop = document.createElement('dialog');
+    shop.className = 'gear-shop';
+    shop.setAttribute('aria-labelledby', 'gear-title');
+    shop.innerHTML = `<header><h2 id="gear-title">Gear Shop</h2><strong class="gear-wallet"></strong></header>
+      <fieldset class="gear-kit"><legend>Safety loadout</legend>
+        <div>${Object.entries(kits).map(([id, profile]) => `<button type="button" class="quiet" data-gear-kit="${id}">${profile.name}</button>`).join('')}</div>
+        <p id="gear-kit-effect"></p>
+      </fieldset>
+      <p>Switch loadouts for free. Purchased gear works with every loadout.</p>
+      <div class="gear-items">${itemList.map(([id, item]) => `<article class="gear-card" data-gear-card="${id}">
+        <div><h3>${item.name}</h3><p>${item.coverage}</p><p class="gear-effect"></p></div>
+        <button type="button" class="quiet"></button>
+      </article>`).join('')}</div>
+      <footer><p class="gear-receipt" role="status"></p><button type="button" class="quiet gear-close" autofocus>Done</button></footer>`;
+    shopBalance = shop.querySelector('.gear-wallet');
+    announce = shop.querySelector('.gear-receipt');
+    shopKit = shop.querySelector('#gear-kit-effect');
+    kitButtons = [...shop.querySelectorAll('[data-gear-kit]')];
+    for (const button of kitButtons) button.addEventListener('click', () => chooseKit(button.dataset.gearKit));
+    cards = Object.fromEntries(itemList.map(([id]) => {
+      const card = shop.querySelector(`[data-gear-card="${id}"]`), action = card.querySelector('button');
+      action.addEventListener('click', () => buy(id));
+      return [id, { effect: card.querySelector('.gear-effect'), action }];
+    }));
+    shop.querySelector('.gear-close').addEventListener('click', () => shop.close());
+    shop.addEventListener('keydown', event => event.stopPropagation());
+    shop.addEventListener('close', () => { afterPurchase = undefined; });
+
+    const style = document.createElement('style');
+    style.textContent = `
+      .gear-shop { box-sizing: border-box; width: min(460px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 18px; border: 1px solid #527383; border-radius: 14px; color: #eef7fa; background: #14232e; box-shadow: 0 20px 60px #0008; }
+      .gear-shop::backdrop { background: #070f19bb; backdrop-filter: blur(3px); }
+      .gear-shop header, .gear-shop footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+      .gear-shop h2 { margin: 0; color: #a5f3e2; font: 400 20px/1.1 Bungee, system-ui, sans-serif; }
+      .gear-shop .gear-wallet { border-radius: 6px; padding: 5px 8px; color: #c5f4ec; background: #24453f; font-size: 12px; white-space: nowrap; }
+      .gear-shop p { margin: 8px 0 0; color: #c2d0d9; font-size: 12px; line-height: 1.45; }
+      .gear-kit { min-inline-size: 0; margin: 13px 0 0; padding: 9px; border: 1px solid #59747f; border-radius: 8px; }
+      .gear-kit legend { padding: 0 5px; font-size: 12px; font-weight: 800; }
+      .gear-kit > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+      .gear-kit button { min-height: 38px; padding: 6px 2px; color: #e0eeef; background: #253745; font-size: 12px; }
+      .gear-kit button[aria-pressed="true"] { border-color: #a5f3e2; color: #162822; background: #a5f3e2; }
+      #gear-kit-effect { color: #a5f3e2; }
+      .gear-shop .gear-items { margin: 12px 0; }
+      .gear-shop .gear-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; border-top: 1px solid #3b5361; padding: 10px 0; }
+      .gear-shop h3 { margin: 0; font-size: 15px; }
+      .gear-shop .gear-card p { margin-top: 3px; }
+      .gear-shop .gear-card .gear-effect, .gear-shop .gear-receipt { color: #a5f3e2; }
+      .gear-shop .gear-card button { min-width: 94px; min-height: 42px; border-color: #72beab; color: #162822; background: #a5f3e2; }
+      .gear-shop .gear-card button:not(:disabled):hover { background: #d3f9f1; }
+      .gear-shop .gear-card button:disabled { color: #a5afbd; background: #27343f; border-color: #415362; cursor: default; }
+      .gear-shop .gear-close { min-height: 40px; }
+    `;
+    document.head.append(style);
+    document.body.append(shop);
+  }
+
+  function open(onChange) {
+    if (!shop) buildShop();
+    if (shop.open) return;
+    readWallet();
+    afterPurchase = typeof onChange === 'function' ? onChange : undefined;
+    announce.textContent = '';
+    refresh();
+    shop.showModal();
+  }
+
+  addEventListener('storage', event => {
+    if (sessionOnly || event.key !== storageKey) return;
+    if (event.newValue === null) { credits = 0; equipped = {}; kit = 'balanced'; milestoneClaims.clear(); }
+    else readWallet();
+    refresh();
+  });
+
+  return { level, mitigation, reward, open, balance: () => credits, airControl: () => kits[kit].air,
+    kitName: () => kits[kit].name, isOpen: () => Boolean(shop?.open) };
+})();

@@ -1,0 +1,380 @@
+import * as THREE from 'three';
+import RAPIER from '@dimforge/rapier3d-compat';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+
+await RAPIER.init();
+
+// ---------- small helpers ----------
+const rand = (a = 0, b = 1) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const fmt = n => Math.round(n).toLocaleString('en-US');
+const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _e = new THREE.Euler();
+const $ = id => document.getElementById(id);
+
+// ---------- renderer / scene ----------
+const canvas = $('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+const PR = Math.min(devicePixelRatio, 2);
+renderer.setPixelRatio(PR);
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.05, 900);
+camera.position.set(14, 9, 4);
+
+// ---------- sky ----------
+// sun comes from the side/front so the main cameras see long shadows and modelled forms
+const SUN_DIR = new THREE.Vector3(-0.15, 0.52, 0.84).normalize();
+const FOG_COLOR = 0xe6ddcf;
+const skyUniforms = {
+  top: { value: new THREE.Color(0x2a66cc) }, mid: { value: new THREE.Color(0x8fbfee) },
+  horizon: { value: new THREE.Color(FOG_COLOR) }, ground: { value: new THREE.Color(0x8d8a72) },
+  sunDir: { value: SUN_DIR }, sunColor: { value: new THREE.Color(1.0, 0.82, 0.58) }, sunBoost: { value: 1 }, uCloud: { value: 1 },
+};
+const skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyUniforms,
+  vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = projectionMatrix*modelViewMatrix*vec4(position,1.); gl_Position = p.xyww; }`,
+  fragmentShader: `uniform vec3 top,mid,horizon,ground,sunDir,sunColor; uniform float sunBoost,uCloud; varying vec3 vDir;
+  float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
+  float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+    return mix(mix(hash(i),hash(i+vec2(1,0)),f.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x), f.y); }
+  float fbm(vec2 p){ float a=0.5, s=0.; for(int i=0;i<4;i++){ s+=a*vnoise(p); p=p*2.03+vec2(17.1,9.3); a*=0.5; } return s; }
+  void main(){ vec3 d=normalize(vDir); float h=d.y;
+    vec3 col = mix(horizon, mid, smoothstep(-0.02,0.22,h)); col = mix(col, top, smoothstep(0.2,0.85,h));
+    col = mix(col, ground, smoothstep(0.0,-0.1,h));
+    float s=max(dot(d,sunDir),0.);
+    // soft fair-weather clouds
+    if (h > 0.0 && uCloud > 0.0) {
+      vec2 uv = d.xz/(h+0.15)*1.6;
+      float n = fbm(uv + vec2(3.0,1.0));
+      float c = smoothstep(0.52, 0.78, n) * smoothstep(0.02, 0.25, h) * uCloud;
+      vec3 cc = mix(vec3(0.92,0.93,0.97), vec3(1.0,0.97,0.9), pow(s,4.)) * (0.85 + 0.25*smoothstep(0.5,0.9,n));
+      col = mix(col, cc, c*0.85);
+    }
+    col += sunColor*(pow(s,1400.)*40.*sunBoost + pow(s,60.)*0.6*sunBoost + pow(s,5.)*0.22);
+    gl_FragColor=vec4(col,1.); }`,
+});
+const sky = new THREE.Mesh(new THREE.SphereGeometry(500, 48, 24), skyMat);
+sky.renderOrder = -10; sky.frustumCulled = false;
+scene.add(sky);
+
+// environment lighting rendered from the sky itself (sun reflections toned down)
+const pmrem = new THREE.PMREMGenerator(renderer);
+{
+  const envScene = new THREE.Scene();
+  envScene.add(new THREE.Mesh(new THREE.SphereGeometry(100, 48, 24), skyMat));
+  skyUniforms.sunBoost.value = 0.06;
+  scene.environment = pmrem.fromScene(envScene, 0.03).texture;
+  skyUniforms.sunBoost.value = 1;
+  scene.environmentIntensity = 0.38;
+}
+scene.fog = new THREE.FogExp2(FOG_COLOR, 0.0032);
+
+// ---------- lights ----------
+const sun = new THREE.DirectionalLight(0xffd8a8, 3.4);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, near: 1, far: 100 });
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; sun.shadow.radius = 4;
+scene.add(sun, sun.target);
+const hemi = new THREE.HemisphereLight(0xc4d2e6, 0x8a7458, 0.55);
+scene.add(hemi);
+
+// ---------- post-processing ----------
+const GradeShader = {
+  uniforms: {
+    tDiffuse: { value: null }, uRes: { value: new THREE.Vector2(innerWidth, innerHeight) }, uTime: { value: 0 },
+    uXray: { value: 0 }, uAber: { value: 0 }, uRadial: { value: 0 }, uFlash: { value: 0 }, uVig: { value: 0.32 }, uSat: { value: 1.06 }, uSlow: { value: 0 },
+  },
+  vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+  fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uRes; uniform float uTime,uXray,uAber,uRadial,uFlash,uVig,uSat,uSlow; varying vec2 vUv;
+  float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }
+  void main(){
+    vec2 c = vUv-0.5; float r = length(c);
+    vec3 col = vec3(0.);
+    float jit = hash(gl_FragCoord.xy);
+    for(int i=0;i<6;i++){ float t=(float(i)+jit)/6.; col += texture2D(tDiffuse, 0.5 + c*(1.-uRadial*t*0.045)).rgb; }
+    col /= 6.;
+    vec2 off = c*uAber*0.018;
+    col.r = mix(col.r, texture2D(tDiffuse, vUv+off).r, clamp(uAber,0.,1.));
+    col.b = mix(col.b, texture2D(tDiffuse, vUv-off).b, clamp(uAber,0.,1.));
+    float l = dot(col, vec3(0.2126,0.7152,0.0722));
+    col = max(mix(vec3(l), col, uSat), 0.);                   // clamp: oversaturation can go negative, and log2 of that is NaN (black)
+    col = exp2((log2(col+1e-4)+2.47)*1.08-2.47);              // gentle contrast (pre-tonemap)
+    col *= mix(vec3(.96,.99,1.04), vec3(1.04,1.0,.95), smoothstep(.05,.6,l)); // cool shadows, warm highlights
+    col = mix(col, col*col*(3.-2.*clamp(col,0.,1.)), uSlow*0.35);
+    col *= mix(vec3(1.), vec3(0.94,0.99,1.06), uSlow*0.5);
+    float hot = clamp((col.r - max(col.g,col.b))*2.5, 0., 1.);   // keep broken (red) bones red
+    float lt = l/(1.+l);                                          // scene is HDR: compress before the x-ray ramp
+    vec3 xr = pow(vec3(lt),vec3(2.2))*0.55*vec3(0.30,0.62,1.0) + vec3(0.0,0.012,0.035);
+    xr += smoothstep(2.6,8.0,l)*vec3(0.8,0.92,1.0)*0.95;          // only glowing bones get this bright
+    xr *= 1.0 - 0.06*sin(vUv.y*uRes.y*1.6 + uTime*30.);
+    col = mix(col, xr, uXray*0.85*(1.-hot));
+    float vig = smoothstep(0.95, 0.22, r);
+    col *= mix(1., vig, uVig + uXray*0.35 + uSlow*0.25);
+    col += uFlash*vec3(0.8,0.9,1.0);
+    gl_FragColor = vec4(col,1.);
+  }`,
+};
+const rt = new THREE.WebGLRenderTarget(innerWidth * PR, innerHeight * PR, { type: THREE.HalfFloatType, samples: 0 });
+const composer = new EffectComposer(renderer, rt);
+composer.setPixelRatio(PR);
+composer.setSize(innerWidth, innerHeight);
+composer.addPass(new RenderPass(scene, camera));
+let gtao = null;
+try {
+  gtao = new GTAOPass(scene, camera, innerWidth, innerHeight);
+  gtao.enabled = false;
+  gtao.blendIntensity = 0.9;
+  gtao.updateGtaoMaterial({ radius: 0.8, distanceExponent: 1.4, thickness: 1.0, scale: 1.0, samples: 12 });
+  composer.addPass(gtao);
+} catch (e) { console.warn('GTAO unavailable', e); gtao = null; }
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.32, 0.55, 0.95);
+composer.addPass(bloom);
+const grade = new ShaderPass(GradeShader);
+composer.addPass(grade);
+// comic text is drawn after the grade so x-ray / slow-mo colour effects don't muddy it
+const overlayScene = new THREE.Scene();
+const overlayPass = new RenderPass(overlayScene, camera); overlayPass.clear = false; overlayPass.clearDepth = true;
+composer.addPass(overlayPass);
+composer.addPass(new OutputPass());
+const antialiasPass = new ShaderPass(FXAAShader);
+composer.addPass(antialiasPass);
+function updateAntialiasResolution() {
+  antialiasPass.uniforms.resolution.value.set(1 / composer.readBuffer.width, 1 / composer.readBuffer.height);
+}
+
+let currentQuality;
+function applyGraphicsQuality(quality) {
+  if (currentQuality === quality) return;
+  currentQuality = quality;
+  const high = quality === 'high', lightweight = quality === 'performance';
+  const ratio = Math.min(devicePixelRatio, high ? 1.65 : lightweight ? 0.9 : 1.2);
+  renderer.setPixelRatio(ratio);
+  composer.setPixelRatio(ratio);
+  renderer.shadowMap.enabled = !lightweight;
+  renderer.shadowMap.needsUpdate = true;
+  if (gtao) gtao.enabled = high;
+  bloom.enabled = !lightweight;
+  antialiasPass.enabled = !lightweight;
+  updateAntialiasResolution();
+}
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
+  updateAntialiasResolution();
+  grade.uniforms.uRes.value.set(innerWidth, innerHeight);
+});
+
+// ---------- procedural textures ----------
+const MAXANI = renderer.capabilities.getMaxAnisotropy();
+function makeTex(w, h, draw, srgb = true) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'); draw(g, w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = MAXANI;
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+function speckle(g, w, h, n, cols, smin = 1, smax = 2) {
+  for (let i = 0; i < n; i++) { g.fillStyle = cols[i % cols.length]; const s = rand(smin, smax); g.fillRect(Math.random() * w, Math.random() * h, s, s); }
+}
+function blotch(g, w, h, n, col, rmin, rmax) { // wraps around edges so textures tile
+  for (let i = 0; i < n; i++) {
+    const x = Math.random() * w, y = Math.random() * h, r = rand(rmin, rmax);
+    for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) {
+      const cx = x + ox, cy = y + oy;
+      if (cx + r < 0 || cx - r > w || cy + r < 0 || cy - r > h) continue;
+      const gr = g.createRadialGradient(cx, cy, 0, cx, cy, r);
+      gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr; g.fillRect(cx - r, cy - r, 2 * r, 2 * r);
+    }
+  }
+}
+const TX = {};
+TX.concrete = makeTex(512, 512, (g, w, h) => {
+  g.fillStyle = '#bfb9ae'; g.fillRect(0, 0, w, h);
+  blotch(g, w, h, 55, 'rgba(110,98,86,0.10)', 30, 130);
+  blotch(g, w, h, 35, 'rgba(255,250,240,0.09)', 20, 90);
+  speckle(g, w, h, 32000, ['rgba(80,72,64,.20)', 'rgba(255,255,255,.15)', 'rgba(60,55,50,.12)'], 1, 2.3);
+});
+TX.concreteBump = makeTex(512, 512, (g, w, h) => {
+  g.fillStyle = '#808080'; g.fillRect(0, 0, w, h);
+  blotch(g, w, h, 40, 'rgba(0,0,0,.10)', 20, 90);
+  speckle(g, w, h, 42000, ['rgba(0,0,0,.4)', 'rgba(255,255,255,.28)'], 1, 2.6);
+}, false);
+function paverDraw(bump) {
+  return (g, w, h) => {
+    const n = 4, s = w / n;
+    g.fillStyle = bump ? '#1a1a1a' : '#6f685e'; g.fillRect(0, 0, w, h);
+    const cols = ['#cbc3b4', '#bcb3a4', '#d3ccbe', '#c2b8a7', '#b4ab9b'];
+    for (let j = 0; j < n; j++) for (let i = -1; i <= n; i++) {
+      const x = i * s + (j % 2) * s / 2, y = j * s;
+      g.fillStyle = bump ? `rgb(${150 + rand(-25, 25) | 0},${150 + rand(-25, 25) | 0},150)` : pick(cols);
+      g.beginPath(); g.roundRect(x + 3, y + 3, s - 6, s - 6, 7); g.fill();
+    }
+    if (!bump) { blotch(g, w, h, 40, 'rgba(90,80,65,.10)', 20, 80); speckle(g, w, h, 18000, ['rgba(70,64,56,.18)', 'rgba(255,255,255,.12)'], 1, 2); }
+    else speckle(g, w, h, 20000, ['rgba(0,0,0,.3)', 'rgba(255,255,255,.2)'], 1, 2);
+  };
+}
+TX.pavers = makeTex(512, 512, paverDraw(false));
+TX.paversBump = makeTex(512, 512, paverDraw(true), false);
+TX.grass = makeTex(512, 512, (g, w, h) => {
+  g.fillStyle = '#5f8f3c'; g.fillRect(0, 0, w, h);
+  blotch(g, w, h, 45, 'rgba(38,78,22,.28)', 30, 120);
+  blotch(g, w, h, 40, 'rgba(175,205,95,.16)', 30, 100);
+  g.lineWidth = 1;
+  for (let i = 0; i < 16000; i++) {
+    const x = Math.random() * w, y = Math.random() * h, l = rand(3, 9);
+    g.strokeStyle = `hsla(${rand(78, 112)},${rand(35, 62)}%,${rand(22, 50)}%,.75)`;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + rand(-2, 2), y - l); g.stroke();
+  }
+});
+function brickDraw(bump) {
+  return (g, w, h) => {
+    g.fillStyle = bump ? '#222' : '#b8ad9c'; g.fillRect(0, 0, w, h);
+    const rows = 16, bw = 128, bh = h / rows;
+    for (let r = 0; r < rows; r++) {
+      const off = (r % 2) * bw / 2;
+      for (let c = -1; c < 5; c++) {
+        g.fillStyle = bump ? `rgb(${170 + rand(-20, 20) | 0},0,0)` : `hsl(${rand(6, 18)},${rand(36, 55)}%,${rand(30, 42)}%)`;
+        g.fillRect(c * bw + off + 3, r * bh + 3, bw - 6, bh - 6);
+      }
+    }
+    speckle(g, w, h, 22000, bump ? ['rgba(0,0,0,.3)', 'rgba(255,255,255,.2)'] : ['rgba(0,0,0,.16)', 'rgba(255,220,200,.08)'], 1, 2);
+    if (!bump) blotch(g, w, h, 30, 'rgba(0,0,0,.08)', 20, 80);
+  };
+}
+TX.brick = makeTex(512, 512, brickDraw(false));
+TX.brickBump = makeTex(512, 512, brickDraw(true), false);
+TX.denim = makeTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#3e5e92'; g.fillRect(0, 0, w, h);
+  for (let i = -h; i < w; i += 3) {
+    g.strokeStyle = Math.random() < 0.5 ? `rgba(20,30,60,${rand(.1, .25)})` : `rgba(190,205,235,${rand(.06, .16)})`;
+    g.beginPath(); g.moveTo(i, 0); g.lineTo(i + h, h); g.stroke();
+  }
+  blotch(g, w, h, 18, 'rgba(150,175,225,.14)', 15, 60);
+  speckle(g, w, h, 6000, ['rgba(255,255,255,.08)', 'rgba(0,0,30,.12)'], 1, 1.5);
+});
+TX.bark = makeTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#5a4332'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(${rand(20, 60) | 0},${rand(14, 40) | 0},10,${rand(.2, .5)})`; g.fillRect(rand(0, w), rand(0, h), rand(2, 5), rand(20, 90)); }
+  speckle(g, w, h, 4000, ['rgba(0,0,0,.2)', 'rgba(255,230,200,.08)'], 1, 2);
+});
+TX.wood = makeTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#a86b3c'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 90; i++) { g.strokeStyle = `rgba(${rand(60, 110) | 0},${rand(30, 60) | 0},20,${rand(.15, .4)})`; g.lineWidth = rand(.5, 2); g.beginPath(); const y = rand(0, h); g.moveTo(0, y); g.bezierCurveTo(w * .3, y + rand(-6, 6), w * .6, y + rand(-6, 6), w, y); g.stroke(); }
+});
+TX.cardboard = makeTex(512, 512, (g, w, h) => {
+  g.fillStyle = '#c99d6a'; g.fillRect(0, 0, w, h);
+  speckle(g, w, h, 9000, ['rgba(90,60,30,.18)', 'rgba(255,240,210,.12)'], 1, 2);
+  blotch(g, w, h, 12, 'rgba(120,80,40,.12)', 30, 100);
+  g.fillStyle = 'rgba(225,200,150,.85)'; g.fillRect(w * 0.42, 0, w * 0.16, h);
+  g.save(); g.translate(w / 2, h * 0.62); g.rotate(-0.06);
+  g.fillStyle = '#c0262d'; g.font = 'bold 74px Impact, Arial Black, sans-serif'; g.textAlign = 'center';
+  g.fillText('FRAGILE', 0, 0); g.font = 'bold 30px Arial, sans-serif'; g.fillText('▲ THIS SIDE UP ▲', 0, 46);
+  g.strokeStyle = '#c0262d'; g.lineWidth = 5; g.strokeRect(-170, -78, 340, 140); g.restore();
+});
+TX.windows = makeTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#8796a8'; g.fillRect(0, 0, w, h);
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 6; x++) {
+    g.fillStyle = Math.random() < 0.25 ? 'rgba(255,230,170,.9)' : `rgba(${30 + rand(0, 30) | 0},${45 + rand(0, 30) | 0},${70 + rand(0, 40) | 0},.95)`;
+    g.fillRect(x * 42 + 8, y * 32 + 7, 28, 19);
+  }
+});
+TX.logo = makeTex(256, 192, (g, w, h) => {
+  g.clearRect(0, 0, w, h); g.textAlign = 'center';
+  g.font = '900 118px "Bungee", Impact, sans-serif'; g.lineWidth = 12; g.strokeStyle = '#2a1206';
+  g.strokeText('206', w / 2, 118); g.fillStyle = '#fff4d6'; g.fillText('206', w / 2, 118);
+  g.font = '800 30px Inter, Arial, sans-serif'; g.fillStyle = '#2a1206'; g.fillText('BONES & COUNTING', w / 2, 168);
+});
+// window glass with blinds: top half = blinds, bottom half = clear dark glass; each window samples a different slice
+TX.blinds = makeTex(128, 512, (g, w, h) => {
+  g.fillStyle = '#1b2733'; g.fillRect(0, 0, w, h);
+  const gr = g.createLinearGradient(0, h * 0.5, 0, h); gr.addColorStop(0, '#22303d'); gr.addColorStop(1, '#2f3f4c'); g.fillStyle = gr; g.fillRect(0, h * 0.5, w, h * 0.5);
+  for (let y = 0; y < h * 0.5; y += 7) { g.fillStyle = '#d8d0bf'; g.fillRect(0, y, w, 5); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(0, y + 5, w, 1); }
+  g.fillStyle = '#b9b0a0'; g.fillRect(0, h * 0.5 - 6, w, 6);
+  g.fillStyle = 'rgba(255,255,255,.05)'; g.beginPath(); g.moveTo(0, h); g.lineTo(w * 0.6, h * 0.5); g.lineTo(w, h * 0.5); g.lineTo(w * 0.4, h); g.fill();
+});
+TX.blinds.wrapS = TX.blinds.wrapT = THREE.ClampToEdgeWrapping;
+TX.manhole = makeTex(256, 256, (g, w, h) => {
+  g.clearRect(0, 0, w, h); const c = w / 2;
+  g.fillStyle = '#6b6e72'; g.beginPath(); g.arc(c, c, c - 2, 0, 7); g.fill();          // worn steel rim
+  g.fillStyle = '#1e1f21'; g.beginPath(); g.arc(c, c, c - 12, 0, 7); g.fill();
+  g.save(); g.beginPath(); g.arc(c, c, c - 18, 0, 7); g.clip();
+  g.fillStyle = '#4a4d51'; for (let y = -c; y < c; y += 16) for (let x = -c; x < c; x += 16) g.fillRect(c + x + 2, c + y + 2, 11, 11);
+  g.restore();
+  g.fillStyle = '#1e1f21'; g.fillRect(c - 62, c - 30, 124, 56);
+  g.fillStyle = '#7a7d81'; g.font = 'bold 22px Arial'; g.textAlign = 'center'; g.fillText('STORM', c, c - 6); g.fillText('DRAIN', c, c + 18);
+  speckle(g, w, h, 900, ['rgba(255,255,255,.06)', 'rgba(0,0,0,.2)'], 1, 2);
+});
+TX.stain = makeTex(256, 256, (g, w, h) => {
+  g.clearRect(0, 0, w, h);
+  for (let i = 0; i < 14; i++) { const x = w / 2 + (Math.random() - 0.5) * 90, y = h / 2 + (Math.random() - 0.5) * 90, r = 30 + Math.random() * 60;
+    const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(30,24,18,.22)'); gr.addColorStop(1, 'rgba(30,24,18,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }
+});
+TX.noSkate = makeTex(256, 320, (g, w, h) => {
+  g.fillStyle = '#f4f1ea'; g.fillRect(0, 0, w, h); g.strokeStyle = '#222'; g.lineWidth = 6; g.strokeRect(5, 5, w - 10, h - 10);
+  const cx = w / 2, cy = 120;
+  g.fillStyle = '#222'; // skateboard
+  g.beginPath(); g.ellipse(cx, cy, 62, 14, -0.35, 0, 7); g.fill();
+  for (const dx of [-36, 36]) { g.beginPath(); g.arc(cx + dx * 0.94, cy + 22 + dx * -0.33, 9, 0, 7); g.fill(); }
+  g.strokeStyle = '#d0202a'; g.lineWidth = 16; g.beginPath(); g.arc(cx, cy, 84, 0, 7); g.stroke();
+  g.beginPath(); g.moveTo(cx - 59, cy - 59); g.lineTo(cx + 59, cy + 59); g.stroke();
+  g.fillStyle = '#222'; g.textAlign = 'center'; g.font = '900 36px Arial'; g.fillText('NO', cx, 248); g.font = '900 25px Arial'; g.fillText('SKATEBOARDING', cx, 280);
+  g.font = '700 13px Arial'; g.fillText('OR SHOPPING CARTS', cx, 302);
+});
+TX.sign = makeTex(1024, 128, (g, w, h) => {
+  g.clearRect(0, 0, w, h); g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = '700 92px Georgia, "Times New Roman", serif'; g.fillStyle = '#fff'; g.fillText('C I V I C   C E N T E R', w / 2, h / 2 + 4);
+});
+TX.flag = makeTex(256, 160, (g, w, h) => {
+  g.fillStyle = '#1f3c88'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#f4f1e8'; g.fillRect(0, h * 0.72, w, h * 0.1);
+  g.fillStyle = '#e8b33a'; g.beginPath(); g.arc(w * 0.32, h * 0.38, 30, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#1f3c88'; g.beginPath(); g.arc(w * 0.32, h * 0.38, 20, 0, Math.PI * 2); g.fill();
+});
+TX.bruise = makeTex(128, 128, (g, w, h) => {
+  for (let i = 0; i < 6; i++) {
+    const x = w / 2 + rand(-14, 14), y = h / 2 + rand(-14, 14), r = rand(26, 48);
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, 'rgba(78,22,72,.55)'); gr.addColorStop(0.45, 'rgba(118,38,88,.35)');
+    gr.addColorStop(0.8, 'rgba(140,130,50,.12)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  }
+}, true);
+TX.scuff = makeTex(128, 128, (g, w, h) => {
+  for (let i = 0; i < 5; i++) {
+    const x = w / 2 + rand(-16, 16), y = h / 2 + rand(-16, 16), r = rand(22, 46);
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, 'rgba(95,84,70,.5)'); gr.addColorStop(1, 'rgba(95,84,70,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  }
+  speckle(g, w, h, 500, ['rgba(60,50,40,.4)'], 1, 2);
+}, true);
+TX.dot = makeTex(64, 64, (g, w, h) => {
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.5, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+});
+for (const k of ['bruise', 'scuff', 'dot', 'logo', 'sign', 'flag', 'cardboard']) { TX[k].wrapS = TX[k].wrapT = THREE.ClampToEdgeWrapping; }
+
+// ---------- material helpers ----------
+const std = (color, roughness = 0.8, metalness = 0, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra });
+const phys = (color, extra = {}) => new THREE.MeshPhysicalMaterial({ color, ...extra });

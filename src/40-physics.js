@@ -1,0 +1,149 @@
+// ================= PHYSICS =================
+const GRP = { WORLD: 1, RIDER: 2, CART: 4, PROPS: 8 };
+const groups = (member, filter) => ((member & 0xffff) << 16) | (filter & 0xffff);
+const RIDER_FULL = groups(GRP.RIDER, GRP.WORLD | GRP.CART | GRP.PROPS | GRP.RIDER);
+const RIDER_NOCART = groups(GRP.RIDER, GRP.WORLD | GRP.PROPS | GRP.RIDER);
+const RIDER_GHOST = 0;
+
+let world = null, eq = null;
+const RB = {};             // rider bodies by part
+const riderColliders = [];
+const riderByHandle = new Map(), surfByHandle = new Map();
+const sphJoints = [], jointByChild = {};
+let cartBody = null; const cartHandles = new Set();
+const propBodies = [];
+
+function buildPhysics() {
+  eq?.free();
+  world?.free();
+  const start = activeCourse.start;
+  world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+  if ('numSolverIterations' in world) world.numSolverIterations = 8;
+  eq = new RAPIER.EventQueue(true);
+  riderByHandle.clear(); surfByHandle.clear(); riderColliders.length = 0; sphJoints.length = 0; cartHandles.clear(); propBodies.length = 0;
+  for (const s of STATIC) {
+    s.desc.setCollisionGroups(groups(GRP.WORLD, 0xffff));
+    const c = world.createCollider(s.desc); surfByHandle.set(c.handle, s.surf);
+  }
+  // ---- cart ----
+  cartBody = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(start.x, start.y + 0.002, start.z).setCcdEnabled(true).setLinearDamping(0.04).setAngularDamping(Vehicles.current.angularDamping));
+  const cg = groups(GRP.CART, GRP.WORLD | GRP.PROPS | GRP.RIDER);
+  const cartCols = Vehicles.colliders() ?? [
+    [RAPIER.ColliderDesc.ball(0.065).setTranslation(-0.24, 0.065, -0.37), 1], [RAPIER.ColliderDesc.ball(0.065).setTranslation(0.24, 0.065, -0.37), 1],
+    [RAPIER.ColliderDesc.ball(0.065).setTranslation(-0.22, 0.065, 0.31), 1], [RAPIER.ColliderDesc.ball(0.065).setTranslation(0.22, 0.065, 0.31), 1],
+    [RAPIER.ColliderDesc.cuboid(0.29, 0.012, 0.43).setTranslation(0, 0.46, 0), 7],
+    [RAPIER.ColliderDesc.cuboid(0.012, 0.25, 0.44).setTranslation(-0.31, 0.71, 0), 3], [RAPIER.ColliderDesc.cuboid(0.012, 0.25, 0.44).setTranslation(0.31, 0.71, 0), 3],
+    [RAPIER.ColliderDesc.cuboid(0.31, 0.25, 0.012).setTranslation(0, 0.71, 0.45), 3], [RAPIER.ColliderDesc.cuboid(0.31, 0.25, 0.012).setTranslation(0, 0.71, -0.45), 3],
+    [RAPIER.ColliderDesc.cuboid(0.24, 0.01, 0.32).setTranslation(0, 0.16, 0), 4],
+  ];
+  for (const [d, m] of cartCols) {
+    d.setMass(m).setFriction(m === 1 ? 0.01 : 0.5).setFrictionCombineRule(m === 1 ? RAPIER.CoefficientCombineRule.Min : RAPIER.CoefficientCombineRule.Average).setRestitution(0.15).setCollisionGroups(cg)
+      .setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(900);
+    const c = world.createCollider(d, cartBody); cartHandles.add(c.handle); surfByHandle.set(c.handle, SURF[Vehicles.current.id] ?? SURF.cart);
+  }
+  // ---- rider ----
+  const root = start.clone().add(RIDER_IN_CART);
+  for (const k of ORDER) {
+    const P = PARTS[k];
+    const b = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(root.x + P.bind.x, root.y + P.bind.y - 0.98, root.z + P.bind.z)
+      .setLinearDamping(0.02).setAngularDamping(0.25).setCcdEnabled(true));
+    const c = P.col;
+    const d = c.t === 'ball' ? RAPIER.ColliderDesc.ball(c.r) : c.t === 'cap' ? RAPIER.ColliderDesc.capsule(c.hh, c.r) : RAPIER.ColliderDesc.roundCuboid(c.h[0], c.h[1], c.h[2], c.r);
+    d.setMass(P.mass).setFriction(0.75).setRestitution(0.06).setCollisionGroups(RIDER_GHOST)
+      .setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(P.mass * 110);
+    const col = world.createCollider(d, b);
+    riderByHandle.set(col.handle, k); riderColliders.push(col); RB[k] = b;
+  }
+  for (const k of ORDER) {
+    const P = PARTS[k]; if (!P.parent) continue;
+    const a1 = P.J.clone().sub(PARTS[P.parent].bind), a2 = P.J.clone().sub(P.bind);
+    let j;
+    if (P.type === 'rev') {
+      j = world.createImpulseJoint(RAPIER.JointData.revolute(a1, a2, { x: 1, y: 0, z: 0 }), RB[P.parent], RB[k], true);
+      j.setLimits(P.lim[0], P.lim[1]);
+      jointByChild[k] = { type: 'rev', j, lim: P.lim.slice() };
+    } else {
+      j = world.createImpulseJoint(RAPIER.JointData.spherical(a1, a2), RB[P.parent], RB[k], true);
+      const rec = {
+        type: 'sph', j, p: RB[P.parent], c: RB[k], child: k,
+        childAxis: P.bind.clone().sub(P.J).normalize(), coneAxis: V3(...P.cone).normalize(),
+        swing: P.swing, twist: P.twist,
+        kc: PARTS[P.parent].mass / (PARTS[P.parent].mass + P.mass), kp: P.mass / (PARTS[P.parent].mass + P.mass),
+      };
+      sphJoints.push(rec); jointByChild[k] = rec;
+    }
+    j.setContactsEnabled(false);
+  }
+  // ---- props ----
+  for (const pr of PROPS) {
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, pr.rotY, 0));
+    const b = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(pr.pos.x, pr.pos.y, pr.pos.z).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }).setLinearDamping(0.05).setAngularDamping(0.3));
+    for (const c of pr.colliders) {
+      const col = world.createCollider(c.d().setMass(c.m).setFriction(0.7).setRestitution(0.2).setCollisionGroups(groups(GRP.PROPS, 0xffff)), b);
+      surfByHandle.set(col.handle, pr.surf);
+    }
+    propBodies.push({ b, mesh: pr.mesh });
+  }
+}
+
+function setRiderGroups(g) { for (const c of riderColliders) c.setCollisionGroups(g); }
+
+// soft cone + twist limits for ball joints (Rapier's JS ball joint has no limits)
+const _a = V3(), _r = V3(), _ax = V3(), _w = V3(), _qp = new THREE.Quaternion(), _qc = new THREE.Quaternion(), _qrel = new THREE.Quaternion();
+function applyJointLimits(h, tone) {
+  for (const J of sphJoints) {
+    const rp = J.p.rotation(), rc = J.c.rotation();
+    _qp.set(rp.x, rp.y, rp.z, rp.w); _qc.set(rc.x, rc.y, rc.z, rc.w);
+    _a.copy(J.childAxis).applyQuaternion(_qc); _r.copy(J.coneAxis).applyQuaternion(_qp);
+    const wp = J.p.angvel(), wc = J.c.angvel();
+    _w.set(wc.x - wp.x, wc.y - wp.y, wc.z - wp.z);
+    let dvx = 0, dvy = 0, dvz = 0;
+    const ang = _a.angleTo(_r);
+    if (ang > J.swing) {
+      _ax.crossVectors(_a, _r); const l = _ax.length();
+      if (l > 1e-5) {
+        _ax.multiplyScalar(1 / l);
+        const along = _w.dot(_ax), target = (ang - J.swing) * 0.25 / h;
+        if (along < target) { const d = target - along; dvx += _ax.x * d; dvy += _ax.y * d; dvz += _ax.z * d; }
+      }
+    }
+    _qrel.copy(_qp).invert().multiply(_qc);
+    const proj = _qrel.x * J.childAxis.x + _qrel.y * J.childAxis.y + _qrel.z * J.childAxis.z;
+    let tw = 2 * Math.atan2(proj, _qrel.w); if (tw > Math.PI) tw -= 2 * Math.PI; if (tw < -Math.PI) tw += 2 * Math.PI;
+    if (Math.abs(tw) > J.twist) {
+      const sgn = tw > 0 ? -1 : 1;
+      const along = _w.dot(_a) * sgn, target = (Math.abs(tw) - J.twist) * 0.25 / h;
+      if (along < target) { const d = (target - along) * sgn; dvx += _a.x * d; dvy += _a.y * d; dvz += _a.z * d; }
+    }
+    // a little muscle tone: damp relative spin so limbs flail with weight instead of spinning freely
+    const k = Math.min(1, tone * h);
+    dvx -= _w.x * k; dvy -= _w.y * k; dvz -= _w.z * k;
+    if (dvx || dvy || dvz) {
+      J.c.setAngvel({ x: wc.x + dvx * J.kc, y: wc.y + dvy * J.kc, z: wc.z + dvz * J.kc }, true);
+      J.p.setAngvel({ x: wp.x - dvx * J.kp, y: wp.y - dvy * J.kp, z: wp.z - dvz * J.kp }, true);
+    }
+  }
+}
+
+const _cq = new THREE.Quaternion(), _cp = V3();
+function cartTransform() {
+  const t = cartBody.translation(), r = cartBody.rotation();
+  _cp.set(t.x, t.y, t.z); _cq.set(r.x, r.y, r.z, r.w);
+}
+function poseRiderInCart(jiggle = 0, pose = SEAT_POSE) {
+  cartTransform();
+  const root = RIDER_IN_CART.clone().applyQuaternion(_cq).add(_cp);
+  solvePose(root, _cq, pose);
+  const v = cartBody.linvel();
+  for (const k of ORDER) {
+    const o = FK[k], b = RB[k];
+    b.setTranslation({ x: o.p.x, y: o.p.y + (k === 'head' ? jiggle : 0), z: o.p.z }, false);
+    b.setRotation({ x: o.q.x, y: o.q.y, z: o.q.z, w: o.q.w }, false);
+    b.setLinvel(v, false); b.setAngvel({ x: 0, y: 0, z: 0 }, false);
+  }
+}
+function loosenJoint(child, amount) {
+  const J = jointByChild[child]; if (!J) return;
+  if (J.type === 'rev') { J.lim = [J.lim[0] - amount, J.lim[1] + amount]; J.j.setLimits(J.lim[0], J.lim[1]); }
+  else { J.swing = Math.min(3.0, J.swing + amount); J.twist = Math.min(3.0, J.twist + amount * 0.8); }
+}

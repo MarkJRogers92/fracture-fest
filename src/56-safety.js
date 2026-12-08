@@ -1,0 +1,130 @@
+// ================= SAFETY TRIAL =================
+const Safety = (() => {
+  const stages = {
+    plaza: { checkpoint: 3, width: 6.8, name: 'Plaza', label: 'Lower staircase', budget: 11, number: 1, next: 'loading-dock' },
+    'loading-dock': { checkpoint: 3, width: 17, name: 'Freight Yard', label: 'Yard landing', budget: 11, number: 2, previous: 'plaza', next: 'skatepark' },
+    skatepark: { checkpoint: 7, width: 13, name: 'Skatepark', label: 'Bowl exit', budget: 11, number: 3, previous: 'loading-dock', next: null, tip: 'Aim for the green runoff to carry speed through the bowl. Brake only if you need to.' },
+  };
+  const medals = ['Bronze', 'Silver', 'Gold'];
+  const recordKey = 'ff-safety-records-v1';
+  const sessionRecords = {};
+  const injuryCosts = [0, 1, 2, 4, 8, 12];
+  const concussionCosts = [0, 4, 8, 12];
+
+  function records() {
+    try { return JSON.parse(readCourseStorage(recordKey)) || {}; }
+    catch { return {}; }
+  }
+
+  function compare(first, second) {
+    return medals.indexOf(first.medal) - medals.indexOf(second.medal) || second.burden - first.burden;
+  }
+
+  function best(id, saved = records()) {
+    const local = sessionRecords[id];
+    const entry = saved[id];
+    if (!medals.includes(entry?.medal) || !Number.isInteger(entry.burden) || entry.burden < 0 || entry.burden > stages[id].budget) return local;
+    return local && compare(local, entry) > 0 ? local : entry;
+  }
+
+  function isUnlocked(id) {
+    const stage = stages[id];
+    return Boolean(stage && (!stage.previous || best(stage.previous)));
+  }
+
+  function burden(run) {
+    const parts = {};
+    for (const { key, part, tier } of run.injuries) {
+      if (key !== 'concussion') parts[part] = Math.max(parts[part] || 0, injuryCosts[tier] || 0);
+    }
+    return Object.values(parts).reduce((total, score) => total + score, concussionCosts[run.concussion] || 0);
+  }
+
+  function assess(id, run, furthestZ) {
+    const stage = stages[id];
+    const checkpointReached = furthestZ >= stage.checkpoint;
+    const damage = burden(run);
+    const severe = run.concussion >= 2 || run.injuries.some(injury => injury.key !== 'concussion' && injury.tier >= 4);
+    const passed = checkpointReached && damage <= stage.budget && !severe;
+    let medal = null;
+    if (passed) medal = !run.concussion && damage <= 2 ? 'Gold' : !run.concussion && damage <= 5 ? 'Silver' : 'Bronze';
+    return { checkpointReached, burden: damage, budget: stage.budget, severe, passed, medal };
+  }
+
+  function campaign(saved = records()) {
+    return Object.entries(stages).map(([id, stage]) => ({ name: stage.name, medal: best(id, saved)?.medal }));
+  }
+
+  function medalBoard(courses) {
+    return `<ul class="trial-medals" aria-label="Safety circuit medals">${courses.map(({ name, medal }) =>
+      `<li data-medal="${medal ?? ''}"><span>${name}</span><strong>${medal ?? 'Unmedaled'}</strong></li>`).join('')}</ul>`;
+  }
+
+  function previewHTML(id) {
+    const stage = stages[id];
+    if (!isUnlocked(id)) return `<section class="safety-trial"><h3>Stage ${stage.number} · Locked</h3><p>Earn a medal at ${COURSES[stage.previous].name} to unlock this trial.</p></section>`;
+    const record = best(id);
+    return `<section class="safety-trial"><h3>Stage ${stage.number} of ${Object.keys(stages).length} · ${stage.label}</h3>
+      <p>Reach the checkpoint with ${stage.budget} damage or less. Displaced or compound fractures and grade 2+ concussions block a medal.</p>
+      ${stage.tip ? `<p>${stage.tip}</p>` : ''}
+      ${record ? `<p class="trial-record">Best: <b>${record.medal}</b> · ${record.burden} damage</p>` : ''}
+      ${medalBoard(campaign())}
+    </section>`;
+  }
+
+  function finish(id, run, furthestZ) {
+    const result = assess(id, run, furthestZ);
+    const saved = records();
+    const previous = best(id, saved);
+    const entry = { medal: result.medal, burden: result.burden };
+    const newBest = result.passed && isUnlocked(id) && (!previous || compare(entry, previous) > 0);
+    const newMedal = newBest && result.medal !== previous?.medal;
+    const next = stages[id].next;
+    const unlockedNext = newBest && next && !isUnlocked(next);
+    if (newBest) {
+      sessionRecords[id] = entry;
+      try { localStorage.setItem(recordKey, JSON.stringify({ ...saved, [id]: entry })); }
+      catch { /* Keep the record for this session when storage is blocked. */ }
+    }
+    const currentBest = newBest ? entry : previous;
+    const courses = campaign(saved);
+    const milestones = [];
+    if (result.passed && courses.every(course => course.medal)) {
+      milestones.push('circuit');
+      if (courses.every(course => course.medal === 'Gold')) milestones.push('gold');
+    }
+    const objectivesHTML = `<section class="safety-trial"><h3>${result.passed ? `${result.medal} medal${newBest ? ' · Personal best' : ''}` : 'Safety trial missed'}</h3>
+      <dl><div><dt>Checkpoint</dt><dd>${result.checkpointReached ? 'Reached' : 'Missed'}</dd></div>
+      <div><dt>Damage</dt><dd>${result.burden} / ${result.budget}</dd></div>
+      <div><dt>Severe injury</dt><dd>${result.severe ? 'Recorded' : 'None'}</dd></div></dl>
+      ${unlockedNext ? `<p class="trial-record">${COURSES[next].name} unlocked</p>` : result.passed && !next ? '<p class="trial-record">All three stages cleared</p>' : ''}
+      ${medalBoard(courses)}
+    </section>`;
+    return { ...result, newBest, newMedal, bestMedal: currentBest?.medal ?? null, bestBurden: currentBest?.burden ?? null, objectivesHTML, milestones };
+  }
+
+  const style = document.createElement('style');
+  style.textContent = `
+    .safety-trial { margin: 14px 0; padding: 9px 12px; border-left: 3px solid #61d8c7; border-radius: 4px; background: rgba(57,160,153,.12); text-align: left; }
+    .safety-trial h3 { margin: 0 0 6px; font: 800 11px/1.2 Inter, system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; }
+    #title .safety-trial p,.safety-trial p { margin: 3px 0; font-size: 12px; line-height: 1.35; }
+    .safety-trial .trial-record { color: #a5f3e2; font-weight: 800; }
+    .paper .safety-trial .trial-record { color: #256052; }
+    .safety-trial dl { display: flex; flex-wrap: wrap; gap: 7px 16px; margin: 0; font-size: 12px; }
+    .safety-trial dt { font-size: 10px; opacity: .8; }
+    .safety-trial dd { margin: 2px 0 0; font-weight: 800; }
+    .trial-medals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 9px 0 0; padding: 0; list-style: none; }
+    .trial-medals li { padding: 5px; border: 1px solid currentColor; border-radius: 5px; color: #b2cccf; font-size: 11px; line-height: 1.25; }
+    .trial-medals span, .trial-medals strong { display: block; overflow-wrap: anywhere; }
+    .trial-medals [data-medal="Bronze"] { color: #ffd3a9; }
+    .trial-medals [data-medal="Silver"] { color: #e2f1ff; }
+    .trial-medals [data-medal="Gold"] { color: #ffdf80; }
+    .paper .trial-medals li { color: #3d626c; }
+    .paper .trial-medals [data-medal="Bronze"] { color: #855027; }
+    .paper .trial-medals [data-medal="Silver"] { color: #466683; }
+    .paper .trial-medals [data-medal="Gold"] { color: #785400; }
+  `;
+  document.head.append(style);
+
+  return { stage: id => stages[id], nextCourse: id => stages[id].next, isUnlocked, burden, assess, previewHTML, finish };
+})();

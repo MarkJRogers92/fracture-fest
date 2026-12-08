@@ -1,0 +1,110 @@
+// ================= COURSE CHALLENGES =================
+const courseChallenges = {
+  plaza: [
+    { id: 'huck', name: 'Perfect Bail', detail: 'Bail when the stair lip lights up.', test: run => run.huck },
+    { id: 'rail', name: 'Rail Inspector', detail: 'Hit a handrail with the rider.', test: run => run.surfaces.has('Handrail') },
+    { id: 'score', name: 'Trauma Ward', detail: 'Finish with 20,000 points.', test: (_run, total) => total >= 20_000 },
+  ],
+  'loading-dock': [
+    { id: 'boxes', name: 'Handle With Care', detail: 'Crash the rider into the cardboard boxes.', test: run => run.surfaces.has('Cardboard box') },
+    { id: 'freight', name: 'Freight Damage', detail: 'Hit a cargo barrel or a pallet stack.', test: run => run.surfaces.has('Cargo barrel') || run.surfaces.has('Pallet stack') },
+    { id: 'landing', name: 'Crash Landing', detail: 'Nail a perfect bail and suffer a displaced or compound fracture.', test: run => run.huck && run.injuries.some(injury => injury.tier >= 4 && injury.key !== 'concussion') },
+  ],
+  skatepark: [
+    { id: 'side-huck', name: 'Side Exit', detail: 'Hold a direction during a perfect bail.', test: run => run.huck && run.sideBail },
+    { id: 'park-rail', name: 'Rail Rattle', detail: 'Hit the skate rail with the rider.', test: run => run.surfaces.has('Grind rail') },
+    { id: 'airtime', name: 'Hang Time', detail: 'Stay airborne for at least one second.', test: run => run.maxAir >= 1 },
+  ],
+};
+
+const courseRecordKey = 'ff-course-records-v1';
+const sessionCourseRecords = {};
+
+function readCourseStorage(key) {
+  try { return localStorage.getItem(key); }
+  catch { return null; }
+}
+
+function storedCourseRecords() {
+  try { return JSON.parse(readCourseStorage(courseRecordKey)) || {}; }
+  catch { return {}; }
+}
+
+function validBestScore(value) {
+  const score = typeof value === 'string' ? Number(value) : value;
+  return Number.isSafeInteger(score) && score > 0 ? score : 0;
+}
+
+// The shopping cart keeps the original record keys. Other rides keep their own best score and
+// challenge clears per course, e.g. "plaza:wheelchair", so a different ride can't overwrite cart records.
+const recordKey = courseId => Vehicles.current.id === 'cart' ? courseId : `${courseId}:${Vehicles.current.id}`;
+
+function courseRecord(courseId, records = storedCourseRecords()) {
+  const key = recordKey(courseId), legacyPlaza = courseId === 'plaza' && key === courseId;
+  const stored = records[key], session = sessionCourseRecords[key];
+  const storedClears = Array.isArray(stored?.cleared) ? stored.cleared : [];
+  const sessionClears = session?.cleared || [];
+  return {
+    best: Math.max(validBestScore(stored?.best), session?.best || 0, legacyPlaza ? validBestScore(readCourseStorage('ff-best-v2')) : 0),
+    cleared: courseChallenges[courseId].filter(goal => storedClears.includes(goal.id) || sessionClears.includes(goal.id)).map(goal => goal.id),
+  };
+}
+
+function courseProgress(courseId) {
+  const { best, cleared } = courseRecord(courseId);
+  return { best, cleared: cleared.length, goalCount: courseChallenges[courseId].length };
+}
+
+function challengeMarkup(title, goals) {
+  return `<section class="course-challenges" aria-label="Course challenges">
+    <h3>${title}</h3><ul>${goals.map(({ name, detail, status, complete }) =>
+      `<li><span class="goal-status${complete ? ' complete' : ''}">${status}</span><span><strong>${name}</strong><small>${detail}</small></span></li>`
+    ).join('')}</ul>
+  </section>`;
+}
+
+function courseGoalsHTML(courseId) {
+  const { cleared } = courseRecord(courseId);
+  const goals = courseChallenges[courseId];
+  return challengeMarkup(`Challenges · ${cleared.length}/${goals.length} cleared`, goals.map(goal => {
+    const complete = cleared.includes(goal.id);
+    return { ...goal, complete, status: complete ? 'Cleared' : 'Open' };
+  }));
+}
+
+function finishCourseRun(courseId, run, total) {
+  const records = storedCourseRecords();
+  const before = courseRecord(courseId, records);
+  const goals = courseChallenges[courseId];
+  const earned = goals.filter(goal => goal.test(run, total)).map(goal => goal.id);
+  const best = Math.max(total, before.best);
+  const cleared = goals.filter(goal => before.cleared.includes(goal.id) || earned.includes(goal.id)).map(goal => goal.id);
+  const key = recordKey(courseId);
+  sessionCourseRecords[key] = { best, cleared };
+  // A blocked browser store still allows records for the current session.
+  try {
+    localStorage.setItem(courseRecordKey, JSON.stringify({ ...records, [key]: { best, cleared } }));
+    if (key === 'plaza') localStorage.setItem('ff-best-v2', String(best));
+  } catch {}
+  const objectivesHTML = challengeMarkup(`Challenges · ${earned.length}/${goals.length} this run`, goals.map(goal => {
+    const complete = earned.includes(goal.id);
+    const clearedBefore = before.cleared.includes(goal.id);
+    const status = complete ? (clearedBefore ? 'Cleared' : 'New clear') : (clearedBefore ? 'Past clear' : 'Missed');
+    return { ...goal, complete, status };
+  }));
+  return { best, newBest: total > before.best, objectivesHTML };
+}
+
+const courseChallengeStyle = document.createElement('style');
+courseChallengeStyle.textContent = `
+  .course-challenges { margin: 14px 0; text-align: left; }
+  .course-challenges h3 { margin: 0 0 6px; font: 800 11px/1.2 Inter, system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; }
+  .course-challenges ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+  .course-challenges li { display: grid; grid-template-columns: 5.75em 1fr; align-items: baseline; gap: 8px; padding: 5px 7px; border-radius: 5px; background: rgba(100,115,140,.15); font-size: 12px; }
+  .course-challenges small { display: inline-block; margin-left: .45em; font-size: 11px; }
+  .course-challenges .goal-status { font-size: 10px; font-weight: 800; letter-spacing: .045em; text-transform: uppercase; }
+  .course-challenges .goal-status.complete { color: #aef699; }
+  .paper .course-challenges .goal-status.complete { color: #24662c; }
+  @media (max-width: 500px) { .course-challenges small { display: block; margin-left: 0; } }
+`;
+document.head.append(courseChallengeStyle);

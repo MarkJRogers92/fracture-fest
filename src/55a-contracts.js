@@ -1,0 +1,139 @@
+// ================= ARCADE STUNT CONTRACTS =================
+const Contracts = (() => {
+  const guide = seconds => ({
+    text: `Guide the rider in the air for ${seconds.toFixed(2)} s`,
+    met: run => run.airSteerSeconds >= seconds,
+  });
+  const flail = seconds => ({
+    text: `Flail in the air for ${seconds.toFixed(2)} s`,
+    met: run => run.airFlailSeconds >= seconds,
+  });
+  const surface = (name, text) => ({ text, met: run => run.surfaces.has(name) });
+  const perfectBail = { text: 'Hit a perfect bail', met: run => run.huck };
+
+  const courses = {
+    plaza: [
+      { id: 'rail-diversion', name: 'Rail Diversion', payout: 1400, goals: [
+        guide(0.25), surface('Handrail', 'Hit a stair handrail'),
+      ] },
+      { id: 'city-liability', name: 'City Liability', payout: 1800, goals: [
+        perfectBail, flail(0.30), { text: 'Score 12,000 before the contract payout', met: (_run, score) => score >= 12_000 },
+      ] },
+    ],
+    'loading-dock': [
+      { id: 'fragile-freight', name: 'Fragile Freight', payout: 1300, goals: [
+        guide(0.25), surface('Cardboard box', 'Hit a cardboard box'),
+      ] },
+      { id: 'forklift-free', name: 'Forklift Free', payout: 2100, goals: [
+        perfectBail, flail(0.30), { text: 'Hit a cargo barrel or pallet stack', met: run => run.surfaces.has('Cargo barrel') || run.surfaces.has('Pallet stack') },
+      ] },
+    ],
+    skatepark: [
+      { id: 'turf-transit', name: 'Turf Transit', payout: 1400, goals: [
+        guide(0.35), surface('Green runoff', 'Hit the green runoff'),
+      ] },
+      { id: 'yard-sale', name: 'Yard Sale', payout: 2100, goals: [
+        flail(0.35), { text: 'Hit a grind rail or loose tire', met: run => run.surfaces.has('Grind rail') || run.surfaces.has('Loose tire') },
+      ] },
+    ],
+  };
+  const session = new Map();
+  const storageKey = courseId => `ff-arcade-contracts-v1:${courseId}`;
+  const definitions = courseId => Object.hasOwn(courses, courseId) ? courses[courseId] : [];
+  const find = (courseId, id) => definitions(courseId).find(contract => contract.id === id);
+
+  function record(courseId) {
+    if (session.has(courseId)) return session.get(courseId);
+    let saved;
+    try { saved = JSON.parse(readCourseStorage(storageKey(courseId))); } catch {}
+    return {
+      selected: find(courseId, saved?.selected)?.id || '',
+      cleared: Array.isArray(saved?.cleared) ? definitions(courseId).filter(c => saved.cleared.includes(c.id)).map(c => c.id) : [],
+    };
+  }
+
+  function save(courseId, value) {
+    try {
+      localStorage.setItem(storageKey(courseId), JSON.stringify(value));
+      session.delete(courseId);
+    }
+    catch { session.set(courseId, value); }
+  }
+
+  function info(courseId, id) {
+    const contract = find(courseId, id);
+    if (!contract) return null;
+    return { name: contract.name, detail: contract.goals.map(goal => goal.text).join(' · '), payout: contract.payout };
+  }
+
+  function previewHTML(courseId) {
+    const options = definitions(courseId);
+    if (!options.length) return '';
+    const { selected, cleared } = record(courseId);
+    const contract = info(courseId, selected);
+    return `<section class="stunt-contract" aria-label="Optional stunt contracts">
+      <div class="stunt-contract-controls"><label for="stunt-contract-picker">Stunt contract</label>
+      <select id="stunt-contract-picker" aria-describedby="stunt-contract-brief"><option value="">No contract</option>
+      ${options.map(c => `<option value="${c.id}"${selected === c.id ? ' selected' : ''}>${c.name}${cleared.includes(c.id) ? ' · Cleared' : ''}</option>`).join('')}
+      </select></div>
+      <p id="stunt-contract-brief" aria-live="polite">${contract ? `${contract.detail} · +${fmt(contract.payout)} pts` : `${cleared.length}/${options.length} cleared`}</p>
+    </section>`;
+  }
+
+  function bindPreview(root, courseId) {
+    const picker = root.querySelector('#stunt-contract-picker');
+    if (!picker) return;
+    const brief = root.querySelector('#stunt-contract-brief');
+    picker.onchange = () => {
+      const { cleared } = record(courseId);
+      const contract = info(courseId, picker.value);
+      save(courseId, { selected: contract ? picker.value : '', cleared });
+      brief.textContent = contract ? `${contract.detail} · +${fmt(contract.payout)} pts` : `${cleared.length}/${definitions(courseId).length} cleared`;
+    };
+  }
+
+  function cyclePreview(root, direction) {
+    const picker = root.querySelector('#stunt-contract-picker');
+    if (!picker) return;
+    const count = picker.options.length;
+    picker.selectedIndex = (picker.selectedIndex + direction + count) % count;
+    picker.onchange?.();
+  }
+
+  function finish(courseId, run, baseTotal) {
+    const contract = find(courseId, run.contractId);
+    if (!contract) return { bonus: null, html: '', completed: false, newClear: false };
+    const goals = contract.goals.map(goal => ({ text: goal.text, met: Boolean(goal.met(run, baseTotal)) }));
+    const completed = goals.every(goal => goal.met);
+    const current = record(courseId);
+    const newClear = completed && !current.cleared.includes(contract.id);
+    if (newClear) save(courseId, { ...current, cleared: [...current.cleared, contract.id] });
+    const status = completed ? (newClear ? 'First clear' : 'Cleared') : 'Missed';
+    return {
+      bonus: completed ? [contract.name, 'Stunt contract payout', contract.payout] : null,
+      completed,
+      newClear,
+      html: `<section class="stunt-contract stunt-contract-report" aria-label="Stunt contract result">
+        <h3>${contract.name} <span class="${completed ? 'complete' : ''}">${status}</span></h3>
+        <ul>${goals.map(goal => `<li><span class="${goal.met ? 'complete' : ''}">${goal.met ? 'Met' : 'Missed'}</span> ${goal.text}</li>`).join('')}</ul>
+        ${completed ? `<p>Contract payout +${fmt(contract.payout)} pts</p>` : ''}
+      </section>`,
+    };
+  }
+
+  const style = document.createElement('style');
+  style.textContent = `
+    .stunt-contract{border-left:2px solid #e3a465;padding:6px 9px;margin:9px 0;background:rgba(100,115,140,.12);border-radius:4px}
+    .stunt-contract-controls{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+    .stunt-contract label,.stunt-contract h3,.stunt-contract li span,.stunt-contract h3 span{font:800 10px/1.25 Inter,system-ui,sans-serif;letter-spacing:.07em;text-transform:uppercase}
+    .stunt-contract select{min-width:120px;max-width:100%;border:1px solid #607084;background:#192535;border-radius:5px;color:#eef4f8;padding:4px 7px;font:600 12px/1.2 Inter,system-ui,sans-serif}
+    #title .stunt-contract p,.stunt-contract p{margin:5px 0 0;min-height:0;color:inherit;font:600 11px/1.4 Inter,system-ui,sans-serif}
+    .stunt-contract-report h3{margin:0 0 4px}.stunt-contract-report h3 span{margin-left:4px;color:#884328}
+    .stunt-contract-report ul{list-style:none;padding:0;margin:0;font:600 12px/1.4 Inter,system-ui,sans-serif}
+    .stunt-contract-report li span{display:inline-block;min-width:45px;color:#884328}
+    .stunt-contract-report .complete{color:#24662c}
+  `;
+  document.head.append(style);
+
+  return { selected: courseId => record(courseId).selected, info, previewHTML, bindPreview, cyclePreview, finish };
+})();

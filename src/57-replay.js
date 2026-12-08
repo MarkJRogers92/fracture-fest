@@ -1,0 +1,370 @@
+// ================= INSTANT REPLAY =================
+const Replay = (() => {
+  const sampleInterval = 1 / 30;
+  const gradeKeys = ['uTime', 'uXray', 'uFlash', 'uAber', 'uRadial', 'uSat', 'uSlow'];
+  const motionKeys = new Set(['uFlash', 'uAber', 'uRadial']);
+  const bestRuns = new Map();
+  const nextRotation = new THREE.Quaternion();
+  const scratchTarget = V3(), nextTarget = V3();
+  const wideOffset = V3(6.7, 3.6, 4.5);
+  let recording = null, latest = null, playback = null, controls = null;
+
+  function objects() {
+    return [camera, cartGroup, ...ORDER.map(key => RV[key].g), ...propBodies.map(prop => prop.mesh),
+      ...ORDER.flatMap(key => RV[key].limb ? [RV[key].limb.up, RV[key].limb.lo] : [])];
+  }
+
+  function ribs() {
+    return [...boneMeshes['ribs-L'], ...boneMeshes['ribs-R']].filter(mesh => mesh.userData.rib);
+  }
+
+  function fractures() {
+    return [...Object.values(boneMats), ...ribs().map(mesh => mesh.material)]
+      .map(material => material.userData.broken || 0);
+  }
+
+  function snapshot(nodes, time, marks) {
+    const transforms = new Float32Array(nodes.length * 7);
+    nodes.forEach(({ position, quaternion }, index) => {
+      const start = index * 7;
+      position.toArray(transforms, start);
+      quaternion.toArray(transforms, start + 3);
+    });
+    const air = typeof Aerial === 'undefined' ? null : Aerial.read();
+    return {
+      time, transforms, marks, face: currentFace, fov: camera.fov, wheelPhase: cartGroup.userData.wheelPhase,
+      target: G.cam.tgt.toArray(), grade: gradeKeys.map(key => grade.uniforms[key].value),
+      score: isSafety() ? safetyCondition() : RUN.score, diagnoses: RUN.injuries.length,
+      visibleProps: propBodies.map(prop => prop.mesh.visible),
+      air: air?.airborne ? { ...air } : null,
+    };
+  }
+
+  function reset() {
+    if (playback) close();
+    recording = null;
+    latest = null;
+  }
+
+  // Real elapsed time is recorded, so slow motion and hit-stop play back at their original timing.
+  function record(dt) {
+    recording ??= {
+      course: activeCourse.id, safety: isSafety(), time: 0, nodes: objects(), frames: [], impacts: [], peak: null, pendingHit: null,
+      shirt: CM.shirt.color.getHex(), cap: CM.cap.color.getHex(),
+    };
+    const run = recording;
+    run.time += dt;
+    if (run.pendingHit) {
+      const hit = { ...run.pendingHit, time: run.time };
+      const previous = run.impacts.at(-1);
+      if (!previous || previous.time < hit.time - 0.1) run.impacts.push(hit);
+      else if (hit.speed > previous.speed) run.impacts[run.impacts.length - 1] = hit;
+      if (!run.peak || hit.speed > run.peak.speed) run.peak = hit;
+      run.pendingHit = null;
+    }
+    const last = run.frames.at(-1);
+    if (last && run.time - last.time < sampleInterval - 0.0001) return;
+    const marks = last?.diagnoses === RUN.injuries.length ? last.marks : fractures();
+    run.frames.push(snapshot(run.nodes, run.time, marks));
+  }
+
+  function impact(speed, surface, tier, effect) {
+    if (!recording || speed < 3.2 || speed <= (recording.pendingHit?.speed ?? 0)) return;
+    recording.pendingHit = { speed, sound: surface.metal ? 'clang' : 'thud', tier, effect };
+  }
+
+  function finish(total) {
+    const run = recording;
+    recording = null;
+    if (!run || run.frames.length < 2) return;
+    run.end = run.frames.at(-1).time;
+    run.total = total;
+    run.injuries = RUN.injuries.slice();
+    const peakInjury = run.injuries.reduce((best, entry) => !best || entry.pts > best.pts ? entry : best, null);
+    const peakIndex = peakInjury ? run.injuries.indexOf(peakInjury) : -1;
+    run.highlight = Math.min(run.end, run.peak?.time ?? run.frames.find(frame => frame.diagnoses > peakIndex)?.time ?? 0);
+    delete run.nodes;
+    latest = run;
+    const key = `${run.course}:${run.safety}`;
+    if (!bestRuns.has(key) || total > bestRuns.get(key).total) bestRuns.set(key, run);
+  }
+
+  function paintBone(material, tier, isRib) {
+    material.userData.broken = tier;
+    material.color.set(tier ? (isRib || tier >= 4 ? 0xff6d6d : 0xffc58a) : 0xd8cfb8);
+    material.emissive.set(tier ? BROKEN_COLORS[Math.min(tier, 5)] : 0xdff0ff);
+  }
+
+  function applyFractures(marks) {
+    let index = 0;
+    for (const [key, material] of Object.entries(boneMats)) {
+      const tier = marks[index++];
+      paintBone(material, tier, false);
+      for (const mesh of boneMeshes[key]) if (mesh.userData.breakMark) mesh.userData.showMark = tier >= 3;
+    }
+    for (const mesh of playback.ribs) paintBone(mesh.material, marks[index++], true);
+    playback.marks = marks;
+  }
+
+  function showFrame(a, b, blend, wide = false) {
+    const mix = (first, second) => lerp(first, second, blend);
+    playback.nodes.forEach((node, index) => {
+      const start = index * 7, p = a.transforms, q = b.transforms;
+      node.position.set(mix(p[start], q[start]), mix(p[start + 1], q[start + 1]), mix(p[start + 2], q[start + 2]));
+      node.quaternion.fromArray(p, start + 3).slerp(nextRotation.fromArray(q, start + 3), blend);
+    });
+    propBodies.forEach((prop, index) => { prop.mesh.visible = a.visibleProps[index]; });
+    if (Number.isFinite(a.wheelPhase) && Number.isFinite(b.wheelPhase)) setCartWheelPhase(mix(a.wheelPhase, b.wheelPhase));
+    scratchTarget.fromArray(a.target).lerp(nextTarget.fromArray(b.target), blend);
+    if (wide) {
+      const riderPosition = RV.chest.g.position;
+      // Lean on the recorded target for smooth tracking, with the rider still
+      // centered when Director zooms into an injury.
+      scratchTarget.lerp(riderPosition, 0.72);
+      scratchTarget.y += 0.18;
+      camera.position.copy(scratchTarget).add(wideOffset);
+      const floor = groundAt(camera.position.x, camera.position.z);
+      if (Number.isFinite(floor)) camera.position.y = Math.max(camera.position.y, floor + 1.1);
+      camera.lookAt(scratchTarget);
+    }
+    camera.fov = wide ? 54 : mix(a.fov, b.fov);
+    camera.updateProjectionMatrix();
+    sky.position.copy(camera.position);
+    sun.target.position.copy(scratchTarget);
+    sun.position.copy(scratchTarget).addScaledVector(SUN_DIR, 40);
+    setFace(a.face);
+    if (playback.marks !== a.marks) applyFractures(a.marks);
+    gradeKeys.forEach((key, index) => {
+      grade.uniforms[key].value = settings.motion && motionKeys.has(key) ? 0 : mix(a.grade[index], b.grade[index]);
+    });
+    const xray = grade.uniforms.uXray.value;
+    setXray(xray > 0.35);
+    MeshyRider.sync();
+    const hot = xray * (5 + 2 * Math.sin(grade.uniforms.uTime.value * 10));
+    for (const material of Object.values(boneMats)) material.emissiveIntensity = material.userData.broken ? hot : xray * 3.4;
+    for (const mesh of playback.ribs) mesh.material.emissiveIntensity = mesh.material.userData.broken ? hot : xray * 3.4;
+    for (const list of Object.values(boneMeshes)) for (const mesh of list) {
+      if (mesh.userData.breakMark) mesh.visible = G.xrayOn && mesh.userData.showMark;
+    }
+    return G.xrayOn;
+  }
+
+  function createControls() {
+    const overlay = document.createElement('section');
+    overlay.id = 'ff-replay';
+    overlay.hidden = true;
+    overlay.setAttribute('aria-label', 'Crash replay');
+    overlay.innerHTML = `<div class="replay-header"><div><b>INSTANT REPLAY</b><span id="replay-mode"></span></div>
+      <button id="replay-back" type="button">Back to ER</button></div>
+      <div class="replay-console">
+      <div class="replay-status">
+      <div id="replay-impact"></div>
+      <div id="replay-air" hidden><span></span><meter min="0" max="1" value="0" aria-label="Air control reserve" title="Air control reserve"></meter></div>
+      </div>
+      <div class="replay-timeline">
+      <input id="replay-time" type="range" min="0" step="0.01" aria-label="Replay position">
+      <div id="replay-cues"><button id="replay-peak" type="button" aria-label="Seek to strongest impact" title="Strongest impact" hidden><i aria-hidden="true"></i></button></div>
+      </div>
+      <div class="replay-actions"><button id="replay-play" type="button">Pause</button>
+      <button id="replay-full" type="button">Full run</button><button id="replay-highlight" type="button">Biggest hit</button>
+      <button id="replay-best" type="button">Top run</button></div>
+      <div class="replay-options">
+      <label for="replay-camera">Camera</label><select id="replay-camera"><option value="director">Director</option><option value="wide">Wide</option></select>
+      <label for="replay-speed">Speed</label><select id="replay-speed"><option value="1">1×</option><option value="0.5">½×</option><option value="0.25">¼×</option></select>
+      <span id="replay-clock"></span></div></div>`;
+    const style = document.createElement('style');
+    style.textContent = `#ff-replay{position:fixed;inset:0;z-index:25;pointer-events:none;font-size:13px;color:#fff}
+      #ff-replay .replay-header,#ff-replay .replay-console{background:rgba(9,16,27,.91);border:1px solid rgba(255,255,255,.25);border-radius:12px;box-shadow:0 8px 30px #0007}
+      #ff-replay .replay-header{position:absolute;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(560px,calc(100% - 24px));padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+      #ff-replay b{font-family:Bungee,system-ui,sans-serif;font-weight:900;color:var(--yel);font-size:clamp(14px,4vw,19px);display:block}
+      #replay-mode{font-weight:700;color:#dce7f1}
+      #ff-replay .replay-console{position:absolute;bottom:max(14px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(560px,calc(100% - 24px));padding:10px 12px;pointer-events:auto}
+      #ff-replay .replay-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+      #ff-replay .replay-options{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:7px;color:#dce7f1;font-weight:700}
+      #ff-replay select{min-height:32px;padding:3px 6px;background:#243348;color:white;border:1px solid rgba(255,255,255,.24);border-radius:7px;font:700 13px Inter,system-ui,sans-serif}
+      #ff-replay button{min-height:40px;padding:5px 10px;border:1px solid rgba(255,255,255,.24);border-radius:7px;background:#243348;color:white;font:700 13px Inter,system-ui,sans-serif;cursor:pointer;pointer-events:auto}
+      #ff-replay button:hover,#ff-replay button[aria-pressed=true]{color:#151915;background:var(--yel);border-color:var(--yel)}
+      #ff-replay button:focus-visible,#ff-replay select:focus-visible,#replay-time:focus-visible{outline:2px solid #7fe4ff;outline-offset:2px}
+      #ff-replay .replay-timeline{position:relative;padding-bottom:17px}
+      #replay-time{width:100%;height:20px;margin:0;accent-color:var(--yel);cursor:pointer}
+      #replay-cues{position:absolute;bottom:0;left:8px;right:8px;height:20px;pointer-events:none}
+      #ff-replay #replay-peak{position:absolute;top:0;left:var(--peak,50%);transform:translateX(-50%);border:0;background:transparent;min-height:0;width:30px;height:20px;padding:2px}
+      #replay-peak i{display:inline-block;position:relative;top:-1px;width:8px;height:8px;transform:rotate(45deg);border-radius:1px;background:#ffbc79}
+      #replay-peak:hover i,#replay-peak:focus-visible i{background:#fff1ce}
+      #replay-clock{margin-left:auto;font-variant-numeric:tabular-nums;color:#dce7f1;font-weight:700}
+      #ff-replay .replay-status{display:flex;align-items:center;gap:8px;min-height:1.3em}
+      #replay-impact{flex:1;min-width:0;color:#f7dfc8;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      #replay-air{display:flex;align-items:center;gap:6px;flex:none;color:#9be8f0;font-weight:700;white-space:nowrap}
+      #replay-air meter{width:42px;height:12px;accent-color:#9be8f0}
+      @media(max-width:420px){#ff-replay button{padding:5px 7px;font-size:12px}#replay-clock,#replay-air,#ff-replay .replay-options,#ff-replay select{font-size:11px}#replay-air meter{width:32px}}`;
+    document.head.append(style);
+    document.body.append(overlay);
+    $('replay-back').onclick = close;
+    $('replay-play').onclick = togglePlay;
+    $('replay-full').onclick = () => select(latest, 'full');
+    $('replay-highlight').onclick = () => select(playback.run, 'highlight');
+    $('replay-best').onclick = () => select(bestRuns.get(`${latest.course}:${latest.safety}`), 'best');
+    $('replay-time').oninput = event => seek(+event.currentTarget.value);
+    $('replay-peak').onclick = () => seek(playback.run.highlight);
+    $('replay-camera').onchange = event => {
+      playback.wide = event.currentTarget.value === 'wide';
+      draw();
+    };
+    $('replay-speed').onchange = event => { playback.speed = Number(event.currentTarget.value); };
+    return overlay;
+  }
+
+  function open() {
+    if (!latest || playback) return;
+    const nodes = objects(), ribMeshes = ribs();
+    const decorations = [...decals, ...ORDER.flatMap(key => RV[key].limb?.extras || []), FX.stars,
+      ...FX.dust.map(fx => fx.s), ...FX.rings.map(fx => fx.m), ...FX.texts.map(fx => fx.s)];
+    playback = {
+      nodes, ribs: ribMeshes, ribMaterials: ribMeshes.map(mesh => mesh.material),
+      saved: snapshot(nodes, 0, fractures()),
+      shirt: CM.shirt.color.getHex(), cap: CM.cap.color.getHex(),
+      decorations: decorations.map(mesh => ({ mesh, visible: mesh.visible })),
+      bloom: [bloom.strength, bloom.threshold], speed: 1, wide: settings.motion,
+    };
+    for (const mesh of ribMeshes) mesh.material = mesh.material.clone();
+    for (const item of playback.decorations) item.mesh.visible = false;
+    showLayer('report', false);
+    controls ??= createControls();
+    $('replay-camera').value = playback.wide ? 'wide' : 'director';
+    $('replay-speed').value = String(playback.speed);
+    $('replay-best').hidden = bestRuns.get(`${latest.course}:${latest.safety}`) === latest;
+    $('replay-highlight').hidden = !latest.peak && !latest.injuries.length;
+    controls.hidden = false;
+    select(latest, 'full');
+    $('replay-back').focus();
+  }
+
+  function select(run, mode) {
+    if (!run) return;
+    const highlight = mode === 'highlight';
+    Object.assign(playback, { run, playing: true,
+      low: highlight ? Math.max(0, run.highlight - 1.5) : 0,
+      high: highlight ? Math.min(run.end, run.highlight + 3.2) : run.end,
+    });
+    CM.shirt.color.set(run.shirt);
+    CM.cap.color.set(run.cap);
+    const bestLabel = !run.safety ? `${fmt(run.total)} pts` : `${run.frames.at(-1).score}% condition`;
+    $('replay-mode').textContent = mode === 'best' ? `Session best · ${bestLabel}` : highlight ? 'Biggest hit' : 'Last run';
+    $('replay-full').setAttribute('aria-pressed', String(mode === 'full'));
+    $('replay-highlight').setAttribute('aria-pressed', String(highlight));
+    $('replay-best').setAttribute('aria-pressed', String(mode === 'best'));
+    $('replay-highlight').hidden = !run.peak && !run.injuries.length;
+    const slider = $('replay-time');
+    slider.min = playback.low;
+    slider.max = playback.high;
+    const peak = $('replay-peak');
+    peak.hidden = $('replay-highlight').hidden || playback.high <= playback.low;
+    if (!peak.hidden) peak.style.setProperty('--peak', `${100 * (run.highlight - playback.low) / (playback.high - playback.low)}%`);
+    seek(playback.low, false);
+  }
+
+  function seek(time, pause = true) {
+    playback.time = clamp(time, playback.low, playback.high);
+    if (pause) playback.playing = false;
+    draw();
+  }
+
+  function showAirControl(air) {
+    const row = $('replay-air');
+    const guides = [];
+    if (air?.airborne) {
+      if (Math.abs(air.side) > 0.08) guides.push(air.side < 0 ? 'Left' : 'Right');
+      if (Math.abs(air.lean) > 0.08) guides.push(air.lean < 0 ? 'Pitch back' : 'Pitch forward');
+      if (air.brace || air.flail) guides.push(air.brace ? 'Brace' : 'Flail');
+    }
+    const label = guides.join(' · ');
+    if (!label && row.hidden) return;
+    row.hidden = !label;
+    if (row.firstElementChild.textContent !== label) row.firstElementChild.textContent = label;
+    row.lastElementChild.value = label ? air.reserve : 0;
+  }
+
+  function draw() {
+    const { run, time, low, high, playing, wide } = playback;
+    const { frames } = run;
+    let first = 0, last = frames.length - 1;
+    while (last - first > 1) {
+      const middle = (first + last) >> 1;
+      if (frames[middle].time <= time) first = middle;
+      else last = middle;
+    }
+    const a = time >= frames[last].time ? frames[last] : frames[first];
+    const b = frames[last];
+    const xray = showFrame(a, b, a === b ? 0 : (time - a.time) / (b.time - a.time), wide);
+    Feedback.replay(run.impacts, time, settings.motion, xray);
+    bloom.strength = 0.32 + grade.uniforms.uXray.value * 0.15;
+    bloom.threshold = 0.95 + grade.uniforms.uXray.value * 3;
+    const injury = run.injuries[a.diagnoses - 1];
+    $('replay-impact').textContent = injury ? `${xray ? 'X-RAY · ' : ''}${injury.label} · ${injury.detail}` : '';
+    showAirControl(a.air);
+    $('replay-time').value = time;
+    $('replay-clock').textContent = `${(time - low).toFixed(1)} / ${(high - low).toFixed(1)}s · ${run.safety ? a.score + '% condition' : fmt(a.score) + ' pts'}`;
+    $('replay-play').textContent = playing ? 'Pause' : time >= high ? 'Replay' : 'Play';
+    sceneDirty = true;
+  }
+
+  function update(dt) {
+    if (!playback.playing) return;
+    const { run, time, high, speed } = playback;
+    playback.time = Math.min(time + dt * speed, high);
+    for (const hit of run.impacts) if (hit.time > time && hit.time <= playback.time) {
+      if (hit.effect) Feedback.playImpact(hit.effect);
+      else AU[hit.sound](hit.speed);
+      if (hit.tier >= 3) AU.crack(hit.effect?.speed ?? hit.speed);
+    }
+    if (playback.time >= high) playback.playing = false;
+    draw();
+  }
+
+  function togglePlay() {
+    if (playback.time >= playback.high) playback.time = playback.low;
+    playback.playing = !playback.playing;
+    draw();
+  }
+
+  function close() {
+    const saved = playback;
+    if (!saved) return;
+    showFrame(saved.saved, saved.saved, 0);
+    saved.ribs.forEach((mesh, index) => {
+      mesh.material.dispose();
+      mesh.material = saved.ribMaterials[index];
+    });
+    saved.decorations.forEach(({ mesh, visible }) => { mesh.visible = visible; });
+    CM.shirt.color.set(saved.shirt);
+    CM.cap.color.set(saved.cap);
+    [bloom.strength, bloom.threshold] = saved.bloom;
+    Feedback.reset();
+    playback = null;
+    showAirControl(null);
+    controls.hidden = true;
+    showLayer('report', true);
+    $('replaybtn')?.focus({ preventScroll: true });
+    sceneDirty = true;
+  }
+
+  function key(event) {
+    if (!playback) return false;
+    if (event.code === 'Escape') { event.preventDefault(); close(); }
+    else if (event.code === 'KeyP' || (event.code === 'Space' && !event.target.matches?.('input,button,select'))) {
+      event.preventDefault();
+      if (!event.repeat) togglePlay();
+    } else if (['ArrowLeft', 'ArrowRight'].includes(event.code) && !event.target.matches?.('input,select')) {
+      event.preventDefault();
+      seek(playback.time + (event.code === 'ArrowLeft' ? -0.5 : 0.5));
+    }
+    return true;
+  }
+
+  return { reset, record, impact, finish, key, update,
+    get active() { return Boolean(playback); },
+    get playing() { return Boolean(playback?.playing); },
+    reportButtons: () => latest ? '<button class="btn ff-replay-launch" id="replaybtn" type="button">Watch replay</button>' : '',
+    bindReport() { const button = $('replaybtn'); if (button) button.onclick = open; },
+  };
+})();

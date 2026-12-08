@@ -1,0 +1,43 @@
+# Fracture Fest
+
+Open **index.html** in a current desktop Chrome browser. Choose **Crash Arcade** or **Safety Trials**, select a course and start your run. The built game runs offline with no installation or local server.
+
+| Action | Keyboard | Standard gamepad | Touch |
+| --- | --- | --- | --- |
+| Aim or lean the cart | Left and right arrows, or A and D | Left stick or D-pad | Left and right buttons |
+| Guide the rider in flight | Arrows or WASD | Left stick or D-pad | Direction buttons |
+| Launch | Hold Space and release | Hold the bottom face button and release | Hold the charge button and release |
+| Bail in Crash Arcade | Tap Space | Bottom face button | Bail button |
+| Flail in Crash Arcade | Hold Space again in flight | Hold the bottom face button again in flight | Hold Flail |
+| Brace in Safety Trials | Hold Space during the run | Hold the bottom face button | Hold the brace button |
+| Brake in Safety Trials | Hold Shift on the approach | Hold left trigger | Hold Brake |
+| Retry | R | Top face button | Retry in the ER report |
+| Pause | Esc or P | Start | Settings |
+
+## Rides and ghosts
+
+Pick **Shopping cart** or **Wheelchair** on the course menu. The wheelchair is lighter, turns on the spot and carves where you steer, and it keeps turning after you let go. It also tends to pitch you out at a stair lip on its own. Each ride keeps its own course records, challenge clears and ghost, so the wheelchair never overwrites your cart bests.
+
+Your best run on each course, mode and ride is saved as a **ghost**. On your next attempt a thin blue tube shows the ghost's route, a blue ring marks its hardest hit, and a see-through rider races you. Beat the run to replace it; the report says **New ghost saved**. Turn ghosts off in **Settings → Best-run ghost**.
+
+## Safety Trials
+
+Get the rider to the green landing checkpoint within the damage limit. Severe injuries block a medal. A straight launch near the green mark on the power meter and a brace just before impact are a good starting point. Your brace has its own reserve. Guide yourself toward a softer landing and save the brace for impact.
+
+Clear Civic Center Steps to unlock Freight Yard, then medal there to unlock Drainpipe Skatepark. Use the skatepark’s green runoff to reach the final checkpoint. Trials earn credits for the Gear Shop, where you can buy and level up a helmet, crash pads, and body armor. Gear equips automatically and protects different parts of the rider. Choose Agile, Balanced, or Armored in the Gear Shop to trade steering power for impact protection. Complete the medal circuit for one-time credit rewards. Medals and gear save separately from Arcade scores.
+
+## Crash Arcade
+
+Bail when the edge lights up and **Bail Now** appears for extra airtime and a score bonus. Hold a direction while you bail to kick sideways. In flight, hold a direction to guide the landing. Hold Space again to roll the rider and present a different side to obstacles. Steering and flailing share a finite air-control reserve. The landing ring updates as you steer.
+
+Pick a stunt contract on the course menu for optional goals and a payout. Course records use the course score before contract payouts. On Freight Yard, steer toward the lane you want to hit. Try different speeds and launch angles to clear the three challenges on each course.
+
+The ER report includes your score, diagnoses, challenges, and **Watch replay**. The replay can show the full run, jump to the biggest hit, or play the highest-scoring attempt on that course from this session. Use the slider to scrub or select the impact marker. The Wide camera frames the cart and rider from farther out. Replay supports normal, half, and quarter speed. Scores, completed challenges, and settings save in the browser when storage is available.
+
+If the scene feels slow, use **Settings → Graphics → Performance**. Settings also control sound, landing guide, camera motion, and impact effects. Choose Standard impact effects to disable the stylized blood and marks. Choose Shaggy for the supplied rigged rider, or Classic for the original animated expressions and bruises.
+
+## Rebuild from source
+
+Install the pinned dependencies with `npm ci` and run `./build.sh`. The build writes a single HTML file with the renderer, physics, and fonts embedded. Edit files in `src/` to change the game. The game itself runs without Node.js.
+
+For development, serve the folder with `python3 -m http.server 8000`. In the browser console, evaluate `tools/balance-harness.js` to enable `runOnce()`. For example, `runOnce(0.95, {course: 'loading-dock', yaw: -0.04, perfectBail: true})` runs one simulation and returns its score, injuries, and surface contacts. Add `airKeys: ['ArrowLeft', 'ArrowUp'], flail: true` to exercise Arcade air controls. Bone selection and cosmetic details can vary between runs.

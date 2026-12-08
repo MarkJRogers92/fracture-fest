@@ -1,0 +1,1069 @@
+// ================= HUD =================
+const BODY_SHAPES = {
+  head: '<circle cx="50" cy="16" r="11"/>', chest: '<rect x="36" y="30" width="28" height="36" rx="9"/>', pelvis: '<rect x="37" y="67" width="26" height="15" rx="6"/>',
+  upperArmL: '<rect x="66" y="32" width="9" height="27" rx="4.5"/>', forearmL: '<rect x="68" y="61" width="8" height="30" rx="4"/>',
+  upperArmR: '<rect x="25" y="32" width="9" height="27" rx="4.5"/>', forearmR: '<rect x="24" y="61" width="8" height="30" rx="4"/>',
+  thighL: '<rect x="51" y="84" width="12" height="38" rx="6"/>', shinL: '<rect x="52" y="124" width="10" height="36" rx="5"/>', footL: '<rect x="51" y="162" width="15" height="8" rx="4"/>',
+  thighR: '<rect x="37" y="84" width="12" height="38" rx="6"/>', shinR: '<rect x="38" y="124" width="10" height="36" rx="5"/>', footR: '<rect x="34" y="162" width="15" height="8" rx="4"/>',
+};
+$('bodysvg').innerHTML = Object.entries(BODY_SHAPES).map(([k, s]) => s.replace('/>', ` id="bm-${k}" fill="rgba(255,255,255,.18)" stroke="rgba(255,255,255,.35)" stroke-width="1"/>`)).join('') +
+  '<text x="88" y="178" font-size="9" fill="rgba(255,255,255,.5)" font-weight="800">L</text><text x="6" y="178" font-size="9" fill="rgba(255,255,255,.5)" font-weight="800">R</text>';
+const HUD = {
+  card(label, detail, color, pts, mult) {
+    const feed = $('feed'), el = document.createElement('div');
+    el.className = 'card'; el.style.setProperty('--c', color);
+    el.innerHTML = `<b>${label}</b><em>${detail}</em><div class="pts">+${fmt(pts)}${mult > 1.01 ? `<small>×${mult.toFixed(2).replace(/0$/, '')}</small>` : ''}</div>`;
+    feed.prepend(el);
+    while (feed.children.length > (innerWidth < 1000 ? 4 : 5)) feed.lastChild.remove();
+    setTimeout(() => el.classList.add('out'), 3800); setTimeout(() => el.remove(), 4500);
+    const s = $('score'); s.classList.add('bump'); setTimeout(() => s.classList.remove('bump'), 120);
+  },
+  bodymap() {
+    for (const k of ORDER) {
+      const t = RUN.parts[k] || 0, el = $('bm-' + k);
+      if (el) el.setAttribute('fill', t ? TIER[Math.min(5, t)].color : 'rgba(255,255,255,.18)');
+    }
+  },
+  hint(html) { $('hint').innerHTML = html; },
+  pop(big, small) { const p = $('pop'); p.innerHTML = big + (small ? `<small>${small}</small>` : ''); p.classList.remove('show'); void p.offsetWidth; p.classList.add('show'); },
+};
+
+// ================= GAME STATE =================
+const G = {
+  state: 'title', simT: 0, h: 1 / 120, timeScale: 1, slowT: 0, slowScale: 1, slowCool: 0, hitStop: 0, xray: 0, xrayT: 0, flash: 0,
+  charge: 0, chargeDir: 1, charging: false, riderAttached: true, cartIgnoreT: 0, releaseT: 0, stillT: 0, endT: 0,
+  shake: 0, focus: null, focusT: 0, shownScore: 0, painT: 0, xrayOn: false, lastClang: 0, titleT: 0,
+  aimYaw: 0, keys: {}, xrayCool: 0, braceTime: 0, wantsBrace: false, wantsFlail: false, braced: false, braking: false, furthestZ: -Infinity,
+  cam: { tgt: V3(0, 3, -4), yaw: 0.9, pitch: 0.3, dist: 18, fov: 50, userYaw: 0, userPitch: 0, zoom: 1 },
+};
+const prevVel = {};
+let mode = 'arcade';
+const safetyGear = { helmet: [], padding: [], armor: [] };
+const foamMaterial = std(0x384d52, 0.84), shellMaterial = std(0xe4b454, 0.51, 0.05);
+function addSafetyGear(id, part, geometry, material, y, z) {
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.position.set(0, y, z);
+  mesh.visible = false;
+  mesh.castShadow = true;
+  RV[part].g.add(mesh);
+  safetyGear[id].push(mesh);
+  return mesh;
+}
+addSafetyGear('helmet', 'head', new THREE.SphereGeometry(0.185, 20, 10, 0, Math.PI * 2, 0, 1.57), shellMaterial, 0.025, 0).scale.set(1.03, 0.97, 1.07);
+for (const suffix of ['L', 'R']) {
+  for (const part of ['forearm', 'shin']) {
+    addSafetyGear('padding', part + suffix, new RoundedBoxGeometry(0.155, 0.19, 0.07, 2, 0.025), foamMaterial, 0.005, 0.076);
+  }
+}
+addSafetyGear('armor', 'chest', new RoundedBoxGeometry(0.29, 0.24, 0.09, 2, 0.025), foamMaterial, 0.01, 0.107);
+addSafetyGear('armor', 'pelvis', new RoundedBoxGeometry(0.22, 0.12, 0.075, 2, 0.026), foamMaterial, 0.01, 0.105);
+function updateSafetyGear(xray = G.xrayOn) {
+  for (const [item, meshes] of Object.entries(safetyGear)) {
+    const equipped = !xray && isSafety() && Gear.level(item) > 0;
+    for (const mesh of meshes) mesh.visible = equipped;
+  }
+}
+const isSafety = () => mode === 'safety';
+const BRACE_LIMIT = 1.85;
+const BRACE_POSE = {
+  ...SEAT_POSE,
+  chest: qE(0.38, 0, 0), head: qE(0.48, 0, 0),
+  upperArmL: qE(0.7, 0, 2.62), upperArmR: qE(0.7, 0, -2.62),
+  forearmL: qE(0.18, 0, 1.2), forearmR: qE(0.18, 0, -1.2),
+};
+const checkpointMarker = new THREE.Group();
+const checkpointMaterial = new THREE.MeshBasicMaterial({ color: 0x75f4b4 });
+const checkpointLine = new THREE.Mesh(new THREE.BoxGeometry(1, 0.02, 0.27), checkpointMaterial);
+checkpointLine.position.y = 0.04;
+checkpointMarker.add(checkpointLine);
+for (const side of [-1, 1]) {
+  const pole = new THREE.Mesh(new THREE.BoxGeometry(0.11, 1.35, 0.11), checkpointMaterial);
+  pole.position.set(side, 0.68, 0);
+  checkpointMarker.add(pole);
+}
+scene.add(checkpointMarker);
+function placeCheckpointMarker() {
+  checkpointMarker.visible = isSafety();
+  if (!isSafety()) return;
+  const stage = Safety.stage(activeCourse.id);
+  checkpointMarker.position.set(0, groundAt(0, stage.checkpoint), stage.checkpoint);
+  checkpointLine.scale.x = stage.width;
+  checkpointMarker.children[1].position.x = -stage.width / 2;
+  checkpointMarker.children[2].position.x = stage.width / 2;
+}
+function updateSafetyDashboard() {
+  const dashboard = $('safety-dashboard');
+  dashboard.hidden = !isSafety();
+  if (!isSafety()) return;
+  const stage = Safety.stage(activeCourse.id);
+  const distance = Math.max(0, Math.ceil(stage.checkpoint - G.furthestZ));
+  const burden = Safety.burden(RUN);
+  $('safety-distance').textContent = distance ? `Landing ${distance} m` : 'Landing reached';
+  $('safety-condition').textContent = `${burden} / ${stage.budget} damage`;
+  $('safety-condition').classList.toggle('over-limit', burden > stage.budget);
+  dashboard.style.setProperty('--reserve', G.braceTime / BRACE_LIMIT);
+  dashboard.classList.toggle('bracing', G.braced);
+  $('brace-caption').textContent = G.braking ? 'Braking' : G.braced ? 'Braced' : G.braceTime > 0 ? 'Brace reserve' : 'Brace spent';
+  dashboard.classList.toggle('braking', G.braking);
+}
+function updateBrace(h) {
+  G.braced = isSafety() && G.wantsBrace && G.braceTime > 0 && (G.state === 'rolling' || G.state === 'ragdoll');
+  if (G.braced) G.braceTime = Math.max(0, G.braceTime - h);
+}
+// left/right input: +1 = screen-right, -1 = screen-left
+const steerInput = () => (((G.keys.ArrowRight || G.keys.KeyD) ? 1 : 0) - ((G.keys.ArrowLeft || G.keys.KeyA) ? 1 : 0)) || padSteer;
+const foreAftInput = () => (((G.keys.ArrowUp || G.keys.KeyW) ? 1 : 0) - ((G.keys.ArrowDown || G.keys.KeyS) ? 1 : 0)) || padForward;
+const wheelForward = V3();
+const AIM_MAX = 0.32;
+const brakeInput = () => padBrake || G.keys.ShiftLeft || G.keys.ShiftRight;
+function updateBrake(h) {
+  G.braking = false;
+  if (!isSafety() || G.state !== 'rolling' || !brakeInput()) return;
+  if (cartBody.translation().y < activeCourse.start.y - 0.1) return;
+  const velocity = cartBody.linvel();
+  const speed = Math.hypot(velocity.x, velocity.z);
+  const loss = Math.min(speed - 3.4, 5.8 * h);
+  if (loss <= 0) return;
+  const retain = 1 - loss / speed;
+  cartBody.setLinvel({ x: velocity.x * retain, y: velocity.y, z: velocity.z * retain }, true);
+  G.braking = true;
+}
+// ground arrow shown while aiming
+const aimArrow = (() => {
+  const sh = new THREE.Shape(); // tip toward -y so it points +z once laid flat
+  sh.moveTo(-0.16, 0); sh.lineTo(0.16, 0); sh.lineTo(0.16, -2.2); sh.lineTo(0.42, -2.2); sh.lineTo(0, -3.0); sh.lineTo(-0.42, -2.2); sh.lineTo(-0.16, -2.2); sh.closePath();
+  const m = new THREE.Mesh(new THREE.ShapeGeometry(sh), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.5, depthWrite: false, fog: false }));
+  m.rotation.x = -Math.PI / 2; m.position.z = 0.7; m.renderOrder = 5;
+  const g = new THREE.Group(); g.add(m); g.visible = false; scene.add(g); return g;
+})();
+const aimPipCount = 9;
+const aimPips = new THREE.InstancedMesh(
+  new THREE.PlaneGeometry(0.12, 0.36),
+  new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, transparent: true, opacity: 0.57, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
+  aimPipCount
+);
+aimPips.frustumCulled = false;
+aimPips.visible = false;
+scene.add(aimPips);
+const pipPose = new THREE.Object3D();
+function updateAimPips() {
+  const course = activeCourse;
+  const end = (course.lip - course.start.z - 0.45) / Math.cos(G.aimYaw);
+  aimPips.material.color.setHex(isSafety() ? 0x9affbf : 0xffd451);
+  pipPose.rotation.set(-Math.PI / 2, 0, G.aimYaw);
+  for (let i = 0; i < aimPipCount; i++) {
+    const d = lerp(4.2, end, i / (aimPipCount - 1));
+    const x = course.start.x + Math.sin(G.aimYaw) * d, z = course.start.z + Math.cos(G.aimYaw) * d;
+    pipPose.position.set(x, groundAt(x, z) + 0.025, z);
+    pipPose.updateMatrix();
+    aimPips.setMatrixAt(i, pipPose.matrix);
+  }
+  aimPips.instanceMatrix.needsUpdate = true;
+}
+const huckStrip = new THREE.Mesh(
+  new THREE.PlaneGeometry(1, 0.28),
+  new THREE.MeshBasicMaterial({ color: 0xffdb56, side: THREE.DoubleSide, depthWrite: false })
+);
+huckStrip.rotation.x = -Math.PI / 2;
+huckStrip.visible = false;
+scene.add(huckStrip);
+function canHuck(p = cartBody.translation()) {
+  const course = activeCourse;
+  return p.z >= course.lip - course.huckBack && p.z <= course.lip + course.huckForward && p.y > course.start.y - 0.3;
+}
+function updateBailCue() {
+  const rolling = G.state === 'rolling';
+  const position = rolling ? cartBody.translation() : null;
+  const ready = rolling && canHuck(position);
+  if (isSafety()) {
+    const falling = G.state === 'ragdoll' && G.releaseT < 0.7;
+    const cue = $('huckCue');
+    cue.hidden = G.braceTime <= 0 || (!ready && !falling && !G.braced);
+    cue.classList.add('safety-cue');
+    $('huckLabel').textContent = 'RIDER PROTECTION';
+    $('huckPrompt').textContent = G.braced ? 'BRACED' : 'HOLD TO BRACE';
+    huckStrip.visible = false;
+    return;
+  }
+  $('huckCue').classList.remove('safety-cue');
+  $('huckLabel').textContent = 'BAIL WINDOW';
+  $('huckPrompt').textContent = 'BAIL NOW';
+  if (rolling) {
+    const meter = $('bail-meter');
+    const distance = activeCourse.lip - activeCourse.huckBack - activeCourse.start.z;
+    meter.style.setProperty('--progress', clamp((position.z - activeCourse.start.z) / distance, 0, 1));
+    meter.classList.toggle('ready', ready);
+  }
+  $('huckCue').hidden = !ready;
+  huckStrip.visible = ready;
+  if (!ready) return;
+  huckStrip.position.set(0, activeCourse.start.y + 0.035, activeCourse.lip - 0.16);
+  huckStrip.scale.x = activeCourse.huckWidth ?? (activeCourse.id === 'plaza' ? 9.6 : 9);
+}
+function aimQuat(yaw) { return new THREE.Quaternion().setFromAxisAngle(V3(0, 1, 0), yaw); }
+const pending = new Map();
+
+function resetVisuals() {
+  setXray(false);
+  Feedback.reset();
+  Aerial.reset();
+  for (const k of ORDER) {
+    const R = RV[k];
+    if (R.limb) { const L = R.limb; L.kinked = false; L.cur = 0; L.target = 0; L.up.quaternion.identity(); L.lo.quaternion.identity(); }
+    R.flesh = R.flesh.filter(m => !decals.includes(m) && m.parent);
+    for (const m of R.flesh) m.material = m.userData.mat;
+  }
+  for (const d of decals) d.removeFromParent(); decals.length = 0;
+  for (const [key, mat] of Object.entries(boneMats)) { mat.color.set(0xd8cfb8); mat.emissive.set(0xdff0ff); mat.userData.broken = 0; }
+  for (const list of Object.values(boneMeshes)) for (const m of list) { m.userData.showMark = false; if (m.userData.ownMat) { m.material = boneMats[Object.keys(boneMeshes).find(k => boneMeshes[k].includes(m))]; m.userData.ownMat = false; } m.visible = false; }
+  G.xrayOn = false; currentFace = ''; setFace('happy'); FX.stars.visible = false;
+  CM.shirt.color.set(pick(SHIRT_COLORS)); CM.cap.color.set(pick([0x1b4f9c, 0x222831, 0xc0392b, 0x2a9d8f, 0xf4a261]));
+  if (isSafety()) {
+    CM.shirt.color.set(0x227f78);
+    CM.cap.color.set(Gear.level('helmet') ? 0xf3d159 : 0x203a58);
+  }
+  $('feed').innerHTML = '';
+  for (const effect of [...FX.dust, ...FX.rings, ...FX.texts]) {
+    effect.life = 0;
+    (effect.s || effect.m).visible = false;
+  }
+}
+
+function startRun() {
+  Replay.reset(); cancelInput(); quietBeds();
+  newRun();
+  RUN.contractId = isSafety() ? '' : Contracts.selected(activeCourse.id);
+  buildPhysics(); resetVisuals(); positionIdleRider(); Ghost.reset();
+  Object.assign(G, { state: 'aim', aimYaw: 0, xrayCool: 0, charge: 0, charging: false, slowT: 0, slowScale: 1, timeScale: 1, hitStop: 0, xrayT: 0, xray: 0, flash: 0, shake: 0, cartIgnoreT: 0, lastClang: -1, stillT: 0, endT: 0, focusT: 0, shownScore: 0, painT: 0 });
+  Object.assign(G.cam, { userYaw: 0, userPitch: 0, zoom: 1 });
+  showLayer('report', false); $('hud').classList.remove('hidden');
+  $('settingsbtn').hidden = false; $('pop').classList.remove('show');
+  Object.assign(G, { braceTime: BRACE_LIMIT, braced: false, braking: false, furthestZ: activeCourse.start.z });
+  $('scorelbl').textContent = isSafety() ? 'RIDER CONDITION' : 'POINTS';
+  placeCheckpointMarker();
+  updateSafetyGear();
+  updateSafetyDashboard();
+  updateBailCue(); updateTouchControls();
+  updateCamera(2);
+  $('score').textContent = isSafety() ? '100%' : '0';
+  $('hud').classList.toggle('safety-hud', isSafety()); HUD.bodymap();
+  $('combo').classList.remove('on'); $('combobar').classList.remove('on');
+  canvas.focus({ preventScroll: true });
+  HUD.hint((isSafety() ? 'Aim for the landing · ' : 'Aim the cart · ') + 'Hold to charge, release to launch<div id="meter" aria-hidden="true"><i></i><b></b></div><span class="safety-power">Start near the green power mark.</span><small class="key-hint">← / → aim &nbsp; · &nbsp; Space or A on a controller</small>');
+}
+
+function launch() {
+  const speed = (4.5 + G.charge * 9) * (Vehicles.current.speed ?? 1);
+  cartBody.setLinvel({ x: Math.sin(G.aimYaw) * speed, y: 0, z: Math.cos(G.aimYaw) * speed }, true);
+  G.state = 'rolling'; G.releaseT = 0; AU.whoosh(); setFace('happy'); aimArrow.visible = false; aimPips.visible = false;
+  if (isSafety()) HUD.hint('Guide the cart · Brake on approach or brace before impact<small class="key-hint">← / → steer &nbsp; · &nbsp; Shift brake &nbsp; · &nbsp; Hold Space to brace</small>');
+  else HUD.hint(`Lean the cart · Bail when the ${activeCourse.lipName} lights up<div id="bail-meter" aria-hidden="true"><i></i></div><small class="key-hint">Space to bail &nbsp; · &nbsp; Hold ← / → to kick sideways</small>`);
+  updateTouchControls();
+  Replay.record(0);
+}
+function releaseRider(bail) {
+  if (!G.riderAttached) return;
+  G.riderAttached = false;
+  const cv = cartBody.linvel(), cw = cartBody.angvel(), cp = cartBody.translation();
+  // bailing in the last stretch before the top step launches you off the lip
+  const huck = bail && canHuck(cp);
+  const sideBail = bail ? steerInput() : 0;
+  const kick = sideBail * (huck ? 3.7 : 2.8);
+  if (Math.abs(sideBail) > 0.2) RUN.sideBail = true;
+  const dockSpill = !bail && activeCourse.id === "loading-dock";
+  if (huck) {
+    RUN.huck = true; AU.whoosh();
+    const c = RB.chest.translation(); spawnText(V3(c.x, c.y + 0.6, c.z), 'HUCK IT!', 'perfect bail', '#7cf0ff', true);
+    HUD.pop(RUN.sideBail ? 'SIDE HUCK' : 'PERFECT BAIL', RUN.sideBail ? 'kicked sideways off the lip' : 'launched off the lip');
+  }
+  // some rides add a forward somersault to the huck so the rider doesn't just float down still seated
+  const spin = huck ? (Vehicles.current.huckSpin ?? 0) : 0;
+  const sx = Math.cos(G.aimYaw) * spin, sz = -Math.sin(G.aimYaw) * spin, pc = RB.pelvis.translation();
+  for (const k of ORDER) {
+    const b = RB[k], p = b.translation();
+    const rx = p.x - cp.x, ry = p.y - cp.y, rz = p.z - cp.z;
+    const v = { x: cv.x + cw.y * rz - cw.z * ry, y: cv.y + cw.z * rx - cw.x * rz, z: cv.z + cw.x * ry - cw.y * rx };
+    v.x -= Math.cos(G.aimYaw) * kick;
+    v.z += Math.sin(G.aimYaw) * kick;
+    if (huck) { v.y += 5.2; v.z += 2.6; } else if (bail) { v.y += 3.2; v.z += 0.8; } else if (dockSpill) { v.y += 0.6; v.z += 1.9; }
+    const w = { x: cw.x * 0.5, y: cw.y * 0.5, z: cw.z * 0.5 };
+    if (spin) {
+      const qx = p.x - pc.x, qy = p.y - pc.y, qz = p.z - pc.z;
+      v.x += -sz * qy; v.y += sz * qx - sx * qz; v.z += sx * qy;
+      w.x += sx; w.z += sz;
+    }
+    b.setLinvel(v, true); b.setAngvel(w, true);
+  }
+  setRiderGroups(RIDER_NOCART); G.cartIgnoreT = dockSpill ? 0.92 : 0.45;
+  G.state = 'ragdoll'; G.releaseT = 0; G.braking = false; RUN.lastContact = G.simT;
+  Aerial.begin(G.aimYaw);
+  setFace('scared'); AU.whoosh();
+  HUD.hint(isSafety() ? 'Guide the landing · Brace before impact<small class="key-hint">WASD / arrows or left stick &nbsp; · &nbsp; Hold Space or controller A to brace</small>' :
+    'Guide the landing · Flail to change the way you hit<small class="key-hint">WASD / arrows or left stick &nbsp; · &nbsp; Hold Space or controller A to flail</small>');
+  updateBailCue(); updateTouchControls();
+}
+
+function slowmo(scale, dur, xray, focusPart) {
+  if (G.slowCool > 0 && !xray) return;
+  G.slowT = Math.max(G.slowT, dur); G.slowScale = Math.min(G.slowScale, scale); G.slowCool = dur + 0.9;
+  G.hitStop = xray ? 0.08 : 0.04;
+  if (xray) { G.xrayT = dur; G.flash = 0.2; }
+  if (focusPart) { G.focus = focusPart; G.focusT = dur + 0.2; }
+  AU.slowmo();
+}
+
+// ---------- contact handling ----------
+function handleForce(e) {
+  const h1 = e.collider1(), h2 = e.collider2();
+  const p1 = riderByHandle.get(h1), p2 = riderByHandle.get(h2);
+  const F = e.totalForceMagnitude();
+  if (p1 && p2) return;
+  if (p1 || p2) {
+    const part = p1 || p2, other = p1 ? h2 : h1;
+    if (G.riderAttached) return;
+    RUN.lastContact = G.simT;
+    Aerial.contact();
+    // Severity = how fast this part was actually closing on the surface (approach speed along the contact
+    // normal), capped by the force-based estimate. Raw force alone spikes when a limb is squashed between
+    // the body and the ground, which used to turn gentle tumbles into compound fractures.
+    const dvF = F * G.h / PARTS[part].mass;
+    const n = e.maxForceDirection(), pv = prevVel[part] || _v.set(0, 0, 0);
+    let ox = 0, oy = 0, oz = 0; const ob = world.getCollider(other)?.parent();
+    if (ob && ob.isDynamic()) { const ov = ob.linvel(); ox = ov.x; oy = ov.y; oz = ov.z; }
+    const approach = Math.abs((pv.x - ox) * n.x + (pv.y - oy) * n.y + (pv.z - oz) * n.z);
+    const dv = Math.min(dvF, approach * 1.1 + 0.4, 22);
+    const cur = pending.get(part);
+    if (!cur || dv > cur.dv) pending.set(part, { dv, surf: surfByHandle.get(other) || SURF.ground });
+    return;
+  }
+  if (cartHandles.has(h1) || cartHandles.has(h2)) {
+    if (G.state === 'rolling' && F > 2200) releaseRider(false);
+    if (F > 2500 && G.simT - G.lastClang > 0.09) { G.lastClang = G.simT; AU.clang(Math.min(10, F / 900)); }
+  }
+}
+function onImpact(part, dv, surf) {
+  RUN.lastHit[part] = G.simT;
+  const v = dv * surf.hard;
+  (RUN.dbg || (RUN.dbg = [])).push(+v.toFixed(1));
+  const t = RB[part].translation(), pos = V3(t.x, t.y, t.z);
+  const pv = prevVel[part] || V3(0, -1, 0);
+  const dir = pv.lengthSq() > 0.01 ? pv.clone().normalize() : V3(0, -1, 0);
+  const P = PARTS[part], rad = P.col.r || 0.1;
+  const cpt = pos.clone().addScaledVector(dir, rad);
+  RUN.surfaces.add(surf.name);
+  if (!RUN.firstHit && v > 3) RUN.firstHit = part;
+  if (!settings.motion && surf.dust && v > 2.7 && v < 3.4) spawnDust(cpt, 3, v, surf.grass ? 0x9ab878 : 0xdccfb8);
+  G.shake = Math.min(1.2, G.shake + v * 0.028);
+  if (v >= 3.4) addDecal(part, cpt, dir, clamp(0.05 + v * 0.008, 0.06, 0.13));
+  const cr = RB.chest.rotation(); _q.set(cr.x, cr.y, cr.z, cr.w).invert();
+  const side = dir.clone().applyQuaternion(_q).x > 0 ? 'L' : 'R';
+  const protectedSpeed = isSafety() ? v * (G.braced ? 0.51 : 0.90) * Gear.mitigation(part) : v;
+  const tier = injure(part, protectedSpeed, side);
+  if (partType(part) === 'head' && protectedSpeed >= 5) concuss(protectedSpeed);
+  const impactTier = Math.max(tier, part === 'head' && protectedSpeed >= 5 && RUN.concussion ? RUN.concussion + 2 : 0);
+  const hitEffect = Feedback.impact(cpt, dir, surf, v, G.simT, G.braced, impactTier, part);
+  Replay.impact(v, surf, impactTier, hitEffect); Ghost.impact(v);
+  if (tier >= 2 && currentFace !== 'ko') { setFace('pain'); G.painT = 1.3; }
+  if (tier >= 4) {
+    const last = RUN.injuries[RUN.injuries.length - 1];
+    // one big x-ray moment at a time; breaks during the cooldown get a short hit-stop instead
+    if (G.xrayCool <= 0) { slowmo(0.12, 1.0, true, part); G.xrayCool = 1.7; } else { G.hitStop = Math.max(G.hitStop, 0.06); G.flash = 0.12; }
+    AU.crack(v);
+    spawnText(cpt, pick(['CRACK!', 'SNAP!', 'KRAK!', 'CRUNCH!']), last ? last.label : '', '#ff5a5a');
+    spawnRing(cpt, 0.9, 0xffe6a0);
+    HUD.pop(last.detail.toUpperCase().replace('RE-INJURED: ', ''), last.label);
+  } else if (tier === 3) {
+    slowmo(0.25, 0.65, false, part); AU.crack(v * 0.7);
+    spawnText(cpt, pick(['CRACK!', 'TINK!', 'POP!']), '', '#ffb347'); spawnRing(cpt, 0.6);
+  } else if (v > 5.5) spawnText(cpt, pick(['OOF!', 'THUD!', 'WHAM!', 'BONK!']), '', '#ffffff');
+}
+
+// ---------- main physics step ----------
+function physicsStep(simDt) {
+  const n = Math.max(1, Math.ceil(simDt / (1 / 120) - 1e-6)), h = simDt / n;
+  world.timestep = h; G.h = h;
+  for (let i = 0; i < n; i++) {
+    updateBrace(h);
+    updateBrake(h);
+    if (!G.riderAttached) applyJointLimits(h, G.braced ? 10 : currentFace === 'ko' ? 1.2 : 2.6);
+    for (const k of ORDER) { const v = RB[k].linvel(); (prevVel[k] || (prevVel[k] = V3())).set(v.x, v.y, v.z); }
+    const st = steerInput();
+    if (st && G.state === 'rolling' && G.riderAttached && cartBody.translation().y > activeCourse.start.y - 0.1) {
+      const ride = Vehicles.current, a = 4.2 * ride.steer * cartBody.mass() * h * st;
+      cartBody.applyImpulse({ x: -Math.cos(G.aimYaw) * a, y: 0, z: Math.sin(G.aimYaw) * a }, true);
+      if (ride.yaw) cartBody.applyTorqueImpulse({ x: 0, y: -ride.yaw * h * st, z: 0 }, true);
+    }
+    Vehicles.step(h);
+    Aerial.step(h, st, foreAftInput(), G.wantsFlail && !isSafety());
+    world.step(eq);
+    G.simT += h;
+    if (!G.riderAttached) for (const k of ORDER) { // safety net: a solver hiccup must never fling the body across the map
+      const v = RB[k].linvel(), sp = Math.hypot(v.x, v.y, v.z);
+      if (sp > 28) { const f = 28 / sp; RB[k].setLinvel({ x: v.x * f, y: v.y * f, z: v.z * f }, true); }
+    }
+    pending.clear();
+    eq.drainContactForceEvents(handleForce);
+    for (const [part, p] of pending) if (p.dv >= 2.0 && G.simT - (RUN.lastHit[part] ?? -1) > 0.12) onImpact(part, p.dv, p.surf);
+    if (G.riderAttached) {
+      poseRiderInCart(G.state === 'rolling' ? Math.sin(G.simT * 40) * 0.004 : 0, G.braced ? BRACE_POSE : SEAT_POSE);
+      if (G.state === 'rolling') {
+        const r = cartBody.rotation(), uy = 1 - 2 * (r.x * r.x + r.z * r.z), cy = cartBody.translation().y;
+        if (uy < 0.9 || cy < activeCourse.start.y - 0.15) releaseRider(false);
+      }
+    }
+    if (isSafety() && G.state !== 'aim') {
+      const chest = RB.chest.translation();
+      const stage = Safety.stage(activeCourse.id);
+      if (chest.z < stage.checkpoint || (Math.abs(chest.x) <= stage.width / 2 && !G.riderAttached)) {
+        G.furthestZ = Math.max(G.furthestZ, chest.z);
+      }
+    }
+    if (G.cartIgnoreT > 0 && (G.cartIgnoreT -= h) <= 0) setRiderGroups(RIDER_FULL);
+  }
+}
+
+// ---------- camera ----------
+function riderCenter(out) { const t = RB.chest.translation(); return out.set(t.x, t.y, t.z); }
+function updateCamera(dt) {
+  const C = G.cam; let target = _v2, yaw, pitch, dist, fov = 50;
+  if (G.state === 'title') {
+    G.titleT += dt; target.copy(activeCourse.previewTarget);
+    yaw = (activeCourse.previewYaw ?? 1.23) + (settings.motion ? 0 : Math.sin(G.titleT * 0.15) * 0.25);
+    pitch = activeCourse.previewPitch ?? 0.36; dist = activeCourse.previewDist ?? 22;
+  } else if (G.state === 'aim' || G.state === 'rolling') {
+    const t = cartBody.translation(); target.set(t.x + 0.3, t.y + 1.0, t.z + 1.6);
+    yaw = 2.72; pitch = 0.38; dist = 6.2;
+    if (activeCourse.id !== 'plaza') { target.z += 1.15; yaw = 2.84; pitch = 0.42; dist = 7.1; }
+    if (G.state === 'rolling') {
+      const v = cartBody.linvel();
+      target.z += Math.min(2.2, v.z * 0.15);
+      dist += Math.min(1.6, Math.hypot(v.x, v.z) * 0.12);
+    }
+  } else {
+    riderCenter(target); const v = RB.chest.linvel(); target.x += v.x * 0.12; target.y += v.y * 0.06 + 0.2; target.z += v.z * 0.15;
+    yaw = 1.2; pitch = 0.27; dist = 7.2;
+    if (G.state === 'settle' || G.state === 'report') { G.titleT += dt; yaw = 1.2 + G.titleT * 0.12; dist = 5.2; pitch = 0.35; }
+  }
+  if (G.focusT > 0 && G.focus) {
+    const t = RB[G.focus].translation(); target.lerp(_v.set(t.x, t.y, t.z), 0.7); dist *= 0.5; fov = 40;
+  }
+  yaw += C.userYaw; pitch = clamp(pitch + C.userPitch, 0.05, 1.2); dist *= C.zoom;
+  const k = G.state === 'title' ? 1.5 : 5;
+  C.tgt.x = damp(C.tgt.x, target.x, k, dt); C.tgt.y = damp(C.tgt.y, target.y, k, dt); C.tgt.z = damp(C.tgt.z, target.z, k, dt);
+  C.yaw = damp(C.yaw, yaw, 2.5, dt); C.pitch = damp(C.pitch, pitch, 3, dt); C.dist = damp(C.dist, dist, G.focusT > 0 ? 6 : 2.5, dt); C.fov = damp(C.fov, fov, 5, dt);
+  const cp = Math.cos(C.pitch);
+  camera.position.set(C.tgt.x + Math.sin(C.yaw) * cp * C.dist, C.tgt.y + Math.sin(C.pitch) * C.dist, C.tgt.z + Math.cos(C.yaw) * cp * C.dist);
+  camera.position.y = Math.max(camera.position.y, groundAt(camera.position.x, camera.position.z) + 0.6);
+  if (!settings.motion && G.shake > 0.001) { const s = G.shake * 0.12; camera.position.x += rand(-s, s); camera.position.y += rand(-s, s); camera.position.z += rand(-s, s); }
+  camera.lookAt(C.tgt);
+  if (Math.abs(camera.fov - C.fov) > 0.01) { camera.fov = C.fov; camera.updateProjectionMatrix(); }
+  sky.position.copy(camera.position);
+  sun.position.copy(C.tgt).addScaledVector(SUN_DIR, 40); sun.target.position.copy(C.tgt);
+}
+
+// ---------- visuals sync & effects ----------
+function syncBodies(resetWheels = false) {
+  for (const k of ORDER) { const b = RB[k], t = b.translation(), r = b.rotation(); RV[k].g.position.set(t.x, t.y, t.z); RV[k].g.quaternion.set(r.x, r.y, r.z, r.w); }
+  {
+    const t = cartBody.translation(), r = cartBody.rotation();
+    cartGroup.quaternion.set(r.x, r.y, r.z, r.w);
+    wheelForward.set(0, 0, 1).applyQuaternion(cartGroup.quaternion);
+    const distance = (t.x - cartGroup.position.x) * wheelForward.x + (t.z - cartGroup.position.z) * wheelForward.z;
+    if (resetWheels) setCartWheelPhase(0);
+    else if (Math.abs(distance) > 1e-4 && G.state !== 'aim') setCartWheelPhase(cartGroup.userData.wheelPhase + distance / CART_WHEEL_RADIUS);
+    cartGroup.position.set(t.x, t.y, t.z);
+  }
+  for (const p of propBodies) { const t = p.b.translation(), r = p.b.rotation(); p.mesh.position.set(t.x, t.y, t.z); p.mesh.quaternion.set(r.x, r.y, r.z, r.w); }
+  MeshyRider.sync();
+}
+function setXray(on) {
+  if (on === G.xrayOn) return; G.xrayOn = on;
+  for (const k of ORDER) for (const m of RV[k].flesh) { m.material = on ? (m.userData.shell ? xrayMat : hiddenMat) : m.userData.mat; if (m.userData.cs === undefined) m.userData.cs = m.castShadow; m.castShadow = on ? false : m.userData.cs; }
+  for (const list of Object.values(boneMeshes)) for (const m of list) m.visible = on && (!m.userData.breakMark || m.userData.showMark);
+  for (const o of outlines) o.visible = !on;
+  MeshyRider.setXray(on);
+  updateSafetyGear(on);
+  cartGroup.visible = true;
+}
+function updateFX(dt, sdt, t) {
+  for (const d of FX.dust) if (d.life > 0) {
+    d.life -= dt; d.v.multiplyScalar(Math.exp(-2.2 * dt)); d.v.y += 0.15 * dt;
+    d.s.position.addScaledVector(d.v, sdt / Math.max(dt, 1e-4) * dt);
+    const a = d.life / d.max, sz = d.size * (1 + (1 - a) * 2.4);
+    d.s.scale.set(sz, sz, sz); d.s.material.rotation += (d.rot || 0) * dt; d.s.material.opacity = Math.min(1, a * 2.2) * Math.min(1, (1 - a) * 8 + 0.2) * 0.7;
+    if (d.life <= 0) d.s.visible = false;
+  }
+  for (const r of FX.rings) if (r.life > 0) {
+    r.life -= dt * 2.2; const L = Math.max(0, r.life), s = r.size * (0.15 + (1 - L * L * L)); r.m.scale.set(s, s, s); r.m.quaternion.copy(camera.quaternion);
+    r.m.material.opacity = Math.pow(L, 1.5) * 0.5; if (r.life <= 0) r.m.visible = false;
+  }
+  for (const T of FX.texts) if (T.life > 0) {
+    T.life -= dt; T.s.position.addScaledVector(T.v, dt * 0.6);
+    const age = 1.4 - T.life, pop = age < 0.12 ? age / 0.12 * 1.25 : age < 0.22 ? 1.25 - (age - 0.12) * 2.5 : 1;
+    const d = camera.position.distanceTo(T.s.position), sc = d * 0.075 * pop;
+    T.s.scale.set(sc * 2, sc, 1); T.s.material.opacity = Math.min(1, T.life * 2.5);
+    if (T.life <= 0) T.s.visible = false;
+  }
+  for (const d of decals) if (d.material.opacity < d.userData.target) d.material.opacity = Math.min(d.userData.target, d.material.opacity + dt * 0.8);
+  for (const k of ORDER) { const L = RV[k].limb; if (L && L.kinked) { L.cur = damp(L.cur, L.target, 14, sdt * 8 + dt * 0.5); L.up.quaternion.setFromAxisAngle(L.axis, L.cur); L.lo.quaternion.setFromAxisAngle(L.axis, -L.cur); } }
+  for (const f of flags) {
+    const p = f.mesh.geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) { const x = f.base[i * 3]; p.setZ(i, Math.sin(x * 3.2 - t * 5 + f.phase) * 0.13 * (x / 1.9) + Math.sin(x * 6 - t * 7) * 0.02 * x); }
+    p.needsUpdate = true; f.mesh.geometry.computeVertexNormals();
+  }
+  if (RUN && RUN.concussion > 0 && G.state !== 'aim' && G.state !== 'title') {
+    FX.stars.visible = true; const ht = RB.head.translation(); FX.stars.position.set(ht.x, ht.y + 0.24, ht.z);
+    FX.stars.children.forEach((s, i) => { const a = t * 3 + i / 5 * Math.PI * 2; s.position.set(Math.cos(a) * 0.17, Math.sin(t * 6 + i) * 0.02, Math.sin(a) * 0.17); s.rotation.set(0, -a, t * 4); });
+  }
+  // bones glow during x-ray; broken ones pulse red
+  const glow = G.xray * 3.4, hotGlow = G.xray * (5 + 2 * Math.sin(t * 10));
+  for (const mat of Object.values(boneMats)) mat.emissiveIntensity = mat.userData.broken ? hotGlow : glow;
+  for (const list of Object.values(boneMeshes)) for (const m of list) if (m.userData.ownMat) m.material.emissiveIntensity = hotGlow;
+}
+
+// ---------- end of run + ER report ----------
+function bonuses() {
+  const b = [], has = k => [...RUN.surfaces].includes(k);
+  const limbBroken = side => ['upperArm', 'forearm'].some(p => (RUN.parts[p + side] || 0) >= 3);
+  const legBroken = side => ['thigh', 'shin'].some(p => (RUN.parts[p + side] || 0) >= 3);
+  if (limbBroken('L') && limbBroken('R') && legBroken('L') && legBroken('R')) b.push(['Full Set', 'A break in every limb', 5000]);
+  if (RUN.fractures >= 6) b.push(['Ragdoll Royalty', `${RUN.fractures} fractures`, 2500]);
+  if (RUN.surfaces.size >= 5) b.push(['Pinball', `Hit ${RUN.surfaces.size} different things`, 1500]);
+  if (RUN.firstHit === 'head') b.push(['Head First', 'Led with the face', 500]);
+  if (has('Handrail')) b.push(['Rail Inspector', 'Tested the handrail', 400]);
+  if (has('Trash can')) b.push(['Trash Talk', 'Bodied a trash can', 300]);
+  if (has('Cardboard box')) b.push(['Fragile', 'Handle with care', 300]);
+  if (has('Traffic cone')) b.push(['Cone Zone', 'Scattered the cones', 200]);
+  if (RUN.concussion >= 3) b.push(['Seeing Stars', 'Grade 3 concussion', 800]);
+  if (RUN.huck) b.push(['Huck It', `Perfect bail at the ${activeCourse.lipName}`, 750]);
+  if (RUN.airSteerSeconds >= 0.50 && RUN.airFlailSeconds >= 0.34 && RUN.fractures >= 2) b.push(['Air Mail', 'Guided a flailing landing into two fractures', 600]);
+  if (RUN.huck && RUN.sideBail && RUN.surfaces.size >= 3) b.push(['Side Hustle', 'Side huck into three different surfaces', 500]);
+  return b;
+}
+function boneColor(key) {
+  if (key.startsWith('ribs-')) { const [, side, n] = key.split('-'); return RUN.ribs[side].has(+n) ? TIER[4].color : null; }
+  const t = RUN.bones[key]; return t >= 2 ? TIER[Math.min(5, t)].color : null;
+}
+function skeletonSVG() {
+  const el = [];
+  const line = (k, x1, y1, x2, y2, w = 5) => el.push({ k, s: `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke-width="${w}" stroke-linecap="round" STROKE/>` });
+  const path = (k, d, w = 4, fill = false) => el.push({ k, s: `<path d="${d}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${fill ? 'FILL' : 'fill="none"'} STROKE/>` });
+  const circ = (k, x, y, r, joint) => el.push({ k, joint, s: `<circle cx="${x}" cy="${y}" r="${r}" FILL ${joint ? '' : 'STROKE stroke-width="3"'}/>` });
+  el.push({ k: 'skull', s: '<ellipse cx="100" cy="44" rx="27" ry="31" stroke-width="4" fill="none" STROKE/>' });
+  circ('orbital', 89, 42, 6.5); circ('orbital', 111, 42, 6.5); path('nasal', 'M100,49 L95,59 L105,59 Z', 2, true); path('jaw', 'M78,60 Q100,92 122,60', 4);
+  circ('neck', 100, 82, 5, true); line('spineT', 100, 86, 100, 196, 6); line('spineL', 100, 200, 100, 238, 7); line('sternum', 100, 100, 100, 150, 7);
+  for (const [s, m] of [['L', 1], ['R', -1]]) {
+    const X = x => 100 + m * (x - 100);
+    line('clavicle-' + s, X(103), 96, X(140), 92);
+    path('scapula-' + s, `M${X(128)},100 L${X(146)},102 L${X(134)},128 Z`, 2);
+    for (let n = 3; n <= 10; n++) { const y = 104 + (n - 3) * 11; path(`ribs-${s}-${n}`, `M100,${y} Q${X(147)},${y - 6} ${X(133)},${y + 20}`, 3); }
+    circ('shoulder-' + s, X(142), 94, 5, true); line('humerus-' + s, X(144), 99, X(152), 172, 6); circ('elbow-' + s, X(152), 177, 4.5, true);
+    line('radius-' + s, X(156), 181, X(162), 244, 4); line('ulna-' + s, X(148), 181, X(154), 244, 4); circ('wrist-' + s, X(158), 250, 5);
+    for (const [dx, dy] of [[-6, 22], [0, 26], [6, 24], [11, 18]]) line('hand-' + s, X(158), 254, X(158 + dx), 254 + dy, 3);
+    circ('hip-' + s, X(116), 252, 5, true); line('femur-' + s, X(118), 257, X(124), 334, 7); circ('knee-' + s, X(124), 340, 5, true);
+    line('tibia-' + s, X(122), 346, X(120), 404, 6); line('fibula-' + s, X(131), 348, X(129), 402, 3.5); circ('ankle-' + s, X(122), 410, 4.5, true);
+    path('foot-' + s, `M${X(114)},413 L${X(141)},427 L${X(116)},429 Z`, 3, true);
+  }
+  path('pelvis', 'M68,236 Q100,288 132,236 Q122,222 100,238 Q78,222 68,236 Z', 4); path('sacrum', 'M94,240 L106,240 L100,258 Z', 2, true); circ('coccyx', 100, 264, 3);
+  const body = el.map(e => {
+    const c = boneColor(e.k);
+    if (e.joint) return c ? e.s.replace('FILL', `fill="${c}" opacity=".95"`) : '';
+    const col = c || '#cfe6ff';
+    return e.s.replace('STROKE', `stroke="${col}"` + (c ? ` filter="url(#glow)"` : ' opacity=".8"')).replace('FILL', `fill="${c || 'rgba(207,230,255,.25)'}"`);
+  }).join('');
+  return `<svg viewBox="0 0 200 440" width="100%"><defs><filter id="glow"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+  <text x="16" y="20" fill="#7fb6e6" font-size="11" font-weight="800" font-family="Inter">R</text><text x="176" y="20" fill="#7fb6e6" font-size="11" font-weight="800" font-family="Inter">L</text>${body}</svg>`;
+}
+function doctorNote() {
+  const has = k => RUN.injuries.some(i => i.key.startsWith(k));
+  const notes = [];
+  if (!RUN.injuries.length && !isSafety()) notes.push('Patient walked it off. Frankly disappointing.');
+  if (RUN.concussion >= 2) notes.push('Patient asked if the cart was okay.');
+  if (has('femur')) notes.push('Thigh now has a bonus knee. Not covered.');
+  if (has('tibia') || has('fibula')) notes.push("Shin is pointing somewhere it shouldn't.");
+  if (has('ribs')) notes.push('Laughing not recommended for 6–8 weeks.');
+  if (has('coccyx')) notes.push('Will be standing at all meetings for a while.');
+  if (has('skull')) notes.push('Recommend a helmet. And a different hobby.');
+  if (RUN.fractures >= 5) notes.push('We are naming a wing of the hospital after this patient.');
+  notes.push('Patient insists it was "totally worth it."', 'Cart has been impounded.');
+  return pick(notes.slice(0, Math.max(1, notes.length - 1)));
+}
+function safetyCondition() { return Math.max(0, 100 - Safety.burden(RUN) * 4); }
+function showSafetyReport() {
+  const result = Safety.finish(activeCourse.id, RUN, G.furthestZ);
+  const stage = Safety.stage(activeCourse.id);
+  const progress = clamp((G.furthestZ - activeCourse.start.z) / (stage.checkpoint - activeCourse.start.z), 0, 1);
+  const earned = Gear.reward(result, progress);
+  const condition = safetyCondition();
+  const next = Safety.nextCourse(activeCourse.id);
+  Replay.finish(result.checkpointReached ? condition + 1 : 0);
+  const ghostSaved = Ghost.finish(result.checkpointReached ? condition + 1 : 0);
+  const injuries = [...RUN.injuries].sort((a, b) => b.tier - a.tier);
+  const rows = injuries.map(injury => `<div class="row"><div class="dot" style="background:${TIER[injury.tier].color}"></div><div><span>${injury.label}</span><small>${injury.detail}</small></div></div>`).join('');
+  const tip = !result.checkpointReached ? 'Try a straighter route or more launch power to reach the landing.' :
+    result.severe ? 'Save your brace for the hardest impact. Gear can protect the areas you hit most often.' :
+    result.passed ? '' : 'Use the green route marker and try to avoid the harder surfaces.';
+  $('report').innerHTML = `<div class="board"><div class="clip"></div><div class="paper" tabindex="-1">
+    <header><div><div class="sub">${activeCourse.name} · ${Gear.kitName()} kit</div><h2>SAFETY TRIAL RESULTS</h2></div></header>
+    <div class="totals"><div><div class="lbl">RIDER CONDITION</div><div class="big">${condition}%</div></div>
+    <div><div class="lbl">CREDITS EARNED</div><div class="big">${earned}</div></div>
+    <div><div class="lbl">GEAR WALLET</div><div class="big"><span data-gear-balance>${Gear.balance()}</span></div></div>
+    <div class="report-actions">
+      ${next && result.passed ? '<button class="btn nextstage" id="nextstage">Next trial</button>' : ''}
+      ${Replay.reportButtons()}
+      <button class="quiet" id="againbtn">Retry (R)</button>
+      <button class="quiet" id="reportgear">Gear Shop</button>
+      <button class="quiet" id="coursesbtn">Courses</button>
+    </div></div>
+    ${result.objectivesHTML}
+    ${result.claimedMilestones?.map(award => `<p class="trial-tip"><strong>${award.name}</strong> · +${fmt(award.credits)} credits</p>`).join('') ?? ''}
+    ${tip ? `<p class="trial-tip">${tip}</p>` : ''}
+    ${ghostSaved ? '<p class="trial-tip ghost-note"><strong>New ghost saved</strong> · Your next attempt here races this run.</p>' : ''}
+    <div class="cols"><div class="xray">${skeletonSVG()}</div>
+    <div class="inj"><h4>DIAGNOSES (${injuries.length})</h4>${rows || '<p>No injuries recorded.</p>'}</div></div>
+    </div></div>`;
+  showReportLayer();
+  $('reportgear').onclick = () => Gear.open(() => { updateSafetyGear(); sceneDirty = true; });
+  if ($('nextstage')) $('nextstage').onclick = () => { chooseCourse(next); startRun(); };
+}
+
+function showReport() {
+  if (isSafety()) { showSafetyReport(); return; }
+  const bon = bonuses();
+  const baseTotal = RUN.score + bon.reduce((s, b) => s + b[2], 0);
+  const contract = Contracts.finish(activeCourse.id, RUN, baseTotal);
+  const total = baseTotal + (contract.bonus?.[2] ?? 0);
+  const { best, newBest, objectivesHTML } = finishCourseRun(activeCourse.id, RUN, baseTotal);
+  Replay.finish(baseTotal);
+  const ghostSaved = Ghost.finish(baseTotal);
+  const bill = RUN.bill + 2300 + 1850;
+  const inj = [...RUN.injuries].sort((a, b) => b.tier - a.tier || b.pts - a.pts);
+  const rows = inj.length ? inj.map(i => `<div class="row"><div class="dot" style="background:${TIER[Math.min(5, i.tier)].color}"></div><div><span>${i.label}</span><small>${i.detail}</small></div><div class="p">+${fmt(i.pts)}</div></div>`).join('')
+    : '<div class="row"><div></div><div><span>No injuries recorded</span><small>Try more speed</small></div><div></div></div>';
+  const bonRows = bon.map(b => `<div class="row"><div class="dot" style="background:#3a86ff"></div><div><span>${b[0]}</span><small>${b[1]}</small></div><div class="p">+${fmt(b[2])}</div></div>`).join('');
+  const t = RUN.admitted;
+  $('report').innerHTML = `<div class="board"><div class="clip"></div><div class="paper" tabindex="-1">
+    <header><div><div class="sub">CIVIC GENERAL HOSPITAL</div><h2>EMERGENCY DEPT. INTAKE</h2></div><div class="sub">FORM ER-206</div></header>
+    <div class="meta"><div><b>PATIENT</b>${RUN.name}</div><div><b>ADMITTED</b>${t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div><div><b>COURSE</b>${activeCourse.name}</div></div>
+    <div class="totals"><div><div class="lbl">TOTAL SCORE</div><div class="big">${fmt(total)}</div>${contract.bonus ? `<small class="base-score">Course score ${fmt(baseTotal)}</small>` : ''}</div>
+    <div><div class="lbl">${newBest ? 'NEW COURSE BEST' : 'COURSE BEST'}</div><div class="big" style="font-size:24px">${fmt(best)}</div></div>
+    <div><div class="lbl">ESTIMATED BILL</div><div class="big" style="font-size:24px;color:#c0392b">$${fmt(bill)}</div></div>
+    <div class="report-actions"><button class="btn" id="againbtn">Retry (R)</button>${Replay.reportButtons()}<button class="quiet" id="coursesbtn">Courses</button></div></div>
+    ${ghostSaved ? '<p class="trial-tip ghost-note"><strong>New ghost saved</strong> · Your next attempt here races this run.</p>' : ''}
+    ${objectivesHTML}
+    ${contract.html}
+    <div class="cols"><div class="xray">${skeletonSVG()}</div>
+    <div class="inj"><h4>DIAGNOSES (${inj.length})</h4>${rows}${bon.length ? `<h4>STYLE BONUSES</h4>${bonRows}` : ''}
+    <div class="note">Dr's note: ${doctorNote()}</div></div></div>
+    </div></div>`;
+  showReportLayer();
+}
+function showReportLayer() {
+  showLayer('report', true);
+  $('againbtn').onclick = startRun;
+  $('coursesbtn').onclick = () => openCoursePicker(true);
+  Replay.bindReport();
+  $('report').querySelector('.paper').focus({ preventScroll: true });
+  $('hud').classList.add('hidden'); $('settingsbtn').hidden = true; updateTouchControls(); quietBeds(); AU.ding();
+}
+
+// ---------- settings & input ----------
+const settingsKey = 'ff-settings-v1';
+const coarsePointer = matchMedia('(pointer: coarse)');
+const defaultQuality = coarsePointer.matches ? 'performance' : 'balanced';
+let savedSettings = {};
+try { savedSettings = JSON.parse(localStorage.getItem(settingsKey)) || {}; } catch {}
+const settings = {
+  quality: ['performance', 'balanced', 'high'].includes(savedSettings.quality) ? savedSettings.quality : defaultQuality,
+  rider: savedSettings.rider === 'classic' ? 'classic' : 'meshy',
+  volume: Number.isFinite(savedSettings.volume) ? clamp(savedSettings.volume, 0, 100) : 85,
+  impactDetail: savedSettings.impactDetail === 'standard' ? 'standard' : 'graphic',
+  landingGuide: savedSettings.landingGuide !== false,
+  ghost: savedSettings.ghost !== false,
+  motion: typeof savedSettings.motion === 'boolean' ? savedSettings.motion : matchMedia('(prefers-reduced-motion: reduce)').matches,
+};
+let padSteer = 0, padForward = 0, padBrake = false, previousPad = [], padOwnsCharge = false;
+const pauseDialog = $('pause');
+const isDriving = () => ['aim', 'rolling', 'ragdoll'].includes(G.state);
+function applySettings() {
+  $('quality').value = settings.quality;
+  $('rider-style').value = settings.rider;
+  MeshyRider.enable(settings.rider === 'meshy');
+  if (settings.rider === 'meshy') MeshyRider.load().then(loaded => {
+    const option = $('rider-style').querySelector('[value=meshy]');
+    option.disabled = !loaded;
+    if (!loaded) { $('rider-style').value = 'classic'; settings.rider = 'classic'; }
+    sceneDirty = true;
+  });
+  $('volume').value = settings.volume;
+  $('motion').checked = settings.motion;
+  $('impact-detail').value = settings.impactDetail;
+  $('landing-guide').checked = settings.landingGuide;
+  $('ghost').checked = settings.ghost;
+  Feedback.setGraphic(settings.impactDetail === 'graphic');
+  applyGraphicsQuality(settings.quality);
+  if (AU.out) AU.out.gain.value = settings.volume / 100;
+}
+function changeSettings() {
+  settings.quality = $('quality').value;
+  settings.rider = $('rider-style').value;
+  settings.volume = Number($('volume').value);
+  settings.motion = $('motion').checked;
+  settings.impactDetail = $('impact-detail').value;
+  settings.landingGuide = $('landing-guide').checked;
+  settings.ghost = $('ghost').checked;
+  applySettings();
+  try { localStorage.setItem(settingsKey, JSON.stringify(settings)); } catch {}
+}
+for (const name of ['quality', 'rider-style', 'volume', 'motion', 'landing-guide', 'ghost', 'impact-detail']) $(name).addEventListener('input', changeSettings);
+function cancelInput() {
+  G.keys = {}; G.charging = false; G.wantsBrace = false; G.wantsFlail = false; G.braced = false; G.charge = G.state === 'aim' ? 0 : G.charge;
+  padSteer = 0; padForward = 0; padBrake = false; padOwnsCharge = false; drag = null;
+  touchPresses.clear();
+}
+function quietBeds() {
+  if (AU.ctx) { AU.wind.g.gain.value = 0; AU.rattle.g.gain.value = 0; }
+}
+function openSettings() {
+  cancelInput(); quietBeds();
+  $('pause-title').textContent = G.state === 'title' ? 'Settings' : 'Paused';
+  $('resume').textContent = G.state === 'title' ? 'Done' : 'Resume';
+  $('exit-run').hidden = G.state === 'title';
+  pauseDialog.showModal();
+}
+$('settingsbtn').onclick = openSettings;
+$('resume').onclick = () => pauseDialog.close();
+pauseDialog.addEventListener('close', () => { if (isDriving()) canvas.focus({ preventScroll: true }); });
+$('exit-run').onclick = () => { pauseDialog.close(); openCoursePicker(true); };
+
+const courseButtons = [...document.querySelectorAll('[data-course]')];
+for (const button of courseButtons) {
+  const label = button.querySelector('small');
+  label.dataset.detail = label.textContent;
+}
+const modeButtons = [...document.querySelectorAll('[data-mode]')];
+function chooseMode(value) {
+  mode = value;
+  if (isSafety() && !Safety.isUnlocked(activeCourse.id)) {
+    const latest = [...courseButtons].reverse().find(button => Safety.isUnlocked(button.dataset.course));
+    chooseCourse(latest.dataset.course);
+  }
+  else updateCoursePicker();
+  placeCheckpointMarker();
+  updateSafetyGear();
+  updateTouchControls();
+}
+for (const button of modeButtons) button.onclick = () => chooseMode(button.dataset.mode);
+const rideButtons = [...document.querySelectorAll('[data-ride]')];
+function chooseRide(id) {
+  if (Vehicles.set(id)) { Replay.reset(); buildPhysics(); positionIdleRider(); Ghost.reset(); Ghost.hide(); sceneDirty = true; }
+  for (const button of rideButtons) button.setAttribute('aria-pressed', button.dataset.ride === Vehicles.current.id);
+  if (typeof courseButtons !== 'undefined') updateCoursePicker();   // records and challenges are per ride
+  $('tagline').textContent = Vehicles.current.id === 'wheelchair' ? 'Hospital wheelchair. Discharged early.' : 'Shopping cart. Questionable judgment.';
+}
+for (const button of rideButtons) button.onclick = () => chooseRide(button.dataset.ride);
+chooseRide(Vehicles.current.id);
+$('gearbtn').onclick = () => Gear.open(() => { updateCoursePicker(); updateSafetyGear(); });
+function showLayer(id, visible) {
+  $(id).classList.toggle('hidden', !visible);
+  $(id).inert = !visible;
+}
+function updateCoursePicker() {
+  for (const button of modeButtons) button.setAttribute('aria-pressed', button.dataset.mode === mode);
+  for (const button of courseButtons) {
+    const locked = isSafety() && !Safety.isUnlocked(button.dataset.course);
+    button.disabled = locked;
+    const label = button.querySelector('small');
+    label.textContent = locked ? `Medal at ${COURSES[Safety.stage(button.dataset.course).previous].name} to unlock` : label.dataset.detail;
+    const selected = button.dataset.course === activeCourse.id;
+    button.setAttribute('aria-pressed', selected);
+  }
+  const { best } = courseProgress(activeCourse.id);
+  $('course-goals').innerHTML = isSafety() ? Safety.previewHTML(activeCourse.id) :
+    courseGoalsHTML(activeCourse.id) + Contracts.previewHTML(activeCourse.id) + (best ? `<p class="course-best">Best: ${fmt(best)} points</p>` : '');
+  if (!isSafety()) Contracts.bindPreview($('course-goals'), activeCourse.id);
+  $('gearbtn').hidden = !isSafety();
+  $('gearbtn').querySelector('[data-gear-balance]').textContent = Gear.balance();
+  $('startbtn').textContent = isSafety() ? 'Start trial' : 'Admit Patient';
+  $('startbtn').setAttribute('aria-label', `${isSafety() ? 'Start trial at' : 'Admit Patient at'} ${activeCourse.name}`);
+}
+function positionIdleRider() {
+  G.riderAttached = true;
+  setRiderGroups(RIDER_GHOST);
+  poseRiderInCart();
+  syncBodies(true);
+}
+function chooseCourse(id) {
+  if (isSafety() && !Safety.isUnlocked(id)) return;
+  if (id !== activeCourse.id) {
+    Replay.reset();
+    selectCourse(id); buildPhysics(); positionIdleRider();
+    G.cam.tgt.copy(activeCourse.previewTarget);
+  }
+  $('hud-course').textContent = activeCourse.name;
+  placeCheckpointMarker();
+  updateCoursePicker();
+}
+function cycleCourse(direction) {
+  const available = courseButtons.filter(button => !button.disabled);
+  const current = available.findIndex(button => button.dataset.course === activeCourse.id);
+  const index = (current + direction + available.length) % available.length;
+  chooseCourse(available[index].dataset.course);
+  return available[index];
+}
+for (const button of courseButtons) button.onclick = () => chooseCourse(button.dataset.course);
+$('course-picker').addEventListener('keydown', event => {
+  if (event.code !== 'ArrowLeft' && event.code !== 'ArrowRight') return;
+  event.preventDefault();
+  event.stopPropagation();
+  cycleCourse(event.code === 'ArrowRight' ? 1 : -1).focus();
+});
+function openCoursePicker(focus = false) {
+  Replay.reset();
+  cancelInput(); quietBeds();
+  newRun(); buildPhysics(); resetVisuals(); positionIdleRider();
+  Object.assign(G, { state: 'title', xray: 0, xrayT: 0, flash: 0, shake: 0, focusT: 0, slowT: 0, slowScale: 1, timeScale: 1, hitStop: 0, titleT: 0 });
+  Object.assign(G.cam, { userYaw: 0, userPitch: 0, zoom: 1 });
+  showLayer('report', false); $('hud').classList.add('hidden');
+  $('huckCue').hidden = true; $('touch-controls').hidden = true; $('safety-dashboard').hidden = true;
+  aimArrow.visible = false; aimPips.visible = false; huckStrip.visible = false;
+  showLayer('title', true);
+  $('settingsbtn').hidden = false;
+  updateCoursePicker();
+  placeCheckpointMarker();
+  if (focus) courseButtons.find(button => button.dataset.course === activeCourse.id).focus();
+}
+function begin() {
+  if (!AU.ctx) {
+    try { AU.init(); } catch (error) { console.warn('Audio unavailable', error); }
+    if (AU.out) AU.out.gain.value = settings.volume / 100;
+  }
+  if (AU.ctx?.state === 'suspended') AU.ctx.resume().catch(() => {});
+  showLayer('title', false);
+  $('startbtn').blur();
+  startRun();
+}
+$('startbtn').onclick = begin;
+function actionDown() {
+  if (G.state === 'title') begin();
+  else if (G.state === 'aim' && !G.charging) { G.charging = true; G.charge = 0; G.chargeDir = 1; }
+  else if (isSafety() && (G.state === 'rolling' || G.state === 'ragdoll')) G.wantsBrace = true;
+  else if (G.state === 'rolling') releaseRider(true);
+  else if (G.state === 'ragdoll') G.wantsFlail = true;
+  else if (G.state === 'report') startRun();
+}
+function actionUp() {
+  G.wantsBrace = G.wantsFlail = false;
+  if (G.state === 'aim' && G.charging) { G.charging = false; launch(); }
+}
+addEventListener('keydown', e => {
+  if (Replay.key(e) || Gear.isOpen() || pauseDialog.open || e.altKey || e.metaKey || e.ctrlKey) return;
+  if (e.code === 'Escape' || e.code === 'KeyP') {
+    if (!e.repeat) { e.preventDefault(); if (G.state === 'report') openCoursePicker(true); else openSettings(); }
+    return;
+  }
+  const editing = e.target instanceof Element && e.target.matches('button,input,select,textarea');
+  if (editing && (e.code === 'Space' || e.code.startsWith('Arrow'))) return;
+  if (isDriving() && e.code.startsWith('Arrow')) e.preventDefault();
+  G.keys[e.code] = true;
+  if (e.repeat) return;
+  if (e.code === 'Space') { e.preventDefault(); actionDown(); }
+  if (e.code === 'KeyR' && G.state !== 'title') startRun();
+});
+addEventListener('keyup', e => {
+  const wasPressed = G.keys[e.code];
+  G.keys[e.code] = false;
+  if (e.code === 'Space' && wasPressed && !pauseDialog.open && !Replay.active) actionUp();
+});
+addEventListener('blur', () => {
+  cancelInput();
+  if (!pauseDialog.open && !Gear.isOpen() && ['rolling', 'ragdoll', 'settle'].includes(G.state)) openSettings();
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden) cancelInput(); });
+const touchPresses = new Map();
+for (const button of document.querySelectorAll('[data-drive]')) {
+  const code = button.dataset.drive;
+  button.onpointerdown = e => {
+    e.preventDefault();
+    if (pauseDialog.open || !isDriving() || touchPresses.has(code)) return;
+    touchPresses.set(code, e.pointerId);
+    button.setPointerCapture(e.pointerId);
+    G.keys[code] = true;
+    if (code === 'Space') actionDown();
+  };
+  const release = (e, launchIfCharging) => {
+    if (touchPresses.get(code) !== e.pointerId) return;
+    touchPresses.delete(code);
+    G.keys[code] = false;
+    if (code === 'Space') {
+      if (launchIfCharging) actionUp();
+      else { G.charging = false; G.wantsBrace = G.wantsFlail = false; }
+    }
+  };
+  button.onpointerup = e => release(e, true);
+  button.onpointercancel = button.onlostpointercapture = e => release(e, false);
+}
+function updateTouchControls() {
+  $('touch-controls').hidden = !coarsePointer.matches || !isDriving() || Replay.active;
+  const falling = G.state === 'ragdoll';
+  $('touch-controls').classList.toggle('airborne', falling);
+  $('touch-forward').hidden = !falling;
+  $('touch-back').hidden = !falling;
+  $('touch-brake').hidden = !isSafety() || G.state !== 'rolling';
+  $('touch-action').textContent = G.state === 'aim' ? 'Hold to charge' : isSafety() ? 'Hold to brace' : G.state === 'rolling' ? 'Bail' : 'Hold to flail';
+  if (isSafety()) {
+    $('title-controls').innerHTML = coarsePointer.matches ? 'Launch toward the green marker. Tap or hold Brake to slow down. Hold <kbd>Brace</kbd> before impact.' :
+      'Launch toward the green marker. Hold <kbd>Shift</kbd> to brake or <kbd>Space</kbd> to brace before impact.';
+    return;
+  }
+  $('title-controls').innerHTML = coarsePointer.matches ? 'Hold <kbd>Charge</kbd> and release to launch. Tap <kbd>Bail</kbd>, then use the arrows or hold <kbd>Flail</kbd> in the air.' :
+    'Hold <kbd>Space</kbd> to charge. Release to launch. Tap again to bail, then hold to flail.';
+}
+coarsePointer.addEventListener('change', updateTouchControls);
+function pollGamepad() {
+  const pad = Array.from(navigator.getGamepads?.() || []).find(p => p?.mapping === 'standard');
+  if (!pad) {
+    if (padOwnsCharge) { padOwnsCharge = false; G.charging = false; G.wantsBrace = G.wantsFlail = false; }
+    padSteer = 0; padForward = 0; padBrake = false; previousPad = [];
+    return;
+  }
+  const pressed = pad.buttons.map(button => button.pressed);
+  const just = i => pressed[i] && !previousPad[i];
+  if (Gear.isOpen()) { previousPad = pressed; return; }
+  if (!Replay.active) {
+    if (just(9)) {
+      if (pauseDialog.open) pauseDialog.close();
+      else if (G.state === 'report') openCoursePicker(true);
+      else openSettings();
+    } else if (!pauseDialog.open) {
+      const axis = pad.axes[0] || 0;
+      padSteer = pressed[15] ? 1 : pressed[14] ? -1 : Math.abs(axis) > 0.24 ? axis : 0;
+      const vertical = -(pad.axes[1] || 0);
+      padForward = pressed[12] ? 1 : pressed[13] ? -1 : Math.abs(vertical) > 0.24 ? vertical : 0;
+      padBrake = (pad.buttons[6]?.value ?? 0) > 0.3;
+      if (G.state === 'title' && (just(14) || just(15))) cycleCourse(just(15) ? 1 : -1);
+      if (G.state === 'title' && just(2)) chooseMode(isSafety() ? 'arcade' : 'safety');
+      if (G.state === 'title' && !isSafety() && (just(4) || just(5))) Contracts.cyclePreview($('course-goals'), just(5) ? 1 : -1);
+      if (just(0)) { padOwnsCharge = G.state === 'aim' || G.state === 'ragdoll' || (isSafety() && isDriving()); actionDown(); }
+      if (padOwnsCharge && !pressed[0] && previousPad[0]) { padOwnsCharge = false; actionUp(); }
+      if (just(3) && G.state !== 'title') startRun();
+      if (just(2) && G.state === 'report') $('replaybtn')?.click();
+    }
+  } else {
+    if (just(1) || just(9)) $('replay-back').click();
+    if (just(0)) $('replay-play').click();
+    if (just(2)) $('replay-highlight').click();
+    if (just(3)) $('replay-full').click();
+  }
+  previousPad = pressed;
+}
+let drag = null;
+canvas.addEventListener('pointerdown', e => { if (Replay.active) return; drag = { x: e.clientX, y: e.clientY, id: e.pointerId }; canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener('pointermove', e => {
+  if (drag?.id !== e.pointerId) return;
+  G.cam.userYaw -= (e.clientX - drag.x) * 0.006;
+  G.cam.userPitch += (e.clientY - drag.y) * 0.004;
+  drag.x = e.clientX; drag.y = e.clientY;
+});
+for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(event, e => { if (drag?.id === e.pointerId) drag = null; });
+canvas.addEventListener('wheel', e => { if (!Replay.active) G.cam.zoom = clamp(G.cam.zoom * (1 + e.deltaY * 0.001), 0.45, 2.2); }, { passive: true });
+
+// ---------- loop ----------
+applySettings();
+openCoursePicker();
+updateTouchControls();
+let last = performance.now();
+let simClock = 0;
+let sceneDirty = true;
+addEventListener('resize', () => sceneDirty = true);
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  pollGamepad();
+  if (pauseDialog.open || Gear.isOpen() || (G.state === 'report' && !Replay.playing && !sceneDirty)) return;
+  update(dt); composer.render(dt); sceneDirty = false;
+}
+function update(dt) {
+  if (pauseDialog.open || Gear.isOpen()) return;
+  if (Replay.active) { Replay.update(dt); return; }
+  if (G.state === 'report') return;
+  simClock += dt; const t = simClock;
+  // time scale (hit-stop, slow motion)
+  if (G.hitStop > 0) { G.hitStop -= dt; G.timeScale = 0.02; }
+  else { const target = G.slowT > 0 ? G.slowScale : 1; G.timeScale = damp(G.timeScale, target, target < G.timeScale ? 30 : 3.5, dt); }
+  if (G.slowT > 0 && (G.slowT -= dt) <= 0) G.slowScale = 1;
+  G.slowCool -= dt; G.focusT -= dt; G.xrayT -= dt; G.painT -= dt; G.xrayCool -= dt;
+  if (G.state !== 'title') {
+    if (G.state === 'aim' && G.charging) { G.charge += G.chargeDir * dt * 1.15; if (G.charge >= 1) { G.charge = 1; G.chargeDir = -1; } if (G.charge <= 0) { G.charge = 0; G.chargeDir = 1; } }
+    if (G.state === 'aim') {
+      const st = steerInput();
+      if (st) G.aimYaw = clamp(G.aimYaw - st * dt * 0.7, -AIM_MAX, AIM_MAX);
+      const q = aimQuat(G.aimYaw);
+      cartBody.setTranslation({ x: activeCourse.start.x, y: activeCourse.start.y + 0.002, z: activeCourse.start.z }, true); cartBody.setRotation(q, true);
+      cartBody.setLinvel({ x: 0, y: 0, z: 0 }, true); cartBody.setAngvel({ x: 0, y: 0, z: 0 }, true);
+      aimArrow.visible = true; aimArrow.position.set(activeCourse.start.x, activeCourse.start.y + 0.015, activeCourse.start.z); aimArrow.rotation.y = G.aimYaw;
+      aimArrow.children[0].material.color.setHex(isSafety() ? 0x9affbf : 0xffd451);
+      aimArrow.children[0].material.opacity = settings.motion ? 0.5 : 0.42 + 0.12 * Math.sin(t * 5);
+      if (!aimPips.visible || st) updateAimPips();
+      aimPips.visible = true;
+    } else { aimArrow.visible = false; aimPips.visible = false; }
+    if (G.state === 'aim') { const m = document.querySelector('#meter i'), mb = document.querySelector('#meter b'); if (m) { m.style.width = (G.charge * 100) + '%'; mb.style.left = `calc(${G.charge * 100}% - 2px)`; } }
+    physicsStep(dt * G.timeScale);
+    if (G.state === 'rolling' && (G.releaseT += dt) > 7) releaseRider(false);
+    updateBailCue();
+    if (G.state === 'ragdoll') {
+      G.releaseT += dt * G.timeScale;
+      RUN.maxAir = Math.max(RUN.maxAir, G.simT - RUN.lastContact);
+      let sp = 0; for (const k of ORDER) { const v = RB[k].linvel(); sp += Math.hypot(v.x, v.y, v.z); } sp /= ORDER.length;
+      G.stillT = sp < 0.35 ? G.stillT + dt * G.timeScale : 0;
+      if (G.stillT > 1.3 || G.releaseT > 16 || RB.chest.translation().y < -5) { G.state = 'settle'; G.endT = 0; G.titleT = 0; if (currentFace !== 'ko') setFace(RUN.injuries.length ? 'pain' : 'happy'); }
+      if (G.state === 'ragdoll' && G.painT <= 0 && currentFace === 'pain') setFace('scared');
+    }
+    const reporting = G.state === 'settle' && (G.endT += dt) > 1.25;
+    if (reporting) G.reportPending = true;
+    // HUD score + combo
+    if (RUN) {
+      RUN.comboT -= dt * G.timeScale; if (RUN.comboT <= 0) RUN.chain = 0;
+      G.shownScore = damp(G.shownScore, RUN.score, 8, dt);
+      if (isSafety()) {
+        $('score').textContent = `${safetyCondition()}%`;
+        updateSafetyDashboard();
+      } else $('score').textContent = fmt(G.shownScore + 0.4);
+      const on = !isSafety() && RUN.chain > 0 && comboMult() > 1.01;
+      $('combo').classList.toggle('on', on); $('combobar').classList.toggle('on', on);
+      if (on) { $('combo').firstChild.nodeValue = '×' + comboMult().toFixed(2).replace(/0$/, '') + ' '; $('combobar').firstChild.style.transform = `scaleX(${clamp(RUN.comboT / 1.8, 0, 1)})`; }
+    }
+  }
+  // audio beds
+  if (AU.ctx) {
+    const sp = G.state === 'ragdoll' || G.state === 'settle' ? Math.hypot(...Object.values(RB.chest.linvel())) : 0;
+    const cv = cartBody.linvel(), cs = Math.hypot(cv.x, cv.z);
+    AU.wind.g.gain.value = damp(AU.wind.g.gain.value, clamp((sp - 2) / 12, 0, 0.5) * G.timeScale, 6, dt);
+    Feedback.rolling(dt, G.state === 'rolling' ? cs : 0, G.braking);
+    AU.rattle.g.gain.value = damp(AU.rattle.g.gain.value, (G.state === 'rolling' || G.state === 'ragdoll') && cartBody.translation().y > -1 ? clamp(cs / 14, 0, 0.18) * (0.6 + Math.random() * 0.4) : 0, 10, dt);
+    AU.lp.frequency.value = damp(AU.lp.frequency.value, G.timeScale < 0.5 ? 900 : 18000, 8, dt);
+  }
+  // x-ray + grading
+  G.xray = damp(G.xray, G.xrayT > 0 ? 1 : 0, G.xrayT > 0 ? 12 : 4, dt);
+  setXray(G.xray > 0.35);
+  $('xtag').style.opacity = G.xray > 0.35 ? 1 : 0;
+  G.flash = damp(G.flash, 0, 6, dt); G.shake = damp(G.shake, 0, 5, dt);
+  const U = grade.uniforms;
+  U.uTime.value = t; U.uXray.value = G.xray; U.uFlash.value = settings.motion ? 0 : G.flash; U.uAber.value = settings.motion ? 0 : clamp(G.shake * 0.8 + (1 - G.timeScale) * 0.12, 0, 0.6) * (1 - G.xray * 0.8);
+  const rs = G.state === 'ragdoll' ? Math.hypot(...Object.values(RB.chest.linvel())) : 0;
+  U.uRadial.value = settings.motion ? 0 : damp(U.uRadial.value, clamp((rs - 8) / 10, 0, 1) * 0.35 + (G.timeScale < 0.5 ? 0.2 : 0), 4, dt) * (1 - G.xray);
+  U.uSat.value = 1.06 - (1 - G.timeScale) * 0.1; U.uSlow.value = 1 - G.timeScale;
+  bloom.strength = 0.32 + G.xray * 0.15; bloom.threshold = 0.95 + G.xray * 3.0;
+  syncBodies(); updateCamera(dt); updateFX(dt, dt * G.timeScale, t);
+  Feedback.update(dt, settings.motion, G.xrayOn);
+  Aerial.draw(dt, settings.landingGuide, G.xrayOn);
+  Ghost.update();
+  if (['rolling', 'ragdoll', 'settle'].includes(G.state)) Replay.record(dt);
+  if (G.reportPending) { G.reportPending = false; G.state = 'report'; showReport(); }
+}
+requestAnimationFrame(frame);
+$('loading').style.opacity = 0; setTimeout(() => $('loading').remove(), 600);
+window.FF = { G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles };
+FF.advance = (sec, fps = 60, render = true) => { for (let i = 0; i < sec * fps; i++) update(1 / fps); if (render) composer.render(1 / fps); };
+FF.key = (code, type = 'keydown') => dispatchEvent(new KeyboardEvent(type, { code }));
