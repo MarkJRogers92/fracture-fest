@@ -5,6 +5,8 @@ const Gear = (() => {
     helmet: { name: 'Helmet', coverage: 'Head and concussion protection', costs: [30, 55], factors: [1, 0.72, 0.52] },
     padding: { name: 'Crash Pads', coverage: 'Padded sleeves and trousers protect arms and legs', costs: [35, 60], factors: [1, 0.78, 0.62] },
     armor: { name: 'Body Armor', coverage: 'Padded vest and hip plates protect the torso', costs: [40, 65], factors: [1, 0.78, 0.61] },
+    // not armour: deepens the slow motion in the air, so there is longer to steer and brace
+    focus: { name: 'Reflex Training', coverage: 'Bullet time in the air: more real seconds to steer and brace', costs: [25, 45], factors: [0.55, 0.42, 0.3], slow: true },
   };
   const itemList = Object.entries(items);
   const medalReward = { Bronze: 18, Silver: 24, Gold: 32 };
@@ -55,7 +57,7 @@ const Gear = (() => {
     for (const [id, item] of itemList) {
       const current = level(id), next = item.costs[current];
       const { effect, action } = cards[id];
-      const protection = i => effectLabel(item.factors[i] * kits[kit].impact, 'impact');
+      const protection = i => item.slow ? `${item.factors[i]}× air speed` : effectLabel(item.factors[i] * kits[kit].impact, 'impact');
       effect.textContent = next ? `Current: ${protection(current)} · Next: ${protection(current + 1)}` :
         `Equipped: ${protection(current)}`;
       action.textContent = next ? `${current ? 'Upgrade' : 'Buy'} · ${next}` : 'Maxed out';
@@ -184,6 +186,6 @@ const Gear = (() => {
     refresh();
   });
 
-  return { level, mitigation, reward, open, balance: () => credits, airControl: () => kits[kit].air,
+  return { level, mitigation, reward, open, balance: () => credits, airControl: () => kits[kit].air, airSlow: () => items.focus.factors[level('focus')],
     kitName: () => kits[kit].name, isOpen: () => Boolean(shop?.open) };
 })();

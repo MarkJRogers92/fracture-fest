@@ -70,6 +70,8 @@ const Tricks = (() => {
     const c = RB.chest.translation();
     spawnText(V3(c.x, c.y + 0.7, c.z), parts.length > 1 ? 'COMBO!' : parts[0].kind === 'flip' ? 'FLIP!' : parts[0].kind === 'roll' ? 'ROLL!' : 'SPIN!', name.toLowerCase(), KINDS[parts[0].kind].color, true);
     if (AU.ctx) { AU.tone('triangle', 520, 1040, 0.12, 0.22); AU.tone('triangle', 780, 1560, 0.08, 0.26, 0.07); }
+    Crowd.hype(Math.min(0.4, 0.07 * parts.reduce((s, p) => s + p.n, 0) + 0.05 * (parts.length - 1) + (style ? 0.04 : 0)));
+    SFX.cheer(parts.length > 1 || parts[0].n > 1 ? 0.75 : 0.5, 0.12);
   }
 
   // Called once per physics substep, after the world step.
@@ -86,6 +88,9 @@ const Tricks = (() => {
       acc.roll += (wx * s + wz * c) * h;
       acc.yaw += wy * h;
       acc.t += h;
+      // a whoosh every half turn, pitched by how fast the body is going round
+      const half = Math.floor(Math.max(Math.abs(acc.pitch), Math.abs(acc.roll), Math.abs(acc.yaw)) / Math.PI);
+      if (half > (acc.half ?? 0)) { acc.half = half; SFX.spin(0.75 + Math.hypot(wx, wy, wz) / 12); }
     } else if (acc && groundT === 0 && (groundT += h)) {
       acc.landing = touchdown();
     } else if (acc && (groundT += h) > LAND_GRACE) {

@@ -8,12 +8,15 @@ const AU = {
     this.lp = C.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 18000;
     const comp = C.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5;
     this.out.connect(this.lp); this.lp.connect(comp); comp.connect(C.destination);
+    // dry bus: voices and crowd skip the slow-motion muffle so a slowed scream stays readable
+    this.dry = C.createGain(); this.dry.gain.value = 0.9; this.dry.connect(comp);
     const buf = C.createBuffer(1, C.sampleRate * 2, C.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     this.noise = buf;
     const loop = (type, f, q) => { const s = C.createBufferSource(); s.buffer = buf; s.loop = true; const fl = C.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = C.createGain(); g.gain.value = 0; s.connect(fl); fl.connect(g); g.connect(this.out); s.start(); return { g, fl }; };
     this.wind = loop('bandpass', 700, 0.6); this.rattle = loop('bandpass', 2600, 2.5);
   },
+  setVolume(v) { if (this.out) this.out.gain.value = v; if (this.dry) this.dry.gain.value = v; },
   env(node, t0, a, peak, dec) { node.gain.setValueAtTime(0.0001, t0); node.gain.exponentialRampToValueAtTime(Math.max(peak, 0.0002), t0 + a); node.gain.exponentialRampToValueAtTime(0.0001, t0 + a + dec); },
   burst(type, f, q, peak, dec, rate = 1) {
     const C = this.ctx, t = C.currentTime, s = C.createBufferSource(); s.buffer = this.noise; s.playbackRate.value = rate;
@@ -164,7 +167,7 @@ function newRun() {
   RUN = {
     score: 0, chain: 0, comboT: 0, injuries: [], bones: {}, parts: {}, ribs: { L: new Set(), R: new Set() },
     concussion: 0, headHits: 0, surfaces: new Set(), hits: {}, alarms: new Set(), tricks: [], partAwards: {}, firstHit: null, lastHit: {}, fractures: 0, bill: 0,
-    maxAir: 0, airSteerSeconds: 0, airFlailSeconds: 0, lastContact: 0, name: pick(['Chad', 'Brock', 'Dale', 'Gus', 'Rusty', 'Lenny', 'Biff', 'Todd', 'Kyle', 'Moe']) + ' ' + pick(['McFall', 'Tumbleton', 'Crumple', "O'Shatter", 'Wobbleby', 'Thudd', 'Brakowski', 'Splatz']),
+    maxAir: 0, hype: 0, airSteerSeconds: 0, airFlailSeconds: 0, lastContact: 0, name: pick(['Chad', 'Brock', 'Dale', 'Gus', 'Rusty', 'Lenny', 'Biff', 'Todd', 'Kyle', 'Moe']) + ' ' + pick(['McFall', 'Tumbleton', 'Crumple', "O'Shatter", 'Wobbleby', 'Thudd', 'Brakowski', 'Splatz']),
     admitted: new Date(),
   };
 }
@@ -245,7 +248,7 @@ function concuss(v) {
   const pts = [0, 300, 750, 1600][g] - [0, 300, 750, 1600][RUN.concussion];
   RUN.concussion = g;
   award('head', 'concussion', 'Concussion', 'Grade ' + g, g + 2, pts, 2100 * g);
-  if (g >= 2) setFace('ko');
+  if (g >= 2) { setFace('ko'); SFX.knockout(); Crowd.hype(0.1); }
 }
 
 // bone highlight + bent limbs

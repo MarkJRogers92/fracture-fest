@@ -32,6 +32,14 @@ canvas#c:active{cursor:grabbing}
 #combobar{height:4px;width:120px;margin:6px auto 0;border-radius:4px;background:rgba(255,255,255,.18);overflow:hidden;opacity:0;transition:opacity .2s}
 #combobar.on{opacity:1}
 #combobar i{display:block;height:100%;width:100%;background:#fff;transform-origin:left}
+#hype{display:flex;align-items:center;gap:6px;justify-content:center;margin:7px auto 0;font:800 9px Inter,sans-serif;letter-spacing:2px;color:rgba(255,255,255,.85);text-shadow:0 1px 3px rgba(0,0,0,.6);opacity:0;transition:opacity .3s}
+#hype.on{opacity:1}
+#hype b{position:relative;display:block;width:96px;height:6px;border-radius:6px;background:rgba(255,255,255,.16);overflow:hidden}
+#hype b i{position:absolute;inset:0;background:linear-gradient(90deg,#ffd166,#ff5a36 60%,#ff2e88);transform-origin:left;transform:scaleX(0);transition:transform .25s}
+#hype.flash b{box-shadow:0 0 10px #ffb347}
+#hype.max{color:#ffd166}
+#hype.max b i{animation:hypepulse .5s ease-in-out infinite alternate}
+@keyframes hypepulse{to{filter:brightness(1.5)}}
 #feed{position:absolute;right:18px;top:16px;width:330px;display:flex;flex-direction:column;gap:7px}
 .card{position:relative;background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-left:6px solid var(--c);border-radius:12px;padding:8px 12px 9px;animation:slideIn .45s cubic-bezier(.2,1.5,.4,1);box-shadow:0 8px 24px rgba(0,0,0,.3);transition:opacity .6s,transform .6s}
 .card.out{opacity:0;transform:translateX(40px)}
@@ -295,7 +303,7 @@ canvas#c{touch-action:none}
 </script>
 <div id="hud" class="hud hidden">
   <div id="logo">FRACTURE<span>FEST</span><small id="hud-course">Civic Center Steps</small></div>
-  <div id="scorebox"><div id="score">0</div><div id="scorelbl">POINTS</div><div id="ghostline" hidden></div><div id="trickline" hidden></div><div id="combo">×1.0 <span style="font-family:Inter;font-weight:800;font-size:11px;letter-spacing:2px">COMBO</span></div><div id="combobar"><i></i></div></div>
+  <div id="scorebox"><div id="score">0</div><div id="scorelbl">POINTS</div><div id="ghostline" hidden></div><div id="trickline" hidden></div><div id="combo">×1.0 <span style="font-family:Inter;font-weight:800;font-size:11px;letter-spacing:2px">COMBO</span></div><div id="combobar"><i></i></div><div id="hype" aria-hidden="true">CROWD <b><i></i></b></div></div>
   <div id="feed"></div>
   <div id="bodymap"><div class="ttl">DAMAGE</div><svg id="bodysvg" viewBox="0 0 100 180" width="98"></svg></div>
   <div id="hint"></div>

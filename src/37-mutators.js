@@ -10,6 +10,7 @@ const Mutators = (() => {
     bouncy: { name: 'Bouncy Castle', detail: 'The rider bounces off everything.', bounce: 0.62 },
     glass: { name: 'Glass Bones', detail: 'Every hit lands 30% harder.', hit: 1.3 },
     bighead: { name: 'Big Head', detail: 'A head 60% bigger, and just as fragile.', head: 1.6, unlock: 5 },
+    bullet: { name: 'Bullet Time', detail: 'Deep slow motion in the air: 0.3× speed for flips and doubles.', airSlow: 0.3, unlock: 8 },
   };
   const ORDER_IDS = Object.keys(LIST);
   let on = new Set(), forced = null;   // forced: a Daily Shift's mutators, overriding the menu for its runs
@@ -34,6 +35,7 @@ const Mutators = (() => {
     bounce: () => has('bouncy') ? LIST.bouncy.bounce : null,
     hit: () => has('glass') ? LIST.glass.hit : 1,
     headScale: () => has('bighead') ? LIST.bighead.head : 1,
+    airSlow: () => has('bullet') ? LIST.bullet.airSlow : null,
     suffix: () => active().map(id => '+' + id).join(''),
     label: () => active().map(id => LIST[id].name).join(' · '),
   };
