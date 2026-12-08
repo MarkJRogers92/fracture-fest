@@ -437,6 +437,7 @@ function physicsStep(simDt) {
     }
     Vehicles.step(h);
     if (activeCourse.rideRamps && G.state === 'rolling' && G.riderAttached && !st) alignOnRamp(h);
+    activeCourse.step?.(h);
     Aerial.step(h, st, foreAftInput(), G.wantsFlail && !isSafety());
     world.step(eq);
     G.simT += h;

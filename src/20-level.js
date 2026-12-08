@@ -459,7 +459,7 @@ function buildPlaza() {
 // ---------- dynamic props ----------
 function propMesh(build) { const g = new THREE.Group(); build(g); g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); courseGroup.add(g); return g; }
 function lathe(pts, seg = 24) { return new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), seg); }
-function addProp(mesh, pos, rotY, colliders, surf) { PROPS.push({ mesh, pos, rotY, colliders, surf }); }
+function addProp(mesh, pos, rotY, colliders, surf, kinematic = null) { PROPS.push({ mesh, pos, rotY, colliders, surf, kinematic }); }
 function buildPlazaProps() {
   const canMat = std(0x2f6044, 0.5, 0.45), lidMat = std(0x24493a, 0.45, 0.5);
   for (const [x, z] of [[-1.7, 9.4], [1.5, 11.8]]) {

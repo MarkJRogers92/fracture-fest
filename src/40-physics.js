@@ -78,12 +78,13 @@ function buildPhysics() {
   // ---- props ----
   for (const pr of PROPS) {
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, pr.rotY, 0));
-    const b = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(pr.pos.x, pr.pos.y, pr.pos.z).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }).setLinearDamping(0.05).setAngularDamping(0.3));
+    // kinematic props (the parkade's moving car) are driven by their course each physics step
+    const b = world.createRigidBody((pr.kinematic ? RAPIER.RigidBodyDesc.kinematicPositionBased() : RAPIER.RigidBodyDesc.dynamic()).setTranslation(pr.pos.x, pr.pos.y, pr.pos.z).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }).setLinearDamping(0.05).setAngularDamping(0.3));
     for (const c of pr.colliders) {
       const col = world.createCollider(c.d().setMass(c.m).setFriction(0.7).setRestitution(0.2).setCollisionGroups(groups(GRP.PROPS, 0xffff)), b);
       surfByHandle.set(col.handle, pr.surf);
     }
-    propBodies.push({ b, mesh: pr.mesh });
+    propBodies.push({ b, mesh: pr.mesh, kinematic: pr.kinematic });
   }
 }
 

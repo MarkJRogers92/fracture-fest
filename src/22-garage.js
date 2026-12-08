@@ -70,11 +70,46 @@ const Garage = (() => {
         alarmSound();
         if (point && !Replay.active) spawnText(point.clone().setY(point.y + 0.5), 'WEE-WOO!', 'car alarm', '#ffb23f', true);
       }
+    } else if (surf.moving && G.simT - horn > 1.2 && speed > 1.5) {
+      horn = G.simT; hornSound();
+      if (RUN) RUN.runOver = true;
+      if (point && !Replay.active) spawnText(point.clone().setY(point.y + 0.5), 'BEEP BEEP!', 'hit and run', '#ff6b6b', true);
     } else if (surf.horn && G.simT - horn > 1.2 && speed > 2) {
       horn = G.simT; hornSound();
       if (point && !Replay.active) spawnText(point.clone().setY(point.y + 0.5), 'HONK!', 'next stop: ER', '#7cd3ff', true);
     }
   }
+  // ---- the moving car: a sedan lapping the lot, timed from launch so it crosses the express landing ----
+  // Loop: a straight along z = LANE_A heading +x, a half circle, back along LANE_B, another half circle.
+  const LANE_A = 23.6, LANE_B = 33.4, END = 15, R = (LANE_B - LANE_A) / 2, SPEED = 7.5;
+  const STRAIGHT = END * 2, ARC = Math.PI * R, LOOP = 2 * STRAIGHT + 2 * ARC;
+  const MEET = 3.0;                       // seconds after launch the car reaches x = 0 on the first straight
+  let launchT = null;
+  function carPose(s) {
+    s = ((s % LOOP) + LOOP) % LOOP;
+    if (s < STRAIGHT) return [-END + s, LANE_A, 0];
+    s -= STRAIGHT;
+    if (s < ARC) { const a = s / R; return [END + Math.sin(a) * R, LANE_A + R - Math.cos(a) * R, -a]; }
+    s -= ARC;
+    if (s < STRAIGHT) return [END - s, LANE_B, -Math.PI];
+    s -= STRAIGHT;
+    const a = s / R; return [-END - Math.sin(a) * R, LANE_B - R + Math.cos(a) * R, -Math.PI - a];
+  }
+  const _q = new THREE.Quaternion(), _e = new THREE.Euler();
+  function step() {
+    const mover = propBodies.find(p => p.kinematic === 'lot-car');
+    if (!mover) return;
+    if (G.state === 'aim' || G.state === 'title') launchT = null;
+    else if (launchT == null) launchT = G.simT;
+    const t = launchT == null ? 0 : G.simT - launchT;
+    const [x, z, yaw] = carPose(END + SPEED * (t - MEET));
+    // the model faces +z; heading +x needs a quarter turn
+    _q.setFromEuler(_e.set(0, yaw + Math.PI / 2, 0));
+    mover.b.setNextKinematicTranslation({ x, y: 0, z });
+    mover.b.setNextKinematicRotation({ x: _q.x, y: _q.y, z: _q.z, w: _q.w });
+  }
+  const startPose = () => carPose(END - SPEED * MEET);
+
   function update() {
     const t = G.simT;
     for (const car of cars) {
@@ -82,7 +117,7 @@ const Garage = (() => {
       for (const l of car.lights) l.material.emissiveIntensity = on ? (blink ? 1.6 : 0.02) : l.userData.base;
     }
   }
-  return { register, reset, hit, update };
+  return { register, reset, hit, update, step, startPose };
 })();
 
 function buildGarage() {
@@ -328,7 +363,34 @@ function buildGarage() {
   car(-1.4, 7.4, 0.04, paints[0]); car(1.35, 8.3, -0.05, paints[1]);
   car(-2.4, 18, Math.PI / 2, paints[2]); car(2.3, 17.6, Math.PI / 2 + 0.06, paints[3]);
   car(5.2, 19.8, 0.1, paints[5]); car(7.9, 20.2, -0.04, paints[6]);
-  car(-14.8, 8, Math.PI / 2, paints[4]); car(-14.8, 13.4, Math.PI / 2, paints[7]); car(14.8, 10.7, -Math.PI / 2, paints[2]); car(14.8, 26.9, -Math.PI / 2, paints[0]);
+  car(-14.8, 8, Math.PI / 2, paints[4]); car(-14.8, 13.4, Math.PI / 2, paints[7]); car(14.8, 10.7, -Math.PI / 2, paints[2]);
+
+  // ---- the moving car (kinematic prop, driven by Garage.step) ----
+  {
+    const body = std(0xe8c22e, 0.32, 0.4);
+    const mover = propMesh(g => {
+      const add = (geo, mat) => { const m = new THREE.Mesh(geo, mat); g.add(m); return m; };
+      add(xf(new RoundedBoxGeometry(1.82, 0.62, 4.25, 3, 0.14), 0, 0.62, 0), body);
+      const cab = new THREE.Shape(); cab.moveTo(-1.3, 0); cab.lineTo(1.05, 0); cab.lineTo(0.42, 0.5); cab.lineTo(-0.95, 0.5); cab.closePath();
+      add(xf(new THREE.ExtrudeGeometry(cab, { depth: 1.62, bevelEnabled: false }), 0.81, 0.92, 0, 0, -Math.PI / 2, 0), MAT.glass);
+      add(xf(new THREE.BoxGeometry(1.5, 0.05, 1.35), 0, 1.44, -0.27), body);
+      add(xf(new THREE.BoxGeometry(0.9, 0.22, 0.32), 0, 1.58, -0.2), std(0x1d1f22, 0.5));   // taxi-style roof sign
+      for (const sx of [-0.78, 0.78]) for (const sz of [-1.3, 1.32]) add(xf(new THREE.CylinderGeometry(0.33, 0.33, 0.24, 18), sx, 0.33, sz, 0, 0, Math.PI / 2), tire);
+      add(xf(new THREE.BoxGeometry(1.86, 0.12, 0.1), 0, 0.42, 2.12), chromeMat); add(xf(new THREE.BoxGeometry(1.86, 0.12, 0.1), 0, 0.42, -2.12), chromeMat);
+      for (const lx of [-0.62, 0.62]) {
+        add(xf(new THREE.BoxGeometry(0.34, 0.14, 0.04), lx, 0.74, 2.14), std(0xfff4d0, 0.3, 0, { emissive: 0xfff4d0, emissiveIntensity: 0.5 }));
+        add(xf(new THREE.BoxGeometry(0.34, 0.14, 0.04), lx, 0.74, -2.14), std(0x8a1810, 0.3, 0, { emissive: 0xff2a1a, emissiveIntensity: 0.25 }));
+      }
+    });
+    const [x, z, yaw] = Garage.startPose();
+    const surf = { name: 'Moving car', hard: 1.1, metal: true, moving: true };
+    const hull = [];
+    for (const [cz, cy, half] of [[-1.3, 0.92, 0.81], [1.05, 0.92, 0.81], [0.42, 1.47, 0.72], [-0.95, 1.47, 0.72]]) for (const sx of [-1, 1]) hull.push(sx * half, cy, cz);
+    addProp(mover, V3(x, 0, z), yaw + Math.PI / 2, [
+      { d: () => RAPIER.ColliderDesc.cuboid(0.9, 0.31, 2.12).setTranslation(0, 0.62, 0), m: 1200 },
+      { d: () => RAPIER.ColliderDesc.convexHull(new Float32Array(hull)), m: 200 },
+    ], surf, 'lot-car');
+  }
 
   // ---- airport shuttle bus at the end of the express line ----
   {
@@ -357,6 +419,6 @@ COURSES.garage = {
   id: 'garage', name: 'Skyline Parkade', start: V3(0, GAR_TOP, -19.6),
   lip: GAR_LIP, lipName: 'roof edge', huckBack: 3.3, huckForward: 0.45, huckWidth: 17, previewTarget: V3(0, 2.2, 4),
   previewYaw: 0.72, previewPitch: 0.42, previewDist: 36, rideRamps: true,
-  build: buildGarage, groundAt: garageGroundAt,
+  build: buildGarage, groundAt: garageGroundAt, step: () => Garage.step(),
   reset: () => Garage.reset(), update: () => Garage.update(), onHit: (surf, speed, point) => Garage.hit(surf, speed, point),
 };
