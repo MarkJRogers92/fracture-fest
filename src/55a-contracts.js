@@ -57,6 +57,17 @@ const Contracts = (() => {
         trick('flip', 'Land a flip'), { text: 'Land it in the foam pit', met: run => (run.tricks || []).some(t => t.kinds.includes('flip')) && (run.surfaces.has('Foam pit') || run.surfaces.has('Foam cube')) },
       ] },
     ],
+    ramp: [
+      { id: 'triage', name: 'Triage', payout: 1800, goals: [
+        perfectBail, surface('Ambulance', 'Hit the ambulance'),
+      ] },
+      { id: 'discharged', name: 'Discharged', payout: 2000, goals: [
+        trick('', 'Land any air trick'), surface('Gurney', 'Hit the gurney'),
+      ] },
+      { id: 'wet-floor', name: 'Caution: Wet Floor', payout: 1200, goals: [
+        surface('Wet floor sign', 'Hit the wet floor sign'), guide(0.30),
+      ] },
+    ],
     garage: [
       { id: 'valet', name: 'Valet Service', payout: 1500, goals: [
         guide(0.30), { text: 'Set off a car alarm', met: run => run.alarms?.size > 0 },

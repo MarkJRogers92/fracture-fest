@@ -130,7 +130,9 @@ function updateBrake(h) {
   if (!cartOnGround()) return;
   const velocity = cartBody.linvel();
   const speed = Math.hypot(velocity.x, velocity.z);
-  const loss = Math.min(speed - 3.4, 5.8 * h);
+  // the brake keeps a run moving at 3.4 m/s, except past a course's brakeStopZ, where it can bring the ride to a halt
+  const floor = activeCourse.brakeStopZ != null && cartBody.translation().z > activeCourse.brakeStopZ ? 0 : 3.4;
+  const loss = Math.min(speed - floor, 5.8 * h);
   if (loss <= 0) return;
   const retain = 1 - loss / speed;
   cartBody.setLinvel({ x: velocity.x * retain, y: velocity.y * retain, z: velocity.z * retain }, true);   // y too, or braking on a slope drives the cart into it
@@ -263,7 +265,7 @@ function startRun() {
   $('hud').classList.toggle('safety-hud', isSafety()); HUD.bodymap();
   $('combo').classList.remove('on'); $('combobar').classList.remove('on');
   canvas.focus({ preventScroll: true });
-  HUD.hint((isSafety() ? 'Aim for the landing · ' : 'Aim the cart · ') + 'Hold to charge, release to launch<div id="meter" aria-hidden="true"><i></i><b></b></div><span class="safety-power">Start near the green power mark.</span><small class="key-hint">← / → aim &nbsp; · &nbsp; Space or A on a controller</small>');
+  HUD.hint((isSafety() ? 'Aim for the landing · ' : `Aim the ${Vehicles.current.id === 'wheelchair' ? 'chair' : 'cart'} · `) + 'Hold to charge, release to launch<div id="meter" aria-hidden="true"><i></i><b></b></div><span class="safety-power">Start near the green power mark.</span><small class="key-hint">← / → aim &nbsp; · &nbsp; Space or A on a controller</small>');
 }
 
 function launch() {
@@ -271,7 +273,7 @@ function launch() {
   cartBody.setLinvel({ x: Math.sin(G.aimYaw) * speed, y: 0, z: Math.cos(G.aimYaw) * speed }, true);
   G.state = 'rolling'; G.releaseT = 0; AU.whoosh(); setFace('happy'); aimArrow.visible = false; aimPips.visible = false;
   if (isSafety()) HUD.hint('Guide the cart · Brake on approach or brace before impact<small class="key-hint">← / → steer &nbsp; · &nbsp; Shift brake &nbsp; · &nbsp; Hold Space to brace</small>');
-  else HUD.hint(`Lean the cart · Bail when the ${activeCourse.lipName} lights up<div id="bail-meter" aria-hidden="true"><i></i></div><small class="key-hint">Space to bail &nbsp; · &nbsp; Hold ← / → to kick sideways</small>`);
+  else HUD.hint(`Lean the ${Vehicles.current.id === 'wheelchair' ? 'chair' : 'cart'} · Bail when the ${activeCourse.lipName} lights up<div id="bail-meter" aria-hidden="true"><i></i></div><small class="key-hint">Space to bail &nbsp; · &nbsp; Hold ← / → to kick sideways</small>`);
   updateTouchControls();
   Replay.record(0);
 }
@@ -421,7 +423,7 @@ function cartUpright() {
 // round to follow the travel direction. Steering input switches this off, so you can still change line.
 function alignOnRamp(h) {
   const p = cartBody.translation();
-  if (p.z < activeCourse.lip - 0.5 || !cartOnGround()) return;
+  if (p.z < (activeCourse.alignFrom ?? activeCourse.lip - 0.5) || !cartOnGround()) return;   // a course can keep the ride tracking straight before its lip too
   const v = cartBody.linvel(), k = 1 - Math.exp(-2.4 * h);
   cartBody.setLinvel({ x: v.x * (1 - k), y: v.y, z: v.z }, true);
   const r = cartBody.rotation(), f = _v.set(0, 0, 1).applyQuaternion(_q.set(r.x, r.y, r.z, r.w));
@@ -503,6 +505,9 @@ function updateCamera(dt) {
     riderCenter(target); const v = RB.chest.linvel(); target.x += v.x * 0.12; target.y += v.y * 0.06 + 0.2; target.z += v.z * 0.15;
     yaw = 1.2; pitch = 0.27; dist = 7.2;
     if (G.state === 'settle' || G.state === 'report') { G.titleT += dt; yaw = 1.2 + G.titleT * 0.12; dist = 5.2; pitch = 0.35; }
+    // a course can lift the camera where walls would hide the rider (the car wash tunnel is open-topped)
+    const o = activeCourse.camera?.(target);
+    if (o) { pitch = o.pitch; dist = o.dist; if (o.yaw != null && G.state === 'ragdoll') yaw = o.yaw; }
   }
   if (G.focusT > 0 && G.focus) {
     const t = RB[G.focus].translation(); target.lerp(_v.set(t.x, t.y, t.z), 0.7); dist *= 0.5; fov = 40;
@@ -839,6 +844,8 @@ for (const button of modeButtons) button.onclick = () => chooseMode(button.datas
 const rideButtons = [...document.querySelectorAll('[data-ride]')];
 function chooseRide(id) {
   if (Vehicles.set(id)) { Replay.reset(); buildPhysics(); positionIdleRider(); Ghost.reset(); Ghost.hide(); sceneDirty = true; }
+  // a course built for one ride (the hospital ramp) hands back to the first course when the other ride is picked
+  if (activeCourse.ride && activeCourse.ride !== Vehicles.current.id && typeof courseButtons !== 'undefined') chooseCourse('plaza');
   for (const button of rideButtons) button.setAttribute('aria-pressed', button.dataset.ride === Vehicles.current.id);
   if (typeof courseButtons !== 'undefined') updateCoursePicker();   // records and challenges are per ride
   $('tagline').textContent = Vehicles.current.id === 'wheelchair' ? 'Hospital wheelchair. Discharged early.' : 'Shopping cart. Questionable judgment.';
@@ -879,6 +886,8 @@ function updateCoursePicker() {
   updateMutatorPicker();
   for (const button of modeButtons) button.setAttribute('aria-pressed', button.dataset.mode === mode);
   for (const button of courseButtons) {
+    const only = COURSES[button.dataset.course].ride;
+    button.hidden = Boolean(only && only !== Vehicles.current.id);
     const locked = isSafety() && !Safety.isUnlocked(button.dataset.course);
     button.disabled = locked;
     const label = button.querySelector('small');
@@ -906,6 +915,7 @@ function positionIdleRider() {
 function updateHudCourse() { $('hud-course').textContent = (Daily.active ? 'Daily shift · ' : '') + activeCourse.name + (Mutators.label() ? ' · ' + Mutators.label() : ''); }
 function chooseCourse(id) {
   if (isSafety() && !Safety.isUnlocked(id)) return;
+  if (COURSES[id].ride && COURSES[id].ride !== Vehicles.current.id) chooseRide(COURSES[id].ride);
   if (id !== activeCourse.id) {
     Replay.reset();
     selectCourse(id); buildPhysics(); positionIdleRider();
@@ -916,7 +926,7 @@ function chooseCourse(id) {
   updateCoursePicker();
 }
 function cycleCourse(direction) {
-  const available = courseButtons.filter(button => !button.disabled);
+  const available = courseButtons.filter(button => !button.disabled && !button.hidden);
   const current = available.findIndex(button => button.dataset.course === activeCourse.id);
   const index = (current + direction + available.length) % available.length;
   chooseCourse(available[index].dataset.course);
@@ -1127,7 +1137,7 @@ function update(dt) {
     } else { aimArrow.visible = false; aimPips.visible = false; }
     if (G.state === 'aim') { const m = document.querySelector('#meter i'), mb = document.querySelector('#meter b'); if (m) { m.style.width = (G.charge * 100) + '%'; mb.style.left = `calc(${G.charge * 100}% - 2px)`; } }
     physicsStep(dt * G.timeScale);
-    if (G.state === 'rolling' && (G.releaseT += dt) > (activeCourse.rideRamps ? 12 : 7)) releaseRider(false, 'timeout');
+    if (G.state === 'rolling' && (G.releaseT += dt) > (activeCourse.rideRamps ? activeCourse.rollTime ?? 12 : 7)) releaseRider(false, 'timeout');
     if (G.state === 'rolling' && activeCourse.rideRamps) {
       // rolled to a stop on the lower level with the rider still aboard: the run ends there
       const v = cartBody.linvel(), p = cartBody.translation();

@@ -25,6 +25,11 @@ const courseChallenges = {
     { id: 'brushes', name: 'Full Service', detail: 'Get scrubbed by the brushes four times.', test: run => (run.hits?.['Wash brush'] ?? 0) >= 4 },
     { id: 'customer', name: 'Tip Jar', detail: "Hit the customer's freshly washed car.", test: run => run.surfaces.has("Customer's car") },
   ],
+  ramp: [
+    { id: 'ambulance', name: 'Call an Ambulance', detail: 'Hit the ambulance in the bay.', test: run => run.surfaces.has('Ambulance') },
+    { id: 'iv', name: 'Drip Feed', detail: 'Knock over the IV pole.', test: run => run.surfaces.has('IV pole') },
+    { id: 'gurney', name: 'Stretcher Case', detail: 'Crash into the gurney.', test: run => run.surfaces.has('Gurney') },
+  ],
 };
 
 const courseRecordKey = 'ff-course-records-v1';

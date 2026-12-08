@@ -3,7 +3,8 @@
 // z = 0. How far you fly picks the landing:
 //   short  the concrete apron (hard)
 //   middle the foam-cube pit (soft: the Safety Trials checkpoint)
-//   long   the wash tunnel, where spinning brushes grab the rider and fling them into the walls
+//   long   the wash tunnel, where a conveyor carries the rider through the spinning brushes; ride it out the far end
+//          for the Full Service finale
 // Beyond the tunnel a customer's freshly washed car waits by the pay booth.
 const WASH_TOP = 6, WASH_DECK_START = -32, WASH_RUN_START = -24, WASH_RUN_FLAT = -6, WASH_LIP = 0, WASH_LIP_Y = 2.2;
 const WASH_HALF = 2.6;                             // half width of the in-run chute
@@ -42,15 +43,105 @@ function washGroundAt(x, z) {
   return 0;
 }
 
+// Soap bubbles: one instanced mesh of pooled bubbles. The tunnel's spray arches mist constantly, hits throw bursts,
+// and a rider who got scrubbed trails suds for a few seconds. Art only: nothing here touches physics or score.
+const Suds = (() => {
+  const MAX = 320, TINTS = [0xffffff, 0xffffff, 0xd7f4ff, 0xffd9ef, 0xfff6c9];
+  const pool = [];
+  let mesh = null, sprays = [], soapy = 0, emitAcc = 0;
+  const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _c = new THREE.Color();
+  function init(group, arches) {
+    const mat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.06, metalness: 0, transparent: true, opacity: 0.6, depthWrite: false, iridescence: 1, iridescenceIOR: 1.3, iridescenceThicknessRange: [180, 620], envMapIntensity: 1.8, clearcoat: 1 });
+    mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), mat, MAX);
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.frustumCulled = false; mesh.castShadow = false; mesh.renderOrder = 2;
+    pool.length = 0;
+    for (let i = 0; i < MAX; i++) {
+      pool.push({ p: new THREE.Vector3(), v: new THREE.Vector3(), life: 0, max: 1, size: 0.1 });
+      mesh.setColorAt(i, _c.set(TINTS[i % TINTS.length]));
+      mesh.setMatrixAt(i, _m.makeScale(0, 0, 0));
+    }
+    group.add(mesh); sprays = arches; soapy = 0;
+  }
+  function spawn(p, v, size, life) {
+    const b = pool.find(x => x.life <= 0); if (!b) return;
+    b.p.copy(p); b.v.copy(v); b.size = size; b.life = b.max = life;
+  }
+  function burst(p, n, speed) {
+    if (!mesh) return;
+    for (let i = 0; i < n; i++) spawn(p, _s.set(rand(-1, 1), rand(0.3, 1.4), rand(-1, 1)).normalize().multiplyScalar(rand(0.3, 1) * speed), rand(0.03, 0.11), rand(0.9, 2.2));
+  }
+  function update(dt) {
+    if (!mesh || !mesh.parent) return;
+    dt = Math.min(dt, 0.05);
+    // the arches mist all the time; a scrubbed rider trails suds
+    emitAcc += dt * 60;
+    while (emitAcc >= 1) {
+      emitAcc -= 1;
+      const a = sprays[Math.floor(Math.random() * sprays.length)];
+      if (a) spawn(_s.set(a.x + rand(-0.15, 0.15), a.y, a.z + rand(-0.2, 0.2)), new THREE.Vector3(-a.x * rand(0.2, 0.5), rand(-1.6, -0.6), rand(-0.3, 0.3)), rand(0.03, 0.08), rand(0.8, 1.6));
+    }
+    if (soapy > 0 && RB.chest) {
+      soapy -= dt;
+      const c = RB.chest.translation();
+      if (Math.random() < dt * 30) spawn(_s.set(c.x + rand(-0.2, 0.2), c.y + rand(-0.1, 0.25), c.z + rand(-0.2, 0.2)), new THREE.Vector3(rand(-0.3, 0.3), rand(0.4, 0.9), rand(-0.3, 0.3)), rand(0.05, 0.12), rand(0.8, 1.6));
+    }
+    for (let i = 0; i < MAX; i++) {
+      const b = pool[i];
+      if (b.life <= 0) { _m.makeScale(0, 0, 0); mesh.setMatrixAt(i, _m); continue; }
+      b.life -= dt;
+      b.v.multiplyScalar(Math.exp(-1.8 * dt)); b.v.y += 0.35 * dt;          // bubbles drift up slowly
+      b.p.addScaledVector(b.v, dt);
+      if (b.p.y < 0.05) { b.p.y = 0.05; b.v.y = Math.abs(b.v.y) * 0.3; }
+      const a = b.life / b.max, k = b.size * Math.min(1, (1 - a) * 6 + 0.3) * (a < 0.12 ? a / 0.12 : 1);
+      _m.compose(b.p, _q, _s.set(k, k, k)); mesh.setMatrixAt(i, _m);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+  }
+  return { init, burst, update, soap(t = 3) { soapy = Math.max(soapy, t); }, reset() { soapy = 0; for (const b of pool) b.life = 0; } };
+})();
+
 // Brush spin, soap fizz and the customer's reaction. The course descriptor wires it into the run.
 const CarWash = (() => {
   const brushes = [];        // { key, axis: 'y' | 'x', speed }
-  let honk = -Infinity, fizz = -Infinity;
+  let honk = -Infinity, fizz = -Infinity, scrubT = -Infinity;
   const _q = new THREE.Quaternion(), _axis = new THREE.Vector3();
   function register(key, axis, speed) { brushes.push({ key, axis, speed }); }
-  function reset() { honk = -Infinity; fizz = -Infinity; }
+  // the finale: once the rider is on the tunnel floor a conveyor drags them toward the exit, and riding it out the
+  // far end pays Full Service, more for every brush that scrubbed them on the way
+  const CONVEYOR = 3.2, FINALE_BASE = 1200, FINALE_PER_SCRUB = 650, FINALE_MAX_SCRUBS = 6;
+  let wash = { entered: false, done: false, scrubs: 0 };
+  function reset() { honk = -Infinity; fizz = -Infinity; scrubT = -Infinity; wash = { entered: false, done: false, scrubs: 0 }; Suds.reset(); }
+  const inTunnel = t => Math.abs(t.x) < WASH_TUNNEL.half - 0.1 && t.z > WASH_TUNNEL.z0 + 0.4 && t.z < WASH_TUNNEL.z1 + 0.6 && t.y < 1.5;
+  function convey(b, h) {
+    const t = b.translation();
+    if (!inTunnel(t)) return false;
+    const v = b.linvel(), dv = Math.max(0, CONVEYOR - v.z) * Math.min(1, 4 * h);
+    if (dv > 0) b.applyImpulse({ x: 0, y: 0, z: dv * b.mass() }, true);
+    return true;
+  }
+  function finale() {
+    wash.done = true;
+    const scrubs = Math.min(FINALE_MAX_SCRUBS, wash.scrubs), mult = comboMult();
+    const pts = Math.round((FINALE_BASE + FINALE_PER_SCRUB * scrubs) * mult);
+    RUN.score += pts; RUN.chain += 1; RUN.comboT = 1.8; RUN.fullService = scrubs;
+    const detail = scrubs ? `${scrubs} scrub${scrubs > 1 ? 's' : ''} · rinse & dry` : 'rinse & dry';
+    HUD.card('FULL SERVICE', detail, '#6fe3ff', pts, mult);
+    HUD.pop('FULL SERVICE', detail);
+    const c = RB.chest.translation();
+    spawnText(V3(c.x, c.y + 0.8, c.z), 'FULL SERVICE!', detail, '#6fe3ff', true);
+    Suds.burst(V3(c.x, c.y + 0.4, c.z), 40, 2.4);
+    if (AU.ctx) { AU.tone('triangle', 660, 990, 0.12, 0.25); AU.tone('triangle', 880, 1320, 0.1, 0.3, 0.12); AU.tone('triangle', 1175, 1760, 0.08, 0.35, 0.24); }
+  }
   // spin is a pure function of sim time, so replays and ghosts see the same brushes
-  function step() {
+  function step(h = 1 / 120) {
+    if (G.state === 'ragdoll' && RUN && !Replay.active) {
+      let riding = false;
+      for (const b of Object.values(RB)) riding = convey(b, h) || riding;
+      if (cartBody) convey(cartBody, h);
+      if (riding) wash.entered = true;
+      const c = RB.chest.translation();
+      if (wash.entered && !wash.done && !isSafety() && c.z > WASH_TUNNEL.z1 + 0.4 && Math.abs(c.x) < 4) finale();
+    }
     for (const br of brushes) {
       const p = propBodies.find(b => b.kinematic === br.key);
       if (!p) continue;
@@ -59,10 +150,15 @@ const CarWash = (() => {
     }
   }
   function hit(surf, speed, point) {
+    // every brush contact counts toward Full Service; the words and the burst are rate-limited separately
+    if (surf.brush && speed > 0.6 && G.simT - scrubT > 0.35) { scrubT = G.simT; wash.scrubs++; Suds.soap(3); }
     if (surf.brush && G.simT - fizz > 0.5 && speed > 1.2) {
       fizz = G.simT;
+      if (point) Suds.burst(point, 14, 1.4);
       if (AU.ctx) { AU.burst('bandpass', 2600, 0.7, 0.35, 0.22); AU.burst('highpass', 5200, 0.5, 0.2, 0.3); }
       if (point && !Replay.active) spawnText(point.clone().setY(point.y + 0.5), pick(['SCRUB!', 'SWOOSH!', 'FWAP!']), 'full-service wash', '#6fe3ff', true);
+    } else if ((surf === WASH_SURF.foam || surf === WASH_SURF.cube) && speed > 3 && point && G.simT - fizz > 0.35) {
+      fizz = G.simT; Suds.burst(point, Math.min(30, Math.round(speed * 3)), 1 + speed * 0.12);
     } else if (surf.customer && G.simT - honk > 1.5 && speed > 1.5) {
       honk = G.simT;
       if (AU.ctx) { AU.tone('square', 392, 388, 0.08, 0.35); AU.tone('square', 494, 490, 0.06, 0.35, 0.18); }
@@ -79,7 +175,7 @@ const CarWash = (() => {
       for (const arm of seg.userData.arms || []) arm.rotation.x = Math.sin(t * 5.2 + arm.position.x * 3) * 0.6;
     });
   }
-  return { register, reset, step, hit, tubeMan, wave };
+  return { register, reset, step, hit, tubeMan, wave, get wash() { return wash; } };
 })();
 
 function buildCarWash() {
@@ -208,16 +304,23 @@ function buildCarWash() {
     // frame posts that hold each brush
     if (axis === 'y') box(x, H + 0.05, z, 0.12, 0.25, 0.12, steel);
   };
-  brush('brush-1L', -1.4, 1.45, 21.5, 'y', 0.78, 2.6, 6.5);
-  brush('brush-1R', 1.4, 1.45, 21.5, 'y', 0.78, 2.6, -6.5);
-  brush('brush-top', 0, 2.35, 25.2, 'x', 0.72, 4.6, 5.5);
-  brush('brush-2L', -1.4, 1.45, 28.6, 'y', 0.78, 2.6, 7.5);
-  brush('brush-2R', 1.4, 1.45, 28.6, 'y', 0.78, 2.6, -7.5);
-  // soap arches (art only)
+  brush('brush-1L', -1.45, 1.45, 21.5, 'y', 0.92, 2.6, -6.5);   // inner faces sweep toward +z: the brushes pull you through
+  brush('brush-1R', 1.45, 1.45, 21.5, 'y', 0.92, 2.6, 6.5);
+  brush('brush-top', 0, 1.6, 25.2, 'x', 0.75, 4.6, -5.5);
+  brush('brush-2L', -1.45, 1.45, 28.6, 'y', 0.92, 2.6, -7.5);
+  brush('brush-2R', 1.45, 1.45, 28.6, 'y', 0.92, 2.6, 7.5);
+  // soap arches (art only), each with a spray bar whose nozzles mist bubbles over the floor
+  const sprayPoints = [];
+  for (const z of [19.6, 26.9]) {
+    addStatic(xf(new THREE.TorusGeometry(2.45, 0.06, 6, 24, Math.PI).scale(1, 0.25, 1), 0, H - 0.25, z + 0.35), steel, { cast: false });
+    for (let i = 1; i < 8; i++) { const a = (i / 8) * Math.PI; sprayPoints.push(V3(Math.cos(a) * 2.45, H - 0.25 + Math.sin(a) * 2.45 * 0.25 - 0.05, z + 0.35)); }
+  }
   for (const z of [19.6, 26.9]) for (let i = 0; i < 9; i++) {
     const a = (i / 8) * Math.PI;
     addStatic(xf(blob(rand(0.18, 0.3), 1, 0.25), Math.cos(a) * 2.45, H - 0.2 + Math.sin(a) * 0.25, z + rand(-0.2, 0.2)), i % 2 ? foamA : foamC, { cast: false });
   }
+
+  Suds.init(courseGroup, sprayPoints);
 
   // ---- exit: drying lane, the customer's car and the pay booth ----
   {
@@ -325,6 +428,8 @@ COURSES.carwash = {
   id: 'carwash', name: 'Suds City Car Wash', start: V3(0, WASH_TOP, -29),
   lip: WASH_LIP, lipName: 'kicker', huckBack: 3.2, huckForward: 0.4, huckWidth: WASH_HALF * 2, previewTarget: V3(0, 2.4, 10),
   previewYaw: 0.9, previewPitch: 0.38, previewDist: 40, rideRamps: true,
-  build: buildCarWash, groundAt: washGroundAt, step: () => CarWash.step(),
-  reset: () => CarWash.reset(), update: () => CarWash.wave(performance.now() / 1000), onHit: (surf, speed, point) => CarWash.hit(surf, speed, point),
+  // inside the tunnel the walls would hide the rider, so look down into it from above and behind
+  camera: t => Math.abs(t.x) < WASH_TUNNEL.half + 0.6 && t.z > WASH_TUNNEL.z0 - 1 && t.z < WASH_TUNNEL.z1 + 0.5 && t.y < 2.6 ? { yaw: 2.95, pitch: 1.02, dist: 9 } : null,
+  build: buildCarWash, groundAt: washGroundAt, step: h => CarWash.step(h),
+  reset: () => CarWash.reset(), update: dt => { CarWash.wave(performance.now() / 1000); Suds.update(dt); }, onHit: (surf, speed, point) => CarWash.hit(surf, speed, point),
 };
