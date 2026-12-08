@@ -48,7 +48,7 @@ function buildPhysics() {
     const b = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(root.x + P.bind.x, root.y + P.bind.y - 0.98, root.z + P.bind.z)
       .setLinearDamping(0.02).setAngularDamping(0.25).setCcdEnabled(true));
     const c = P.col;
-    const d = c.t === 'ball' ? RAPIER.ColliderDesc.ball(c.r) : c.t === 'cap' ? RAPIER.ColliderDesc.capsule(c.hh, c.r) : RAPIER.ColliderDesc.roundCuboid(c.h[0], c.h[1], c.h[2], c.r);
+    const d = c.t === 'ball' ? RAPIER.ColliderDesc.ball(c.r * (k === 'head' ? Mutators.headScale() : 1)) : c.t === 'cap' ? RAPIER.ColliderDesc.capsule(c.hh, c.r) : RAPIER.ColliderDesc.roundCuboid(c.h[0], c.h[1], c.h[2], c.r);
     d.setMass(P.mass).setFriction(0.75).setRestitution(Mutators.bounce() ?? 0.06).setCollisionGroups(RIDER_GHOST)
       .setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(P.mass * 110);
     if (Mutators.bounce()) d.setRestitutionCombineRule(RAPIER.CoefficientCombineRule.Max);

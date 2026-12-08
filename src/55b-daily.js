@@ -23,7 +23,7 @@ const Daily = (() => {
     const r = rng('fracture-fest:' + date);
     const courses = Object.keys(COURSES);
     const course = courses[Math.floor(r() * courses.length)];
-    const pool = [...Mutators.ORDER];
+    const pool = Mutators.ORDER.filter(id => !Mutators.LIST[id].unlock);   // unlockables never appear, so every player can play every shift
     const count = r() < 0.55 ? 1 : 2;
     const mutators = [];
     while (mutators.length < count) mutators.push(pool.splice(Math.floor(r() * pool.length), 1)[0]);
@@ -79,7 +79,8 @@ const Daily = (() => {
     </section>`;
   }
 
-  return { plan, previewHTML, begin, end, finish, streak, best, get active() { return active; }, dateKey };
+  const metCount = () => Object.entries(store.days).filter(([date, d]) => d.best >= plan(date).target).length;
+  return { plan, previewHTML, begin, end, finish, streak, best, metCount, get active() { return active; }, dateKey };
 })();
 
 const dailyStyle = document.createElement('style');

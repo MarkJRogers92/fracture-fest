@@ -9,6 +9,7 @@ const Mutators = (() => {
     rocket: { name: 'Rocket Cart', detail: 'Launches 40% faster.', launch: 1.4 },
     bouncy: { name: 'Bouncy Castle', detail: 'The rider bounces off everything.', bounce: 0.62 },
     glass: { name: 'Glass Bones', detail: 'Every hit lands 30% harder.', hit: 1.3 },
+    bighead: { name: 'Big Head', detail: 'A head 60% bigger, and just as fragile.', head: 1.6, unlock: 5 },
   };
   const ORDER_IDS = Object.keys(LIST);
   let on = new Set(), forced = null;   // forced: a Daily Shift's mutators, overriding the menu for its runs
@@ -16,20 +17,23 @@ const Mutators = (() => {
   const save = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify([...on])); } catch {} };
 
   const safetyMode = () => typeof isSafety === 'function' && isSafety();
-  const active = () => safetyMode() ? [] : forced ? [...forced] : ORDER_IDS.filter(id => on.has(id));
+  const locked = id => Boolean(LIST[id].unlock) && (typeof Unlocks === 'undefined' || Unlocks.stars() < LIST[id].unlock);
+  const active = () => safetyMode() ? [] : forced ? [...forced] : ORDER_IDS.filter(id => on.has(id) && !locked(id));
   const has = id => active().includes(id);
 
   return {
     LIST, ORDER: ORDER_IDS,
     active, has,
-    selected: id => on.has(id),
-    toggle(id) { if (!Object.hasOwn(LIST, id)) return; on.has(id) ? on.delete(id) : on.add(id); save(); },
+    selected: id => on.has(id) && !locked(id),
+    locked,
+    toggle(id) { if (!Object.hasOwn(LIST, id) || locked(id)) return; on.has(id) ? on.delete(id) : on.add(id); save(); },
     clear() { on.clear(); save(); },
     force(ids) { forced = Array.isArray(ids) ? ORDER_IDS.filter(id => ids.includes(id)) : null; },
     gravity: () => -9.81 * (has('moon') ? LIST.moon.gravity : 1),
     launch: () => has('rocket') ? LIST.rocket.launch : 1,
     bounce: () => has('bouncy') ? LIST.bouncy.bounce : null,
     hit: () => has('glass') ? LIST.glass.hit : 1,
+    headScale: () => has('bighead') ? LIST.bighead.head : 1,
     suffix: () => active().map(id => '+' + id).join(''),
     label: () => active().map(id => LIST[id].name).join(' · '),
   };

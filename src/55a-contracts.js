@@ -159,5 +159,5 @@ const Contracts = (() => {
   `;
   document.head.append(style);
 
-  return { selected: courseId => record(courseId).selected, info, previewHTML, bindPreview, cyclePreview, finish };
+  return { clearedCount: () => Object.keys(courses).reduce((n, id) => n + record(id).cleared.length, 0), selected: courseId => record(courseId).selected, info, previewHTML, bindPreview, cyclePreview, finish };
 })();

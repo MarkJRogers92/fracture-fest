@@ -154,6 +154,14 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #mutator-picker button{font-size:11px;font-weight:800;padding:5px 9px;border:1px dashed #6b7790;border-radius:999px;color:#cdd7e4;background:rgba(12,18,32,.83);cursor:pointer}
 #mutator-picker button[aria-pressed=true]{border:1px solid #c9a6ff;background:#c9a6ff;color:#1a1030}
 #mutator-picker button:focus-visible{outline:2px solid #ffd23f;outline-offset:2px}
+#mutator-picker button:disabled{opacity:.55;cursor:not-allowed;border-style:dotted}
+#paint-picker{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:7px}
+#paint-label{font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#c8d0db;margin-right:3px}
+#paint-label b{color:#ffd23f;letter-spacing:.02em}
+#paint-picker button{width:24px;height:24px;border-radius:50%;border:2px solid #39445a;background:linear-gradient(135deg,var(--a) 0 55%,var(--b) 55% 100%);cursor:pointer;font-size:10px;line-height:1;padding:0;display:grid;place-items:center}
+#paint-picker button[aria-pressed=true]{border-color:#ffd23f;box-shadow:0 0 0 2px rgba(255,210,63,.35)}
+#paint-picker button:disabled{cursor:not-allowed;filter:saturate(.25) brightness(.6)}
+#paint-picker small{font-size:10px;color:#aab4c3;margin-left:2px}
 #course-goals{margin:11px 0 14px}
 .course-best{font-size:12px;color:#ffe288;font-weight:800;margin:7px 0}
 .key-hint{font-size:11px;display:block;margin-top:6px;color:#f0f3f8}
@@ -298,6 +306,7 @@ canvas#c{touch-action:none}
       <button class="course" type="button" data-course="garage" aria-pressed="false"><strong>Skyline Parkade</strong><small>Ramps · Pillars · Car alarms</small></button>
     </div>
     <div id="mutator-picker" role="group" aria-labelledby="mutator-label"><span id="mutator-label">Mutators</span></div>
+    <div id="paint-picker" role="group" aria-labelledby="paint-label"></div>
     <div id="course-goals"></div>
     <div class="menu-actions">
       <button class="btn" id="startbtn" type="button">ADMIT PATIENT</button>

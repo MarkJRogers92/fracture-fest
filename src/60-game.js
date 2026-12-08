@@ -243,6 +243,7 @@ function startRun() {
   newRun();
   RUN.contractId = isSafety() ? '' : Contracts.selected(activeCourse.id);
   buildPhysics(); resetVisuals(); positionIdleRider(); Ghost.reset(); activeCourse.reset?.(); updateHudCourse();
+  RV.head.g.scale.setScalar(Mutators.headScale());
   Object.assign(G, { parkT: 0, state: 'aim', aimYaw: 0, xrayCool: 0, charge: 0, charging: false, slowT: 0, slowScale: 1, timeScale: 1, hitStop: 0, xrayT: 0, xray: 0, flash: 0, shake: 0, cartIgnoreT: 0, lastClang: -1, stillT: 0, endT: 0, focusT: 0, shownScore: 0, painT: 0 });
   Object.assign(G.cam, { userYaw: 0, userPitch: 0, zoom: 1 });
   showLayer('report', false); $('hud').classList.remove('hidden');
@@ -690,6 +691,7 @@ function updateGhostLine() {
 }
 function showReport() {
   if (isSafety()) { showSafetyReport(); return; }
+  const starsBefore = Unlocks.stars();
   const bon = bonuses();
   const baseTotal = RUN.score + bon.reduce((s, b) => s + b[2], 0);
   const contract = Contracts.finish(activeCourse.id, RUN, baseTotal);
@@ -699,6 +701,8 @@ function showReport() {
   const ghostBest = Ghost.best?.score;
   const ghostSaved = Ghost.finish(baseTotal);
   const dailyHTML = Daily.finish(baseTotal);
+  const unlockedNow = Unlocks.newlyUnlocked(starsBefore);
+  const unlockHTML = unlockedNow.length ? `<p class="trial-tip unlock-note"><strong>Unlocked</strong> · ${unlockedNow.join(' · ')} <span>★ ${Unlocks.stars()}</span></p>` : '';
   const ghostNote = ghostBest == null ? '' : baseTotal > ghostBest ? `Beat your ghost by ${fmt(baseTotal - ghostBest)}` : `${fmt(ghostBest - baseTotal)} short of your ghost`;
   const bill = RUN.bill + 2300 + 1850;
   const inj = [...RUN.injuries].sort((a, b) => b.tier - a.tier || b.pts - a.pts);
@@ -715,7 +719,7 @@ function showReport() {
     <div><div class="lbl">ESTIMATED BILL</div><div class="big" style="font-size:24px;color:#c0392b">$${fmt(bill)}</div></div>
     <div class="report-actions"><button class="btn" id="againbtn">Retry (R)</button>${Replay.reportButtons()}<button class="quiet" id="coursesbtn">Courses</button></div></div>
     ${ghostSaved ? `<p class="trial-tip ghost-note"><strong>New ghost saved</strong> · ${ghostNote ? ghostNote + '. ' : ''}Your next attempt here races this run.</p>` : ghostNote ? `<p class="trial-tip ghost-note">${ghostNote}.</p>` : ''}
-    ${dailyHTML}
+    ${unlockHTML}${dailyHTML}
     ${objectivesHTML}
     ${contract.html}
     <div class="cols"><div class="xray">${skeletonSVG()}</div>
@@ -841,9 +845,19 @@ for (const id of Mutators.ORDER) {
 function updateMutatorPicker() {
   const picker = $('mutator-picker');
   picker.hidden = isSafety();
-  for (const button of picker.querySelectorAll('[data-mutator]')) button.setAttribute('aria-pressed', Mutators.selected(button.dataset.mutator));
+  for (const button of picker.querySelectorAll('[data-mutator]')) {
+    const id = button.dataset.mutator, m = Mutators.LIST[id], locked = Mutators.locked(id);
+    button.setAttribute('aria-pressed', Mutators.selected(id));
+    button.disabled = locked;
+    button.textContent = locked ? `🔒 ${m.name}` : m.name;
+    button.title = locked ? `Unlocks at ★ ${m.unlock}` : m.detail;
+  }
+  const paint = $('paint-picker');
+  paint.innerHTML = Unlocks.pickerHTML();
+  for (const button of paint.querySelectorAll('[data-paint]')) button.onclick = () => { if (Unlocks.choose(button.dataset.paint)) { sceneDirty = true; updateMutatorPicker(); } };
 }
 chooseRide(Vehicles.current.id);
+Unlocks.apply();
 $('gearbtn').onclick = () => Gear.open(() => { updateCoursePicker(); updateSafetyGear(); });
 function showLayer(id, visible) {
   $(id).classList.toggle('hidden', !visible);
@@ -1167,6 +1181,6 @@ function update(dt) {
 }
 requestAnimationFrame(frame);
 $('loading').style.opacity = 0; setTimeout(() => $('loading').remove(), 600);
-window.FF = { G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily };
+window.FF = { G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks };
 FF.advance = (sec, fps = 60, render = true) => { for (let i = 0; i < sec * fps; i++) update(1 / fps); if (render) composer.render(1 / fps); };
 FF.key = (code, type = 'keydown') => dispatchEvent(new KeyboardEvent(type, { code }));

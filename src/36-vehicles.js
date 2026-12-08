@@ -15,6 +15,7 @@ const Vehicles = (() => {
   const casters = [];    // caster wheels
   {
     const frameM = std(0xb8c0c8, 0.32, 0.9), sling = std(0x2a5f7a, 0.85, 0), tireM = std(0x1d1f22, 0.85), rimM = std(0x9aa3ab, 0.3, 0.85), padM = std(0x222428, 0.7);
+    chair.userData.paint = { frame: frameM, accent: sling };   // repainted by Unlocks
     const tubes = [];
     const tube = (a, b, r = 0.012) => { const c = capsuleBetween(a, b, r); const g = new THREE.CylinderGeometry(r, r, c.len, 10, 1); g.applyQuaternion(c.q); g.translate(c.mid.x, c.mid.y, c.mid.z); tubes.push(g); };
     for (const sx of [-1, 1]) {
