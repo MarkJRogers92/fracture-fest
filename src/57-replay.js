@@ -185,7 +185,7 @@ const Replay = (() => {
       </div>
       <div class="replay-actions"><button id="replay-play" type="button">Pause</button>
       <button id="replay-full" type="button">Full run</button><button id="replay-highlight" type="button">Biggest hit</button>
-      <button id="replay-best" type="button">Top run</button><button id="replay-trick" type="button">Best trick</button></div>
+      <button id="replay-best" type="button">Top run</button><button id="replay-trick" type="button">Best trick</button><button id="replay-clip" type="button" title="Record this replay to a video file">● Save clip</button></div>
       <div class="replay-options">
       <label for="replay-camera">Camera</label><select id="replay-camera"><option value="director">Director</option><option value="wide">Wide</option></select>
       <label for="replay-speed">Speed</label><select id="replay-speed"><option value="1">1×</option><option value="0.5">½×</option><option value="0.25">¼×</option></select>
@@ -209,6 +209,9 @@ const Replay = (() => {
       #ff-replay #replay-peak{position:absolute;top:0;left:var(--peak,50%);transform:translateX(-50%);border:0;background:transparent;min-height:0;width:30px;height:20px;padding:2px}
       #replay-peak i{display:inline-block;position:relative;top:-1px;width:8px;height:8px;transform:rotate(45deg);border-radius:1px;background:#ffbc79}
       #replay-peak:hover i,#replay-peak:focus-visible i{background:#fff1ce}
+      #ff-replay #replay-clip{border-color:#ff6b6b;color:#ffd2d2}
+      #ff-replay #replay-clip.rec{background:#d62f2f;color:#fff;border-color:#ff8a8a;animation:clip-rec 1s ease-in-out infinite}
+      @keyframes clip-rec{50%{opacity:.6}}
       #replay-clock{margin-left:auto;font-variant-numeric:tabular-nums;color:#dce7f1;font-weight:700}
       #ff-replay .replay-status{display:flex;align-items:center;gap:8px;min-height:1.3em}
       #replay-impact{flex:1;min-width:0;color:#f7dfc8;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -223,6 +226,7 @@ const Replay = (() => {
     $('replay-highlight').onclick = () => select(playback.run, 'highlight');
     $('replay-best').onclick = () => select(bestRuns.get(`${latest.course}:${latest.safety}`), 'best');
     $('replay-trick').onclick = () => select(latest, 'trick');
+    $('replay-clip').onclick = () => (clip ? stopClip(true) : saveClip());
     $('replay-time').oninput = event => seek(+event.currentTarget.value);
     $('replay-peak').onclick = () => seek(playback.run.highlight);
     $('replay-camera').onchange = event => {
@@ -353,9 +357,73 @@ const Replay = (() => {
     draw();
   }
 
+  // ---------- clip export ----------
+  // Plays the selected stretch from its start at the chosen speed while a MediaRecorder captures a copy of
+  // each rendered frame (plus a corner watermark) and the game's final audio mix, then downloads the file.
+  let clip = null;
+  function clipStatus(text) { $('replay-mode').textContent = text; }
+  function saveClip() {
+    const source = renderer.domElement;
+    if (!playback || !window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) { clipStatus('Clip saving is not supported in this browser'); return; }
+    const scale = Math.min(1, 1280 / source.width), cv = document.createElement('canvas');
+    cv.width = Math.round(source.width * scale / 2) * 2; cv.height = Math.round(source.height * scale / 2) * 2;
+    const stream = cv.captureStream(30);
+    const audio = AU.streamTap?.();
+    audio?.getAudioTracks().forEach(track => stream.addTrack(track));
+    const types = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+    const mimeType = types.find(type => MediaRecorder.isTypeSupported(type));
+    if (!mimeType) { clipStatus('Clip saving is not supported in this browser'); return; }
+    let rec;
+    try { rec = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 6_000_000 }); } catch { clipStatus('Clip saving is not supported in this browser'); return; }
+    const chunks = [], run = playback.run;
+    rec.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+    rec.onstop = () => {
+      const finished = clip; clip = null;
+      stream.getVideoTracks().forEach(track => track.stop());
+      $('replay-clip').classList.remove('rec'); $('replay-clip').textContent = '● Save clip';
+      if (!finished || finished.cancelled || !chunks.length) { if (playback) clipStatus('Clip cancelled'); return; }
+      const blob = new Blob(chunks, { type: mimeType.split(';')[0] }), ext = mimeType.startsWith('video/mp4') ? 'mp4' : 'webm';
+      const name = `fracture-fest-${run.course}-${run.safety ? run.frames.at(-1).score + 'pct' : Math.round(run.total)}.${ext}`;
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+      if (playback) clipStatus(`Clip saved · ${name} · ${(blob.size / 1048576).toFixed(1)} MB`);
+      UI.sound('record');
+    };
+    const label = `${COURSES[run.course]?.name ?? ''} · ${run.safety ? run.frames.at(-1).score + '% condition' : fmt(run.total) + ' pts'}`;
+    clip = { rec, cv, ctx: cv.getContext('2d'), label, cancelled: false };
+    seek(playback.low, false); playback.playing = true;
+    $('replay-clip').classList.add('rec'); $('replay-clip').textContent = '■ Stop';
+    clipStatus('Recording clip…');
+    rec.start(200);
+    UI.sound('click');
+  }
+  function stopClip(cancel = false) {
+    if (!clip) return;
+    clip.cancelled = cancel;
+    if (clip.rec.state !== 'inactive') clip.rec.stop();
+  }
+  // called right after each rendered frame, while the WebGL buffer still holds it
+  function captureFrame() {
+    if (!clip) return;
+    const { ctx, cv, label } = clip;
+    ctx.drawImage(renderer.domElement, 0, 0, cv.width, cv.height);
+    const s = cv.height / 720;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 8 * s;
+    ctx.font = `${Math.round(30 * s)}px Bungee, sans-serif`; ctx.fillStyle = '#fff';
+    ctx.fillText('FRACTURE', 22 * s, cv.height - 46 * s);
+    ctx.fillStyle = '#ffd23f'; ctx.fillText('FEST', 22 * s + ctx.measureText('FRACTURE ').width, cv.height - 46 * s);
+    ctx.font = `700 ${Math.round(15 * s)}px Inter, sans-serif`; ctx.fillStyle = '#e7edf5';
+    ctx.fillText(label, 24 * s, cv.height - 22 * s);
+    ctx.restore();
+    if (!playback?.playing) stopClip(false);
+  }
+
   function close() {
     const saved = playback;
     if (!saved) return;
+    stopClip(true);
     showFrame(saved.saved, saved.saved, 0);
     saved.ribs.forEach((mesh, index) => {
       mesh.material.dispose();
@@ -387,7 +455,7 @@ const Replay = (() => {
     return true;
   }
 
-  return { reset, record, impact, finish, key, update,
+  return { reset, record, impact, finish, key, update, captureFrame, saveClip, get recording() { return Boolean(clip); },
     get active() { return Boolean(playback); },
     get playing() { return Boolean(playback?.playing); },
     reportButtons: () => latest ? '<button class="btn ff-replay-launch" id="replaybtn" type="button">Watch replay</button>'

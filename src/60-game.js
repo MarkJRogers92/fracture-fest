@@ -854,6 +854,9 @@ function showSafetyReport() {
   if ($('ironnext')) $('ironnext').onclick = () => startRun();
   if ($('ironagain')) $('ironagain').onclick = startIron;
   if (Iron.active) $('againbtn').onclick = startIron;
+  const medal = result.passed ? result.medal : null;
+  reportFlourish({ value: condition, format: v => `${Math.round(v)}%`, stamp: medal ? `<small>Medal</small>${medal.toUpperCase()}` : '<small>Trial</small>NOT PASSED',
+    tone: medal ? medal.toLowerCase() : 'red', record: result.newMedal ? `${medal} medal!` : result.newBest ? 'Personal best!' : '' });
 }
 
 // Live race against the saved best run: how far ahead or behind its score was at this same moment.
@@ -883,7 +886,7 @@ function showReport() {
   const baseTotal = RUN.score + bon.reduce((s, b) => s + b[2], 0);
   const contract = Contracts.finish(activeCourse.id, RUN, baseTotal);
   const total = baseTotal + (contract.bonus?.[2] ?? 0);
-  const { best, newBest, objectivesHTML } = finishCourseRun(activeCourse.id, RUN, baseTotal);
+  const { best, previous, newBest, objectivesHTML } = finishCourseRun(activeCourse.id, RUN, baseTotal);
   Replay.finish(baseTotal);
   const ghostBest = Ghost.best?.score;
   const ghostSaved = Ghost.finish(baseTotal);
@@ -914,6 +917,49 @@ function showReport() {
     <div class="note">Dr's note: ${doctorNote()}</div></div></div>
     </div></div>`;
   showReportLayer();
+  const [verdict, tone] = arcadeVerdict(total);
+  reportFlourish({ value: total, format: v => fmt(v), stamp: `<small>Condition</small>${verdict}`, tone, record: newBest && previous > 0 ? `New record! +${fmt(baseTotal - previous)}` : '' });
+}
+// The report's entrance: the score counts up with ticks, diagnoses slide in one by one, then a rubber stamp
+// slams down (the hospital's verdict in Crash Arcade, the medal in Safety) and a banner marks a new record.
+let flourishTimers = [], flourishFrame = 0;
+function reportFlourish({ value, format, stamp, tone, record }) {
+  flourishTimers.forEach(clearTimeout); flourishTimers = []; cancelAnimationFrame(flourishFrame);
+  const board = $('report').querySelector('.board'), paper = board.querySelector('.paper'), big = paper.querySelector('.totals .big');
+  const quick = settings.motion;
+  [...paper.querySelectorAll('.inj .row')].forEach((row, i) => { row.style.setProperty('--d', `${0.2 + Math.min(i, 16) * 0.05}s`); row.classList.add('reveal'); });
+  const later = (ms, fn) => flourishTimers.push(setTimeout(fn, quick ? 0 : ms));
+  const dur = quick ? 0 : clamp(650 + Math.log10(Math.max(10, value)) * 220, 800, 1700);
+  if (dur && big) {
+    const t0 = performance.now(); let lastTick = 0;
+    big.classList.add('counting');
+    const step = now => {
+      const k = clamp((now - t0) / dur, 0, 1), eased = 1 - (1 - k) ** 3;
+      big.textContent = format(value * eased);
+      if (k < 1) { if (now - lastTick > 55) { lastTick = now; UI.sound('tick'); } flourishFrame = requestAnimationFrame(step); }
+      else { big.classList.remove('counting'); big.classList.add('landed'); }
+    };
+    flourishFrame = requestAnimationFrame(step);
+  }
+  if (stamp) later(dur + 160, () => {
+    const el = document.createElement('div');
+    el.className = `rstamp ${tone || ''}`; el.innerHTML = stamp;
+    board.append(el);
+    board.classList.remove('thud'); void board.offsetWidth; board.classList.add('thud');
+    UI.sound('stamp'); rumble(0.5, 0.3, 120);
+  });
+  if (record) later(dur + 620, () => {
+    const el = document.createElement('div');
+    el.className = 'record-banner'; el.innerHTML = `<span>${record}</span>`;
+    board.append(el);
+    UI.sound('record');
+  });
+}
+function arcadeVerdict(total) {
+  if (total >= 45000 || RUN.fractures >= 7) return ['CRITICAL', 'red'];
+  if (total >= 20000 || RUN.fractures >= 3) return ['SERIOUS', 'orange'];
+  if (total >= 6000) return ['STABLE', 'blue'];
+  return ['TREATED &amp; RELEASED', 'green'];
 }
 function showReportLayer() {
   showLayer('report', true);
@@ -1331,6 +1377,7 @@ function pollGamepad() {
     if (just(0)) $('replay-play').click();
     if (just(2)) $('replay-highlight').click();
     if (just(3)) $('replay-full').click();
+    if (just(5)) $('replay-clip').click();
   }
   previousPad = pressed;
 }
@@ -1360,7 +1407,7 @@ function frame(now) {
   pollGamepad();
   if (!pauseDialog.open) Tutorial.update(dt);
   if (pauseDialog.open || Gear.isOpen() || (G.state === 'report' && !Replay.playing && !sceneDirty)) return;
-  update(dt); composer.render(dt); sceneDirty = false;
+  update(dt); composer.render(dt); Replay.captureFrame(); sceneDirty = false;
 }
 function update(dt) {
   if (pauseDialog.open || Gear.isOpen()) return;

@@ -107,7 +107,7 @@ function finishCourseRun(courseId, run, total) {
     const status = complete ? (clearedBefore ? 'Cleared' : 'New clear') : (clearedBefore ? 'Past clear' : 'Missed');
     return { ...goal, complete, status };
   }));
-  return { best, newBest: total > before.best, objectivesHTML };
+  return { best, previous: before.best, newBest: total > before.best, objectivesHTML };
 }
 
 const courseChallengeStyle = document.createElement('style');

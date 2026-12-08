@@ -7,7 +7,7 @@ const AU = {
     this.out = C.createGain(); this.out.gain.value = 0.9;
     this.lp = C.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 18000;
     const comp = C.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5;
-    this.out.connect(this.lp); this.lp.connect(comp); comp.connect(C.destination);
+    this.out.connect(this.lp); this.lp.connect(comp); comp.connect(C.destination); this.master = comp;
     // dry bus: voices and crowd skip the slow-motion muffle so a slowed scream stays readable
     this.dry = C.createGain(); this.dry.gain.value = 0.9; this.dry.connect(comp);
     const buf = C.createBuffer(1, C.sampleRate * 2, C.sampleRate), d = buf.getChannelData(0);
@@ -15,6 +15,12 @@ const AU = {
     this.noise = buf;
     const loop = (type, f, q) => { const s = C.createBufferSource(); s.buffer = buf; s.loop = true; const fl = C.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = C.createGain(); g.gain.value = 0; s.connect(fl); fl.connect(g); g.connect(this.out); s.start(); return { g, fl }; };
     this.wind = loop('bandpass', 700, 0.6); this.rattle = loop('bandpass', 2600, 2.5);
+  },
+  // a copy of the final mix, for recording replay clips with sound
+  streamTap() {
+    if (!this.ctx || !this.ctx.createMediaStreamDestination) return null;
+    if (!this.tap) { this.tap = this.ctx.createMediaStreamDestination(); this.master.connect(this.tap); }
+    return this.tap.stream;
   },
   setVolume(v) { if (this.out) this.out.gain.value = v; if (this.dry) this.dry.gain.value = v; },
   env(node, t0, a, peak, dec) { node.gain.setValueAtTime(0.0001, t0); node.gain.exponentialRampToValueAtTime(Math.max(peak, 0.0002), t0 + a); node.gain.exponentialRampToValueAtTime(0.0001, t0 + a + dec); },
