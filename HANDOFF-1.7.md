@@ -83,3 +83,26 @@ These ran clean with no console errors:
 - Arcade: all six courses (the cart on five, the wheelchair on six).
 - Safety: the cart on five stages, and the wheelchair on the Parkade and Mercy Ramp.
 - A Daily Shift run, whose report shows the weekly board.
+
+## 1.7.1: air time and clearer air controls
+
+- **Slow motion in the air.**
+  - The first flight after a launch runs at 0.55× speed.
+  - It eases back to full speed in the last ~0.3 s before the predicted touchdown, so impacts still hit hard.
+  - It ends on the first contact or after 3.2 s of game time.
+  - Settings has a "Slow motion in the air" toggle (`settings.airSlow`, default on).
+  - Code: `Aerial.timeTarget(enabled, scale)` in `src/59-aerial.js`, combined with impact slow-mo in `update()`.
+  - `scale` is a parameter so a future upgrade or ability can deepen the slow-mo.
+- **Tricks are reliable.**
+  - In Arcade, holding Space with a direction is a "trick".
+  - `spinWhole()` drives the whole ragdoll's angular velocity about its centre of mass, so linear momentum and the landing spot are unchanged. Before, only the chest and pelvis were driven and the limbs dragged rotation down to ~2 rad/s.
+  - A trick costs 0.95 reserve/s and halves sideways drift.
+  - The random flail wobble is removed on the held axis.
+  - Measured on the plaza with a perfect bail:
+    - ↑ front flip 4/4
+    - ↓ back flip 4/4 (was 1/3 and 0/4)
+    - ←/→ barrel roll 5/6
+- **Clearer controls.**
+  - An in-air key card (`#air-keys`) lists what each input does and lights each key while it is held. It has Arcade, Safety and touch variants.
+  - The mode line names the trick being thrown ("Front flip!").
+  - Launch hints and the title text were reworded: "Hold Space + an arrow to flip"; touch says Flail.

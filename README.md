@@ -8,7 +8,7 @@ Open **index.html** in a current desktop Chrome browser. Choose **Crash Arcade**
 | Guide the rider in flight | Arrows or WASD | Left stick or D-pad | Direction buttons |
 | Launch | Hold Space and release | Hold the bottom face button and release | Hold the charge button and release |
 | Bail in Crash Arcade | Tap Space | Bottom face button | Bail button |
-| Flail in Crash Arcade | Hold Space again in flight | Hold the bottom face button again in flight | Hold Flail |
+| Flip or roll in Crash Arcade | Hold Space + an arrow in flight | Hold the bottom face button + left stick | Hold Flail + an arrow |
 | Brace in Safety Trials | Hold Space during the run | Hold the bottom face button | Hold the brace button |
 | Brake in Safety Trials | Hold Shift on the approach | Hold left trigger | Hold Brake |
 | Retry | R | Top face button | Retry in the ER report |
@@ -30,9 +30,9 @@ A Freight Yard medal also unlocks the bonus **wheelchair stage** at **Mercy Gene
 
 ## Crash Arcade
 
-Bail when the edge lights up and **Bail Now** appears for extra airtime and a score bonus. Hold a direction while you bail to kick sideways. In flight, hold a direction to guide the landing. Hold Space again to roll the rider and present a different side to obstacles. Steering and flailing share a finite air-control reserve. The landing ring updates as you steer.
+Bail when the edge lights up and **Bail Now** appears for extra airtime and a score bonus. Hold a direction while you bail to kick sideways. The first flight after a launch plays in **slow motion**, easing back to full speed just before you land (turn it off in Settings). In flight, arrows alone steer the landing. In Crash Arcade, hold Space with an arrow for a trick: ↑ front flip, ↓ back flip, ← or → barrel roll. Hold Space with no arrow to flail. A card at the bottom of the screen lists the controls and lights each one while you hold it. Steering, tricks and flailing share a finite air-control reserve, shown on the card. The landing ring updates as you steer.
 
-Spin the rider in the air for **air tricks**. A full front or back flip, barrel roll or flat spin scores when you land, and doubles, triples and mixed tricks pay more. Leaning forward or back in flight is the easiest way to start a flip. Trick points join the combo, so a flip before the crash multiplies the injuries that follow. How you land multiplies the trick: a **Skull Landing** pays 1.5×, **Stuck It** (feet first) 1.35×, a **Belly Flop** 1.3×, and tailbone, arm, knee and flat-back landings pay a little extra too.
+Spin the rider in the air for **air tricks**. A full front or back flip, barrel roll or flat spin scores when you land, and doubles, triples and mixed tricks pay more. A held trick turns the whole body, so one full flip fits in an ordinary bail. Trick points join the combo, so a flip before the crash multiplies the injuries that follow. How you land multiplies the trick: a **Skull Landing** pays 1.5×, **Stuck It** (feet first) 1.35×, a **Belly Flop** 1.3×, and tailbone, arm, knee and flat-back landings pay a little extra too.
 
 The same bone pays less each time you break it again in one run, down to half value, so spreading the damage around beats hitting one spot over and over. The combo multiplier tops out at 8×.
 

@@ -219,6 +219,13 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #air-panel{position:absolute;left:50%;bottom:87px;transform:translateX(-50%);min-width:132px;text-align:center;padding:6px 10px;background:#142135e0;border:1px solid #dce7f88a;border-radius:8px;text-shadow:0 1px 1px #101925}
 #air-mode{font:800 10px/1.2 Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.07em}
 #air-meter{margin:4px 0 1px;height:4px;overflow:hidden;background:#506076;border-radius:4px}
+#air-keys{display:flex;gap:4px 9px;justify-content:center;flex-wrap:wrap;margin-top:5px;font:600 11px/1.2 Inter,system-ui,sans-serif;color:#c9d6e8;white-space:nowrap}
+#air-keys span{display:inline-flex;align-items:center;gap:2px;padding:2px 4px;border-radius:6px;transition:background .08s,color .08s}
+#air-keys kbd{display:inline-block;min-width:17px;padding:1px 4px;border:1px solid #9fb2ca;border-bottom-width:2px;border-radius:4px;background:#0b1422;color:#fff;font:800 10px/1.3 Inter,system-ui,sans-serif;text-align:center}
+#air-keys b{font-weight:700;margin-left:2px}
+#air-keys span.on{background:#ffd45d;color:#1a2230}
+#air-keys span.on kbd{background:#1a2230;border-color:#1a2230}
+.safety-hud #air-keys span.on{background:#90edc6}
 #air-meter i{display:block;height:100%;background:#ffd45d;transform:scaleX(var(--air,1));transform-origin:left}
 .safety-hud #air-meter i{background:#90edc6}
 #touch-steering{display:flex;flex-direction:column;justify-content:flex-end}
@@ -296,7 +303,7 @@ canvas#c{touch-action:none}
     <div><span id="safety-distance">Landing ahead</span><strong id="safety-condition">0 damage</strong></div>
     <div class="brace-meter"><i></i></div><small id="brace-caption">Brace reserve</small>
   </div>
-  <div id="air-panel" hidden><strong id="air-mode">Air control</strong><div id="air-meter" aria-hidden="true"><i></i></div></div>
+  <div id="air-panel" hidden><strong id="air-mode">Air control</strong><div id="air-meter" aria-hidden="true"><i></i></div><div id="air-keys" aria-hidden="true"></div></div>
   <div id="huckCue" hidden><small id="huckLabel">BAIL WINDOW</small><strong id="huckPrompt">BAIL NOW</strong></div>
   <div id="xtag">X-RAY</div>
   <div id="pop"></div>
@@ -340,6 +347,7 @@ canvas#c{touch-action:none}
   <label>Sound <input id="volume" type="range" min="0" max="100" step="5"></label>
   <label>Impact effects <select id="impact-detail"><option value="graphic">Graphic</option><option value="standard">Standard</option></select></label>
   <label>Landing guide <input id="landing-guide" type="checkbox"></label>
+  <label>Slow motion in the air <input id="air-slow" type="checkbox"></label>
   <label>Best-run ghost <input id="ghost" type="checkbox"></label>
   <label>Reduce camera shake and flashes <input id="motion" type="checkbox"></label>
   <div class="pause-controls">

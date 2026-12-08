@@ -315,8 +315,9 @@ function releaseRider(bail, cause = bail ? 'bail' : 'unknown') {
   G.state = 'ragdoll'; G.releaseT = 0; G.braking = false; RUN.lastContact = G.simT;
   Aerial.begin(G.aimYaw);
   setFace('scared'); AU.whoosh();
-  HUD.hint(isSafety() ? 'Guide the landing · Brace before impact<small class="key-hint">WASD / arrows or left stick &nbsp; · &nbsp; Hold Space or controller A to brace</small>' :
-    'Guide the landing · Flail to change the way you hit<small class="key-hint">WASD / arrows or left stick &nbsp; · &nbsp; Hold Space or controller A to flail</small>');
+  HUD.hint(isSafety() ? 'Steer your landing · Brace before impact<small class="key-hint">Arrows / WASD / left stick steer &nbsp; · &nbsp; Hold Space or controller A to brace</small>' :
+    (coarsePointer.matches ? 'Hold Flail + an arrow to flip<small class="key-hint">arrows alone steer your landing</small>' :
+      'Hold Space + an arrow to flip<small class="key-hint">arrows alone steer &nbsp; · &nbsp; controller: hold A + left stick</small>'));
   updateBailCue(); updateTouchControls();
 }
 
@@ -449,7 +450,7 @@ function physicsStep(simDt) {
     Vehicles.step(h);
     if (activeCourse.rideRamps && G.state === 'rolling' && G.riderAttached && !st) alignOnRamp(h);
     activeCourse.step?.(h);
-    Aerial.step(h, st, foreAftInput(), G.wantsFlail && !isSafety());
+    Aerial.step(h, st, foreAftInput(), G.wantsFlail && !isSafety(), G.wantsFlail || G.braced);
     world.step(eq);
     G.simT += h;
     if (!G.riderAttached) for (const k of ORDER) { // safety net: a solver hiccup must never fling the body across the map
@@ -766,6 +767,7 @@ const settings = {
   volume: Number.isFinite(savedSettings.volume) ? clamp(savedSettings.volume, 0, 100) : 85,
   impactDetail: savedSettings.impactDetail === 'standard' ? 'standard' : 'graphic',
   landingGuide: savedSettings.landingGuide !== false,
+  airSlow: savedSettings.airSlow !== false,
   ghost: savedSettings.ghost !== false,
   motion: typeof savedSettings.motion === 'boolean' ? savedSettings.motion : matchMedia('(prefers-reduced-motion: reduce)').matches,
 };
@@ -786,6 +788,7 @@ function applySettings() {
   $('motion').checked = settings.motion;
   $('impact-detail').value = settings.impactDetail;
   $('landing-guide').checked = settings.landingGuide;
+  $('air-slow').checked = settings.airSlow;
   $('ghost').checked = settings.ghost;
   Feedback.setGraphic(settings.impactDetail === 'graphic');
   applyGraphicsQuality(settings.quality);
@@ -798,11 +801,12 @@ function changeSettings() {
   settings.motion = $('motion').checked;
   settings.impactDetail = $('impact-detail').value;
   settings.landingGuide = $('landing-guide').checked;
+  settings.airSlow = $('air-slow').checked;
   settings.ghost = $('ghost').checked;
   applySettings();
   try { localStorage.setItem(settingsKey, JSON.stringify(settings)); } catch {}
 }
-for (const name of ['quality', 'rider-style', 'volume', 'motion', 'landing-guide', 'ghost', 'impact-detail']) $(name).addEventListener('input', changeSettings);
+for (const name of ['quality', 'rider-style', 'volume', 'motion', 'landing-guide', 'air-slow', 'ghost', 'impact-detail']) $(name).addEventListener('input', changeSettings);
 function cancelInput() {
   G.keys = {}; G.charging = false; G.wantsBrace = false; G.wantsFlail = false; G.braced = false; G.charge = G.state === 'aim' ? 0 : G.charge;
   padSteer = 0; padForward = 0; padBrake = false; padOwnsCharge = false; drag = null;
@@ -1040,11 +1044,11 @@ function updateTouchControls() {
   $('touch-action').textContent = G.state === 'aim' ? 'Hold to charge' : isSafety() ? 'Hold to brace' : G.state === 'rolling' ? 'Bail' : 'Hold to flail';
   if (isSafety()) {
     $('title-controls').innerHTML = coarsePointer.matches ? 'Launch toward the green marker. Tap or hold Brake to slow down. Hold <kbd>Brace</kbd> before impact.' :
-      'Launch toward the green marker. Hold <kbd>Shift</kbd> to brake or <kbd>Space</kbd> to brace before impact.';
+      'Launch toward the green marker. Hold <kbd>Shift</kbd> to brake, steer with the arrows in the air, and hold <kbd>Space</kbd> to brace before impact.';
     return;
   }
-  $('title-controls').innerHTML = coarsePointer.matches ? 'Hold <kbd>Charge</kbd> and release to launch. Tap <kbd>Bail</kbd>, then use the arrows or hold <kbd>Flail</kbd> in the air.' :
-    'Hold <kbd>Space</kbd> to charge. Release to launch. Tap again to bail, then hold to flail.';
+  $('title-controls').innerHTML = coarsePointer.matches ? 'Hold <kbd>Charge</kbd> and release to launch. Tap <kbd>Bail</kbd>. In the air, hold <kbd>Flail</kbd> + an arrow to flip.' :
+    'Hold <kbd>Space</kbd> to charge, release to launch, tap again to bail. In the air, hold <kbd>Space</kbd> + an arrow to flip.';
 }
 coarsePointer.addEventListener('change', updateTouchControls);
 function pollGamepad() {
@@ -1118,7 +1122,12 @@ function update(dt) {
   simClock += dt; const t = simClock;
   // time scale (hit-stop, slow motion)
   if (G.hitStop > 0) { G.hitStop -= dt; G.timeScale = 0.02; }
-  else { const target = G.slowT > 0 ? G.slowScale : 1; G.timeScale = damp(G.timeScale, target, target < G.timeScale ? 30 : 3.5, dt); }
+  else {
+    const impact = G.slowT > 0 ? G.slowScale : 1, air = Aerial.timeTarget(settings.airSlow), target = Math.min(impact, air);
+    // impacts snap into slow motion; air time glides in, and hands back full speed quickly so the landing still hits hard
+    const rate = target < G.timeScale ? (impact <= air ? 30 : 7) : (G.slowT > 0 ? 3.5 : 10);
+    G.timeScale = damp(G.timeScale, target, rate, dt);
+  }
   if (G.slowT > 0 && (G.slowT -= dt) <= 0) G.slowScale = 1;
   G.slowCool -= dt; G.focusT -= dt; G.xrayT -= dt; G.painT -= dt; G.xrayCool -= dt;
   if (G.state !== 'title') {
