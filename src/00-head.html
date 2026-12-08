@@ -168,6 +168,14 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .key-hint{font-size:11px;display:block;margin-top:6px;color:#f0f3f8}
 @media(pointer:coarse){.key-hint{display:none}}
 #startbtn{font-size:17px;padding:12px 24px}
+/* keep the start button on screen while the course goals scroll under it */
+#title{padding-bottom:0!important}
+#title .inner{padding-bottom:clamp(18px,4vh,48px)}
+#title .menu-actions{position:sticky;bottom:0;z-index:2;margin:0 -12px;padding:14px 12px 16px;background:linear-gradient(0deg,rgba(9,13,24,.97) 62%,rgba(9,13,24,0))}
+@media(max-height:820px) and (min-width:621px){
+  #title h1{font-size:clamp(44px,6vw,74px)}
+  #title .tagline{margin:13px 0 12px}
+}
 #title .ctrls{display:block;text-align:left;margin:18px 0 6px;font-size:12px;line-height:1.6}
 #title .ctrls kbd{margin-right:0}
 .quiet{border:1px solid #697682;border-radius:8px;background:#1c2634;color:#f3f6fa;padding:8px 12px;cursor:pointer;font-size:13px;font-weight:800;pointer-events:auto}
@@ -218,9 +226,9 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 @media(pointer:coarse) and (max-height:520px){#air-panel{bottom:119px}}
 canvas#c{touch-action:none}
 @media(pointer:coarse){
-  #hint{bottom:84px;width:calc(100vw - 30px)}
+  #hint{bottom:120px;width:calc(100vw - 30px)}
   #bodymap{bottom:150px}
-  #xtag{bottom:132px}
+  #xtag{bottom:164px}
 }
 @media(max-width:620px){
   #title{padding:58px 18px 20px;background:linear-gradient(90deg,#090d18f0,#090d18c2 75%,#090d18a0)}
@@ -234,7 +242,7 @@ canvas#c{touch-action:none}
   #settingsbtn{left:10px;top:46px}
   #score{font-size:35px}
   #bodymap{display:none}
-  #feed{width:178px;top:82px}
+  #feed{width:178px;top:124px}
   #feed .card{backdrop-filter:none;padding-right:35px}
   #feed .card .pts{right:5px;font-size:10px}
   #hint{font-size:12px}
@@ -252,6 +260,7 @@ canvas#c{touch-action:none}
   .inj .row .p{font-size:11px}
   .totals .big{font-size:23px}
 }
+@media(pointer:coarse) and (max-height:520px) and (min-width:621px){#hint{bottom:18px;width:min(52vw,560px)}}
 @media(max-height:520px){
   #title{padding-block:18px}
   #title h1{font-size:38px}

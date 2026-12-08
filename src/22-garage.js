@@ -114,7 +114,7 @@ const Garage = (() => {
     const t = G.simT;
     for (const car of cars) {
       const on = car.until > t, blink = on && Math.floor(t * 4) % 2 === 0;
-      for (const l of car.lights) l.material.emissiveIntensity = on ? (blink ? 1.6 : 0.02) : l.userData.base;
+      for (const l of car.lights) l.material.emissiveIntensity = on ? (blink ? 1.1 : 0.02) : l.userData.base;
     }
   }
   return { register, reset, hit, update, step, startPose };
@@ -378,8 +378,8 @@ function buildGarage() {
       for (const sx of [-0.78, 0.78]) for (const sz of [-1.3, 1.32]) add(xf(new THREE.CylinderGeometry(0.33, 0.33, 0.24, 18), sx, 0.33, sz, 0, 0, Math.PI / 2), tire);
       add(xf(new THREE.BoxGeometry(1.86, 0.12, 0.1), 0, 0.42, 2.12), chromeMat); add(xf(new THREE.BoxGeometry(1.86, 0.12, 0.1), 0, 0.42, -2.12), chromeMat);
       for (const lx of [-0.62, 0.62]) {
-        add(xf(new THREE.BoxGeometry(0.34, 0.14, 0.04), lx, 0.74, 2.14), std(0xfff4d0, 0.3, 0, { emissive: 0xfff4d0, emissiveIntensity: 0.5 }));
-        add(xf(new THREE.BoxGeometry(0.34, 0.14, 0.04), lx, 0.74, -2.14), std(0x8a1810, 0.3, 0, { emissive: 0xff2a1a, emissiveIntensity: 0.25 }));
+        add(xf(new THREE.BoxGeometry(0.34, 0.14, 0.04), lx, 0.74, 2.14), std(0xfff4d0, 0.3, 0, { emissive: 0xfff4d0, emissiveIntensity: 0.2 }));
+        add(xf(new THREE.BoxGeometry(0.34, 0.14, 0.04), lx, 0.74, -2.14), std(0x8a1810, 0.3, 0, { emissive: 0xff2a1a, emissiveIntensity: 0.14 }));
       }
     });
     const [x, z, yaw] = Garage.startPose();

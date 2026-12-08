@@ -69,14 +69,24 @@ const CarWash = (() => {
       if (point && !Replay.active) spawnText(point.clone().setY(point.y + 0.6), 'MY CAR!', 'it was just washed', '#ffd23f', true);
     }
   }
-  return { register, reset, step, hit };
+  let tube = null;
+  function tubeMan(segs) { tube = segs; }
+  function wave(t) {
+    if (!tube) return;
+    tube.forEach((seg, i) => {
+      seg.rotation.z = Math.sin(t * 3.1 - i * 0.7) * (0.08 + i * 0.05);
+      seg.rotation.x = Math.sin(t * 2.3 - i * 0.9 + 1) * (0.05 + i * 0.03);
+      for (const arm of seg.userData.arms || []) arm.rotation.x = Math.sin(t * 5.2 + arm.position.x * 3) * 0.6;
+    });
+  }
+  return { register, reset, step, hit, tubeMan, wave };
 })();
 
 function buildCarWash() {
   const conc = std(0xc9c5bc, 0.92, 0, { map: TX.concrete, bumpMap: TX.concreteBump, bumpScale: 0.8 });
   const apronMat = std(0x9fa3a6, 0.9, 0, { map: TX.concrete, bumpMap: TX.concreteBump, bumpScale: 0.6 });
   const wetMat = phys(0x5d6872, { roughness: 0.18, metalness: 0.1, clearcoat: 0.8, clearcoatRoughness: 0.15, envMapIntensity: 1.3 });
-  const runMat = std(0xeef1f4, 0.7, 0, { map: TX.concrete });
+  const runMat = std(0xcdd5dd, 0.82, 0, { map: TX.concrete });
   const steel = std(0xc8ced6, 0.35, 0.9), blue = std(0x1c8fd6, 0.45, 0.15), pink = std(0xff5fa8, 0.5, 0.05), yellow = std(0xffd23f, 0.5);
   const white = std(0xf6f7f8, 0.55), foamA = std(0xffffff, 0.95), foamB = std(0x9fe3ff, 0.9), foamC = std(0xffb3dc, 0.9);
   const box = (x, y, z, w, h, d, mat, options) => addStatic(xf(new THREE.BoxGeometry(w, h, d), x, y, z), mat, options);
@@ -231,6 +241,76 @@ function buildCarWash() {
   // perimeter
   for (const s of [-1, 1]) { box(s * 14, 0.5, 12, 0.3, 1, 60, conc); staticBox(s * 14, 0.5, 12, 0.15, 0.5, 30, WASH_SURF.tunnel); }
   box(0, 0.5, 42, 28, 1, 0.3, conc); staticBox(0, 0.5, 42, 14, 0.5, 0.15, WASH_SURF.tunnel);
+  // ---- dressing: street, verges, puddles, bunting, a pole sign, storefronts and a tube man ----
+  box(0, 0.006, 50, 80, 0.012, 10, MAT.asphalt, { cast: false });
+  for (let x = -36; x <= 36; x += 6) addStatic(xf(new THREE.PlaneGeometry(2.6, 0.18), x, 0.014, 50, -Math.PI / 2), yellow, { cast: false });
+  for (const s of [-1, 1]) box(s * 19, 0.04, 14, 9.6, 0.08, 64, MAT.grass, { uv: 0.25, cast: false });
+  for (const [x, z, r] of [[2.6, 17.3, 1.2], [-2.2, 33.8, 1.5], [3.0, 39.2, 0.9], [-3.4, 6.8, 0.8], [6.2, 12.5, 1.0]])
+    addStatic(xf(new THREE.CircleGeometry(r, 28).scale(1, 0.68, 1), x, 0.01, z, -Math.PI / 2), wetMat, { cast: false });
+  // painted bays for the vacuums
+  for (const sx of [-1, 1]) for (let z = 1; z <= 19; z += 3) addStatic(xf(new THREE.PlaneGeometry(3.4, 0.12), sx * 10.8, 0.012, z, -Math.PI / 2), white, { cast: false });
+  // bunting strung between poles and the tunnel facade
+  const flagMats = [pink, blue, yellow, white];
+  const poleTop = 5.2;
+  for (const sx of [-1, 1]) for (const z of [-14, 6]) addStatic(xf(new THREE.CylinderGeometry(0.09, 0.12, poleTop, 10), sx * 11, poleTop / 2, z), steel);
+  const bunting = (a, b, sag) => {
+    const n = Math.max(8, Math.round(a.distanceTo(b) / 0.75));
+    const at = t => a.clone().lerp(b, t).setY(lerp(a.y, b.y, t) - Math.sin(Math.PI * t) * sag);
+    const curve = new THREE.CatmullRomCurve3([0, 0.25, 0.5, 0.75, 1].map(at));
+    addStatic(new THREE.TubeGeometry(curve, 24, 0.018, 4), MAT.black, { cast: false });
+    for (let i = 1; i < n; i++) {
+      const t = i / n, p0 = at(t), dir = at(t + 0.01).sub(p0).normalize();
+      const flag = new THREE.ConeGeometry(0.17, 0.4, 3); flag.scale(1, 1, 0.12); flag.rotateX(Math.PI); flag.translate(0, -0.2, 0);
+      flag.rotateY(Math.atan2(dir.x, dir.z) + Math.PI / 2); flag.translate(p0.x, p0.y, p0.z);
+      addStatic(flag, flagMats[i % 4], { cast: false });
+    }
+  };
+  for (const sx of [-1, 1]) {
+    bunting(V3(sx * 11, poleTop, -14), V3(sx * 11, poleTop, 6), 0.9);
+    bunting(V3(sx * 11, poleTop, 6), V3(sx * 4.4, H + 2.1, WASH_TUNNEL.z0 - 0.2), 0.7);
+  }
+  bunting(V3(-11, poleTop, 6), V3(11, poleTop, 6), 1.3);
+  // the tall pole sign the street sees
+  {
+    const px = -12.5, pz = -5, top = 8.6;
+    addStatic(xf(new THREE.CylinderGeometry(0.28, 0.34, top, 14), px, top / 2, pz), steel);
+    box(px, top + 1.1, pz, 6.0, 2.9, 0.4, blue);
+    box(px, top - 0.45, pz, 6.2, 0.22, 0.5, yellow);
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 496;
+    const g = c.getContext('2d');
+    g.fillStyle = '#1c8fd6'; g.fillRect(0, 0, 1024, 496);
+    for (let i = 0; i < 26; i++) { g.fillStyle = `rgba(255,255,255,${0.12 + (i % 3) * 0.08})`; g.beginPath(); g.arc((i * 397) % 1024, 40 + (i * 173) % 420, 14 + (i * 7) % 38, 0, Math.PI * 2); g.fill(); }
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#ffffff'; g.font = 'bold 150px sans-serif'; g.fillText('SUDS CITY', 512, 170);
+    g.fillStyle = '#ffd23f'; g.font = 'bold 96px sans-serif'; g.fillText('$5 EXPRESS WASH', 512, 350);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = MAXANI;
+    const face = std(0xffffff, 0.6, 0, { map: tex });
+    for (const ry of [0, Math.PI]) addStatic(xf(new THREE.PlaneGeometry(5.8, 2.8), px + Math.sin(ry) * 0.21, top + 1.1, pz + Math.cos(ry) * 0.21, 0, ry, 0), face, { cast: false });
+  }
+  // strip-mall fronts with awnings on the near faces of the side blocks
+  const awnings = [std(0xff5fa8, 0.7), std(0x2fb7a6, 0.7), std(0xffa230, 0.7), std(0x7a62d9, 0.7)];
+  for (const sx of [-1, 1]) for (let i = 0; i < 4; i++) {
+    const z = -1 + i * 6.6 + (sx > 0 ? 4 : 0), fx = sx * 22 - sx * 0.05;
+    box(fx - sx * 0.3, 1.5, z, 0.25, 2.6, 4.6, MAT.glass, { cast: false });
+    box(fx - sx * 0.9, 3.05, z, 1.6, 0.14, 5.0, awnings[(i + (sx > 0 ? 2 : 0)) % 4], { cast: false });
+    box(fx - sx * 0.12, 3.75, z, 0.12, 0.9, 5.2, white, { cast: false });
+  }
+  // an inflatable tube man, waving at traffic
+  {
+    const tm = new THREE.Group(), mat = std(0xff7a1a, 0.65), face = std(0x161616, 0.6);
+    const segs = [];
+    let parent = tm;
+    for (let i = 0; i < 6; i++) {
+      const seg = new THREE.Group(); seg.position.y = i ? 0.62 : 0.15;
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.3, 0.66, 12), mat); m.position.y = 0.33; m.castShadow = true; seg.add(m);
+      if (i === 3) for (const s of [-1, 1]) { const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 1.1, 8), mat); arm.position.set(s * 0.72, 0.45, 0); arm.rotation.z = s * 1.1; arm.castShadow = true; seg.add(arm); seg.userData.arms = (seg.userData.arms || []).concat(arm); }
+      if (i === 5) { for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), face); e.position.set(s * 0.1, 0.45, 0.26); seg.add(e); } const hair = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.32, 7), std(0x2fb7a6, 0.7)); hair.position.y = 0.8; seg.add(hair); }
+      parent.add(seg); segs.push(seg); parent = seg;
+    }
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 0.3, 14), MAT.black); base.position.y = 0.15; tm.add(base);
+    tm.position.set(9.2, 0, -7.5); tm.rotation.y = -2.6; courseGroup.add(tm);
+    CarWash.tubeMan(segs);
+  }
   // palms and a strip-mall skyline
   const palm = (x, z, s) => {
     const h = 5 * s;
@@ -246,5 +326,5 @@ COURSES.carwash = {
   lip: WASH_LIP, lipName: 'kicker', huckBack: 3.2, huckForward: 0.4, huckWidth: WASH_HALF * 2, previewTarget: V3(0, 2.4, 10),
   previewYaw: 0.9, previewPitch: 0.38, previewDist: 40, rideRamps: true,
   build: buildCarWash, groundAt: washGroundAt, step: () => CarWash.step(),
-  reset: () => CarWash.reset(), onHit: (surf, speed, point) => CarWash.hit(surf, speed, point),
+  reset: () => CarWash.reset(), update: () => CarWash.wave(performance.now() / 1000), onHit: (surf, speed, point) => CarWash.hit(surf, speed, point),
 };

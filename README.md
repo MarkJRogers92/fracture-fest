@@ -24,19 +24,27 @@ Your best run on each course, mode and ride is saved as a **ghost**. On your nex
 
 Get the rider to the green landing checkpoint within the damage limit. Severe injuries block a medal. A straight launch near the green mark on the power meter and a brace just before impact are a good starting point. Your brace has its own reserve. Guide yourself toward a softer landing and save the brace for impact.
 
-Clear Civic Center Steps to unlock Freight Yard, then medal there to unlock Drainpipe Skatepark. Use the skatepark’s green runoff to reach its checkpoint, and medal there to unlock Skyline Parkade. On the parkade you ride the cart down the ramps instead of flying off them: steer right into the **EXIT** lane, hold the brake through the speed bumps, and let the foam wall at the bottom stop you. Trials earn credits for the Gear Shop, where you can buy and level up a helmet, crash pads, and body armor. Gear equips automatically and protects different parts of the rider. Choose Agile, Balanced, or Armored in the Gear Shop to trade steering power for impact protection. Complete the medal circuit for one-time credit rewards. Medals and gear save separately from Arcade scores.
+Clear Civic Center Steps to unlock Freight Yard, then medal there to unlock Drainpipe Skatepark. Use the skatepark’s green runoff to reach its checkpoint, and medal there to unlock Skyline Parkade. On the parkade you ride the cart down the ramps instead of flying off them: steer right into the **EXIT** lane, hold the brake through the speed bumps, and let the foam wall at the bottom stop you. Medal on the parkade to unlock Suds City Car Wash, where you brake on the ski-jump in-run so the kicker drops you into the foam pit instead of the brush tunnel. Trials earn credits for the Gear Shop, where you can buy and level up a helmet, crash pads, and body armor. Gear equips automatically and protects different parts of the rider. Choose Agile, Balanced, or Armored in the Gear Shop to trade steering power for impact protection. Complete the medal circuit for one-time credit rewards. Medals and gear save separately from Arcade scores.
 
 ## Crash Arcade
 
 Bail when the edge lights up and **Bail Now** appears for extra airtime and a score bonus. Hold a direction while you bail to kick sideways. In flight, hold a direction to guide the landing. Hold Space again to roll the rider and present a different side to obstacles. Steering and flailing share a finite air-control reserve. The landing ring updates as you steer.
 
-Spin the rider in the air for **air tricks**. A full front or back flip, barrel roll or flat spin scores when you land, and doubles, triples and mixed tricks pay more. Leaning forward or back in flight is the easiest way to start a flip. Trick points join the combo, so a flip before the crash multiplies the injuries that follow.
+Spin the rider in the air for **air tricks**. A full front or back flip, barrel roll or flat spin scores when you land, and doubles, triples and mixed tricks pay more. Leaning forward or back in flight is the easiest way to start a flip. Trick points join the combo, so a flip before the crash multiplies the injuries that follow. How you land multiplies the trick: a **Skull Landing** pays 1.5×, **Stuck It** (feet first) 1.35×, a **Belly Flop** 1.3×, and tailbone, arm, knee and flat-back landings pay a little extra too.
+
+The same bone pays less each time you break it again in one run, down to half value, so spreading the damage around beats hitting one spot over and over. The combo multiplier tops out at 8×.
 
 While the rider is turning, the line under your score counts up the trick in progress, such as **FLIP 70%**, and then names it, such as **DOUBLE BACKFLIP**.
 
 Toggle **Mutators** under the course list to change the rules: **Moon Day** (low gravity), **Rocket Cart** (40% faster launch), **Bouncy Castle** (the rider bounces off everything) and **Glass Bones** (every hit lands harder). Mix them freely. Each combination keeps its own course best, challenge clears and ghost, so your standard records stay clean. Safety Trials always run without mutators.
 
-**Skyline Parkade** starts on a rooftop with three lanes. The middle **EXPRESS** lane kicks you off the roof toward parked cars and the airport shuttle. The left **LEVEL 4** lane takes the ramp past the concrete pillars. The right **EXIT** lane is the slow ramp with speed bumps. Parked cars set off their alarms when you hit them.
+**Skyline Parkade** starts on a rooftop with three lanes. The middle **EXPRESS** lane kicks you off the roof toward parked cars and the airport shuttle. The left **LEVEL 4** lane takes the ramp past the concrete pillars. The right **EXIT** lane is the slow ramp with speed bumps. Parked cars set off their alarms when you hit them, and a car loops round the lot below. Time your launch to meet it.
+
+**Suds City Car Wash** is a ski jump. Roll down the in-run, bail at the kicker and pick your splashdown: the foam pit, the wet apron, or the open-top tunnel where five spinning brushes scrub you along toward the customer's freshly washed car.
+
+**Daily Shift** sits at the top of the course menu. Each day picks one course, one or two mutators and a target score, the same for everyone on that date. Beat the target to start or extend your streak. A daily run still counts toward that course's normal records.
+
+Every challenge you clear, contract you complete and daily target you beat earns a **★ star**. Stars unlock cart **paints** (Hot Rod at 3, Scrubs Teal at 6, Night Shift at 10, Gold Plated at 15, Bubblegum at 20) and the **Big Head** mutator at 5. Pick a paint under the mutators. It colors the wheelchair too.
 
 Pick a stunt contract on the course menu for optional goals and a payout. Course records use the course score before contract payouts. On Freight Yard, steer toward the lane you want to hit. Try different speeds and launch angles to clear the three challenges on each course.
 
