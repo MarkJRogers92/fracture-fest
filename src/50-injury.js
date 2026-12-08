@@ -7,13 +7,22 @@ const AU = {
     this.out = C.createGain(); this.out.gain.value = 0.9;
     this.lp = C.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 18000;
     const comp = C.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5;
-    this.out.connect(this.lp); this.lp.connect(comp); comp.connect(C.destination);
+    this.out.connect(this.lp); this.lp.connect(comp); comp.connect(C.destination); this.master = comp;
+    // dry bus: voices and crowd skip the slow-motion muffle so a slowed scream stays readable
+    this.dry = C.createGain(); this.dry.gain.value = 0.9; this.dry.connect(comp);
     const buf = C.createBuffer(1, C.sampleRate * 2, C.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     this.noise = buf;
     const loop = (type, f, q) => { const s = C.createBufferSource(); s.buffer = buf; s.loop = true; const fl = C.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = C.createGain(); g.gain.value = 0; s.connect(fl); fl.connect(g); g.connect(this.out); s.start(); return { g, fl }; };
     this.wind = loop('bandpass', 700, 0.6); this.rattle = loop('bandpass', 2600, 2.5);
   },
+  // a copy of the final mix, for recording replay clips with sound
+  streamTap() {
+    if (!this.ctx || !this.ctx.createMediaStreamDestination) return null;
+    if (!this.tap) { this.tap = this.ctx.createMediaStreamDestination(); this.master.connect(this.tap); }
+    return this.tap.stream;
+  },
+  setVolume(v) { if (this.out) this.out.gain.value = v; if (this.dry) this.dry.gain.value = v; },
   env(node, t0, a, peak, dec) { node.gain.setValueAtTime(0.0001, t0); node.gain.exponentialRampToValueAtTime(Math.max(peak, 0.0002), t0 + a); node.gain.exponentialRampToValueAtTime(0.0001, t0 + a + dec); },
   burst(type, f, q, peak, dec, rate = 1) {
     const C = this.ctx, t = C.currentTime, s = C.createBufferSource(); s.buffer = this.noise; s.playbackRate.value = rate;
@@ -163,16 +172,23 @@ let RUN = null;
 function newRun() {
   RUN = {
     score: 0, chain: 0, comboT: 0, injuries: [], bones: {}, parts: {}, ribs: { L: new Set(), R: new Set() },
-    concussion: 0, headHits: 0, surfaces: new Set(), firstHit: null, lastHit: {}, fractures: 0, bill: 0,
-    maxAir: 0, airSteerSeconds: 0, airFlailSeconds: 0, lastContact: 0, name: pick(['Chad', 'Brock', 'Dale', 'Gus', 'Rusty', 'Lenny', 'Biff', 'Todd', 'Kyle', 'Moe']) + ' ' + pick(['McFall', 'Tumbleton', 'Crumple', "O'Shatter", 'Wobbleby', 'Thudd', 'Brakowski', 'Splatz']),
+    concussion: 0, headHits: 0, surfaces: new Set(), hits: {}, alarms: new Set(), tricks: [], partAwards: {}, firstHit: null, lastHit: {}, fractures: 0, bill: 0,
+    maxAir: 0, hype: 0, airSteerSeconds: 0, airFlailSeconds: 0, lastContact: 0, name: pick(['Chad', 'Brock', 'Dale', 'Gus', 'Rusty', 'Lenny', 'Biff', 'Todd', 'Kyle', 'Moe']) + ' ' + pick(['McFall', 'Tumbleton', 'Crumple', "O'Shatter", 'Wobbleby', 'Thudd', 'Brakowski', 'Splatz']),
     admitted: new Date(),
   };
 }
-function weighted(list) { let s = 0; for (const b of list) s += b.w; let r = Math.random() * s; for (const b of list) { if ((r -= b.w) <= 0) return b; } return list[0]; }
-const comboMult = () => Math.min(8, 1 + RUN.chain * 0.25);
+function weighted(list) { let s = 0; for (const b of list) s += b.w; let r = runRandom() * s; for (const b of list) { if ((r -= b.w) <= 0) return b; } return list[0]; }
+const SCORE_TUNE = { comboCap: 8, fatigueStep: 0.15, fatigueFloor: 0.5 };   // fatigue: CV 0.74 → 0.33 on plaza, median unchanged
+const comboMult = () => Math.min(SCORE_TUNE.comboCap, 1 + RUN.chain * 0.25);
+// Crowd Hype (Arcade): a full crowd pays 40% more on everything scored from then on
+const hypeMult = () => isSafety() || !RUN ? 1 : 1 + 0.4 * RUN.hype;
 
+// Each new diagnosis on a body part that's already been hurt this run pays a little less, so one
+// unlucky limb pinballing around can't swing a run as far as a crash that spreads the damage.
+const partFatigue = n => Math.max(SCORE_TUNE.fatigueFloor, 1 - SCORE_TUNE.fatigueStep * (n - 1));
 function award(part, key, label, detail, tier, base, extraBill = 0) {
-  const pts = Math.round(base * comboMult());
+  const n = RUN.partAwards[part] = (RUN.partAwards[part] || 0) + 1;
+  const pts = Math.round(base * comboMult() * partFatigue(n) * hypeMult());
   RUN.score += pts; RUN.bill += (TIER[tier]?.bill || 0) + extraBill;
   RUN.injuries.push({ part, key, label, detail, tier, pts });
   RUN.parts[part] = Math.max(RUN.parts[part] || 0, tier);
@@ -197,11 +213,11 @@ function injure(part, v, contactSide) {
     RUN.bones[key] = 1;
     return award(part, key, SIDE[side] + PART_LABEL[type], 'Contusion', 1, 30) && 1;
   }
-  if (tier === 2 && J && Math.random() < 0.6) {
+  if (tier === 2 && J && runRandom() < 0.6) {
     const key = J.k + '-' + side; if ((RUN.bones[key] || 0) >= 2) { RUN.score += 20; return 2; }
     RUN.bones[key] = 2; award(part, key, SIDE[side] + J.sprain, 'Soft tissue', 2, 140); return 2;
   }
-  if (tier === 3 && J && J.disloc && Math.random() < 0.35) {
+  if (tier === 3 && J && J.disloc && runRandom() < 0.35) {
     const key = J.k + '-' + side; if ((RUN.bones[key] || 0) >= 3) { RUN.score += 40; return 3; }
     RUN.bones[key] = 3; award(part, key, SIDE[side] + J.disloc, 'Dislocation', 3, 450);
     loosenJoint(part, type === 'upperArm' ? 1.2 : 0.8); return 3;
@@ -213,7 +229,7 @@ function injure(part, v, contactSide) {
   let base = (tier === 2 ? 90 : TIER[tier].pts) * (bone.m || 1);
   if (bone.rib && tier >= 3) {
     const set = RUN.ribs[bSide]; const free = [3, 4, 5, 6, 7, 8, 9, 10].filter(n => !set.has(n));
-    if (free.length) { const n = pick(free); set.add(n); name = `${SIDE[bSide]}Rib #${n}`; markRib(bSide, n, tier); }
+    if (free.length) { const n = free[Math.floor(runRandom() * free.length)]; set.add(n); name = `${SIDE[bSide]}Rib #${n}`; markRib(bSide, n, tier); }
     else { base *= 0.2; detail = 'Re-fractured'; }
   } else if ((RUN.bones[key] || 0) >= tier) { // already broken this badly: quiet points, no new card or fanfare
     RUN.score += Math.round(base * 0.2 * comboMult()); return Math.min(tier, 2);
@@ -240,7 +256,7 @@ function concuss(v) {
   const pts = [0, 300, 750, 1600][g] - [0, 300, 750, 1600][RUN.concussion];
   RUN.concussion = g;
   award('head', 'concussion', 'Concussion', 'Grade ' + g, g + 2, pts, 2100 * g);
-  if (g >= 2) setFace('ko');
+  if (g >= 2) { setFace('ko'); SFX.knockout(); Crowd.hype(0.1); }
 }
 
 // bone highlight + bent limbs

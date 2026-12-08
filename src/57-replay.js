@@ -32,7 +32,7 @@ const Replay = (() => {
     });
     const air = typeof Aerial === 'undefined' ? null : Aerial.read();
     return {
-      time, transforms, marks, face: currentFace, fov: camera.fov, wheelPhase: cartGroup.userData.wheelPhase,
+      time, sim: G.simT, transforms, marks, face: currentFace, fov: camera.fov, wheelPhase: cartGroup.userData.wheelPhase,
       target: G.cam.tgt.toArray(), grade: gradeKeys.map(key => grade.uniforms[key].value),
       score: isSafety() ? safetyCondition() : RUN.score, diagnoses: RUN.injuries.length,
       visibleProps: propBodies.map(prop => prop.mesh.visible),
@@ -49,7 +49,8 @@ const Replay = (() => {
   // Real elapsed time is recorded, so slow motion and hit-stop play back at their original timing.
   function record(dt) {
     recording ??= {
-      course: activeCourse.id, safety: isSafety(), time: 0, nodes: objects(), frames: [], impacts: [], peak: null, pendingHit: null,
+      course: activeCourse.id, safety: isSafety(), key: JSON.stringify([activeCourse.id, isSafety(), Vehicles.current.id, Mutators.suffix()]),
+      time: 0, nodes: objects(), frames: [], impacts: [], peak: null, pendingHit: null, tricks: [],
       shirt: CM.shirt.color.getHex(), cap: CM.cap.color.getHex(),
     };
     const run = recording;
@@ -73,6 +74,14 @@ const Replay = (() => {
     recording.pendingHit = { speed, sound: surface.metal ? 'clang' : 'thud', tier, effect };
   }
 
+  // a landed air trick, so the report can replay the best one in slow motion
+  // airT is game time in the air; the clip starts at the recorded frame from that moment
+  function trick(name, pts, airT) {
+    if (!recording) return;
+    const from = G.simT - airT, frame = recording.frames.find(f => f.sim >= from);
+    recording.tricks.push({ name, pts, start: frame?.time ?? recording.time - airT, time: recording.time });
+  }
+
   function finish(total) {
     const run = recording;
     recording = null;
@@ -83,9 +92,10 @@ const Replay = (() => {
     const peakInjury = run.injuries.reduce((best, entry) => !best || entry.pts > best.pts ? entry : best, null);
     const peakIndex = peakInjury ? run.injuries.indexOf(peakInjury) : -1;
     run.highlight = Math.min(run.end, run.peak?.time ?? run.frames.find(frame => frame.diagnoses > peakIndex)?.time ?? 0);
+    run.bestTrick = run.tricks.reduce((best, t) => !best || t.pts > best.pts ? t : best, null);
     delete run.nodes;
     latest = run;
-    const key = `${run.course}:${run.safety}`;
+    const key = run.key;
     if (!bestRuns.has(key) || total > bestRuns.get(key).total) bestRuns.set(key, run);
   }
 
@@ -116,7 +126,16 @@ const Replay = (() => {
     propBodies.forEach((prop, index) => { prop.mesh.visible = a.visibleProps[index]; });
     if (Number.isFinite(a.wheelPhase) && Number.isFinite(b.wheelPhase)) setCartWheelPhase(mix(a.wheelPhase, b.wheelPhase));
     scratchTarget.fromArray(a.target).lerp(nextTarget.fromArray(b.target), blend);
-    if (wide) {
+    if (playback.closeup) {
+      // slow orbit around the rider, slightly below chest height so the trick reads against the sky
+      const rider = RV.chest.g.position, k = (playback.time - playback.low) / Math.max(0.5, playback.high - playback.low);
+      const ang = playback.orbit + k * 1.9, r = 3.1 - k * 0.5;
+      scratchTarget.lerp(rider, 0.85);
+      camera.position.set(rider.x + Math.cos(ang) * r, rider.y + 0.15 + k * 0.5, rider.z + Math.sin(ang) * r);
+      const floor = groundAt(camera.position.x, camera.position.z);
+      if (Number.isFinite(floor)) camera.position.y = Math.max(camera.position.y, floor + 0.6);
+      camera.lookAt(scratchTarget);
+    } else if (wide) {
       const riderPosition = RV.chest.g.position;
       // Lean on the recorded target for smooth tracking, with the rider still
       // centered when Director zooms into an injury.
@@ -127,7 +146,7 @@ const Replay = (() => {
       if (Number.isFinite(floor)) camera.position.y = Math.max(camera.position.y, floor + 1.1);
       camera.lookAt(scratchTarget);
     }
-    camera.fov = wide ? 54 : mix(a.fov, b.fov);
+    camera.fov = playback.closeup ? 46 : wide ? 54 : mix(a.fov, b.fov);
     camera.updateProjectionMatrix();
     sky.position.copy(camera.position);
     sun.target.position.copy(scratchTarget);
@@ -165,9 +184,9 @@ const Replay = (() => {
       <input id="replay-time" type="range" min="0" step="0.01" aria-label="Replay position">
       <div id="replay-cues"><button id="replay-peak" type="button" aria-label="Seek to strongest impact" title="Strongest impact" hidden><i aria-hidden="true"></i></button></div>
       </div>
-      <div class="replay-actions"><button id="replay-play" type="button">Pause</button>
+      <div class="replay-actions"><button id="replay-play" data-pad-default type="button">Pause</button>
       <button id="replay-full" type="button">Full run</button><button id="replay-highlight" type="button">Biggest hit</button>
-      <button id="replay-best" type="button">Top run</button></div>
+      <button id="replay-best" type="button">Top run</button><button id="replay-trick" type="button">Best trick</button><button id="replay-clip" type="button" title="Record this replay to a video file">● Save clip</button></div>
       <div class="replay-options">
       <label for="replay-camera">Camera</label><select id="replay-camera"><option value="director">Director</option><option value="wide">Wide</option></select>
       <label for="replay-speed">Speed</label><select id="replay-speed"><option value="1">1×</option><option value="0.5">½×</option><option value="0.25">¼×</option></select>
@@ -191,6 +210,9 @@ const Replay = (() => {
       #ff-replay #replay-peak{position:absolute;top:0;left:var(--peak,50%);transform:translateX(-50%);border:0;background:transparent;min-height:0;width:30px;height:20px;padding:2px}
       #replay-peak i{display:inline-block;position:relative;top:-1px;width:8px;height:8px;transform:rotate(45deg);border-radius:1px;background:#ffbc79}
       #replay-peak:hover i,#replay-peak:focus-visible i{background:#fff1ce}
+      #ff-replay #replay-clip{border-color:#ff6b6b;color:#ffd2d2}
+      #ff-replay #replay-clip.rec{background:#d62f2f;color:#fff;border-color:#ff8a8a;animation:clip-rec 1s ease-in-out infinite}
+      @keyframes clip-rec{50%{opacity:.6}}
       #replay-clock{margin-left:auto;font-variant-numeric:tabular-nums;color:#dce7f1;font-weight:700}
       #ff-replay .replay-status{display:flex;align-items:center;gap:8px;min-height:1.3em}
       #replay-impact{flex:1;min-width:0;color:#f7dfc8;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -203,18 +225,20 @@ const Replay = (() => {
     $('replay-play').onclick = togglePlay;
     $('replay-full').onclick = () => select(latest, 'full');
     $('replay-highlight').onclick = () => select(playback.run, 'highlight');
-    $('replay-best').onclick = () => select(bestRuns.get(`${latest.course}:${latest.safety}`), 'best');
+    $('replay-best').onclick = () => select(bestRuns.get(latest.key), 'best');
+    $('replay-trick').onclick = () => select(latest, 'trick');
+    $('replay-clip').onclick = () => clip ? stopClip(clip.phase !== 'recording') : saveClip();
     $('replay-time').oninput = event => seek(+event.currentTarget.value);
     $('replay-peak').onclick = () => seek(playback.run.highlight);
     $('replay-camera').onchange = event => {
       playback.wide = event.currentTarget.value === 'wide';
       draw();
     };
-    $('replay-speed').onchange = event => { playback.speed = Number(event.currentTarget.value); };
+    $('replay-speed').onchange = event => { playback.speed = playback.userSpeed = Number(event.currentTarget.value); };
     return overlay;
   }
 
-  function open() {
+  function open(mode = 'full') {
     if (!latest || playback) return;
     const nodes = objects(), ribMeshes = ribs();
     const decorations = [...decals, ...ORDER.flatMap(key => RV[key].limb?.extras || []), FX.stars,
@@ -232,24 +256,31 @@ const Replay = (() => {
     controls ??= createControls();
     $('replay-camera').value = playback.wide ? 'wide' : 'director';
     $('replay-speed').value = String(playback.speed);
-    $('replay-best').hidden = bestRuns.get(`${latest.course}:${latest.safety}`) === latest;
+    $('replay-best').hidden = bestRuns.get(latest.key) === latest;
     $('replay-highlight').hidden = !latest.peak && !latest.injuries.length;
     controls.hidden = false;
-    select(latest, 'full');
-    $('replay-back').focus();
+    select(latest, mode === 'trick' && latest.bestTrick ? 'trick' : 'full');
+    $('replay-play').focus({ preventScroll: true });
   }
 
   function select(run, mode) {
     if (!run) return;
-    const highlight = mode === 'highlight';
+    const highlight = mode === 'highlight', best = mode === 'trick' ? run.bestTrick : null;
+    if (mode === 'trick' && !best) return;
     Object.assign(playback, { run, playing: true,
-      low: highlight ? Math.max(0, run.highlight - 1.5) : 0,
-      high: highlight ? Math.min(run.end, run.highlight + 3.2) : run.end,
+      low: best ? Math.max(0, best.start - 0.25) : highlight ? Math.max(0, run.highlight - 1.5) : 0,
+      high: best ? Math.min(run.end, best.time + 0.9) : highlight ? Math.min(run.end, run.highlight + 3.2) : run.end,
+      closeup: !!best && !settings.motion, orbit: Math.random() * Math.PI * 2,
     });
+    // the best trick plays at half speed (on top of any slow motion recorded in the run)
+    if (best || playback.trickSpeed) { playback.speed = best ? 0.5 : playback.userSpeed ?? 1; $('replay-speed').value = String(playback.speed); }
+    playback.trickSpeed = !!best;
     CM.shirt.color.set(run.shirt);
     CM.cap.color.set(run.cap);
     const bestLabel = !run.safety ? `${fmt(run.total)} pts` : `${run.frames.at(-1).score}% condition`;
-    $('replay-mode').textContent = mode === 'best' ? `Session best · ${bestLabel}` : highlight ? 'Biggest hit' : 'Last run';
+    $('replay-mode').textContent = best ? `Best trick · ${best.name} · ${fmt(best.pts)} pts` : mode === 'best' ? `Session best · ${bestLabel}` : highlight ? 'Biggest hit' : 'Last run';
+    $('replay-trick').setAttribute('aria-pressed', String(!!best));
+    $('replay-trick').hidden = !latest.bestTrick;
     $('replay-full').setAttribute('aria-pressed', String(mode === 'full'));
     $('replay-highlight').setAttribute('aria-pressed', String(highlight));
     $('replay-best').setAttribute('aria-pressed', String(mode === 'best'));
@@ -312,13 +343,17 @@ const Replay = (() => {
     if (!playback.playing) return;
     const { run, time, high, speed } = playback;
     playback.time = Math.min(time + dt * speed, high);
-    for (const hit of run.impacts) if (hit.time > time && hit.time <= playback.time) {
+    playHits(run, time, playback.time);
+    if (playback.time >= high) playback.playing = false;
+    draw();
+  }
+
+  function playHits(run, from, to) {
+    for (const hit of run.impacts) if (hit.time > from && hit.time <= to) {
       if (hit.effect) Feedback.playImpact(hit.effect);
       else AU[hit.sound](hit.speed);
       if (hit.tier >= 3) AU.crack(hit.effect?.speed ?? hit.speed);
     }
-    if (playback.time >= high) playback.playing = false;
-    draw();
   }
 
   function togglePlay() {
@@ -327,9 +362,199 @@ const Replay = (() => {
     draw();
   }
 
+  // ---------- clip export ----------
+  // Render snapshots first. Recording then only paints prepared frames and plays impact sounds:
+  // a slow WebGL readback can cost preparation time but cannot stretch the exported movie.
+  let clip = null;
+  function clipStatus(text) { $('replay-mode').textContent = text; }
+  function setClipControls(locked) {
+    for (const el of controls.querySelectorAll('input, select, button')) {
+      if (el.id !== 'replay-clip' && el.id !== 'replay-back') el.disabled = locked;
+    }
+    $('replay-clip').classList.toggle('rec', locked);
+    $('replay-clip').disabled = false;
+    $('replay-clip').textContent = locked ? 'Cancel preparation' : '● Save clip';
+  }
+
+  function paintLabel(ctx, cv, label) {
+    const s = cv.height / 720;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 8 * s;
+    ctx.font = `${Math.round(30 * s)}px Bungee, sans-serif`; ctx.fillStyle = '#fff';
+    ctx.fillText('FRACTURE', 22 * s, cv.height - 46 * s);
+    ctx.fillStyle = '#ffd23f'; ctx.fillText('FEST', 22 * s + ctx.measureText('FRACTURE ').width, cv.height - 46 * s);
+    ctx.font = `700 ${Math.round(15 * s)}px Inter, sans-serif`; ctx.fillStyle = '#e7edf5';
+    ctx.fillText(label, 24 * s, cv.height - 22 * s);
+    ctx.restore();
+  }
+
+  async function prepareClip(job) {
+    const source = renderer.domElement;
+    const { cv, ctx, duration, low, speed, label } = job;
+    let t = 0, bytes = 0;
+    while (clip === job) {
+      const before = performance.now();
+      seek(low + t * speed);
+      composer.render(1 / 30);
+      ctx.drawImage(source, 0, 0, cv.width, cv.height);
+      paintLabel(ctx, cv, label);
+      sceneDirty = false;
+      const blob = await new Promise(resolve => cv.toBlob(resolve, 'image/webp', 0.9));
+      if (clip !== job) return;
+      if (!blob) throw new Error('Frame capture failed');
+      bytes += blob.size;
+      if (bytes > 128 * 1024 * 1024) throw new Error('This selection is too long. Try the biggest hit or best trick.');
+      job.frames.push({ time: t, blob });
+      clipStatus(`Preparing clip · ${Math.round(100 * t / duration)}%`);
+      if (t >= duration) break;
+      // Cap memory on long full runs and spend a few extra seconds preparing a slow machine's highlights.
+      const step = Math.max(duration / 1800, clamp((performance.now() - before) / 2000, 1 / 30, 1 / 8));
+      t = Math.min(duration, t + step);
+    }
+    await recordPrepared(job);
+  }
+
+  async function decodeFrame(blob) {
+    if (window.createImageBitmap) return createImageBitmap(blob);
+    const image = new Image(), url = URL.createObjectURL(blob);
+    try { image.src = url; await image.decode(); return image; }
+    finally { URL.revokeObjectURL(url); }
+  }
+
+  async function recordPrepared(job) {
+    const { cv, ctx, frames, duration, run, low, speed } = job;
+    // Decode ahead without keeping a full run's worth of uncompressed images in memory.
+    let index = 0, current = await decodeFrame(frames[0].blob), pending = false;
+    if (clip !== job) { current.close?.(); return; }
+    job.current = current;
+    const stream = cv.captureStream(30);
+    job.videoTracks = stream.getVideoTracks();
+    for (const track of AU.streamTap()?.getAudioTracks() ?? []) stream.addTrack(track);
+    const rec = job.rec = new MediaRecorder(stream, { mimeType: job.type, videoBitsPerSecond: 6_000_000 });
+    const chunks = [];
+    rec.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+    rec.onerror = () => stopClip(true, 'The browser stopped recording. Try a shorter selection.');
+    rec.onstop = async () => {
+      if (clip !== job) return;
+      const message = job.message;
+      cleanupClip(job);
+      if (message || !chunks.length) { clipStatus(message || 'No video was recorded'); return; }
+      const type = (rec.mimeType || job.type).split(';')[0], ext = type === 'video/mp4' ? 'mp4' : 'webm';
+      const blob = new Blob(chunks, { type });
+      const name = `fracture-fest-${run.course}-${run.safety ? run.frames.at(-1).score + 'pct' : Math.round(run.total)}.${ext}`;
+      try {
+        await deliverClip(blob, name);
+        if (playback === job.owner && !clip) clipStatus(`Clip saved · ${(blob.size / 1048576).toFixed(1)} MB`);
+      } catch (error) {
+        if (playback === job.owner && !clip) clipStatus(error?.code === 'declined' ? 'Clip not saved' : 'Saving clips is not available here');
+      }
+    };
+    // Display the encoding canvas while WebGL is idle. MediaRecorder and the game audio mix both
+    // use elapsed wall time. Keep feeding frames even if a decoder temporarily falls behind.
+    cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0';
+    renderer.domElement.after(cv);
+    ctx.drawImage(current, 0, 0);
+    rec.start(200);
+    job.phase = 'recording';
+    $('replay-clip').textContent = 'Stop & save';
+    clipStatus('Recording clip…');
+    const started = performance.now();
+    let last = low - 0.00001;
+    const paint = () => {
+      if (clip !== job || job.phase !== 'recording') return;
+      const wallTime = (performance.now() - started) / 1000;
+      if (wallTime - duration > 0.4) {
+        stopClip(true, 'Recording was interrupted. Keep the tab active and try again.');
+        return;
+      }
+      const elapsed = Math.min(duration, wallTime);
+      let target = index;
+      while (target + 1 < frames.length && frames[target + 1].time <= elapsed + 1 / 30) target++;
+      if (!pending && target > index) {
+        pending = true;
+        decodeFrame(frames[target].blob).then(image => {
+          pending = false;
+          if (clip !== job || job.phase !== 'recording') { image.close?.(); return; }
+          current.close?.(); job.current = current = image; index = target;
+        }, () => { if (clip === job) stopClip(true, 'Could not decode a replay frame'); });
+      }
+      ctx.drawImage(current, 0, 0);
+      const time = Math.min(job.owner.high, low + elapsed * speed);
+      playHits(run, last, time); last = time;
+      $('replay-time').value = time;
+      $('replay-clock').textContent = `${elapsed.toFixed(1)} / ${duration.toFixed(1)} s`;
+      if (elapsed >= duration) { stopClip(false); return; }
+      job.timer = setTimeout(paint, Math.min(1000 / 30, (duration - elapsed) * 1000));
+    };
+    paint();
+  }
+
+  function cleanupClip(job) {
+    clearTimeout(job.timer);
+    for (const track of job.videoTracks ?? []) track.stop();
+    job.current?.close?.(); job.frames.length = 0; job.cv.remove();
+    if (clip !== job) return;
+    clip = null;
+    setClipControls(false);
+    if (playback === job.owner) { playback.playing = false; seek(Number($('replay-time').value)); }
+  }
+
+  function stopClip(cancel = false, message = 'Clip cancelled') {
+    const job = clip;
+    if (!job) return;
+    clearTimeout(job.timer);
+    if (cancel) job.message = message;
+    if (cancel || !job.rec || job.rec.state === 'inactive') {
+      if (job.rec?.state === 'recording') job.rec.stop();
+      cleanupClip(job);
+      if (cancel && playback === job.owner) clipStatus(message);
+      return;
+    }
+    job.phase = 'stopping';
+    $('replay-clip').disabled = true;
+    $('replay-clip').textContent = 'Finishing clip…';
+    job.rec.stop();
+  }
+
+  function saveClip() {
+    if (!playback || clip) return;
+    const source = renderer.domElement;
+    const types = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+    const type = types.find(t => window.MediaRecorder?.isTypeSupported?.(t));
+    if (!type || !HTMLCanvasElement.prototype.captureStream) { clipStatus('Clip saving is not supported in this browser'); return; }
+    const cv = document.createElement('canvas'), scale = Math.min(1, 1280 / source.width);
+    cv.width = Math.max(2, Math.round(source.width * scale / 2) * 2);
+    cv.height = Math.max(2, Math.round(source.height * scale / 2) * 2);
+    const { run, low, high, speed } = playback;
+    if (high <= low) return;
+    const label = `${COURSES[run.course].name} · ${run.safety ? run.frames.at(-1).score + '% condition' : fmt(run.total) + ' pts'}`;
+    const job = clip = { owner: playback, run, low, speed, type, cv, ctx: cv.getContext('2d', { alpha: false }), frames: [],
+      phase: 'preparing', duration: (high - low) / speed, label };
+    playback.playing = false;
+    setClipControls(true);
+    clipStatus('Preparing clip…');
+    prepareClip(job).catch(error => {
+      if (clip === job) stopClip(true, error.message || 'Could not prepare the clip');
+    });
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && clip) stopClip(true, 'Clip cancelled when the tab was hidden');
+  });
+  // Inside the Claude artifact viewer files go through its downloads capability (the viewer confirms each
+  // save); opened as a plain file, the browser download link is used.
+  const downloadsReady = typeof window.claude?.use === 'function' ? window.claude.use('downloads').catch(() => null) : Promise.resolve(undefined);
+  async function deliverClip(blob, name) {
+    const downloads = await downloadsReady;
+    if (downloads) return downloads.save({ filename: name, data: blob });
+    if (downloads === null) throw { code: 'unavailable' };
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+  }
   function close() {
     const saved = playback;
     if (!saved) return;
+    stopClip(true);
     showFrame(saved.saved, saved.saved, 0);
     saved.ribs.forEach((mesh, index) => {
       mesh.material.dispose();
@@ -351,6 +576,7 @@ const Replay = (() => {
   function key(event) {
     if (!playback) return false;
     if (event.code === 'Escape') { event.preventDefault(); close(); }
+    else if (clip) return true;
     else if (event.code === 'KeyP' || (event.code === 'Space' && !event.target.matches?.('input,button,select'))) {
       event.preventDefault();
       if (!event.repeat) togglePlay();
@@ -361,10 +587,15 @@ const Replay = (() => {
     return true;
   }
 
-  return { reset, record, impact, finish, key, update,
+  return { reset, record, impact, finish, key, update, saveClip, get recording() { return Boolean(clip); },
     get active() { return Boolean(playback); },
     get playing() { return Boolean(playback?.playing); },
-    reportButtons: () => latest ? '<button class="btn ff-replay-launch" id="replaybtn" type="button">Watch replay</button>' : '',
-    bindReport() { const button = $('replaybtn'); if (button) button.onclick = open; },
+    reportButtons: () => latest ? '<button class="btn ff-replay-launch" id="replaybtn" type="button">Watch replay</button>'
+      + (latest.bestTrick ? '<button class="btn ff-replay-launch" id="trickbtn" type="button">Best trick</button>' : '') : '',
+    bindReport() {
+      const button = $('replaybtn'); if (button) button.onclick = () => open();
+      const t = $('trickbtn'); if (t) t.onclick = () => open('trick');
+    },
+    trick,
   };
 })();

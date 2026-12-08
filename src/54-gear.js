@@ -5,6 +5,8 @@ const Gear = (() => {
     helmet: { name: 'Helmet', coverage: 'Head and concussion protection', costs: [30, 55], factors: [1, 0.72, 0.52] },
     padding: { name: 'Crash Pads', coverage: 'Padded sleeves and trousers protect arms and legs', costs: [35, 60], factors: [1, 0.78, 0.62] },
     armor: { name: 'Body Armor', coverage: 'Padded vest and hip plates protect the torso', costs: [40, 65], factors: [1, 0.78, 0.61] },
+    // not armour: deepens the slow motion in the air, so there is longer to steer and brace
+    focus: { name: 'Reflex Training', coverage: 'Bullet time in the air: more real seconds to steer and brace', costs: [24, 45], factors: [0.55, 0.42, 0.3], slow: true },
   };
   const itemList = Object.entries(items);
   const medalReward = { Bronze: 18, Silver: 24, Gold: 32 };
@@ -17,7 +19,7 @@ const Gear = (() => {
     balanced: { name: 'Balanced', air: 1, impact: 1 },
     armored: { name: 'Armored', air: 0.76, impact: 0.86 },
   };
-  let credits = 0, equipped = {}, kit = 'balanced', milestoneClaims = new Set();
+  let credits = 0, equipped = {}, kit = 'balanced', milestoneClaims = new Set(), careerPaid = {};
   let shop, announce, shopBalance, shopKit, kitButtons, cards, afterPurchase, sessionOnly = false;
 
   function readWallet() {
@@ -28,6 +30,9 @@ const Gear = (() => {
       credits = Number.isSafeInteger(saved.credits) && saved.credits >= 0 ? saved.credits : 0;
       equipped = Object.fromEntries(itemList.map(([id]) => [id, [1, 2].includes(saved.equipped?.[id]) ? saved.equipped[id] : 0]));
       kit = Object.hasOwn(kits, saved.kit) ? saved.kit : 'balanced';
+      const paid = saved.careerPaid;
+      careerPaid = Object.fromEntries(Object.entries(paid && typeof paid === 'object' && !Array.isArray(paid) ? paid : {})
+        .filter(([, n]) => Number.isInteger(n) && n > 0 && n <= 3));
       const claims = Array.isArray(saved.milestoneClaims) ? saved.milestoneClaims : [];
       milestoneClaims = new Set(claims.filter(id => Object.hasOwn(milestoneRewards, id)));
     } catch { /* The wallet remains available for the session with storage blocked. */ }
@@ -55,7 +60,7 @@ const Gear = (() => {
     for (const [id, item] of itemList) {
       const current = level(id), next = item.costs[current];
       const { effect, action } = cards[id];
-      const protection = i => effectLabel(item.factors[i] * kits[kit].impact, 'impact');
+      const protection = i => item.slow ? `${item.factors[i]}× air speed` : effectLabel(item.factors[i] * kits[kit].impact, 'impact');
       effect.textContent = next ? `Current: ${protection(current)} · Next: ${protection(current + 1)}` :
         `Equipped: ${protection(current)}`;
       action.textContent = next ? `${current ? 'Upgrade' : 'Buy'} · ${next}` : 'Maxed out';
@@ -65,7 +70,10 @@ const Gear = (() => {
   }
 
   function saveWallet() {
-    try { if (!sessionOnly) localStorage.setItem(storageKey, JSON.stringify({ credits, equipped, kit, milestoneClaims: [...milestoneClaims] })); }
+    try {
+      localStorage.setItem(storageKey, JSON.stringify({ credits, equipped, kit, milestoneClaims: [...milestoneClaims], careerPaid }));
+      sessionOnly = false;
+    }
     catch { sessionOnly = true; }
     refresh();
   }
@@ -175,15 +183,34 @@ const Gear = (() => {
     announce.textContent = '';
     refresh();
     shop.showModal();
+    UI.sound('open'); UI.arrive(shop);
   }
 
   addEventListener('storage', event => {
     if (sessionOnly || event.key !== storageKey) return;
-    if (event.newValue === null) { credits = 0; equipped = {}; kit = 'balanced'; milestoneClaims.clear(); }
+    if (event.newValue === null) { credits = 0; equipped = {}; kit = 'balanced'; milestoneClaims.clear(); careerPaid = {}; }
     else readWallet();
     refresh();
   });
 
-  return { level, mitigation, reward, open, balance: () => credits, airControl: () => kits[kit].air,
-    kitName: () => kits[kit].name, isOpen: () => Boolean(shop?.open) };
+  // The balance and its receipt are committed in the same write. A Career save can be
+  // retried independently after either key fails, even if the credits have been spent.
+  function settleCareer(stars, legacyPaid, unit) {
+    readWallet();
+    let earned = 0, changed = false;
+    for (const [id, best] of Object.entries(stars)) {
+      const previous = Math.max(careerPaid[id] || 0, legacyPaid[id] || 0);
+      earned += Math.max(0, best - previous) * unit;
+      const paid = Math.max(best, previous);
+      if (paid > (careerPaid[id] || 0)) { careerPaid[id] = paid; changed = true; }
+    }
+    credits += earned;
+    if (changed || sessionOnly) saveWallet();
+    return { earned, paid: careerPaid };
+  }
+
+  // extra credits for skills and gauntlet progress, on top of reward()
+  function grant(n) { if (!(n > 0)) return 0; readWallet(); credits += Math.round(n); saveWallet(); return Math.round(n); }
+  return { level, mitigation, reward, grant, settleCareer, open, balance: () => credits, airControl: () => kits[kit].air, airSlow: () => items.focus.factors[level('focus')],
+    kitName: () => kits[kit].name, isOpen: () => Boolean(shop?.open), close: () => shop?.open && shop.close() };
 })();

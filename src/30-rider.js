@@ -379,6 +379,7 @@ function setCartWheelPhase(phase) {
     ctx.beginPath(); ctx.arc(21, 20, 4, 0, Math.PI * 2); ctx.arc(w - 21, 20, 4, 0, Math.PI * 2); ctx.fill();
   });
   const plateMat = std(0xffffff, 0.7, 0, { map: cartPlate });
+  cartGroup.userData.paint = { frame: chrome, accent: plastic };   // repainted by Unlocks
   M(new RoundedBoxGeometry(0.38, 0.137, 0.019, 2, 0.009), plastic, cartGroup, 0, 0.84, 0.47);
   M(new THREE.PlaneGeometry(0.372, 0.129), plateMat, cartGroup, 0, 0.84, 0.481).castShadow = false;
   for (const side of [-1, 1]) {

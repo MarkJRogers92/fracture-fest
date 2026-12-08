@@ -1,0 +1,42 @@
+const { chromium } = require('playwright');
+(async () => {
+  const b = await chromium.launch({ args: ['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'] });
+  const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
+  const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.goto('http://127.0.0.1:8038/'); await p.waitForFunction(() => window.FF, null, { timeout: 120000 });
+  await p.click('[data-mode="career"]'); await p.waitForTimeout(400);
+  await p.screenshot({ path: 'ca-0-board.png' });
+  const play = (charge, bail) => p.evaluate(([charge, bail]) => {
+    FF.advance(0.2, 30, false);
+    FF.key('Space'); for (let i = 0; i < 90 && FF.G.charge < charge; i++) FF.advance(1/30, 30, false); FF.key('Space', 'keyup');
+    for (let i = 0; i < 400 && FF.G.state === 'rolling'; i++) { FF.advance(1/30, 30, false); if (bail && !document.getElementById('huckCue').hidden) { FF.key('Space'); FF.advance(1/30, 30, false); FF.key('Space', 'keyup'); } }
+    for (let i = 0; i < 900 && FF.G.state !== 'report'; i++) FF.advance(1/30, 30, false);
+    FF.advance(0.1, 30, true);
+    return [FF.mode, FF.course.id, document.getElementById('hud-course').textContent, FF.Career.stars()];
+  }, [charge, bail]);
+  await p.click('#startbtn');
+  console.log('run1', JSON.stringify(await play(0.95, true)));
+  await p.waitForTimeout(2500); await p.screenshot({ path: 'ca-1-report.png' });
+  console.log('next btn', await p.textContent('#career-next').catch(() => 'none'));
+  await p.click('#career-next');
+  console.log('run2 setup', await p.evaluate(() => [FF.mode, FF.course.id, FF.Career.active?.id]));
+  console.log('run2', JSON.stringify(await play(0.45, false)));
+  await p.waitForTimeout(2500); await p.screenshot({ path: 'ca-2-safety.png' });
+  await p.click('#career-back'); await p.waitForTimeout(400);
+  console.log('back', await p.evaluate(() => [FF.G.state, FF.Career.viewing, FF.Career.active, !document.getElementById('career-board').hidden, JSON.parse(localStorage.getItem('ff-career-v1'))]));
+  // a mutator contract: moonlighting needs chapter 2; force-unlock for the test
+  await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('ff-career-v1')); for (const c of FF.Career.CONTRACTS.filter(c => c.ch === 1)) s.stars[c.id] = 3; localStorage.setItem('ff-career-v1', JSON.stringify(s)); });
+  await p.reload(); await p.waitForFunction(() => window.FF, null, { timeout: 120000 });
+  await p.click('[data-mode="career"]'); await p.waitForTimeout(300);
+  await p.click('[data-contract="moonlighting"]'); await p.waitForTimeout(300);
+  await p.screenshot({ path: 'ca-3-ch2.png' });
+  await p.click('#startbtn');
+  console.log('moon', await p.evaluate(() => [FF.mode, FF.course.id, FF.Mutators.active(), document.getElementById('hud-course').textContent]));
+  await play(0.9, true);
+  await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+  console.log('after leave', await p.evaluate(() => [FF.Mutators.active(), FF.Career.active]));
+  await p.click('[data-mode="arcade"]'); await p.waitForTimeout(200);
+  console.log('arcade view', await p.evaluate(() => [FF.Career.viewing, document.getElementById('career-board').hidden, document.getElementById('course-picker').hidden]));
+  console.log('errors', JSON.stringify(errs));
+  await b.close();
+})();

@@ -57,6 +57,27 @@ function boxUV(g, s) { // world-space box projection so textures keep a constant
   }
   uv.needsUpdate = true;
 }
+// shared facade setup: glass picks up the sky through the roughness map, lit windows glow a little
+function cityFacade(m) {
+  m.map = TX.windows; m.roughnessMap = TX.windowsRough; m.roughness = 1; m.metalness = 0;
+  m.emissive = new THREE.Color(0xffffff); m.emissiveMap = TX.windowsGlow; m.envMapIntensity = 1.3; Lighting.register(m);
+  // box UVs put windows on the roof too: upward faces get plain roofing instead
+  m.onBeforeCompile = sh => {
+    sh.uniforms.ffRank = { value: TX.windowsRank };
+    sh.fragmentShader = 'uniform sampler2D ffRank;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      float roofK = smoothstep(0.6, 0.8, inverseTransformDirection(normal, viewMatrix).y);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.31, 0.33), roofK);
+      roughnessFactor = mix(roughnessFactor, 0.92, roofK);
+      // windows switch on in rank order as the light goes; each tile and building shuffles the order so tiles don't repeat
+      float ffR = texture2D(ffRank, vEmissiveMapUv).r;
+      float ffS = ffH(floor(vEmissiveMapUv) + floor(vFFWorld.xz / 37.0) * 7.31);
+      ffR = ffR < 0.065 ? ffR : 0.07 + fract((ffR - 0.07) / 0.93 + ffS) * 0.93;
+      totalEmissiveRadiance *= (1.0 - roofK) * step(ffR, ffLit.x);`);
+  };
+  m.customProgramCacheKey = () => 'cityFacade';
+  return m;
+}
+let FOOT = null;   // footprint boxes of the course being built, for the backdrop terrain
 function addStatic(geo, mat, { cast = true, receive = true, uv = 0 } = {}) {
   let g = geo.index ? geo.toNonIndexed() : geo;
   for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', ...(mat.vertexColors ? ['color'] : [])].includes(k)) g.deleteAttribute(k);
@@ -64,6 +85,7 @@ function addStatic(geo, mat, { cast = true, receive = true, uv = 0 } = {}) {
   if (!g.attributes.normal) g.computeVertexNormals();
   if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
   if (uv) boxUV(g, uv);
+  if (FOOT) { g.computeBoundingBox(); const b = g.boundingBox; FOOT.push([b.min.x, b.max.x, b.min.z, b.max.z]); }
   const key = mat.uuid + (cast ? 'c' : '') + (receive ? 'r' : '');
   if (!buckets.has(key)) buckets.set(key, { mat, cast, receive, list: [] });
   buckets.get(key).list.push(g);
@@ -124,7 +146,7 @@ const MAT = {
   hill: std(0x7d9a5c, 1), cloud: std(0xffffff, 1, 0, { emissive: 0xeef3ff, emissiveIntensity: 0.55, fog: false }),
 };
 MAT.cityC = std(0xc9bba6, 0.9, 0, { map: TX.windows }); MAT.cityD = std(0x7f8fa3, 0.6, 0.3, { map: TX.windows });
-for (const k of ['cityA', 'cityB', 'cityC', 'cityD']) { MAT[k].map = TX.windows.clone(); MAT[k].map.repeat.set(1, 1); MAT[k].emissive = new THREE.Color(FOG_COLOR); MAT[k].emissiveIntensity = 0.28; MAT[k].envMapIntensity = 0.3; } // aerial perspective
+for (const k of ['cityA', 'cityB', 'cityC', 'cityD']) cityFacade(MAT[k]);
 // world-space macro variation (breaks up visible texture tiling) + optional mowing stripes
 function macroVar(mat, amt, scl, stripes = 0) {
   const f = x => x.toFixed(4);
@@ -459,7 +481,7 @@ function buildPlaza() {
 // ---------- dynamic props ----------
 function propMesh(build) { const g = new THREE.Group(); build(g); g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); courseGroup.add(g); return g; }
 function lathe(pts, seg = 24) { return new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), seg); }
-function addProp(mesh, pos, rotY, colliders, surf) { PROPS.push({ mesh, pos, rotY, colliders, surf }); }
+function addProp(mesh, pos, rotY, colliders, surf, kinematic = null) { PROPS.push({ mesh, pos, rotY, colliders, surf, kinematic }); }
 function buildPlazaProps() {
   const canMat = std(0x2f6044, 0.5, 0.45), lidMat = std(0x24493a, 0.45, 0.5);
   for (const [x, z] of [[-1.7, 9.4], [1.5, 11.8]]) {
@@ -469,7 +491,7 @@ function buildPlazaProps() {
       const lid = new THREE.Mesh(lathe([[0, 0.4], [0.32, 0.4], [0.32, 0.43], [0.2, 0.5], [0.06, 0.53], [0, 0.53]]), lidMat); g.add(lid);
       const bag = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.03, 6, 24), std(0x111111, 0.35)); bag.rotation.x = Math.PI / 2; bag.position.y = 0.41; g.add(bag);
     });
-    addProp(m, V3(x, 0.45, z), rand(0, 6), [{ d: () => RAPIER.ColliderDesc.cylinder(0.47, 0.3), m: 14 }], SURF.can);
+    addProp(m, V3(x, 0.45, z), layoutRange(0, 6), [{ d: () => RAPIER.ColliderDesc.cylinder(0.47, 0.3), m: 14 }], SURF.can);
   }
   const coneMat = std(0xff6512, 0.55), band = std(0xf4f4f4, 0.3, 0, { emissive: 0x666666 });
   for (const x of [-2.9, -1.7, -0.5, 0.7]) {
@@ -478,13 +500,13 @@ function buildPlazaProps() {
       for (const [y, r] of [[-0.06, 0.112], [0.08, 0.075]]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(r - 0.02, r + 0.002, 0.07, 24, 1, true), band); b.position.y = y; g.add(b); }
       const base = new THREE.Mesh(new RoundedBoxGeometry(0.36, 0.035, 0.36, 2, 0.01), std(0x1d1d1d, 0.7)); base.position.y = -0.255; g.add(base);
     });
-    addProp(m, V3(x, 0.275, 13.3 + rand(-0.2, 0.2)), rand(0, 6), [{ d: () => RAPIER.ColliderDesc.cone(0.26, 0.16), m: 1.0 }, { d: () => RAPIER.ColliderDesc.cuboid(0.18, 0.018, 0.18).setTranslation(0, -0.255, 0), m: 0.5 }], SURF.cone);
+    addProp(m, V3(x, 0.275, 13.3 + layoutRange(-0.2, 0.2)), layoutRange(0, 6), [{ d: () => RAPIER.ColliderDesc.cone(0.26, 0.16), m: 1.0 }, { d: () => RAPIER.ColliderDesc.cuboid(0.18, 0.018, 0.18).setTranslation(0, -0.255, 0), m: 0.5 }], SURF.cone);
   }
   const boxMat = std(0xffffff, 0.9, 0, { map: TX.cardboard });
   const stack = [[-0.3, 0.2], [0.25, 0.2], [0.8, 0.2], [-0.02, 0.6], [0.52, 0.6], [0.25, 1.0]];
   for (const [x, y] of stack) {
     const m = propMesh(g => g.add(new THREE.Mesh(new RoundedBoxGeometry(0.5, 0.4, 0.42, 2, 0.02), boxMat)));
-    addProp(m, V3(x - 0.3, y + 0.001, 15.8), rand(-0.12, 0.12), [{ d: () => RAPIER.ColliderDesc.roundCuboid(0.23, 0.18, 0.19, 0.02), m: 2.2 }], SURF.box);
+    addProp(m, V3(x - 0.3, y + 0.001, 15.8), layoutRange(-0.12, 0.12), [{ d: () => RAPIER.ColliderDesc.roundCuboid(0.23, 0.18, 0.19, 0.02), m: 2.2 }], SURF.box);
   }
 }
 
@@ -645,7 +667,7 @@ function buildDock() {
   for (const [cx, z, scale] of [[0.15, 7.1, 1], [-0.7, 16.6, 1.15], [1.3, 22.9, 1.2]]) for (const [x, layer] of stack) {
     const w = 0.71 * scale, h = 0.52 * scale, d = 0.65 * scale;
     const m = propMesh(g => g.add(new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 2, 0.024), cardboard)));
-    addProp(m, V3(cx + x * scale, h * (layer + 0.5) + 0.005, z), rand(-0.055, 0.055), [{ d: () => RAPIER.ColliderDesc.roundCuboid(w / 2 - 0.024, h / 2 - 0.024, d / 2 - 0.024, 0.024), m: 4.8 }], SURF.box);
+    addProp(m, V3(cx + x * scale, h * (layer + 0.5) + 0.005, z), layoutRange(-0.055, 0.055), [{ d: () => RAPIER.ColliderDesc.roundCuboid(w / 2 - 0.024, h / 2 - 0.024, d / 2 - 0.024, 0.024), m: 4.8 }], SURF.box);
   }
   for (const [x, z] of [[2.9, 8.6], [3.9, 9.5], [5.1, 11.8], [4.0, 17.2], [6.3, 18.6], [7.5, 20.1]]) {
     const mesh = propMesh(g => {
@@ -684,11 +706,14 @@ function selectCourse(id) {
   if (!Object.hasOwn(COURSES, id) || activeCourse?.id === id) return;
   if (courseGroup) courseGroup.visible = false;
   activeCourse = COURSES[id];
+  Lighting.course(id);
   let cached = courseCache.get(id);
   if (!cached) {
     courseGroup = new THREE.Group(); courseGroup.name = id; scene.add(courseGroup);
-    STATIC = []; PROPS = []; flags = [];
+    STATIC = []; PROPS = []; flags = []; FOOT = [];
+    if (balanceSeed !== null) layoutRandom = seededRandom(balanceSeed + ':layout:' + id);
     activeCourse.build(); flushStatic();
+    Backdrop.build(activeCourse, FOOT); FOOT = null;
     cached = { group: courseGroup, static: STATIC, props: PROPS, flags };
     courseCache.set(id, cached);
   }

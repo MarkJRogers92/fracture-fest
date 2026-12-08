@@ -3,7 +3,11 @@ const Safety = (() => {
   const stages = {
     plaza: { checkpoint: 3, width: 6.8, name: 'Plaza', label: 'Lower staircase', budget: 11, number: 1, next: 'loading-dock' },
     'loading-dock': { checkpoint: 3, width: 17, name: 'Freight Yard', label: 'Yard landing', budget: 11, number: 2, previous: 'plaza', next: 'skatepark' },
-    skatepark: { checkpoint: 7, width: 13, name: 'Skatepark', label: 'Bowl exit', budget: 11, number: 3, previous: 'loading-dock', next: null, tip: 'Aim for the green runoff to carry speed through the bowl. Brake only if you need to.' },
+    skatepark: { checkpoint: 7, width: 13, name: 'Skatepark', label: 'Bowl exit', budget: 11, number: 3, previous: 'loading-dock', next: 'garage', tip: 'Aim for the green runoff to carry speed through the bowl. Brake only if you need to.' },
+    garage: { checkpoint: 13, x: -5.7, width: 5.2, name: 'Parkade', label: 'Exit lane', budget: 11, number: 4, previous: 'skatepark', next: 'carwash', tip: 'Steer right into the EXIT lane and ride the brake down the ramp. You stay in the seat on the ramps, and the foam wall at the bottom is soft.' },
+    carwash: { checkpoint: 9.4, width: 9, name: 'Car Wash', label: 'Foam pit', budget: 11, number: 5, previous: 'garage', next: null, tip: 'Brake on the in-run to control your speed, then brace for the foam pit. Too fast and the brushes get you.' },
+    // bonus stage for the wheelchair only: outside the main circuit, unlocked from a Freight Yard medal
+    ramp: { checkpoint: RAMP_BAY.z0, width: 5, name: 'Mercy Ramp', label: 'Drop-off bay', budget: 8, number: 'W', bonus: true, ride: 'wheelchair', previous: 'loading-dock', next: null, tip: 'Wheelchair only. Ride the brake down both flights, steer round the clutter, and roll to a stop in the green drop-off box. The ambulance does not stop for you.' },
   };
   const medals = ['Bronze', 'Silver', 'Gold'];
   const recordKey = 'ff-safety-records-v1';
@@ -52,7 +56,7 @@ const Safety = (() => {
   }
 
   function campaign(saved = records()) {
-    return Object.entries(stages).map(([id, stage]) => ({ name: stage.name, medal: best(id, saved)?.medal }));
+    return Object.entries(stages).filter(([, stage]) => !stage.bonus).map(([id, stage]) => ({ name: stage.name, medal: best(id, saved)?.medal }));
   }
 
   function medalBoard(courses) {
@@ -62,9 +66,10 @@ const Safety = (() => {
 
   function previewHTML(id) {
     const stage = stages[id];
-    if (!isUnlocked(id)) return `<section class="safety-trial"><h3>Stage ${stage.number} · Locked</h3><p>Earn a medal at ${COURSES[stage.previous].name} to unlock this trial.</p></section>`;
+    const title = stage.bonus ? 'Wheelchair stage' : `Stage ${stage.number} of ${Object.values(stages).filter(s => !s.bonus).length}`;
+    if (!isUnlocked(id)) return `<section class="safety-trial"><h3>${stage.bonus ? 'Wheelchair stage' : `Stage ${stage.number}`} · Locked</h3><p>Earn a medal at ${COURSES[stage.previous].name} to unlock this trial.</p></section>`;
     const record = best(id);
-    return `<section class="safety-trial"><h3>Stage ${stage.number} of ${Object.keys(stages).length} · ${stage.label}</h3>
+    return `<section class="safety-trial"><h3>${title} · ${stage.label}</h3>
       <p>Reach the checkpoint with ${stage.budget} damage or less. Displaced or compound fractures and grade 2+ concussions block a medal.</p>
       ${stage.tip ? `<p>${stage.tip}</p>` : ''}
       ${record ? `<p class="trial-record">Best: <b>${record.medal}</b> · ${record.burden} damage</p>` : ''}
@@ -97,7 +102,7 @@ const Safety = (() => {
       <dl><div><dt>Checkpoint</dt><dd>${result.checkpointReached ? 'Reached' : 'Missed'}</dd></div>
       <div><dt>Damage</dt><dd>${result.burden} / ${result.budget}</dd></div>
       <div><dt>Severe injury</dt><dd>${result.severe ? 'Recorded' : 'None'}</dd></div></dl>
-      ${unlockedNext ? `<p class="trial-record">${COURSES[next].name} unlocked</p>` : result.passed && !next ? '<p class="trial-record">All three stages cleared</p>' : ''}
+      ${unlockedNext ? `<p class="trial-record">${COURSES[next].name} unlocked</p>` : result.passed && !next && !stages[id].bonus ? '<p class="trial-record">Every stage cleared</p>' : result.passed && stages[id].bonus ? '<p class="trial-record">Patient delivered</p>' : ''}
       ${medalBoard(courses)}
     </section>`;
     return { ...result, newBest, newMedal, bestMedal: currentBest?.medal ?? null, bestBurden: currentBest?.burden ?? null, objectivesHTML, milestones };
@@ -113,7 +118,7 @@ const Safety = (() => {
     .safety-trial dl { display: flex; flex-wrap: wrap; gap: 7px 16px; margin: 0; font-size: 12px; }
     .safety-trial dt { font-size: 10px; opacity: .8; }
     .safety-trial dd { margin: 2px 0 0; font-weight: 800; }
-    .trial-medals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 9px 0 0; padding: 0; list-style: none; }
+    .trial-medals { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin: 9px 0 0; padding: 0; list-style: none; }
     .trial-medals li { padding: 5px; border: 1px solid currentColor; border-radius: 5px; color: #b2cccf; font-size: 11px; line-height: 1.25; }
     .trial-medals span, .trial-medals strong { display: block; overflow-wrap: anywhere; }
     .trial-medals [data-medal="Bronze"] { color: #ffd3a9; }

@@ -117,6 +117,7 @@ const MeshyRider = (() => {
       targetRotation.copy(joint.quaternion).multiply(restRotation);
       bone.position.copy(parent.worldToLocal(targetPosition));
       bone.quaternion.copy(parent.getWorldQuaternion(parentRotation).invert().multiply(targetRotation));
+      if (part === 'head') bone.scale.setScalar(Mutators.headScale());
       bone.updateMatrix();
     }
     model.updateMatrixWorld(true);

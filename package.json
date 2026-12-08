@@ -1,6 +1,6 @@
 {
   "name": "fracture-fest",
-  "version": "1.3.0",
+  "version": "1.12.1",
   "description": "Offline browser crash arcade",
   "scripts": {
     "build": "node tools/build.mjs"

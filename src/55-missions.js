@@ -15,6 +15,21 @@ const courseChallenges = {
     { id: 'park-rail', name: 'Rail Rattle', detail: 'Hit the skate rail with the rider.', test: run => run.surfaces.has('Grind rail') },
     { id: 'airtime', name: 'Hang Time', detail: 'Stay airborne for at least one second.', test: run => run.maxAir >= 1 },
   ],
+  garage: [
+    { id: 'bus', name: 'Next Stop', detail: 'Fly the express lane into the shuttle bus.', test: run => run.surfaces.has('Shuttle bus') },
+    { id: 'pillars', name: 'Load Bearing', detail: 'Hit concrete pillars three times.', test: run => (run.hits?.['Concrete pillar'] ?? 0) >= 3 },
+    { id: 'alarms', name: 'Neighbourhood Watch', detail: 'Set off two different car alarms.', test: run => (run.alarms?.size ?? 0) >= 2 },
+  ],
+  carwash: [
+    { id: 'pit', name: 'Bubble Bath', detail: 'Land in the foam pit.', test: run => run.surfaces.has('Foam pit') || run.surfaces.has('Foam cube') },
+    { id: 'brushes', name: 'Full Service', detail: 'Get scrubbed by the brushes four times.', test: run => (run.hits?.['Wash brush'] ?? 0) >= 4 },
+    { id: 'customer', name: 'Tip Jar', detail: "Hit the customer's freshly washed car.", test: run => run.surfaces.has("Customer's car") },
+  ],
+  ramp: [
+    { id: 'ambulance', name: 'Call an Ambulance', detail: 'Hit the ambulance in the bay.', test: run => run.surfaces.has('Ambulance') },
+    { id: 'iv', name: 'Drip Feed', detail: 'Knock over the IV pole.', test: run => run.surfaces.has('IV pole') },
+    { id: 'gurney', name: 'Stretcher Case', detail: 'Crash into the gurney.', test: run => run.surfaces.has('Gurney') },
+  ],
 };
 
 const courseRecordKey = 'ff-course-records-v1';
@@ -37,7 +52,7 @@ function validBestScore(value) {
 
 // The shopping cart keeps the original record keys. Other rides keep their own best score and
 // challenge clears per course, e.g. "plaza:wheelchair", so a different ride can't overwrite cart records.
-const recordKey = courseId => Vehicles.current.id === 'cart' ? courseId : `${courseId}:${Vehicles.current.id}`;
+const recordKey = courseId => (Vehicles.current.id === 'cart' ? courseId : `${courseId}:${Vehicles.current.id}`) + Mutators.suffix();
 
 function courseRecord(courseId, records = storedCourseRecords()) {
   const key = recordKey(courseId), legacyPlaza = courseId === 'plaza' && key === courseId;
@@ -92,7 +107,7 @@ function finishCourseRun(courseId, run, total) {
     const status = complete ? (clearedBefore ? 'Cleared' : 'New clear') : (clearedBefore ? 'Past clear' : 'Missed');
     return { ...goal, complete, status };
   }));
-  return { best, newBest: total > before.best, objectivesHTML };
+  return { best, previous: before.best, newBest: total > before.best, objectivesHTML };
 }
 
 const courseChallengeStyle = document.createElement('style');

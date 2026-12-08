@@ -17,7 +17,7 @@ function buildPhysics() {
   eq?.free();
   world?.free();
   const start = activeCourse.start;
-  world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+  world = new RAPIER.World({ x: 0, y: Mutators.gravity(), z: 0 });
   if ('numSolverIterations' in world) world.numSolverIterations = 8;
   eq = new RAPIER.EventQueue(true);
   riderByHandle.clear(); surfByHandle.clear(); riderColliders.length = 0; sphJoints.length = 0; cartHandles.clear(); propBodies.length = 0;
@@ -48,9 +48,10 @@ function buildPhysics() {
     const b = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(root.x + P.bind.x, root.y + P.bind.y - 0.98, root.z + P.bind.z)
       .setLinearDamping(0.02).setAngularDamping(0.25).setCcdEnabled(true));
     const c = P.col;
-    const d = c.t === 'ball' ? RAPIER.ColliderDesc.ball(c.r) : c.t === 'cap' ? RAPIER.ColliderDesc.capsule(c.hh, c.r) : RAPIER.ColliderDesc.roundCuboid(c.h[0], c.h[1], c.h[2], c.r);
-    d.setMass(P.mass).setFriction(0.75).setRestitution(0.06).setCollisionGroups(RIDER_GHOST)
+    const d = c.t === 'ball' ? RAPIER.ColliderDesc.ball(c.r * (k === 'head' ? Mutators.headScale() : 1)) : c.t === 'cap' ? RAPIER.ColliderDesc.capsule(c.hh, c.r) : RAPIER.ColliderDesc.roundCuboid(c.h[0], c.h[1], c.h[2], c.r);
+    d.setMass(P.mass).setFriction(0.75).setRestitution(Mutators.bounce() ?? 0.06).setCollisionGroups(RIDER_GHOST)
       .setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(P.mass * 110);
+    if (Mutators.bounce()) d.setRestitutionCombineRule(RAPIER.CoefficientCombineRule.Max);
     const col = world.createCollider(d, b);
     riderByHandle.set(col.handle, k); riderColliders.push(col); RB[k] = b;
   }
@@ -77,12 +78,13 @@ function buildPhysics() {
   // ---- props ----
   for (const pr of PROPS) {
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, pr.rotY, 0));
-    const b = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(pr.pos.x, pr.pos.y, pr.pos.z).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }).setLinearDamping(0.05).setAngularDamping(0.3));
+    // kinematic props (the parkade's moving car) are driven by their course each physics step
+    const b = world.createRigidBody((pr.kinematic ? RAPIER.RigidBodyDesc.kinematicPositionBased() : RAPIER.RigidBodyDesc.dynamic()).setTranslation(pr.pos.x, pr.pos.y, pr.pos.z).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }).setLinearDamping(0.05).setAngularDamping(0.3));
     for (const c of pr.colliders) {
       const col = world.createCollider(c.d().setMass(c.m).setFriction(0.7).setRestitution(0.2).setCollisionGroups(groups(GRP.PROPS, 0xffff)), b);
       surfByHandle.set(col.handle, pr.surf);
     }
-    propBodies.push({ b, mesh: pr.mesh });
+    propBodies.push({ b, mesh: pr.mesh, kinematic: pr.kinematic });
   }
 }
 
