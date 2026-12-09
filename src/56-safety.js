@@ -1,13 +1,13 @@
 // ================= SAFETY TRIAL =================
 const Safety = (() => {
   const stages = {
-    plaza: { checkpoint: 3, width: 6.8, name: 'Plaza', label: 'Lower staircase', budget: 11, number: 1, next: 'loading-dock', seat: 'Stay seated. The steps throw you clear of the cart.' },
-    'loading-dock': { checkpoint: 3, width: 17, name: 'Freight Yard', label: 'Yard landing', budget: 11, number: 2, previous: 'plaza', next: 'skatepark', seat: 'Stay seated. The dock edge throws you clear of the cart.' },
-    skatepark: { checkpoint: 7, width: 13, name: 'Skatepark', label: 'Bowl exit', budget: 11, number: 3, previous: 'loading-dock', next: 'garage', tip: 'Carry speed through the bowl. Brake only if you must.', seat: 'Stay seated. Carry speed through the bowl to the green line.' },
-    garage: { checkpoint: 13, x: -5.7, width: 5.2, name: 'Parkade', label: 'Exit lane', budget: 11, number: 4, previous: 'skatepark', next: 'carwash', tip: 'Steer right into the EXIT lane and ride the brake down. The foam wall at the bottom is soft.', seat: 'Stay seated. Steer right into EXIT and hold the brake.' },
-    carwash: { checkpoint: 9.4, width: 9, name: 'Car Wash', label: 'Foam pit', budget: 11, number: 5, previous: 'garage', next: null, tip: 'Charge sets how far into the pit you fly. The foam is firm today: land on the mat.', seat: 'Stay seated. The kicker throws you into the pit.' },
+    plaza: { checkpoint: 3, width: 6.8, name: 'Plaza', label: 'Lower staircase', budget: 11, number: 1, next: 'loading-dock', goal: 'Land on the crash mat', seat: 'Just ride, press nothing. At the top step you fly out.' },
+    'loading-dock': { checkpoint: 3, width: 17, name: 'Freight Yard', label: 'Yard landing', budget: 11, number: 2, previous: 'plaza', next: 'skatepark', goal: 'Land on the crash mat', seat: 'Just ride, press nothing. At the dock edge you fly out.' },
+    skatepark: { checkpoint: 7, width: 13, name: 'Skatepark', label: 'Bowl exit', budget: 11, number: 3, previous: 'loading-dock', next: 'garage', tip: 'Carry speed through the bowl. Brake only if you must.', goal: 'Ride through the bowl to the green line', seat: 'Ride it down. Carry speed through the bowl.' },
+    garage: { checkpoint: 13, x: -5.7, width: 5.2, name: 'Parkade', label: 'Exit lane', budget: 11, number: 4, previous: 'skatepark', next: 'carwash', tip: 'Steer right into the EXIT lane and ride the brake down. The foam wall at the bottom is soft.', goal: 'Ride into the EXIT lane', seat: 'Ride it down. Steer right into EXIT and hold the brake.' },
+    carwash: { checkpoint: 9.4, width: 9, name: 'Car Wash', label: 'Foam pit', budget: 11, number: 5, previous: 'garage', next: null, tip: 'Charge sets how far into the pit you fly. The foam is firm today: land on the mat.', goal: 'Land on the crash mat', seat: 'Just ride, press nothing. The kicker throws you into the pit.' },
     // bonus stage for the wheelchair only: outside the main circuit, unlocked from a Freight Yard medal
-    ramp: { checkpoint: RAMP_BAY.z0, width: 5, name: 'Mercy Ramp', label: 'Drop-off bay', budget: 8, number: 'W', bonus: true, ride: 'wheelchair', previous: 'loading-dock', next: null, tip: 'Wheelchair only. Brake down both flights and stop in the green drop-off box.', seat: 'Stay seated. Brake down both flights to the green box.' },
+    ramp: { checkpoint: RAMP_BAY.z0, width: 5, name: 'Mercy Ramp', label: 'Drop-off bay', budget: 8, number: 'W', bonus: true, ride: 'wheelchair', previous: 'loading-dock', next: null, tip: 'Wheelchair only. Brake down both flights and stop in the green drop-off box.', goal: 'Stop in the green drop-off box', seat: 'Ride it down. Brake down both flights.' },
   };
   const medals = ['Bronze', 'Silver', 'Gold'];
   const recordKey = 'ff-safety-records-v1';
@@ -73,9 +73,10 @@ const Safety = (() => {
     const mat = SafetyMat.has(id);
     return `<section class="safety-trial"><h3>${title} · ${stage.label}</h3>
       <ul class="trial-rules"><li>${mat ? 'Reach the mat or the line' : 'Cross the green line'}</li><li>${stage.budget} damage max</li><li>No bad breaks</li></ul>
+      <p class="trial-goal"><b>Goal</b>${stage.goal}${mat ? ': your rider, not the cart' : ''}</p>
       <ol class="trial-steps"><li><b>Launch</b>${mat ? 'Aim at the ✚ beacon over the mat' : 'Aim down the run'}</li>
-        <li><b>Ride</b>${mat ? 'Stay seated: no bailing in Safety' : stage.tip}</li>
-        <li><b>Land</b>${mat ? 'Steer onto the mat. Hold brace as the ring turns green' : 'If you are thrown, brace as the ring turns green'}</li></ol>
+        <li><b>Ride</b>${mat ? 'Just ride, press nothing: you fly out at the edge' : stage.tip}</li>
+        <li><b>Land</b>${mat ? 'Steer yourself onto the mat. Hold brace as the ring turns green' : 'If you are thrown, brace as the ring turns green'}</li></ol>
       ${record ? `<p class="trial-record">Best: <b>${record.medal}</b> · ${record.burden} damage</p>` : ''}
       ${medalBoard(campaign())}
     </section>`;
@@ -118,6 +119,8 @@ const Safety = (() => {
     .safety-trial h3 { margin: 0 0 6px; font: 800 11px/1.2 Inter, system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; }
     #title .safety-trial p,.safety-trial p { margin: 3px 0; font-size: 12px; line-height: 1.35; }
     .safety-trial .trial-record { color: #a5f3e2; font-weight: 800; }
+    .safety-trial .trial-goal { margin: 2px 0 4px !important; font-weight: 700; }
+    .safety-trial .trial-goal b { display: inline-block; margin-right: 6px; padding: 1px 6px; border-radius: 4px; background: #61d8c7; color: #0b2427; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; }
     .safety-trial .trial-steps { margin: 4px 0 2px; padding: 0; list-style: none; counter-reset: step; font-size: 12px; line-height: 1.35; }
     .safety-trial .trial-steps li { counter-increment: step; margin: 3px 0; }
     .safety-trial .trial-steps b { display: inline-block; min-width: 62px; margin-right: 6px; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: #a5f3e2; }

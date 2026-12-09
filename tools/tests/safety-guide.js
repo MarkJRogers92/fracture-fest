@@ -1,9 +1,11 @@
-// Acceptance test for 1.27: the Safety Trials step guide.
+// Acceptance test for 1.27 and 1.28: the Safety Trials step guide, the goal and the throw at the edge.
 // - The stage card in the menu lists the three steps: Launch, Ride (stay seated, no bailing), Land.
 // - In a run the hint lights one step at a time: Launch while aiming, Ride once the cart rolls (with the stage's own
-//   line), Land once the rider is thrown (hold brace as the ring turns green).
+//   line), Land once the rider is thrown (hold brace as the ring turns green). The goal heads the Launch step.
+// - 1.28: on the Steps the rider is thrown clear of the cart at the edge, with a YOU'RE FLYING pop, and the rider
+//   and the cart part. Medium launches still land on the mat's lanes.
 // - On a stage that throws you (the crash-mat stages), Space on the approach does not start a brace: it shows a
-//   STAY SEATED nudge instead, once. Space in the air still braces. On a stage you ride down (the parkade), Space on
+//   NOT YET nudge instead, once. Space in the air still braces. On a stage you ride down (the parkade), Space on
 //   the approach braces as before.
 // - In Safety the air card drops its key row, since the guide says what the keys do.
 const assert = require('node:assert/strict');
@@ -32,8 +34,9 @@ const { chromium } = require('playwright');
       const line = () => document.getElementById('hint').textContent;
       document.querySelector('[data-course="plaza"]').click(); document.querySelector('[data-mode=safety]').click(); FF.advance(0.1, 60, false);
       const card = [...document.querySelectorAll('#course-goals .trial-steps li')].map(li => li.textContent);
+      const cardGoal = document.querySelector('#course-goals .trial-goal')?.textContent;
       document.getElementById('startbtn').click(); FF.advance(0.5, 60, false);
-      const aim = { step: step(), line: line() };
+      const aim = { step: step(), line: line(), goal: document.querySelector('#hint .sg-goal')?.textContent };
       FF.key('Space'); FF.advance(0.45, 60, false); FF.key('Space', 'keyup'); FF.advance(0.4, 60, false);
       const ride = { step: step(), line: line(), state: FF.G.state };
       // Arcade habit: press Space on the approach
@@ -41,23 +44,33 @@ const { chromium } = require('playwright');
       const nudge = { pop: document.getElementById('pop').textContent, braced: FF.G.braced, wants: FF.G.wantsBrace, state: FF.G.state };
       FF.key('Space', 'keyup'); FF.advance(1 / 60, 60, false);
       for (let i = 0; i < 600 && !(FF.G.state === 'ragdoll' && FF.Aerial.airborne()); i++) FF.advance(1 / 60, 60, false);
-      const land = { step: step(), line: line(), state: FF.G.state, keys: getComputedStyle(document.getElementById('air-keys')).display };
+      const land = { step: step(), line: line(), state: FF.G.state, keys: getComputedStyle(document.getElementById('air-keys')).display, goal: !!document.querySelector('#hint .sg-goal'),
+        pop: document.getElementById('pop').textContent, thrown: !!FF.run.thrownClear };
+      FF.advance(0.5, 60, false);
+      const r = FF.RB.pelvis.translation(), c = FF.cart.translation();
+      land.apart = Math.hypot(r.x - c.x, r.y - c.y, r.z - c.z);
       FF.key('Space'); FF.advance(1 / 60, 60, false);
       land.wants = FF.G.wantsBrace;
       FF.key('Space', 'keyup');
-      return { card, aim, ride, nudge, land };
+      return { card, cardGoal, aim, ride, nudge, land };
     });
     console.log('plaza', JSON.stringify(plaza));
     assert.equal(plaza.card.length, 3, 'the stage card does not list three steps');
-    assert.match(plaza.card[0], /Launch/); assert.match(plaza.card[1], /Ride.*Stay seated: no bailing/); assert.match(plaza.card[2], /Land.*brace as the ring turns green/);
+    assert.match(plaza.card[0], /Launch/); assert.match(plaza.card[1], /Ride.*Just ride, press nothing/); assert.match(plaza.card[2], /Land.*brace as the ring turns green/);
+    assert.match(plaza.cardGoal, /Goal\s*Land on the crash mat: your rider, not the cart/);
     assert.equal(plaza.aim.step, '1 Launch');
+    assert.match(plaza.aim.goal, /Goal\s*Land on the crash mat/);
+    assert.equal(plaza.land.goal, false, 'the goal line stayed up in the air');
+    assert.ok(plaza.land.thrown, 'the rider was not thrown clear at the edge');
+    assert.match(plaza.land.pop, /YOU'RE FLYING!/);
+    assert.ok(plaza.land.apart > 1.2, `the rider and the cart did not part (${plaza.land.apart.toFixed(2)} m apart)`);
     assert.match(plaza.aim.line, /Aim at the ✚ beacon/);
     assert.equal(plaza.ride.state, 'rolling');
     assert.equal(plaza.ride.step, '2 Ride');
-    assert.match(plaza.ride.line, /Stay seated/);
+    assert.match(plaza.ride.line, /Just ride, press nothing/);
     assert.match(plaza.ride.line, /no bailing in Safety/);
     assert.equal(plaza.nudge.state, 'rolling', 'Space on the approach bailed the rider out');
-    assert.match(plaza.nudge.pop, /STAY SEATED/);
+    assert.match(plaza.nudge.pop, /NOT YET/);
     assert.equal(plaza.nudge.braced, false, 'Space on the approach started a brace');
     assert.equal(plaza.nudge.wants, false);
     assert.equal(plaza.land.state, 'ragdoll');
@@ -65,6 +78,26 @@ const { chromium } = require('playwright');
     assert.match(plaza.land.line, /as the ring turns green/);
     assert.equal(plaza.land.keys, 'none', 'the air card still shows its key row in Safety');
     assert.equal(plaza.land.wants, true, 'Space in the air did not brace');
+
+    // thrown clear, medium launches on the Steps still land along the mat's lanes (z from -1.7 to 3.7), further each time
+    const spread = [];
+    for (const charge of [0.3, 0.5, 0.7]) spread.push(await page.evaluate(charge => {
+      for (let i = 0; i < 4 && FF.G.state !== 'title'; i++) { document.getElementById('coursesbtn')?.click(); FF.advance(0.05, 60, false); }
+      document.querySelector('[data-course="plaza"]').click(); document.querySelector('[data-mode=safety]').click(); FF.advance(0.1, 60, false);
+      document.getElementById('startbtn').click(); FF.advance(0.5, 60, false);
+      FF.key('Space'); FF.advance(1 / 60, 60, false); FF.G.charge = charge; FF.key('Space', 'keyup');
+      for (let t = 0; t < 20 * 60 && FF.G.state === 'rolling'; t++) FF.advance(1 / 60, 60, false);
+      let flew = false;
+      for (let t = 0; t < 8 * 60 && FF.G.state === 'ragdoll'; t++) {
+        FF.advance(1 / 60, 60, false);
+        const a = FF.Aerial.airborne(); if (a) flew = true;
+        if (flew && !a) return FF.RB.pelvis.translation().z;
+      }
+      return null;
+    }, charge));
+    console.log('spread', JSON.stringify(spread));
+    assert.ok(spread.every(z => z !== null && z > -1.7 && z < 3.7), `a medium launch missed the mat's lanes (${spread})`);
+    assert.ok(spread[0] < spread[1] && spread[1] < spread[2], `more charge did not fly further (${spread})`);
 
     // a stage you ride down: Space on the approach still braces
     const garage = await page.evaluate(() => {

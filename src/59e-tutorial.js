@@ -10,7 +10,7 @@ const Tutorial = (() => {
     bail: { n: 2, title: 'Bail now!', body: k => `Press <kbd>${k.bail}</kbd> as the lip turns orange for extra height.`, slow: 0.04 },
     flip: { n: 3, title: 'Flip it', body: k => `Hold <kbd>${k.flail}</kbd> and ${k.steer} to flip or twist.`, slow: 0.06 },
     crash: { n: 4, title: 'Score the damage', body: () => 'Every break scores. Bigger hits, tricks and a loud crowd multiply it.' },
-    aim2: { n: 5, title: 'Safety Trials', body: k => `Aim for the blue crash mat. Hold <kbd>${k.charge}</kbd> and release to roll. No bailing here: stay seated, and the steps throw you clear.` },
+    aim2: { n: 5, title: 'Safety Trials', body: k => `Aim for the blue crash mat. Hold <kbd>${k.charge}</kbd> and release to roll. No bailing here: press nothing, and you fly out at the top step.` },
     brace: { n: 6, title: 'Brace!', body: k => `The ring is closing on your landing. Hold <kbd>${k.brace}</kbd> now to brace.`, slow: 0.05 },
     done: { title: 'Certified reckless', body: () => 'Tutorial complete. Pick any course or try a contract.' },
   };

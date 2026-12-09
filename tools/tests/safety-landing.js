@@ -45,7 +45,8 @@ const { chromium } = require('playwright');
     assert.ok(title.mat, 'no crash mat on the plaza title screen');
     assert.match(title.card, /Reach the mat or the line/);
     assert.match(title.card, /Hold brace as the ring turns green/);
-    assert.match(title.card, /Stay seated: no bailing in Safety/);
+    assert.match(title.card, /Just ride, press nothing/);
+    assert.match(title.card, /Goal\s*Land on the crash mat/i);
     const lanes = await page.evaluate(() => {
       document.getElementById('startbtn').click(); FF.advance(0.2, 60, false);
       const first = { ...FF.SafetyMat.current }, hint = document.getElementById('hint').innerText;
