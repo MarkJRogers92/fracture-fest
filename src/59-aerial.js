@@ -121,7 +121,8 @@ const Aerial = (() => {
     air.airborne = G.simT - contacted > contactGrace && chest.y > groundAt(chest.x, chest.z) + 0.34;
     air.side = air.lean = air.steer = 0;
     air.flail = false;
-    const wantTurn = isSafety() && wantsTurn && Math.hypot(side, lean) > 0.3;
+    // near the ground Space always braces, even with an arrow held for steering
+    const wantTurn = isSafety() && wantsTurn && Math.hypot(side, lean) > 0.3 && landIn > 0.5;
     air.turn = air.airborne && wantTurn && timeLeft > 0;
     air.brace = air.airborne && G.braced;
     if (!air.airborne) return;
@@ -192,6 +193,8 @@ const Aerial = (() => {
     const blend = 1 - Math.exp(-(flail ? 6.1 : 2.5) * applied * Math.max(finish.pitch, finish.roll));
     const x = c * pitch + s * roll, z = c * roll - s * pitch;
     if (trick) spinWhole(x, z, blend * 0.55);
+    // Safety steering slides the body without tipping it: turning over is the job of Space + arrow
+    else if (isSafety()) { /* translation only */ }
     else {
       rotate('chest', x, z, blend);
       rotate('pelvis', x * 0.87, z * 0.87, blend);
@@ -248,7 +251,7 @@ const Aerial = (() => {
       keysFor = mode;
       const act = touch ? (isSafety() ? 'Brace' : 'Flail') : 'Space';
       const rows = isSafety()
-        ? [['steer', '<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd>', 'steer'], ['act', `hold <kbd>${act}</kbd>`, 'brace'], ['turn', `<kbd>${act}</kbd>+<kbd>↑↓←→</kbd>`, 'turn body']]
+        ? [['steer', '<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd>', 'steer'], ['act', `<kbd>${act}</kbd>`, 'brace']]
         : [['act', `hold <kbd>${act}</kbd> +`, ''], ['up', '<kbd>↑</kbd>', 'front flip'], ['down', '<kbd>↓</kbd>', 'back flip'], ['side', '<kbd>←</kbd><kbd>→</kbd>', 'roll']];
       airKeys.innerHTML = rows.map(([id, keys, label]) => `<span data-k="${id}">${keys}${label ? ` <b>${label}</b>` : ''}</span>`).join('');
       for (const el of airKeys.children) keyChips[el.dataset.k] = el;
@@ -266,7 +269,7 @@ const Aerial = (() => {
     if (live) {
       airMeter.style.setProperty('--air', air.reserve.toFixed(3));
       airMode.textContent = air.flail ? (air.lean > 0.3 ? 'Front flip!' : air.lean < -0.3 ? 'Back flip!' : Math.abs(air.side) > 0.3 ? 'Barrel roll!' : 'Flailing') :
-        air.turn ? 'Turning' : air.brace ? 'Braced' : air.steer ? 'Steering' : air.reserve > 0 ? (isSafety() ? 'Steer your landing' : 'Air time') : 'Air control spent';
+        air.turn ? 'Turning' : air.brace ? 'Braced' : air.steer ? 'Steering' : air.reserve > 0 ? (isSafety() ? (SafetyMat.current ? 'Steer onto the mat' : 'Steer your landing') : 'Air time') : 'Air control spent';
       drawKeys();
     }
     const point = live ? predict() : null;
@@ -296,7 +299,9 @@ const Aerial = (() => {
     marker.position.y = groundAt(x, z) + lift;
     normal.set(groundAt(x - d, z) - groundAt(x + d, z), d * 2, groundAt(x, z - d) - groundAt(x, z + d)).normalize();
     marker.quaternion.setFromUnitVectors(up, normal);
-    guideMaterial.color.setHex(!isSafety() ? ARCADE_GUIDE : call?.kind === 'bad' ? 0xff6a5a : 0x86f4cb);
+    // Safety: red for head first, gold over the bullseye, mint on the mat (or anywhere on a stage without one), pale off it
+    const onMat = isSafety() ? SafetyMat.rate(x, z) : null;
+    guideMaterial.color.setHex(!isSafety() ? ARCADE_GUIDE : call?.kind === 'bad' ? 0xff6a5a : onMat?.grade === 'bull' ? 0xffd23f : !onMat || onMat.grade === 'mat' ? 0x86f4cb : 0xc9d4e4);
     drawArc();
   }
 

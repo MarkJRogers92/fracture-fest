@@ -3,11 +3,11 @@ const Safety = (() => {
   const stages = {
     plaza: { checkpoint: 3, width: 6.8, name: 'Plaza', label: 'Lower staircase', budget: 11, number: 1, next: 'loading-dock' },
     'loading-dock': { checkpoint: 3, width: 17, name: 'Freight Yard', label: 'Yard landing', budget: 11, number: 2, previous: 'plaza', next: 'skatepark' },
-    skatepark: { checkpoint: 7, width: 13, name: 'Skatepark', label: 'Bowl exit', budget: 11, number: 3, previous: 'loading-dock', next: 'garage', tip: 'Aim for the green runoff to carry speed through the bowl. Brake only if you need to.' },
-    garage: { checkpoint: 13, x: -5.7, width: 5.2, name: 'Parkade', label: 'Exit lane', budget: 11, number: 4, previous: 'skatepark', next: 'carwash', tip: 'Steer right into the EXIT lane and ride the brake down the ramp. You stay in the seat on the ramps, and the foam wall at the bottom is soft.' },
-    carwash: { checkpoint: 9.4, width: 9, name: 'Car Wash', label: 'Foam pit', budget: 11, number: 5, previous: 'garage', next: null, tip: 'Brake on the in-run to control your speed, then brace for the foam pit. Too fast and the brushes get you.' },
+    skatepark: { checkpoint: 7, width: 13, name: 'Skatepark', label: 'Bowl exit', budget: 11, number: 3, previous: 'loading-dock', next: 'garage', tip: 'Carry speed through the bowl. Brake only if you must.' },
+    garage: { checkpoint: 13, x: -5.7, width: 5.2, name: 'Parkade', label: 'Exit lane', budget: 11, number: 4, previous: 'skatepark', next: 'carwash', tip: 'Steer right into the EXIT lane and ride the brake down. The foam wall at the bottom is soft.' },
+    carwash: { checkpoint: 9.4, width: 9, name: 'Car Wash', label: 'Foam pit', budget: 11, number: 5, previous: 'garage', next: null, tip: 'Brake on the in-run, then brace for the foam pit.' },
     // bonus stage for the wheelchair only: outside the main circuit, unlocked from a Freight Yard medal
-    ramp: { checkpoint: RAMP_BAY.z0, width: 5, name: 'Mercy Ramp', label: 'Drop-off bay', budget: 8, number: 'W', bonus: true, ride: 'wheelchair', previous: 'loading-dock', next: null, tip: 'Wheelchair only. Ride the brake down both flights, steer round the clutter, and roll to a stop in the green drop-off box. The ambulance does not stop for you.' },
+    ramp: { checkpoint: RAMP_BAY.z0, width: 5, name: 'Mercy Ramp', label: 'Drop-off bay', budget: 8, number: 'W', bonus: true, ride: 'wheelchair', previous: 'loading-dock', next: null, tip: 'Wheelchair only. Brake down both flights and stop in the green drop-off box.' },
   };
   const medals = ['Bronze', 'Silver', 'Gold'];
   const recordKey = 'ff-safety-records-v1';
@@ -46,7 +46,8 @@ const Safety = (() => {
 
   function assess(id, run, furthestZ) {
     const stage = stages[id];
-    const checkpointReached = furthestZ >= stage.checkpoint;
+    // a landing on the crash mat counts as reaching the landing
+    const checkpointReached = furthestZ >= stage.checkpoint || ['bull', 'mat'].includes(run.safe?.target?.grade);
     const damage = burden(run);
     const severe = run.concussion >= 2 || run.injuries.some(injury => injury.key !== 'concussion' && injury.tier >= 4);
     const passed = checkpointReached && damage <= stage.budget && !severe;
@@ -69,9 +70,10 @@ const Safety = (() => {
     const title = stage.bonus ? 'Wheelchair stage' : `Stage ${stage.number} of ${Object.values(stages).filter(s => !s.bonus).length}`;
     if (!isUnlocked(id)) return `<section class="safety-trial"><h3>${stage.bonus ? 'Wheelchair stage' : `Stage ${stage.number}`} · Locked</h3><p>Earn a medal at ${COURSES[stage.previous].name} to unlock this trial.</p></section>`;
     const record = best(id);
+    const mat = SafetyMat.has(id);
     return `<section class="safety-trial"><h3>${title} · ${stage.label}</h3>
-      <p>Reach the checkpoint with ${stage.budget} damage or less. Displaced or compound fractures and grade 2+ concussions block a medal.</p>
-      ${stage.tip ? `<p>${stage.tip}</p>` : ''}
+      <ul class="trial-rules"><li>${mat ? 'Reach the mat or the line' : 'Cross the green line'}</li><li>${stage.budget} damage max</li><li>No bad breaks</li></ul>
+      ${mat ? '<p>Land on the crash mat. Brace as the ring closes.</p>' : stage.tip ? `<p>${stage.tip}</p>` : ''}
       ${record ? `<p class="trial-record">Best: <b>${record.medal}</b> · ${record.burden} damage</p>` : ''}
       ${medalBoard(campaign())}
     </section>`;
@@ -99,7 +101,7 @@ const Safety = (() => {
       if (courses.every(course => course.medal === 'Gold')) milestones.push('gold');
     }
     const objectivesHTML = `<section class="safety-trial"><h3>${result.passed ? `${result.medal} medal${newBest ? ' · Personal best' : ''}` : 'Safety trial missed'}</h3>
-      <dl><div><dt>Checkpoint</dt><dd>${result.checkpointReached ? 'Reached' : 'Missed'}</dd></div>
+      <dl><div><dt>Line</dt><dd>${result.checkpointReached ? 'Crossed' : 'Missed'}</dd></div>
       <div><dt>Damage</dt><dd>${result.burden} / ${result.budget}</dd></div>
       <div><dt>Severe injury</dt><dd>${result.severe ? 'Recorded' : 'None'}</dd></div></dl>
       ${unlockedNext ? `<p class="trial-record">${COURSES[next].name} unlocked</p>` : result.passed && !next && !stages[id].bonus ? '<p class="trial-record">Every stage cleared</p>' : result.passed && stages[id].bonus ? '<p class="trial-record">Patient delivered</p>' : ''}
@@ -115,6 +117,9 @@ const Safety = (() => {
     #title .safety-trial p,.safety-trial p { margin: 3px 0; font-size: 12px; line-height: 1.35; }
     .safety-trial .trial-record { color: #a5f3e2; font-weight: 800; }
     .paper .safety-trial .trial-record { color: #256052; }
+    .safety-trial .trial-rules { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0 6px; padding: 0; list-style: none; }
+    .safety-trial .trial-rules li { padding: 2px 7px; border-radius: 999px; background: rgba(97,216,199,.18); font-size: 11px; font-weight: 700; }
+    .paper .safety-trial .trial-rules li { background: rgba(37,96,82,.12); }
     .safety-trial dl { display: flex; flex-wrap: wrap; gap: 7px 16px; margin: 0; font-size: 12px; }
     .safety-trial dt { font-size: 10px; opacity: .8; }
     .safety-trial dd { margin: 2px 0 0; font-weight: 800; }

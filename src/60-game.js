@@ -124,6 +124,7 @@ for (const side of [-1, 1]) {
 }
 scene.add(checkpointMarker);
 function placeCheckpointMarker() {
+  SafetyMat.preview();
   checkpointMarker.visible = isSafety();
   if (!isSafety()) return;
   const stage = Safety.stage(activeCourse.id);
@@ -258,9 +259,8 @@ function updateBailCue() {
   const position = rolling ? cartBody.translation() : null;
   const ready = rolling && canHuck(position);
   if (isSafety()) {
-    const falling = G.state === 'ragdoll' && G.releaseT < 0.7;
-    const hidden = G.braceTime <= 0 || (!ready && !falling && !G.braced);
-    if (bailCue.hidden !== hidden) bailCue.hidden = hidden;
+    // the brace ring near the ground is the Safety prompt now; the big banner stays out of the way
+    if (!bailCue.hidden) bailCue.hidden = true;
     bailCue.classList.toggle('safety-cue', true); bailCue.classList.remove('bail-soon');
     setHudText(bailLabel, 'RIDER PROTECTION');
     setHudText(bailPrompt, G.braced ? 'BRACED' : 'HOLD TO BRACE');
@@ -361,7 +361,7 @@ function startRun() {
   $('settingsbtn').hidden = false; $('pop').classList.remove('show');
   Object.assign(G, { braceTime: BRACE_LIMIT, braced: false, braking: false, furthestZ: activeCourse.start.z });
   $('scorelbl').textContent = isSafety() ? 'RIDER CONDITION' : 'POINTS';
-  placeCheckpointMarker();
+  placeCheckpointMarker(); SafetyMat.next();
   updateSafetyGear();
   updateSafetyDashboard();
   updateBailCue(); updateTouchControls();
@@ -372,14 +372,16 @@ function startRun() {
   canvas.focus({ preventScroll: true });
   if (dayNote) HUD.pop(dayNote.toUpperCase(), 'the sun is back up');
   Iron.hud();
-  HUD.hint((isSafety() ? 'Aim for the landing · ' : `Aim the ${Vehicles.current.id === 'wheelchair' ? 'chair' : 'cart'} · `) + (isSafety() ? 'Hold to charge, release at the green mark' : 'Hold to charge, release when the meter is full') + '<div id="meter" aria-hidden="true"><i></i><b></b></div><small class="key-hint">The meter swings up and down while you hold &nbsp; · &nbsp; ← / → aim &nbsp; · &nbsp; Space or A on a controller</small>');
+  HUD.hint(isSafety()
+    ? `${SafetyMat.current ? `Crash mat ${SafetyMat.side()}` : 'Aim for the landing'} · Release in the green<div id="meter" aria-hidden="true"><i></i><b></b></div><small class="key-hint">← / → aim &nbsp; · &nbsp; hold Space</small>`
+    : `Aim the ${Vehicles.current.id === 'wheelchair' ? 'chair' : 'cart'} · Release when the meter is full<div id="meter" aria-hidden="true"><i></i><b></b></div><small class="key-hint">The meter swings while you hold &nbsp; · &nbsp; ← / → aim &nbsp; · &nbsp; Space or A</small>`);
 }
 
 function launch() {
   const speed = (4.5 + G.charge * 9) * (Vehicles.current.speed ?? 1) * Mutators.launch();
   cartBody.setLinvel({ x: Math.sin(G.aimYaw) * speed, y: 0, z: Math.cos(G.aimYaw) * speed }, true);
   G.state = 'rolling'; G.releaseT = 0; G.huckFrom = null; G.bailTicks = 0; G.bailOpenCue = false; G.approachAccel = 0; G.approachT = null; AU.whoosh(); setFace('happy'); aimArrow.visible = false; aimPips.visible = false;
-  if (isSafety()) HUD.hint('Guide the cart · Brake on approach or brace before impact<small class="key-hint">← / → steer &nbsp; · &nbsp; Shift brake &nbsp; · &nbsp; Hold Space to brace</small>');
+  if (isSafety()) HUD.hint(`${SafetyMat.current ? 'Steer for the mat' : 'Guide the cart'}<small class="key-hint">← / → steer &nbsp; · &nbsp; Shift brake</small>`);
   else HUD.hint(`Lean the ${Vehicles.current.id === 'wheelchair' ? 'chair' : 'cart'} · Bail when the ${activeCourse.lipName} turns orange<div id="bail-meter" aria-hidden="true"><i></i></div><small class="key-hint">Space to bail &nbsp; · &nbsp; Hold ← / → to kick sideways</small>`);
   updateTouchControls();
   Replay.record(0);
@@ -431,7 +433,7 @@ function releaseRider(bail, cause = bail ? 'bail' : 'unknown') {
   if (G.actionHeld && !isSafety()) G.wantsFlail = true;
   Aerial.begin(G.aimYaw);
   setFace('scared'); AU.whoosh(); SFX.fall();
-  HUD.hint(isSafety() ? 'Steer your landing · Space + arrow turns your body · Brace before impact<small class="key-hint">Arrows steer &nbsp; · &nbsp; hold Space + arrow to turn &nbsp; · &nbsp; hold Space alone to brace</small>' :
+  HUD.hint(isSafety() ? (SafetyMat.current ? 'Steer onto the mat · Brace as the ring closes' : 'Steer your landing · Brace as the ring closes') :
     (coarsePointer.matches ? 'Hold Flail + an arrow to flip<small class="key-hint">arrows alone steer your landing</small>' :
       'Hold Space + an arrow to flip<small class="key-hint">arrows alone steer &nbsp; · &nbsp; controller: hold A + left stick</small>'));
   G.flightHint = true; G.groundT = 0;
@@ -605,6 +607,7 @@ function handleForce(e) {
   }
 }
 function onImpact(part, dv, surf) {
+  if (isSafety()) surf = SafetyMat.surface(RB[part].translation(), surf);
   RUN.lastHit[part] = G.simT;
   const v = dv * surf.hard * Mutators.hit();
   (RUN.dbg || (RUN.dbg = [])).push(+v.toFixed(1));
@@ -713,6 +716,7 @@ function physicsStep(simDt) {
     world.step(eq);
     G.simT += h;
     if (G.state !== 'settle') SafetyAir.step(h);
+    if (isSafety()) SafetyMat.step(h);
     if (!G.riderAttached) for (const k of ORDER) { // safety net: a solver hiccup must never fling the body across the map
       const v = RB[k].linvel(), sp = Math.hypot(v.x, v.y, v.z);
       if (sp > 28) { const f = 28 / sp; RB[k].setLinvel({ x: v.x * f, y: v.y * f, z: v.z * f }, true); }
@@ -1047,15 +1051,20 @@ function showSafetyReport() {
   const condition = safetyCondition();
   const career = Career.finish({ safety: true, result, condition, run: RUN });
   const next = Career.active ? null : Safety.nextCourse(activeCourse.id);
-  const skillsHTML = skills.length ? `<section class="safety-trial skills"><h3>Safety skills · +${skillCredits} credits</h3><ul>${skills.map(([name, detail, credits]) =>
-    `<li><b>${name}</b> <span>${detail}</span> <em>+${credits}</em></li>`).join('')}</ul></section>` : '';
+  const landingHTML = `<section class="safety-trial landing-card"><h3>Your landing${skillCredits ? ` · +${skillCredits} credits` : ''}</h3>
+    <ul class="landing-grades">${SafetyAir.grades().map(([name, value, tone]) => `<li data-tone="${tone}"><span>${name}</span><b>${value}</b></li>`).join('')}</ul>
+    ${skills.length ? `<p class="landing-skills">${skills.map(([name, credits]) => `<span>${name} <em>+${credits}</em></span>`).join('')}</p>` : ''}</section>`;
   Replay.finish(result.checkpointReached ? condition + 1 : 0);
   const ghostSaved = Ghost.finish(result.checkpointReached ? condition + 1 : 0);
   const injuries = [...RUN.injuries].sort((a, b) => b.tier - a.tier);
   const rows = injuries.map(injury => `<div class="row"><div class="dot" style="background:${TIER[injury.tier].color}"></div><div><span>${injury.label}</span><small>${injury.detail}</small></div></div>`).join('');
-  const tip = !result.checkpointReached ? 'Try a straighter route or more launch power to reach the landing.' :
-    result.severe ? 'Save your brace for the hardest impact. Gear can protect the areas you hit most often.' :
-    result.passed ? '' : 'Use the green route marker and try to avoid the harder surfaces.';
+  const s = RUN.safe || {};
+  const tip = !result.checkpointReached ? 'More launch power, or less brake, to reach the line.' :
+    s.brace === 'early' ? 'You braced too early. Wait for the ring to turn green.' :
+    s.brace === 'none' && (result.severe || !result.passed) ? 'Brace as the ring closes. It halves the hit.' :
+    s.target?.grade === 'miss' ? 'Steer onto the crash mat. The foam takes the sting out.' :
+    result.severe ? 'Gear can protect the parts you hit most often.' :
+    result.passed ? '' : 'Steer clear of the hardest surfaces.';
   $('report').innerHTML = `<div class="board"><div class="clip"></div><div class="paper" tabindex="-1">
     <header><div><div class="sub">${activeCourse.name} · ${Gear.kitName()} kit</div><h2>SAFETY TRIAL RESULTS</h2></div></header>
     <div class="totals"><div><div class="lbl">RIDER CONDITION</div><div class="big">${condition}%</div></div>
@@ -1073,7 +1082,7 @@ function showSafetyReport() {
     ${career?.html ?? ''}
     ${Iron.reportHTML(iron)}
     ${result.objectivesHTML}
-    ${skillsHTML}
+    ${landingHTML}
     ${result.claimedMilestones?.map(award => `<p class="trial-tip"><strong>${award.name}</strong> · +${fmt(award.credits)} credits</p>`).join('') ?? ''}
     ${tip ? `<p class="trial-tip">${tip}</p>` : ''}
     ${ghostSaved ? '<p class="trial-tip ghost-note"><strong>New ghost saved</strong> · Your next attempt here races this run.</p>' : ''}
@@ -1456,7 +1465,7 @@ function updateCoursePicker() {
     button.setAttribute('aria-pressed', selected);
   }
   const { best } = courseProgress(activeCourse.id);
-  $('course-goals').innerHTML = isSafety() ? Iron.cardHTML() + Safety.previewHTML(activeCourse.id) :
+  $('course-goals').innerHTML = isSafety() ? Safety.previewHTML(activeCourse.id) + Iron.cardHTML() :
     Daily.previewHTML() + courseGoalsHTML(activeCourse.id) + Contracts.previewHTML(activeCourse.id) + (best ? `<p class="course-best">Best${Mutators.label() ? ` with ${Mutators.label()}` : ''}: ${fmt(best)} points</p>` : Mutators.label() ? '<p class="course-best">Mutator runs keep their own best, challenges and ghost.</p>' : '');
   if (!isSafety()) Contracts.bindPreview($('course-goals'), activeCourse.id);
   const dailyButton = $('dailybtn');
@@ -1646,8 +1655,8 @@ function updateTouchControls() {
   $('touch-brake').hidden = !isSafety() || G.state !== 'rolling';
   $('touch-action').textContent = G.state === 'aim' ? 'Hold to charge' : isSafety() ? 'Hold to brace' : G.state === 'rolling' ? 'Bail' : 'Hold to flail';
   if (isSafety()) {
-    $('title-controls').innerHTML = coarsePointer.matches ? 'Launch toward the green marker. Tap or hold Brake to slow down. Hold <kbd>Brace</kbd> + an arrow in the air to turn your body, and <kbd>Brace</kbd> alone before impact.' :
-      'Launch toward the green marker. Hold <kbd>Shift</kbd> to brake. In the air, arrows steer, <kbd>Space</kbd> + an arrow turns your body, and <kbd>Space</kbd> alone braces. Brace at the last moment for a perfect brace.';
+    $('title-controls').innerHTML = coarsePointer.matches ? 'Launch at the landing. Steer onto the mat, and hold <kbd>Brace</kbd> when the ring turns green.' :
+      'Launch at the landing. Arrows steer you onto the mat; hold <kbd>Space</kbd> when the ring turns green.';
     return;
   }
   $('title-controls').innerHTML = coarsePointer.matches ? 'Hold <kbd>Charge</kbd> and release to launch. Press <kbd>Bail</kbd> and keep holding it, plus an arrow, to flip.' :
@@ -1864,6 +1873,7 @@ function update(dt) {
   syncBodies(); updateCamera(dt); Trails.update(dt); Crowd.update(dt); Backdrop.update(dt); updateFX(dt, dt * G.timeScale, t);
   Feedback.update(dt, settings.motion, G.xrayOn);
   Aerial.draw(dt, settings.landingGuide, G.xrayOn);
+  SafetyAir.drawRing(G.xrayOn); SafetyMat.update(dt, t); Medic.update(dt);
   Ghost.update();
   activeCourse.update?.(dt);
   if (['rolling', 'ragdoll', 'settle'].includes(G.state)) Replay.record(dt);
@@ -1925,6 +1935,6 @@ window.__boot?.(1, 'Ready');
     G.splashDismiss = () => dismiss();
   }
 }
-window.FF = { THREE, CalledShot, Dressing, Scars, get texts() { return FX.texts; }, Tutorial, UI, Career, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails };
+window.FF = { THREE, CalledShot, Dressing, SafetyMat, Medic, Scars, get texts() { return FX.texts; }, Tutorial, UI, Career, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails };
 FF.advance = (sec, fps = 60, render = true) => { for (let i = 0; i < sec * fps; i++) update(1 / fps); if (render) composer.render(1 / fps); };
 FF.key = (code, type = 'keydown') => dispatchEvent(new KeyboardEvent(type, { code }));

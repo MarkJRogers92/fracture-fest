@@ -1,6 +1,6 @@
 // ================= GUIDED TUTORIAL =================
 // A first run in two parts. Crash Arcade on the Civic Center Steps: charge and launch, bail at the lip, flip in
-// the air, score the damage. Then Safety Trials: launch at the landing and brace before touchdown. At each step
+// the air, score the damage. Then Safety Trials: launch at the landing and brace as the ring closes. At each step
 // the clock slows almost to a stop and a card says what to press; doing it lets time run again.
 const Tutorial = (() => {
   const KEY = 'ff-tutorial-v1';
@@ -10,8 +10,8 @@ const Tutorial = (() => {
     bail: { n: 2, title: 'Bail now!', body: k => `Press <kbd>${k.bail}</kbd> as the lip turns orange for extra height.`, slow: 0.04 },
     flip: { n: 3, title: 'Flip it', body: k => `Hold <kbd>${k.flail}</kbd> and ${k.steer} to flip or twist.`, slow: 0.06 },
     crash: { n: 4, title: 'Score the damage', body: () => 'Every break scores. Bigger hits, tricks and a loud crowd multiply it.' },
-    aim2: { n: 5, title: 'Safety Trials', body: k => `Aim at the green landing. Hold <kbd>${k.charge}</kbd> and release to roll. Use <kbd>${k.brake}</kbd> to slow down.` },
-    brace: { n: 6, title: 'Brace!', body: k => `Just before landing, hold <kbd>${k.brace}</kbd> to brace. Add a direction to turn your feet under you.`, slow: 0.05 },
+    aim2: { n: 5, title: 'Safety Trials', body: k => `Aim for the blue crash mat. Hold <kbd>${k.charge}</kbd> and release to roll. Use <kbd>${k.brake}</kbd> to slow down.` },
+    brace: { n: 6, title: 'Brace!', body: k => `The ring is closing on your landing. Hold <kbd>${k.brace}</kbd> now to brace.`, slow: 0.05 },
     done: { title: 'Certified reckless', body: () => 'Tutorial complete. Pick any course or try a contract.' },
   };
   function inputDevice() { return UI.padMode ? 'pad' : coarsePointer.matches ? 'touch' : 'keys'; }

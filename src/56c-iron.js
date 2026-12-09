@@ -71,10 +71,9 @@ const Iron = (() => {
   function cardHTML() {
     if (!unlocked()) return `<section class="safety-trial iron-card"><h3>Iron Patient · Locked</h3><p>Medal at ${COURSES.plaza.name} to open the gauntlet.</p></section>`;
     const best = saved().best || 0;
-    return `<section class="safety-trial iron-card"><h3>Iron Patient · Gauntlet</h3>
-      <p>Every stage back to back on one health bar. Damage carries over. Silver and Gold runs heal you a little, and from lap 2 a crosswind gets stronger every lap.</p>
-      ${best ? `<p class="trial-record">Best: ${best} stage${best === 1 ? '' : 's'}</p>` : ''}
-      <button class="btn iron-start" id="ironbtn" type="button">Start Iron Patient</button></section>`;
+    return `<section class="safety-trial iron-card"><div class="iron-row"><div><h3>Iron Patient · Gauntlet</h3>
+      <p>Every stage on one health bar${best ? ` · best ${best}` : ''}</p></div>
+      <button class="btn iron-start" id="ironbtn" type="button">Start</button></div></section>`;
   }
 
   function reportHTML(r) {
@@ -91,7 +90,9 @@ const Iron = (() => {
   const style = document.createElement('style');
   style.textContent = `
     .iron-card { border-left-color: #ff8a5c; background: rgba(255,120,80,.12); }
-    .iron-card .iron-start { margin-top: 7px; padding: 7px 14px; font-size: 12px; }
+    .iron-card .iron-start { padding: 7px 14px; font-size: 12px; flex: none; }
+    .iron-card .iron-row { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+    .iron-card .iron-row h3 { margin-bottom: 2px; }
     .iron-hp { display: block; height: 7px; margin-top: 6px; background: rgba(0,0,0,.25); border-radius: 4px; overflow: hidden; }
     .iron-hp i { display: block; height: 100%; background: linear-gradient(90deg,#ff5a4a,#ffd45d 45%,#4fcf8f); transform-origin: left; }
   `;
