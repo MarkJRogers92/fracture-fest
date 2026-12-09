@@ -9,7 +9,7 @@ const { chromium } = require('playwright');
       document.querySelector(`[data-course="${course}"]`).click();
       document.getElementById('startbtn').click(); FF.advance(0.2, 30, false);
       FF.key('Space'); for (let i = 0; i < 90 && FF.G.charge < charge; i++) FF.advance(1/30, 30, false); FF.key('Space', 'keyup');
-      for (let i = 0; i < 400 && FF.G.state === 'rolling'; i++) { FF.advance(1/30, 30, false); if (document.getElementById('huckCue') && !document.getElementById('huckCue').hidden) { FF.key('Space'); FF.advance(1/30, 30, false); FF.key('Space', 'keyup'); } }
+      for (let i = 0; i < 400 && FF.G.state === 'rolling'; i++) { FF.advance(1/30, 30, false); if (document.getElementById('huckCue') && !document.getElementById('huckCue').hidden && !document.getElementById('huckCue').classList.contains('bail-soon')) { FF.key('Space'); FF.advance(1/30, 30, false); FF.key('Space', 'keyup'); } }
       for (let i = 0; i < 900 && FF.G.state !== 'settle'; i++) FF.advance(1/30, 30, false);
     }, [course, charge]);
     const info = await p.evaluate(() => [FF.G.state, FF.G.react?.kind, FF.G.react?.part, FF.run.injuries.map(i => i.part + i.tier).join(' ')]);

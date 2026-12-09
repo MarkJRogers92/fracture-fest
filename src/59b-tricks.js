@@ -4,7 +4,8 @@
 // Each full turn, within a little slack, scores on the first touchdown. Trick points also feed the combo
 // chain, so a flip before the crash multiplies the injuries that follow.
 const Tricks = (() => {
-  const TAU = Math.PI * 2, SLACK = 0.55, MIN_AIR = 0.35, LAND_GRACE = 0.12;
+  // NEAR_MISS: a jump whose best axis got this far round without landing a turn is called out as a near miss
+  const TAU = Math.PI * 2, SLACK = 0.55, MIN_AIR = 0.35, LAND_GRACE = 0.12, NEAR_MISS = 0.75;
   const KINDS = {
     flip: { base: 650, color: '#7cf0ff' },
     roll: { base: 500, color: '#b7a2ff' },
@@ -52,10 +53,25 @@ const Tricks = (() => {
     return parts;
   }
 
+  // The axis that went furthest round, as a fraction of a turn.
+  function bestAxis(a) {
+    return [['FLIP', a.pitch], ['ROLL', a.roll], ['SPIN', a.yaw]]
+      .map(([name, angle]) => ({ name, frac: Math.abs(angle) / TAU })).sort((x, y) => y.frac - x.frac)[0];
+  }
+
   function land(a) {
     if (a.t < MIN_AIR || !RUN) return;
     const parts = describe(a);
-    if (!parts.length) return;
+    if (!parts.length) {
+      // so close: say how far round it got, so the next attempt knows to hold on a little longer
+      const best = bestAxis(a);
+      if (a.held && best.frac >= NEAR_MISS && best.name !== 'SPIN') {
+        const pct = Math.min(99, Math.floor(best.frac * 100)), label = `${best.name} ${pct}%`;
+        if (!RUN.nearMiss || pct > RUN.nearMiss.pct) RUN.nearMiss = { kind: best.name.toLowerCase(), pct, label };
+        HUD.pop(`SO CLOSE · ${label}`, 'hold the flip a little longer');
+      }
+      return;
+    }
     // multiple turns score more than linearly; mixing different tricks adds a quarter per extra kind
     const raw = parts.reduce((sum, p) => sum + KINDS[p.kind].base * p.n * (1 + 0.25 * (p.n - 1)), 0) * (1 + 0.25 * (parts.length - 1));
     const name = parts.map(p => p.name).join(' + ');
@@ -79,8 +95,9 @@ const Tricks = (() => {
   function step(h) {
     if (isSafety() || G.state !== 'ragdoll') { acc = null; return; }
     if (Aerial.read().airborne) {
-      if (!acc) acc = { pitch: 0, roll: 0, yaw: 0, t: 0 };
+      if (!acc) acc = { pitch: 0, roll: 0, yaw: 0, t: 0, held: false };
       groundT = 0;
+      if (Aerial.read().flail) acc.held = true;
       const w1 = RB.chest.angvel(), w2 = RB.pelvis.angvel();
       const wx = (w1.x + w2.x) / 2, wy = (w1.y + w2.y) / 2, wz = (w1.z + w2.z) / 2;
       const c = Math.cos(G.aimYaw), s = Math.sin(G.aimYaw);
@@ -109,5 +126,10 @@ const Tricks = (() => {
     return frac >= 0.35 ? `${axes[0][0]} ${Math.round(frac * 100)}%` : '';
   }
 
-  return { reset, step, pending };
+  // How far round the current flight is on the pitch and roll axes, in turns (signed like the input that drives them).
+  function progress() {
+    return acc ? { pitch: acc.pitch / TAU, roll: acc.roll / TAU } : null;
+  }
+
+  return { reset, step, pending, progress };
 })();

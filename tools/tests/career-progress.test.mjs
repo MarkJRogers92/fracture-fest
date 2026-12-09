@@ -109,6 +109,18 @@ test('Trick Ticket credits full turns, including rotations on one landing', () =
   assert.equal(Career.starsOf('trick-ticket'), 3);
 });
 
+test('the Career report shows how close each missed goal came', () => {
+  const { Career } = boot(new Map([[care, JSON.stringify({ stars: { 'first-day': 3, briefing: 3, freight: 3 }, pick: 'trick-ticket' })]]));
+  Career.start();
+  const result = Career.finish(arcade(0, { tricks: [{ turns: 1, kinds: ['flip'] }], nearMiss: { kind: 'flip', pct: 89, label: 'FLIP 89%' } }));
+  assert.match(result.html, /Land 2 full turns <small>1 of 2 · best flip 89%<\/small>/);
+  assert.match(result.html, /hold ↑ or ↓ and ← or → together/);
+  assert.doesNotMatch(result.html, /1 full turns/);
+  const first = boot(new Map());
+  first.Career.start();
+  assert.match(first.Career.finish(arcade(4200, {})).html, /Score 5,000 <small>4,200 of 5,000<\/small>/);
+});
+
 test('Daily ignores corrupt sibling entries and preserves cleared days after pruning', () => {
   const days = { invalid: false, '2023-02-30': { best: 999999 } };
   for (let i = 0; i < 60; i++) {

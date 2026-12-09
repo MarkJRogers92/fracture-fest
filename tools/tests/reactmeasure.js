@@ -9,7 +9,7 @@ const { chromium } = require('playwright');
       document.querySelector(`[data-course="${course}"]`).click();
       document.getElementById('startbtn').click(); FF.advance(0.2, 30, false);
       FF.key('Space'); for (let i = 0; i < 90 && FF.G.charge < charge; i++) FF.advance(1/30, 30, false); FF.key('Space', 'keyup');
-      for (let i = 0; i < 400 && FF.G.state === 'rolling'; i++) { FF.advance(1/30, 30, false); if (!document.getElementById('huckCue').hidden) { FF.key('Space'); FF.advance(1/30, 30, false); FF.key('Space', 'keyup'); } }
+      for (let i = 0; i < 400 && FF.G.state === 'rolling'; i++) { FF.advance(1/30, 30, false); if (!document.getElementById('huckCue').hidden && !document.getElementById('huckCue').classList.contains('bail-soon')) { FF.key('Space'); FF.advance(1/30, 30, false); FF.key('Space', 'keyup'); } }
       for (let i = 0; i < 900 && FF.G.state !== 'settle'; i++) FF.advance(1/30, 30, false);
       FF.G.react.kind = kind;  // force each reaction for measurement
       const pos = k => { const t = FF.RB[k].translation(); return [t.x, t.y, t.z]; };

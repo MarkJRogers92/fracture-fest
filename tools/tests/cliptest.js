@@ -39,7 +39,7 @@ function streamTimings(file) {
       FF.key('Space'); FF.advance(0.05, 60, false); FF.G.charge = 0.9; FF.key('Space', 'keyup');
       for (let i = 0; i < 1800 && FF.G.state !== 'report'; i++) {
         FF.advance(1 / 60, 60, false);
-        if (FF.G.state === 'rolling' && !document.getElementById('huckCue').hidden) {
+        if (FF.G.state === 'rolling' && !document.getElementById('huckCue').hidden && !document.getElementById('huckCue').classList.contains('bail-soon')) {
           FF.key('Space'); FF.key('Space', 'keyup');
         }
       }

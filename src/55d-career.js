@@ -5,14 +5,16 @@
 const Career = (() => {
   const KEY = 'ff-career-v1';
   const CREDITS_PER_STAR = 8;
-  const score = n => ({ label: `Score ${fmt(n)}`, test: c => !c.safety && c.total >= n });
-  const medal = m => ({ label: m === 'Bronze' ? 'Pass the trial' : `${m} medal`, test: c => c.safety && c.result.passed && ['Bronze', 'Silver', 'Gold'].indexOf(c.result.medal) >= ['Bronze', 'Silver', 'Gold'].indexOf(m) });
+  const score = n => ({ label: `Score ${fmt(n)}`, test: c => !c.safety && c.total >= n, progress: c => c.safety ? '' : `${fmt(Math.round(c.total ?? 0))} of ${fmt(n)}` });
+  const medal = m => ({ label: m === 'Bronze' ? 'Pass the trial' : `${m} medal`, test: c => c.safety && c.result.passed && ['Bronze', 'Silver', 'Gold'].indexOf(c.result.medal) >= ['Bronze', 'Silver', 'Gold'].indexOf(m),
+    progress: c => !c.safety ? '' : c.result?.passed ? `${c.result.medal} this run` : 'not passed' });
   const medals = [medal('Bronze'), medal('Silver'), medal('Gold')];
-  const air = s => ({ label: `${s.toFixed(1)} s in the air`, test: c => c.run.maxAir >= s });
-  const breaks = n => ({ label: `${n} fractures`, test: c => c.run.fractures >= n });
+  const air = s => ({ label: `${s.toFixed(1)} s in the air`, test: c => c.run.maxAir >= s, progress: c => `best ${(c.run.maxAir ?? 0).toFixed(2)} s` });
+  const breaks = n => ({ label: `${n} fractures`, test: c => c.run.fractures >= n, progress: c => `${c.run.fractures ?? 0} of ${n}` });
   const totalTurns = run => (run.tricks || []).reduce((sum, trick) => sum + trick.turns, 0);
-  const turns = n => ({ label: n === 1 ? 'Land a full turn' : `Land ${n} full turns`, test: c => totalTurns(c.run) >= n });
-  const mixedTrick = { label: 'Land a trick on two axes', test: c => c.run.tricks.some(t => t.kinds.length >= 2) };
+  const nearNote = run => run.nearMiss ? ` · best ${run.nearMiss.label.toLowerCase()}` : '';
+  const turns = n => ({ label: n === 1 ? 'Land a full turn' : `Land ${n} full turns`, test: c => totalTurns(c.run) >= n, progress: c => `${totalTurns(c.run)} of ${n}${nearNote(c.run)}` });
+  const mixedTrick = { label: 'Land a trick on two axes', test: c => (c.run.tricks || []).some(t => t.kinds.length >= 2), progress: () => 'hold ↑ or ↓ and ← or → together' };
   const hit = (name, label) => ({ label, test: c => c.run.surfaces.has(name) });
   const box = hit('Cardboard box', 'Hit a cardboard box');
   const gurney = hit('Gurney', 'Hit a gurney');
@@ -20,13 +22,14 @@ const Career = (() => {
   const sideHuck = { label: 'Perfect sideways bail', test: c => c.run.sideBail && c.run.huck };
   const brush = hit('Wash brush', 'Hit a wash brush');
   const foam = { label: 'Reach the foam', test: c => c.run.surfaces.has('Foam pit') || c.run.surfaces.has('Foam cube') };
-  const injuries = n => ({ label: `${n} diagnoses`, test: c => c.run.injuries.length >= n });
-  const condition = n => ({ label: `Finish at ${n}% condition`, test: c => c.safety && c.result.checkpointReached && c.condition >= n });
-  const huck = { label: 'Perfect bail', test: c => Boolean(c.run.huck) };
+  const injuries = n => ({ label: `${n} diagnoses`, test: c => c.run.injuries.length >= n, progress: c => `${(c.run.injuries || []).length} of ${n}` });
+  const condition = n => ({ label: `Finish at ${n}% condition`, test: c => c.safety && c.result.checkpointReached && c.condition >= n, progress: c => !c.safety ? '' : c.result?.checkpointReached ? `${c.condition ?? 0}%` : 'checkpoint missed' });
+  const huck = { label: 'Perfect bail', test: c => Boolean(c.run.huck), progress: c => c.run.bailTiming ? `${c.run.bailTiming.early ? 'early' : 'late'} by ${c.run.bailTiming.s.toFixed(2)} s` : '' };
   const concussed = { label: 'Get a concussion', test: c => c.run.concussion > 0 };
   const feetFirst = { label: 'Land feet first', test: c => c.run.safe?.landing === 'foot' };
   const perfectBrace = { label: 'A perfect brace', test: c => (c.run.safe?.perfect ?? 0) > 0 };
-  const both = (a, b) => ({ label: `${a.label} + ${b.label.replace(/^./, ch => ch.toLowerCase())}`, test: c => a.test(c) && b.test(c) });
+  const both = (a, b) => ({ label: `${a.label} + ${b.label.replace(/^./, ch => ch.toLowerCase())}`, test: c => a.test(c) && b.test(c),
+    progress: c => [a, b].filter(g => !g.test(c) && g.progress).map(g => g.progress(c)).filter(Boolean).join(' · ') });
 
   const CHAPTERS = [
     { n: 1, name: 'Orientation Week', stars: 0, blurb: 'Learn the steps, the yard and the paperwork.' },
@@ -38,7 +41,7 @@ const Career = (() => {
   const CONTRACTS = [
     C(1, 'first-day', 'First Day', 'Show the staff what a shopping cart can do on the Civic Center Steps.', 'arcade', 'plaza', 'cart', [score(5000), score(12000), score(25000)]),
     C(1, 'briefing', 'Safety Briefing', 'Same steps, opposite job: reach the landing in one piece.', 'safety', 'plaza', 'cart', medals),
-    C(1, 'perfect-bail', 'Textbook Bail', 'Bail as the lip lights up and huck yourself off the top step.', 'arcade', 'plaza', 'cart', [huck, both(huck, breaks(2)), both(huck, score(30000))]),
+    C(1, 'perfect-bail', 'Textbook Bail', 'Bail as the lip turns orange and huck yourself off the top step.', 'arcade', 'plaza', 'cart', [huck, both(huck, breaks(2)), both(huck, score(30000))]),
     C(1, 'freight', 'Freight Delivery', 'Aim for the cardboard freight below the loading dock.', 'arcade', 'loading-dock', 'cart', [score(6000), box, both(box, score(24000))]),
     C(1, 'handle-care', 'Handle With Care', 'Get the cart off the dock and onto the landing without breaking anything.', 'safety', 'loading-dock', 'cart', medals),
     C(1, 'frequent-flyer', 'Frequent Flyer', 'Hang time. As much of it as you can.', 'arcade', 'plaza', 'cart', [air(1.0), air(1.6), air(2.2)]),
@@ -186,11 +189,17 @@ const Career = (() => {
     const news = [...(chapterAfter > chapterBefore ? [`Chapter ${chapterAfter}: ${CHAPTERS[chapterAfter - 1].name}`] : []), ...newPaints];
     const idx = CONTRACTS.indexOf(c), next = CONTRACTS.slice(idx + 1).find(open);
     const html = `<section class="career-result"><header><span>Career contract</span><b>${c.name}</b>${starRow(Math.max(before, got))}</header>
-      <p>This run: ${thisRun}/3 · Best: ${got}/3${c.id === 'frequent-flyer' || c.id === 'moonlighting' ? ` · ${ctx.run.maxAir.toFixed(2)} s airborne` : c.id === 'trick-ticket' ? ` · ${totalTurns(ctx.run)} full turns` : ''}</p>
-      <ol>${c.goals.map((g, i) => `<li class="${met[i] ? 'met' : ''}" style="--d:${0.9 + i * 0.25}s"><i>${met[i] ? '★' : '☆'}</i>${g.label}</li>`).join('')}</ol>
+      <p>This run: ${thisRun}/3 · Best: ${got}/3</p>
+      <ol>${c.goals.map((g, i) => `<li class="${met[i] ? 'met' : ''}" style="--d:${0.9 + i * 0.25}s"><i>${met[i] ? '★' : '☆'}</i>${g.label}${!met[i] ? progressNote(g, ctx) : ''}</li>`).join('')}</ol>
       <p>${gained ? `<strong>+${gained} ★</strong> · ` : ''}${credits ? `+${credits} Gear credits · ` : ''}Career ★ ${totalAfter} / ${CONTRACTS.length * 3}${news.length ? ` · <strong>Unlocked</strong> ${news.join(' · ')}` : ''}</p>
       <div class="career-actions">${next ? `<button type="button" class="btn" id="career-next">Next: ${next.name}</button>` : ''}<button type="button" class="quiet" id="career-back">Career board</button></div></section>`;
     return { html, gained, next, stamp: got === 3 ? 'gold' : got ? null : 'fail' };
+  }
+  // How close a missed goal came this run, e.g. "1 of 2 · best flip 89%".
+  function progressNote(goal, ctx) {
+    let text = '';
+    try { text = goal.progress?.(ctx) || ''; } catch { text = ''; }
+    return text ? ` <small>${text}</small>` : '';
   }
   function select(id) { loadProgress(); selected = id; saved.pick = id; persist(); }
   function goNext(next) { select(next.id); }

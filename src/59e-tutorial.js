@@ -7,7 +7,7 @@ const Tutorial = (() => {
   const TOTAL = 6;
   const CARDS = {
     charge: { n: 1, title: 'Charge and launch', body: k => `Hold <kbd>${k.charge}</kbd> to build power. Release to launch.` },
-    bail: { n: 2, title: 'Bail now!', body: k => `Press <kbd>${k.bail}</kbd> as the lip lights up for extra height.`, slow: 0.04 },
+    bail: { n: 2, title: 'Bail now!', body: k => `Press <kbd>${k.bail}</kbd> as the lip turns orange for extra height.`, slow: 0.04 },
     flip: { n: 3, title: 'Flip it', body: k => `Hold <kbd>${k.flail}</kbd> and ${k.steer} to flip or twist.`, slow: 0.06 },
     crash: { n: 4, title: 'Score the damage', body: () => 'Every break scores. Bigger hits, tricks and a loud crowd multiply it.' },
     aim2: { n: 5, title: 'Safety Trials', body: k => `Aim at the green landing. Hold <kbd>${k.charge}</kbd> and release to roll. Use <kbd>${k.brake}</kbd> to slow down.` },

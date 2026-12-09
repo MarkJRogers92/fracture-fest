@@ -30,7 +30,7 @@ window.runOnce = (charge, opts = {}) => {
     if (steering) FF.key(opts.steerKey, 'keydown'); else if (opts.steerKey && FF.G.keys[opts.steerKey]) FF.key(opts.steerKey, 'keyup');
     if (opts.brake) FF.key('ShiftLeft', FF.G.state === 'rolling' && t >= (opts.brakeAt ?? 0) ? 'keydown' : 'keyup');
     FF.advance(1 / 60, 60, false); t += 1 / 60;
-    if (FF.G.state === 'rolling' && ((opts.perfectBail && !bailCue.hidden) || (opts.bailAt != null && t >= opts.bailAt))) { FF.key('Space', 'keydown'); FF.key('Space', 'keyup'); }
+    if (FF.G.state === 'rolling' && ((opts.perfectBail && !bailCue.hidden && !bailCue.classList.contains('bail-soon')) || (opts.bailAt != null && t >= opts.bailAt))) { FF.key('Space', 'keydown'); FF.key('Space', 'keyup'); }
     if (rel == null && FF.G.state === 'ragdoll') {
       rel = t;
       if (opts.steerKey) FF.key(opts.steerKey, 'keyup');

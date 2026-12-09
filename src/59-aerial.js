@@ -6,15 +6,30 @@ const Aerial = (() => {
   // Air time: the first flight after a launch runs in slow motion, easing back to full speed just before touchdown.
   const AIR_SLOW = 0.55, AIR_SLOW_MAX = 3.2;
   const marker = new THREE.Group();
-  const guideMaterial = new THREE.MeshBasicMaterial({ color: 0xffd966, side: THREE.DoubleSide, transparent: true, opacity: 0.83, depthWrite: false, toneMapped: false });
-  const makeRing = (inside, outside) => {
-    const ring = new THREE.Mesh(new THREE.RingGeometry(inside, outside, 32), guideMaterial);
+  // The landing marker is white on a dark halo, so it reads on concrete, grass and paint alike and never matches
+  // the gold steering trails. A thin drop line ties it to the rider.
+  const ARCADE_GUIDE = 0xffffff;
+  const guideMaterial = new THREE.MeshBasicMaterial({ color: ARCADE_GUIDE, side: THREE.DoubleSide, transparent: true, opacity: 0.92, depthWrite: false, toneMapped: false });
+  const haloMaterial = new THREE.MeshBasicMaterial({ color: 0x0b111c, side: THREE.DoubleSide, transparent: true, opacity: 0.5, depthWrite: false, toneMapped: false });
+  const makeRing = (inside, outside, material = guideMaterial) => {
+    const ring = new THREE.Mesh(new THREE.RingGeometry(inside, outside, 40), material);
     ring.rotation.x = -Math.PI / 2;
     return ring;
   };
-  marker.add(makeRing(0.52, 0.60), makeRing(0.07, 0.13));
+  const halo = makeRing(0.46, 0.7, haloMaterial);
+  halo.position.y = -0.004;
+  marker.add(halo, makeRing(0.52, 0.62), makeRing(0.06, 0.14));
   marker.visible = false;
   scene.add(marker);
+  // a dotted arc from the rider to the marker: the predicted path, steering included
+  const ARC_DOTS = 14;
+  const arcMaterial = new THREE.MeshBasicMaterial({ color: ARCADE_GUIDE, transparent: true, opacity: 0.7, depthWrite: false, toneMapped: false });
+  const arc = new THREE.InstancedMesh(new THREE.SphereGeometry(0.07, 8, 6), arcMaterial, ARC_DOTS);
+  arc.frustumCulled = false; arc.visible = false; arc.renderOrder = 4;
+  scene.add(arc);
+  const arcPose = new THREE.Object3D(), arcFrom = V3(), arcVel = V3();
+  // the steering push still being applied, so the marker can show where held steering will put the rider
+  let steerAx = 0, steerAz = 0, steerFor = 0;
   const up = V3(0, 1, 0), normal = V3();
   const markedPoint = V3();
   const air = { airborne: false, steer: 0, flail: false, brace: false, turn: false, side: 0, lean: 0, reserve: 1, inSide: 0, inLean: 0, inAction: false };
@@ -59,7 +74,8 @@ const Aerial = (() => {
     air.airborne = false;
     air.steer = air.side = air.lean = 0;
     air.flail = air.brace = air.turn = false;
-    marker.visible = false;
+    marker.visible = false; arc.visible = false;
+    steerAx = steerAz = steerFor = 0;
     airPanel.hidden = true;
     spotted = false;
   }
@@ -96,6 +112,7 @@ const Aerial = (() => {
   // feet or back under you. While turning you are not braced: finish the turn and let go of the arrow to brace.
   function step(h, side, lean, wantsFlail, wantsAction, wantsTurn = false) {
     air.inSide = side; air.inLean = lean; air.inAction = !!wantsAction;
+    steerAx = steerAz = steerFor = 0;
     if (G.state !== 'ragdoll') {
       if (air.airborne) end();
       return;
@@ -149,6 +166,10 @@ const Aerial = (() => {
     const ix = (-c * air.side + s * air.lean * 0.84) * drive * applied;
     const iz = (s * air.side + c * air.lean * 0.84) * drive * applied;
     if (steer > 0.1) {
+      // the same push every body part gets, as an acceleration, and how long the reserve can keep it up
+      steerAx = (-c * air.side + s * air.lean * 0.84) * drive;
+      steerAz = (s * air.side + c * air.lean * 0.84) * drive;
+      steerFor = Math.max(0, timeLeft) / cost;
       for (const part of ORDER) {
         const body = RB[part], mass = body.mass();
         body.applyImpulse({ x: ix * mass, y: 0, z: iz * mass }, true);
@@ -160,9 +181,12 @@ const Aerial = (() => {
     // flailing with a direction held commits to that axis: the wobble only fills the axes nobody asked for
     const rollWobble = flail ? Math.sin(t * 8) * 1.7 * (1 - Math.abs(air.side)) * (1 - 0.75 * Math.abs(air.lean)) : 0;
     const pitchWobble = flail ? Math.cos(t * 9) * 2.0 * (1 - Math.abs(air.lean)) * (1 - 0.75 * Math.abs(air.side)) : 0;
-    const roll = air.side * (flail ? 6.1 : 1.1) + rollWobble;
-    const pitch = air.lean * (flail ? 5.9 : 0.9) + pitchWobble;
-    const blend = 1 - Math.exp(-(flail ? 6.1 : 2.5) * applied);
+    // Finishing assist: once a held trick is most of the way round its current turn, the spin speeds up so a
+    // flip held through an ordinary perfect-bail hang lands instead of stalling just short.
+    const finish = trick ? finishBoost() : { pitch: 1, roll: 1 };
+    const roll = air.side * (flail ? 6.1 : 1.1) * finish.roll + rollWobble;
+    const pitch = air.lean * (flail ? 5.9 : 0.9) * finish.pitch + pitchWobble;
+    const blend = 1 - Math.exp(-(flail ? 6.1 : 2.5) * applied * Math.max(finish.pitch, finish.roll));
     const x = c * pitch + s * roll, z = c * roll - s * pitch;
     if (trick) spinWhole(x, z, blend * 0.55);
     else {
@@ -178,18 +202,32 @@ const Aerial = (() => {
     }
   }
 
+  const FINISH_FROM = 0.5, FINISH_GAIN = 1.2;
+  function boostFor(input, turns) {
+    if (Math.abs(input) <= 0.3 || Math.sign(turns) !== Math.sign(input)) return 1;
+    const part = Math.abs(turns) % 1;
+    return part > FINISH_FROM ? 1 + FINISH_GAIN * Math.min(1, (part - FINISH_FROM) / 0.15) : 1;
+  }
+  function finishBoost() {
+    const turns = Tricks.progress();
+    if (!turns) return { pitch: 1, roll: 1 };
+    return { pitch: boostFor(air.lean, turns.pitch), roll: boostFor(air.side, turns.roll) };
+  }
+
   function predict() {
     landIn = Infinity;
     const p = RB.chest.translation(), v = RB.chest.linvel();
     let previous = p.y - groundAt(p.x, p.z) - 0.29;
+    // held steering keeps pushing until the reserve runs out, so add that push to the ballistic path
+    const drift = t => { const ts = Math.min(t, steerFor); return 0.5 * ts * ts + ts * (t - ts); };
     for (let i = 1; i <= 28; i++) {
       let t = i * 0.10;
-      const x = p.x + v.x * t, z = p.z + v.z * t;
+      const x = p.x + v.x * t + steerAx * drift(t), z = p.z + v.z * t + steerAz * drift(t);
       const gap = p.y + v.y * t + 0.5 * Mutators.gravity() * t * t - groundAt(x, z) - 0.29;
       if (gap <= 0) {
         if (previous > 0) t -= 0.10 * -gap / (previous - gap);
         landIn = Math.max(0, t);
-        const spotX = p.x + v.x * t, spotZ = p.z + v.z * t;
+        const spotX = p.x + v.x * t + steerAx * drift(t), spotZ = p.z + v.z * t + steerAz * drift(t);
         return markedPoint.set(spotX, groundAt(spotX, spotZ) + lift, spotZ);
       }
       previous = gap;
@@ -211,7 +249,9 @@ const Aerial = (() => {
       for (const el of airKeys.children) keyChips[el.dataset.k] = el;
       for (const id of Object.keys(keyChips)) if (!airKeys.contains(keyChips[id])) delete keyChips[id];
     }
-    const lit = { turn: air.turn, act: air.inAction && !air.turn, up: air.inLean > 0.3, down: air.inLean < -0.3, side: Math.abs(air.inSide) > 0.3, steer: Math.abs(air.inSide) > 0.3 || Math.abs(air.inLean) > 0.3 };
+    // the trick chips light only while the action is held too: an arrow alone steers, it doesn't flip or roll
+    const trick = air.inAction && !isSafety();
+    const lit = { turn: air.turn, act: air.inAction && !air.turn, up: trick && air.inLean > 0.3, down: trick && air.inLean < -0.3, side: trick && Math.abs(air.inSide) > 0.3, steer: Math.abs(air.inSide) > 0.3 || Math.abs(air.inLean) > 0.3 };
     for (const [id, el] of Object.entries(keyChips)) el.classList.toggle('on', !!lit[id] && air.reserve > 0);
   }
 
@@ -233,9 +273,9 @@ const Aerial = (() => {
       airCall.dataset.k = call?.kind ?? '';
     }
     airCall.hidden = !call;
-    if (point && (!showGuide || xray)) { marker.visible = false; spotted = false; return; }
+    if (point && (!showGuide || xray)) { marker.visible = false; arc.visible = false; spotted = false; return; }
     marker.visible = !!point;
-    if (!point) { spotted = false; return; }
+    if (!point) { spotted = false; arc.visible = false; return; }
     if (spotted) marker.position.lerp(point, 1 - Math.exp(-15 * dt));
     else marker.position.copy(point);
     spotted = true;
@@ -243,7 +283,26 @@ const Aerial = (() => {
     marker.position.y = groundAt(x, z) + lift;
     normal.set(groundAt(x - d, z) - groundAt(x + d, z), d * 2, groundAt(x, z - d) - groundAt(x, z + d)).normalize();
     marker.quaternion.setFromUnitVectors(up, normal);
-    guideMaterial.color.setHex(!isSafety() ? 0xffde75 : call?.kind === 'bad' ? 0xff6a5a : 0x86f4cb);
+    guideMaterial.color.setHex(!isSafety() ? ARCADE_GUIDE : call?.kind === 'bad' ? 0xff6a5a : 0x86f4cb);
+    drawArc();
+  }
+
+  // Dots along the predicted path, spaced in time from now to touchdown, fading toward the marker.
+  function drawArc() {
+    arc.visible = !isSafety() && landIn > 0.12 && landIn < Infinity;
+    if (!arc.visible) return;
+    const p = RB.chest.translation(), v = RB.chest.linvel(), g = Mutators.gravity();
+    arcFrom.set(p.x, p.y, p.z); arcVel.set(v.x, v.y, v.z);
+    const drift = t => { const ts = Math.min(t, steerFor); return 0.5 * ts * ts + ts * (t - ts); };
+    for (let i = 0; i < ARC_DOTS; i++) {
+      const t = landIn * (i + 1) / (ARC_DOTS + 1);
+      arcPose.position.set(arcFrom.x + arcVel.x * t + steerAx * drift(t), arcFrom.y + arcVel.y * t + 0.5 * g * t * t, arcFrom.z + arcVel.z * t + steerAz * drift(t));
+      arcPose.scale.setScalar(1 - 0.45 * (i / ARC_DOTS));
+      arcPose.updateMatrix();
+      arc.setMatrixAt(i, arcPose.matrix);
+    }
+    arc.instanceMatrix.needsUpdate = true;
+    arcMaterial.color.copy(guideMaterial.color);
   }
 
   return {

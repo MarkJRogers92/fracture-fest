@@ -211,18 +211,42 @@ function updateAimPips() {
   }
   aimPips.instanceMatrix.needsUpdate = true;
 }
+// The lip strip has its own colours (white while the window is coming, orange while it is open) so it
+// never blends into the yellow stair nosings and dock paint.
+const HUCK_SOON_COLOR = 0xf4f7ff, HUCK_OPEN_COLOR = 0xff6a1a;
 const huckStrip = new THREE.Mesh(
-  new THREE.PlaneGeometry(1, 0.28),
-  new THREE.MeshBasicMaterial({ color: 0xffdb56, side: THREE.DoubleSide, depthWrite: false })
+  new THREE.PlaneGeometry(1, 0.42),
+  new THREE.MeshBasicMaterial({ color: HUCK_OPEN_COLOR, side: THREE.DoubleSide, depthWrite: false, transparent: true })
 );
 huckStrip.rotation.x = -Math.PI / 2;
 huckStrip.visible = false;
 scene.add(huckStrip);
+// The perfect-bail window is sized in time, not distance: it opens HUCK_WINDOW_S before it closes at the
+// cart's approach speed (never shorter than the course's own huckBack), so full charge and the steep car wash
+// approach are no harder to hit than a gentle roll. A "get ready" phase runs for HUCK_READY_S before it opens.
+// The start is latched once the ready phase begins so the window can't shift under the player.
+const HUCK_WINDOW_S = 0.38, HUCK_READY_S = 0.45;
+function huckSpan() {
+  const course = activeCourse, end = course.lip + course.huckForward;
+  if (G.huckFrom != null) return { from: G.huckFrom, end };
+  // ramps speed the cart up on the approach, so size the window for the speed it will have by then
+  const vz = cartBody ? Math.max(cartBody.linvel().z, 0) : 0;
+  const ahead = vz + Math.max(G.approachAccel || 0, 0) * (HUCK_READY_S + HUCK_WINDOW_S / 2);
+  const from = Math.max(Math.min(course.lip - course.huckBack, end - ahead * HUCK_WINDOW_S), course.start.z + 1);
+  return { from, end };
+}
 function canHuck(p = cartBody.translation()) {
-  const course = activeCourse;
+  const course = activeCourse, { from, end } = huckSpan();
   // ramp courses can put the lip below the start (the car wash kicker), so check the cart is still on its surface
   const floor = course.rideRamps ? groundAt(p.x, p.z) : course.start.y;
-  return p.z >= course.lip - course.huckBack && p.z <= course.lip + course.huckForward && p.y > floor - 0.3;
+  return p.z >= from && p.z <= end && p.y > floor - 0.3;
+}
+// Where the cart is relative to the window: seconds until it opens, or seconds since it closed.
+function bailTiming(p = cartBody.translation(), v = cartBody.linvel()) {
+  const { from, end } = huckSpan(), vz = Math.max(v.z, 0.5);
+  if (p.z < from) return { phase: 'approach', lead: (from - p.z) / vz };
+  if (p.z <= end && canHuck(p)) return { phase: 'open', lead: 0 };
+  return { phase: 'past', lag: Math.max(p.z - end, 0) / vz };
 }
 const bailCue = $('huckCue'), bailLabel = $('huckLabel'), bailPrompt = $('huckPrompt');
 function setHudText(node, text) {
@@ -236,25 +260,46 @@ function updateBailCue() {
     const falling = G.state === 'ragdoll' && G.releaseT < 0.7;
     const hidden = G.braceTime <= 0 || (!ready && !falling && !G.braced);
     if (bailCue.hidden !== hidden) bailCue.hidden = hidden;
-    bailCue.classList.toggle('safety-cue', true);
+    bailCue.classList.toggle('safety-cue', true); bailCue.classList.remove('bail-soon');
     setHudText(bailLabel, 'RIDER PROTECTION');
     setHudText(bailPrompt, G.braced ? 'BRACED' : 'HOLD TO BRACE');
     huckStrip.visible = false;
     return;
   }
   bailCue.classList.toggle('safety-cue', false);
-  setHudText(bailLabel, 'BAIL WINDOW · HOLD + ARROW TO FLIP');
-  setHudText(bailPrompt, 'BAIL NOW');
+  if (rolling) {
+    const vz = cartBody.linvel().z, dt = G.simT - (G.approachT ?? G.simT);
+    if (dt > 0) G.approachAccel = damp(G.approachAccel || 0, (vz - G.approachVz) / dt, 12, dt);
+    G.approachVz = vz; G.approachT = G.simT;
+  }
+  const timing = rolling ? bailTiming(position) : null;
+  const soon = !!timing && timing.phase === 'approach' && timing.lead <= HUCK_READY_S;
+  if (soon && G.huckFrom == null) G.huckFrom = huckSpan().from;
+  // the ready phase ticks three times at a rising pitch, then a brighter blip as the window opens
+  if (soon) {
+    const k = 1 - timing.lead / HUCK_READY_S, due = Math.min(3, 1 + Math.floor(k * 3));
+    while ((G.bailTicks ?? 0) < due) { const i = G.bailTicks = (G.bailTicks ?? 0) + 1; if (AU.ctx) AU.tone('square', 760 + i * 260, 700 + i * 240, 0.045, 0.045); }
+  }
+  if (ready && !G.bailOpenCue) { G.bailOpenCue = true; if (AU.ctx) { AU.tone('square', 2050, 1850, 0.07, 0.08); AU.tone('triangle', 1540, 1500, 0.05, 0.12); } }
+  bailCue.classList.toggle('bail-soon', soon);
+  setHudText(bailLabel, soon ? 'GET READY · BAIL ON ORANGE' : 'BAIL WINDOW · HOLD + ARROW TO FLIP');
+  setHudText(bailPrompt, soon ? 'WAIT FOR IT' : 'BAIL NOW');
   if (rolling && HUD.bailMeter) {
     const meter = HUD.bailMeter;
-    const distance = activeCourse.lip - activeCourse.huckBack - activeCourse.start.z;
+    const distance = huckSpan().from - activeCourse.start.z;
     meter.style.setProperty('--progress', clamp((position.z - activeCourse.start.z) / distance, 0, 1));
+    meter.classList.toggle('soon', soon);
     meter.classList.toggle('ready', ready);
   }
-  const hidden = !ready;
+  const hidden = !ready && !soon;
   if (bailCue.hidden !== hidden) bailCue.hidden = hidden;
-  huckStrip.visible = ready;
-  if (!ready) return;
+  huckStrip.visible = ready || soon;
+  if (!ready && !soon) return;
+  // white sweeping up to full brightness while the window approaches, solid orange while it's open;
+  // with Reduce motion the ready strip is steady
+  const sweep = soon ? (settings.motion ? 0.85 : 0.35 + 0.65 * (1 - timing.lead / HUCK_READY_S)) : 1;
+  huckStrip.material.color.setHex(soon ? HUCK_SOON_COLOR : HUCK_OPEN_COLOR);
+  huckStrip.material.opacity = sweep;
   const stripZ = activeCourse.lip - 0.16, stripY = activeCourse.rideRamps ? groundAt(0, stripZ) : activeCourse.start.y;
   huckStrip.position.set(0, stripY + 0.035, stripZ);
   huckStrip.rotation.x = -Math.PI / 2 - (activeCourse.rideRamps ? Math.atan2(groundAt(0, stripZ) - groundAt(0, stripZ - 0.3), 0.3) : 0);
@@ -306,7 +351,7 @@ function startRun() {
   G.cut = null; G.fovKick = 0; G.react = null;
   G.reportPending = false; G.slowCool = 0;
   pendingRumble = null; nextRumble = 0;
-  Object.assign(G, { parkT: 0, state: 'aim', aimYaw: 0, xrayCool: 0, charge: 0, charging: false, slowT: 0, slowScale: 1, timeScale: 1, hitStop: 0, xrayT: 0, xray: 0, flash: 0, shake: 0, cartIgnoreT: 0, lastClang: -1, stillT: 0, endT: 0, focusT: 0, shownScore: 0, painT: 0 });
+  Object.assign(G, { huckFrom: null, bailTicks: 0, bailOpenCue: false, parkT: 0, state: 'aim', aimYaw: 0, xrayCool: 0, charge: 0, charging: false, slowT: 0, slowScale: 1, timeScale: 1, hitStop: 0, xrayT: 0, xray: 0, flash: 0, shake: 0, cartIgnoreT: 0, lastClang: -1, stillT: 0, endT: 0, focusT: 0, shownScore: 0, painT: 0 });
   Object.assign(G.cam, { userYaw: 0, userPitch: 0, zoom: 1 });
   showLayer('report', false); $('hud').classList.remove('hidden');
   $('settingsbtn').hidden = false; $('pop').classList.remove('show');
@@ -329,9 +374,9 @@ function startRun() {
 function launch() {
   const speed = (4.5 + G.charge * 9) * (Vehicles.current.speed ?? 1) * Mutators.launch();
   cartBody.setLinvel({ x: Math.sin(G.aimYaw) * speed, y: 0, z: Math.cos(G.aimYaw) * speed }, true);
-  G.state = 'rolling'; G.releaseT = 0; AU.whoosh(); setFace('happy'); aimArrow.visible = false; aimPips.visible = false;
+  G.state = 'rolling'; G.releaseT = 0; G.huckFrom = null; G.bailTicks = 0; G.bailOpenCue = false; G.approachAccel = 0; G.approachT = null; AU.whoosh(); setFace('happy'); aimArrow.visible = false; aimPips.visible = false;
   if (isSafety()) HUD.hint('Guide the cart · Brake on approach or brace before impact<small class="key-hint">← / → steer &nbsp; · &nbsp; Shift brake &nbsp; · &nbsp; Hold Space to brace</small>');
-  else HUD.hint(`Lean the ${Vehicles.current.id === 'wheelchair' ? 'chair' : 'cart'} · Bail when the ${activeCourse.lipName} lights up<div id="bail-meter" aria-hidden="true"><i></i></div><small class="key-hint">Space to bail &nbsp; · &nbsp; Hold ← / → to kick sideways</small>`);
+  else HUD.hint(`Lean the ${Vehicles.current.id === 'wheelchair' ? 'chair' : 'cart'} · Bail when the ${activeCourse.lipName} turns orange<div id="bail-meter" aria-hidden="true"><i></i></div><small class="key-hint">Space to bail &nbsp; · &nbsp; Hold ← / → to kick sideways</small>`);
   updateTouchControls();
   Replay.record(0);
 }
@@ -342,6 +387,13 @@ function releaseRider(bail, cause = bail ? 'bail' : 'unknown') {
   const cv = cartBody.linvel(), cw = cartBody.angvel(), cp = cartBody.translation();
   // bailing in the last stretch before the top step launches you off the lip
   const huck = bail && canHuck(cp);
+  // a missed bail records how early or late it was, for the HUD pop and the report tip
+  if (bail && !huck && !isSafety()) {
+    const timing = bailTiming(cp, cv);
+    const early = timing.phase === 'approach', s = early ? timing.lead : Math.max(timing.lag, 0.01);
+    RUN.bailTiming = { early, s };
+    if (s < 0.6) HUD.pop(early ? 'TOO EARLY' : 'TOO LATE', `${early ? 'early' : 'late'} by ${s.toFixed(2)} s`);
+  }
   const sideBail = bail ? steerInput() : 0;
   const kick = sideBail * (huck ? 3.7 : 2.8);
   if (Math.abs(sideBail) > 0.2) RUN.sideBail = true;
@@ -706,6 +758,28 @@ function updateCamera(dt) {
     yaw = 1.2; pitch = 0.27; dist = 7.2;
     // air time: a slow push in while the clock runs slow, released as it speeds back up for the landing
     if (!settings.motion && G.state === 'ragdoll' && G.slowT <= 0 && G.timeScale < 0.95) { const k = (1 - G.timeScale) / 0.7; dist *= 1 - 0.2 * k; fov = 50 - 7 * k; }
+    // in flight, frame the predicted landing too: the target leans toward it and the camera rises a little, so
+    // the marker sits in the middle of the screen instead of under the HUD. Reduce motion uses a fixed lift instead.
+    if (G.state === 'ragdoll' && Aerial.airborne()) {
+      const spot = Aerial.landing(), portrait = camera.aspect < 0.85;
+      if (spot && !settings.motion) {
+        _v.set(spot[0], spot[1], spot[2]);
+        const gap = _v.distanceTo(target), dx = _v.x - target.x, dz = _v.z - target.z, flat = Math.hypot(dx, dz);
+        // aim between rider and landing and pull back far enough to fit both. The camera looks across the flight
+        // (side-on and a little behind) on a wide screen, and straight down it on a portrait screen so the flight
+        // runs up the screen instead of off its narrow sides. Steering that moves the landing swings it round.
+        target.lerp(_v, 0.5);
+        const behind = flat > 0.5 ? Math.atan2(-dx, -dz) : G.aimYaw + Math.PI;
+        if (portrait) { yaw = behind; pitch = 0.62; }
+        else {
+          const sides = [behind + 1.15, behind - 1.15];
+          yaw = Math.cos(sides[0] - C.yaw) >= Math.cos(sides[1] - C.yaw) ? sides[0] : sides[1];
+          pitch += 0.14;
+        }
+        yaw = C.yaw + Math.atan2(Math.sin(yaw - C.yaw), Math.cos(yaw - C.yaw));
+        dist = clamp(Math.max(dist, gap * (portrait ? 1.05 : 0.85) + 2.5), dist, 19);
+      } else if (settings.motion) { pitch += 0.1; dist += 0.8; }
+    }
     if (G.state === 'settle' || G.state === 'report') { G.titleT += dt; yaw = 1.2 + G.titleT * 0.12; dist = 5.2; pitch = 0.35; }
     // a course can lift the camera where walls would hide the rider (the car wash tunnel is open-topped)
     const o = activeCourse.camera?.(target);
@@ -950,8 +1024,12 @@ function showReport() {
   const rows = inj.length ? inj.map(i => `<div class="row"><div class="dot" style="background:${TIER[Math.min(5, i.tier)].color}"></div><div><span>${i.label}</span><small>${i.detail}</small></div><div class="p">+${fmt(i.pts)}</div></div>`).join('')
     : '<div class="row"><div></div><div><span>No injuries recorded</span><small>Try more speed</small></div><div></div></div>';
   const bonRows = bon.map(b => `<div class="row"><div class="dot" style="background:#3a86ff"></div><div><span>${b[0]}</span><small>${b[1]}</small></div><div class="p">+${fmt(b[2])}</div></div>`).join('');
-  const trickRows = (RUN.tricks || []).map(k => `<div class="row"><div class="dot" style="background:#7cf0ff"></div><div><span>${k.name}</span><small>${k.landing ? k.landing.toLowerCase().replace(/^./, c => c.toUpperCase()) + ' · ' : ''}${k.air.toFixed(1)} s of air</small></div><div class="p">+${fmt(k.pts)}</div></div>`).join('');
-  const runTip = RUN.huck ? `Perfect bail · ${RUN.maxAir.toFixed(1)} s best airtime` : `Bail when the ${activeCourse.lipName} lights up for extra lift.`;
+  const nearRow = RUN.nearMiss ? `<div class="row near-miss"><div class="dot" style="background:#9fb3cf"></div><div><span>So close · ${RUN.nearMiss.label}</span><small>a full turn needs about 92% · keep holding to touchdown</small></div><div class="p">+0</div></div>` : '';
+  const trickRows = (RUN.tricks || []).map(k => `<div class="row"><div class="dot" style="background:#7cf0ff"></div><div><span>${k.name}</span><small>${k.landing ? k.landing.toLowerCase().replace(/^./, c => c.toUpperCase()) + ' · ' : ''}${k.air.toFixed(1)} s of air</small></div><div class="p">+${fmt(k.pts)}</div></div>`).join('') + nearRow;
+  const bailNote = RUN.bailTiming && (RUN.bailTiming.early
+    ? `Early by ${RUN.bailTiming.s.toFixed(2)} s · wait until the ${activeCourse.lipName} strip turns orange for a perfect bail.`
+    : `Late by ${RUN.bailTiming.s.toFixed(2)} s · bail as soon as the ${activeCourse.lipName} strip turns orange.`);
+  const runTip = RUN.huck ? `Perfect bail · ${RUN.maxAir.toFixed(1)} s best airtime` : bailNote || `Bail when the ${activeCourse.lipName} strip turns orange for extra lift.`;
   const courseFirst = Boolean(Career.active || Daily.active);
   const headlineScore = courseFirst ? baseTotal : total;
   const t = RUN.admitted;
@@ -969,7 +1047,7 @@ function showReport() {
     ${objectivesHTML}
     ${contract.html}
     <div class="cols"><div class="xray">${skeletonSVG()}</div>
-    <div class="inj"><h4>DIAGNOSES (${inj.length})</h4>${rows}${bon.length ? `<h4>STYLE BONUSES</h4>${bonRows}` : ''}${trickRows ? `<h4>AIR TRICKS (${RUN.tricks.length})</h4>${trickRows}` : ''}
+    <div class="inj"><h4>DIAGNOSES (${inj.length})</h4>${rows}${bon.length ? `<h4>STYLE BONUSES</h4>${bonRows}` : ''}${trickRows ? `<h4>AIR TRICKS (${(RUN.tricks || []).length})</h4>${trickRows}` : ''}
     <div class="note">Dr's note: ${doctorNote()}</div></div></div>
     </div></div>`;
   showReportLayer(); bindCareerReport(career);

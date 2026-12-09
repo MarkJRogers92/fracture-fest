@@ -1,7 +1,7 @@
 // ================= COURSE CHALLENGES =================
 const courseChallenges = {
   plaza: [
-    { id: 'huck', name: 'Perfect Bail', detail: 'Bail when the stair lip lights up.', test: run => run.huck },
+    { id: 'huck', name: 'Perfect Bail', detail: 'Bail when the stair lip turns orange.', test: run => run.huck },
     { id: 'rail', name: 'Rail Inspector', detail: 'Hit a handrail with the rider.', test: run => run.surfaces.has('Handrail') },
     { id: 'score', name: 'Trauma Ward', detail: 'Finish with 20,000 points.', test: (_run, total) => total >= 20_000 },
   ],

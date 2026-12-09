@@ -7,7 +7,7 @@ const { chromium } = require('playwright');
   const run = (charge, bail) => p.evaluate(([charge, bail]) => {
     document.getElementById('startbtn')?.click(); FF.advance(0.2, 30, false);
     FF.key('Space'); for (let i = 0; i < 90 && FF.G.charge < charge; i++) FF.advance(1/30, 30, false); FF.key('Space', 'keyup');
-    for (let i = 0; i < 400 && FF.G.state === 'rolling'; i++) { FF.advance(1/30, 30, false); if (bail && !document.getElementById('huckCue').hidden) { FF.key('Space'); FF.advance(1/30, 30, false); FF.key('Space', 'keyup'); } }
+    for (let i = 0; i < 400 && FF.G.state === 'rolling'; i++) { FF.advance(1/30, 30, false); if (bail && !document.getElementById('huckCue').hidden && !document.getElementById('huckCue').classList.contains('bail-soon')) { FF.key('Space'); FF.advance(1/30, 30, false); FF.key('Space', 'keyup'); } }
     for (let i = 0; i < 900 && FF.G.state !== 'report'; i++) FF.advance(1/30, 30, false);
     FF.advance(0.1, 30, true);
   }, [charge, bail]);
