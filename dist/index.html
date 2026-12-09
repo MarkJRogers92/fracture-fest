@@ -2,6 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<link rel="modulepreload" href="game.js">
+<link rel="preload" href="rapier.wasm" as="fetch" crossorigin>
+<link rel="preload" href="models/rider.json" as="fetch" crossorigin>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fracture Fest</title>
 <meta name="application-version" content="1.35.1">
@@ -734,7 +737,7 @@ canvas#c{touch-action:none}
   </div>
 </div>
 <div id="report" class="hidden" inert></div>
-<script>window.__ffFiles = {"models":{"meshy-rider-glb":"models/rider.json","meshy-medic-glb":"models/medic.json","meshy-patient-glb":"models/patient.json","meshy-guard-glb":"models/guard.json","meshy-attendant-glb":"models/attendant.json","meshy-fan-a-glb":"models/fan-a.json","meshy-fan-b-glb":"models/fan-b.json","meshy-fan-c-glb":"models/fan-c.json","meshy-fan-d-glb":"models/fan-d.json","meshy-fan-e-glb":"models/fan-e.json"},"sfx":["bench","birds","bullet","car","cart","cheer","crack1","crack2","fall","foam","oof","ooh","ribs","scream","slam","vo_arm","vo_back","vo_breathe","vo_head","vo_leg","vo_meant","vo_okay","vo_ow","whoosh"]};</script>
+<script>window.__ffFiles = {"rapier":"rapier.wasm","models":{"meshy-rider-glb":"models/rider.json","meshy-medic-glb":"models/medic.json","meshy-patient-glb":"models/patient.json","meshy-guard-glb":"models/guard.json","meshy-attendant-glb":"models/attendant.json","meshy-fan-a-glb":"models/fan-a.json","meshy-fan-b-glb":"models/fan-b.json","meshy-fan-c-glb":"models/fan-c.json","meshy-fan-d-glb":"models/fan-d.json","meshy-fan-e-glb":"models/fan-e.json"},"sfx":["bench","birds","bullet","car","cart","cheer","crack1","crack2","fall","foam","oof","ooh","ribs","scream","slam","vo_arm","vo_back","vo_breathe","vo_head","vo_leg","vo_meant","vo_okay","vo_ow","whoosh"]};</script>
 <script type="module" src="game.js"></script>
 <!--
 Three.js

@@ -1,7 +1,7 @@
 // Acceptance test for the web build (1.35): dist/ served over HTTP, as the artifact host serves it.
 // - Every file in dist/ is a type the host serves (no .glb), and the page carries no embedded model or sound blocks.
 // - The game boots from game.js, the rider, patient, medic, guard, attendant and all five fans load from glTF JSON
-//   with JPEG textures, and the sound effects arrive as MP3 files.
+//   with JPEG textures, the physics engine arrives as rapier.wasm, and the sound effects as MP3 files.
 // - A Crash Arcade run plays to the report with no console errors or failed requests.
 const assert = require('node:assert/strict');
 const http = require('node:http');
@@ -10,7 +10,7 @@ const path = require('node:path');
 const { chromium } = require('playwright');
 
 const root = path.resolve(__dirname, '../../dist');
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png', '.mp3': 'audio/mpeg' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png', '.mp3': 'audio/mpeg', '.wasm': 'application/wasm' };
 
 (async () => {
   const served = [];
@@ -71,7 +71,7 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'applic
     });
     console.log('run', JSON.stringify(run));
     assert.equal(run.state, 'report');
-    for (const kind of ['game.js', 'models/rider.json', 'models/rider-0.jpg', 'models/fan-e-0.jpg', 'sfx/whoosh.mp3']) assert.ok(served.includes(kind), `${kind} was never requested`);
+    for (const kind of ['game.js', 'rapier.wasm', 'models/rider.json', 'models/rider-0.jpg', 'models/fan-e-0.jpg', 'sfx/whoosh.mp3']) assert.ok(served.includes(kind), `${kind} was never requested`);
     assert.deepEqual(errors, []);
     console.log('PASS web-build');
   } finally {

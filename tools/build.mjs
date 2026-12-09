@@ -71,6 +71,65 @@ console.log(`Built offline index.html (${(Buffer.byteLength(html) / 1024 / 1024)
 // The same game as files for hosting: a small index.html, game.js, models as glTF JSON (geometry in one data URI)
 // with their textures as JPEG files beside them, and the sounds as MP3 files. Hosts that review or serve files by type
 // (the artifact viewer serves no .glb) can take every one of these. The game finds them through window.__ffFiles.
+// Smaller vertex data for the web build, in the standard KHR_mesh_quantization form three.js reads natively:
+// normals, tangents and 0..1 texture coordinates as 16-bit values, and 16-bit indices on meshes under 65k vertices.
+// Positions and skin weights stay float: a skinned mesh ignores its node scale, and rounded weights opened hairline
+// cracks along a few seams once the characters animate (checked by rendering original and packed models). Returns new views as { data, target, byteStride } for splitGLB to pack.
+function quantize(gltf, bin) {
+  const added = [], done = new Map();
+  const read = index => {
+    const accessor = gltf.accessors[index], view = gltf.bufferViews[accessor.bufferView];
+    const size = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[accessor.type];
+    const bytes = { 5126: 4, 5125: 4, 5123: 2, 5121: 1 }[accessor.componentType];
+    const stride = view.byteStride ?? size * bytes, base = (view.byteOffset ?? 0) + (accessor.byteOffset ?? 0);
+    const out = new Float64Array(accessor.count * size);
+    for (let i = 0; i < accessor.count; i++) for (let c = 0; c < size; c++) {
+      const at = base + i * stride + c * bytes;
+      out[i * size + c] = accessor.componentType === 5126 ? bin.readFloatLE(at) : accessor.componentType === 5125 ? bin.readUInt32LE(at) : accessor.componentType === 5123 ? bin.readUInt16LE(at) : bin.readUInt8(at);
+    }
+    return { accessor, size, values: out };
+  };
+  const replace = (index, componentType, normalized, data, target, byteStride) => {
+    const accessor = gltf.accessors[index];
+    added.push({ data, target, byteStride });
+    Object.assign(accessor, { bufferView: -added.length, componentType, byteOffset: 0 });
+    if (normalized) accessor.normalized = true;
+    delete accessor.min; delete accessor.max;
+  };
+  const convert = (name, index) => {
+    if (index == null || done.has(index)) return;
+    done.set(index, true);
+    const accessor = gltf.accessors[index];
+    if (accessor.sparse || accessor.bufferView == null) return;
+    const { size, values } = read(index), n = accessor.count;
+    if (name === 'indices') {
+      if (accessor.componentType !== 5125 || values.some(v => v > 65535)) return;
+      const data = Buffer.alloc(n * 2); values.forEach((v, i) => data.writeUInt16LE(v, i * 2));
+      return replace(index, 5123, false, data, 34963);
+    }
+    if (accessor.componentType !== 5126) return;
+    if ((name === 'NORMAL' && size === 3) || (name === 'TANGENT' && size === 4)) {
+      const data = Buffer.alloc(n * 8);   // a vertex attribute element must fill whole 4-byte words, so normals get a pad
+      for (let i = 0; i < n; i++) for (let c = 0; c < size; c++) data.writeInt16LE(Math.round(Math.max(-1, Math.min(1, values[i * size + c])) * 32767), i * 8 + c * 2);
+      return replace(index, 5122, true, data, 34962, size === 3 ? 8 : undefined);
+    }
+    if (name.startsWith('TEXCOORD_') && size === 2 && values.every(v => v >= 0 && v <= 1)) {
+      const data = Buffer.alloc(n * 4); values.forEach((v, i) => data.writeUInt16LE(Math.round(v * 65535), i * 2));
+      return replace(index, 5123, true, data, 34962);
+    }
+  };
+  for (const mesh of gltf.meshes ?? []) for (const primitive of mesh.primitives) {
+    if (primitive.targets) continue;   // morph targets need matching types: leave such meshes alone
+    for (const [name, index] of Object.entries(primitive.attributes)) convert(name, index);
+    convert('indices', primitive.indices);
+  }
+  if (added.length) {
+    gltf.extensionsUsed = [...new Set([...(gltf.extensionsUsed ?? []), 'KHR_mesh_quantization'])];
+    gltf.extensionsRequired = [...new Set([...(gltf.extensionsRequired ?? []), 'KHR_mesh_quantization'])];
+  }
+  return added;
+}
+
 function splitGLB(glb, name) {
   const jsonLength = glb.readUInt32LE(12);
   const gltf = JSON.parse(glb.subarray(20, 20 + jsonLength).toString('utf8'));
@@ -83,19 +142,30 @@ function splitGLB(glb, name) {
     delete image.bufferView; delete image.mimeType; image.uri = file;
     return [file, bin.subarray(start, start + view.byteLength)];
   });
-  // repack the buffer without the image bytes, 4-byte aligned, and renumber the views that remain
+  // new, smaller views get negative numbers until they are packed below
+  const added = quantize(gltf, bin);
+  const referenced = new Set();
+  for (const accessor of gltf.accessors ?? []) {
+    if (accessor.bufferView != null) referenced.add(accessor.bufferView);
+    if (accessor.sparse) { referenced.add(accessor.sparse.indices.bufferView); referenced.add(accessor.sparse.values.bufferView); }
+  }
+  // repack the buffer without the image bytes or views nothing uses any more, 4-byte aligned, and renumber
   const parts = [], views = [], renumber = new Map();
   let offset = 0;
-  gltf.bufferViews.forEach((view, i) => {
-    if (imageViews.has(i)) return;
+  const pack = (key, data, view) => {
     const pad = (4 - offset % 4) % 4;
     if (pad) { parts.push(Buffer.alloc(pad)); offset += pad; }
+    parts.push(data);
+    renumber.set(key, views.length);
+    views.push({ ...view, buffer: 0, byteOffset: offset, byteLength: data.length });
+    offset += data.length;
+  };
+  gltf.bufferViews.forEach((view, i) => {
+    if (imageViews.has(i) || !referenced.has(i)) return;
     const start = view.byteOffset ?? 0;
-    parts.push(bin.subarray(start, start + view.byteLength));
-    renumber.set(i, views.length);
-    views.push({ ...view, buffer: 0, byteOffset: offset });
-    offset += view.byteLength;
+    pack(i, bin.subarray(start, start + view.byteLength), view);
   });
+  added.forEach(({ data, target, byteStride }, k) => pack(-(k + 1), data, { target, ...(byteStride ? { byteStride } : {}) }));
   gltf.bufferViews = views;
   for (const accessor of gltf.accessors ?? []) {
     if (accessor.bufferView != null) accessor.bufferView = renumber.get(accessor.bufferView);
@@ -110,7 +180,7 @@ const models = [['meshy-rider-glb', 'rider'], ['meshy-medic-glb', 'medic'], ['me
 await rm('dist', { recursive: true, force: true });
 await mkdir('dist/models', { recursive: true });
 await mkdir('dist/sfx', { recursive: true });
-const shipped = { models: {}, sfx: sfxFiles.map(file => file.slice(0, -4)) };
+const shipped = { rapier: 'rapier.wasm', models: {}, sfx: sfxFiles.map(file => file.slice(0, -4)) };
 for (const [id, name] of models) {
   let glb;
   try { glb = await readFile(`assets/${name}.glb`); } catch { continue; }
@@ -120,8 +190,20 @@ for (const [id, name] of models) {
 for (const file of sfxFiles) await writeFile(`dist/sfx/${file}`, await readFile('assets/sfx/' + file));
 const moduleTag = '<script type="module">';
 if (!head.trimEnd().endsWith(moduleTag)) throw new Error('src/00-head.html should end with the module script tag');
-const webHTML = head.trimEnd().slice(0, -moduleTag.length).replace('<!-- RIDER_ASSET -->', `<script>window.__ffFiles = ${JSON.stringify(shipped)};</script>`)
+// Start every file the title screen needs at once: otherwise the physics engine only starts downloading after
+// game.js has arrived and run, and the rider's model after that.
+const preload = ['<link rel="modulepreload" href="game.js">', `<link rel="preload" href="${shipped.rapier}" as="fetch" crossorigin>`,
+  ...(shipped.models['meshy-rider-glb'] ? [`<link rel="preload" href="${shipped.models['meshy-rider-glb']}" as="fetch" crossorigin>`] : [])].join('\n');
+if (!/<meta charset="utf-8">/i.test(head)) throw new Error('src/00-head.html has no <meta charset="utf-8"> to put the web build preloads after');
+const webHTML = head.trimEnd().slice(0, -moduleTag.length).replace(/<meta charset="utf-8">/i, m => m + '\n' + preload).replace('<!-- RIDER_ASSET -->', `<script>window.__ffFiles = ${JSON.stringify(shipped)};</script>`)
   + '<script type="module" src="game.js"></script>\n<!--\n' + notices.join('\n\n') + '\n-->\n</body>\n</html>\n';
 await writeFile('dist/index.html', webHTML);
-await writeFile('dist/game.js', result.outputFiles[0].text);
-console.log(`Built web dist/ (index.html ${(Buffer.byteLength(webHTML) / 1024).toFixed(0)} KB, game.js ${(result.outputFiles[0].text.length / 1024 / 1024).toFixed(1)} MB, ${Object.keys(shipped.models).length} models, ${shipped.sfx.length} sounds)`);
+// Rapier ships its WebAssembly as base64 text inside the bundle; the web build fetches the real binary instead
+// (a third smaller, and the browser can compile it while it downloads).
+const rapierCall = /module_or_path:([\w$]+)\.toByteArray\("([A-Za-z0-9+/=]{100000,})"\)(\.buffer)?/;
+const rapierMatch = result.outputFiles[0].text.match(rapierCall);
+if (!rapierMatch) throw new Error('Rapier wasm not found in the bundle: update the pattern in tools/build.mjs');
+await writeFile('dist/rapier.wasm', Buffer.from(rapierMatch[2], 'base64'));
+const webGame = result.outputFiles[0].text.replace(rapierCall, 'module_or_path:globalThis.__ffFiles.rapier');
+await writeFile('dist/game.js', webGame);
+console.log(`Built web dist/ (index.html ${(Buffer.byteLength(webHTML) / 1024).toFixed(0)} KB, game.js ${(webGame.length / 1024 / 1024).toFixed(1)} MB, rapier.wasm ${(rapierMatch[2].length * 3 / 4 / 1024 / 1024).toFixed(1)} MB, ${Object.keys(shipped.models).length} models, ${shipped.sfx.length} sounds)`);
