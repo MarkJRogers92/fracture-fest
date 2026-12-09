@@ -84,7 +84,8 @@ const Dressing = (() => {
   const entries = [];     // every prop that could stand in a slot: { course, slot, prop, pr, body, spawn }
   const markerSets = new Map();   // per course, per slot: { group, frame, label }
   const markersFor = id => markerSets.get(id) || [];
-  const panel = $('dress-panel');
+  const panel = $('dress-panel'), controls = $('dress-controls'), toggle = $('dress-toggle');
+  toggle.onclick = () => toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') !== 'true'));
 
   const available = () => !!slotsFor(activeCourse.id) && !isSafety() && !Career.active && !Iron.active && !Tutorial.active;
   const dressed = () => available() && Object.values(layout()).some(p => p !== 'none');
@@ -342,7 +343,9 @@ const Dressing = (() => {
     const html = !show ? '' : `<div class="dp-h">${Daily.active ? "TODAY'S SET" : 'SET DRESSING'}<small>${hint}</small></div>` + slots.map((s, i) =>
       `<button type="button" class="dp-slot" data-slot="${i}" aria-pressed="${i === selected}" data-prop="${l[s.id]}"><span>${i + 1} · ${s.name}</span><b>${NAMES[l[s.id]]}</b></button>`).join('');
     if (html === shown && !force) return;
-    shown = html; panel.innerHTML = html; panel.hidden = !html; panel.toggleAttribute('data-fixed', !!Daily.active);
+    shown = html; panel.innerHTML = html; controls.hidden = panel.hidden = !html;
+    if (!html) toggle.setAttribute('aria-expanded', 'false');
+    panel.toggleAttribute('data-fixed', !!Daily.active);
   }
   function update(t) {
     if (applied !== signature()) apply();

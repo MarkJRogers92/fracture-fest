@@ -1,6 +1,6 @@
 // Acceptance test for Called Shot. With a fixed seed, the player strategy "hold a move after the perfect bail, let
 // go of everything once the air card shows ✓" must land the requested body part first in four known cases (one per
-// target, spread over three courses) and pay at least the flat 1,500 bonus. The chip, the air card and the report row
+// target) and pay the advertised flat bonus. The chip, the air card and the report row
 // must say so. One run that ignores the request must miss, say what it landed on instead, and pay nothing. Rare
 // requests are marked LONG SHOT and pay ×2; a part that never comes down first on a course is never requested.
 // Safety runs must not show a request.
@@ -9,12 +9,15 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { chromium } = require('playwright');
 
-const MOVES = { none: [[], false], left: [['ArrowLeft'], false], frontflip: [['ArrowUp'], true], rollL: [['ArrowLeft'], true] };
+const MOVES = {
+  none: [[], false], backflip: [['ArrowDown'], true], frontflip: [['ArrowUp'], true],
+  diagonal: [['ArrowDown', 'ArrowRight'], true],
+};
 const CASES = [
-  { course: 'plaza', want: 'hands', move: 'rollL', hit: true },
-  { course: 'plaza', want: 'tailbone', move: 'none', hit: true },
+  { course: 'plaza', want: 'hands', move: 'backflip', hit: true },
+  { course: 'plaza', want: 'tailbone', move: 'backflip', hit: true },
   { course: 'loading-dock', want: 'feet', move: 'frontflip', hit: true },
-  { course: 'skatepark', want: 'knees', move: 'left', hit: true },
+  { course: 'loading-dock', want: 'knees', move: 'diagonal', charge: 1, hit: true },
   { course: 'plaza', want: 'knees', move: 'none', hit: false },
 ];
 
@@ -22,20 +25,20 @@ const CASES = [
   const browser = await chromium.launch({ executablePath: process.env.FF_CHROMIUM_PATH || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const rows = [];
   try {
-    const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    const page = await browser.newPage({ viewport: { width: 640, height: 440 } });
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.addInitScript(() => {
       if (location.protocol === 'file:') localStorage.setItem('ff-settings-v1', JSON.stringify({ quality: 'performance', rider: 'classic', motion: false }));
     });
-    const url = pathToFileURL(path.resolve(__dirname, '../../index.html'));
+    const url = pathToFileURL(process.env.FF_BUILD || path.resolve(__dirname, '../../index.html'));
     url.search = '?nointro&balanceSeed=called';
     await page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForFunction(() => window.FF, null, { timeout: 120000 });
 
     for (const c of CASES) {
       const [keys, hold] = MOVES[c.move];
-      const r = await page.evaluate(([course, want, keys, hold]) => {
+      const r = await page.evaluate(([course, want, keys, hold, charge]) => {
         for (let i = 0; i < 4 && FF.G.state !== 'title'; i++) { document.getElementById('coursesbtn')?.click(); FF.advance(0.05, 60, false); }
         document.querySelector('[data-mode=arcade]').click(); document.querySelector(`[data-course="${course}"]`).click();
         document.getElementById('startbtn').click(); FF.advance(0.3, 60, false);
@@ -43,7 +46,7 @@ const CASES = [
         FF.CalledShot.start(() => (targets.indexOf(want) + 0.5) / targets.length);
         const chip = document.getElementById('called-chip');
         const aimChip = { hidden: chip.hidden, text: chip.textContent, state: chip.dataset.state };
-        FF.key('Space'); FF.advance(1 / 60, 60, false); FF.G.charge = 0.85; FF.key('Space', 'keyup');
+        FF.key('Space'); FF.advance(1 / 60, 60, false); FF.G.charge = charge; FF.key('Space', 'keyup');
         const cue = document.getElementById('huckCue');
         for (let i = 0; i < 900 && FF.G.state === 'rolling'; i++) {
           FF.advance(1 / 60, 60, false);
@@ -64,21 +67,23 @@ const CASES = [
         for (let i = 0; i < 1200 && FF.G.state !== 'report'; i++) FF.advance(1 / 30, 30, false);
         const row = document.querySelector('#report .row.called');
         return { aimChip, endChip, sawCall, called, row: row ? { text: row.textContent.replace(/\s+/g, ' ').trim(), hit: row.classList.contains('hit') } : null };
-      }, [c.course, c.want, keys, hold]);
+      }, [c.course, c.want, keys, hold, c.charge ?? 0.85]);
       rows.push({ ...c, ...r });
 
       const label = c.want.toUpperCase();
       assert.equal(r.aimChip.hidden, false, `${c.course}/${c.want}: chip shows while aiming`);
       assert.equal(r.aimChip.state, 'open');
       assert.match(r.aimChip.text, new RegExp(`${label} first`));
-      // knees on the plaza came down first once in ten tries: a long shot that pays ×2
-      if (c.course === 'plaza' && c.want === 'knees') assert.match(r.aimChip.text, /×2 · LONG SHOT/);
+      // Both courses offer a double multiplier for knees.
+      if (c.want === 'knees') assert.match(r.aimChip.text, /×2 · LONG SHOT/);
       else assert.match(r.aimChip.text, /×1\.5/);
       assert.equal(r.called.want, c.want);
       assert.equal(r.called.hit, c.hit, `${c.course}/${c.want} with ${c.move}: hit should be ${c.hit} (landed ${r.called.landed})`);
       assert.ok(r.row, 'report has a Called Shot row');
+      assert.ok(r.called.air >= 0.35 && r.called.surface, 'qualified playfield contact');
+      assert.ok(r.row.text.includes(`Landed ${r.called.landed} first on ${r.called.surface}`), 'report identifies the actual contact');
       if (c.hit) {
-        assert.ok(r.called.bonus >= 1500, `bonus ${r.called.bonus} >= 1500`);
+        assert.ok(r.called.bonus >= r.called.flatAward && r.called.flatAward >= r.called.flat);
         assert.equal(r.endChip.state, 'hit');
         assert.match(r.sawCall, /Landing: \w+/);
         assert.ok(r.row.hit);

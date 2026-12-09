@@ -1,18 +1,19 @@
 // Screenshot tour of every screen: node tools/tour.js desktop|phone [outdir]. Writes PNGs (default tools/tour-shots/) and prints console errors.
-// Shots are approximate in time: the game keeps its own real-time loop running between the harness steps.
-const { chromium, devices } = require('playwright');
+// Step the same offline simulation on both viewports. CSS and report animations keep their real clocks.
+const { createRequire } = require('node:module');
+const { chromium, devices } = createRequire(require.resolve('./tests/package.json'))('playwright');
 const path = require('node:path'), fs = require('node:fs');
 const out = path.resolve(process.argv[3] || path.join(__dirname, 'tour-shots')) + '/'; fs.mkdirSync(out, { recursive: true });
 const which = process.argv[2] || 'desktop';
 (async () => {
-  const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const b = await chromium.launch({ executablePath: process.env.FF_CHROMIUM_PATH, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const ctx = which === 'phone'
-    ? await b.newContext({ ...devices['iPhone 13'] })
+    ? await b.newContext({ ...devices['iPhone 13'], deviceScaleFactor: 1 })
     : await b.newContext({ viewport: { width: 1280, height: 720 } });
   const page = await ctx.newPage();
-  const errors = [];
+  const errors = [], warnings = [];
   page.on('pageerror', e => errors.push('pageerror ' + e.message));
-  page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errors.push(m.type() + ' ' + m.text().slice(0, 200)); });
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); else if (m.type() === 'warning') warnings.push(m.text()); });
   await page.addInitScript(() => {
     if (sessionStorage.getItem('s')) return; sessionStorage.setItem('s', '1');
     localStorage.setItem('ff-settings-v1', JSON.stringify({ quality: 'balanced', rider: 'meshy', motion: false }));
@@ -20,12 +21,13 @@ const which = process.argv[2] || 'desktop';
   });
   await page.goto(require('node:url').pathToFileURL(path.resolve(__dirname, '../index.html')).href + '?nointro&balanceSeed=tour', { timeout: 180000 });
   await page.waitForFunction(() => window.FF, null, { timeout: 180000 });
+  await page.evaluate(async () => { FF.manualFrames = true; await document.fonts.ready; });
   const P = which === 'phone' ? 'p-' : 'd-';
-  const shot = async (name, wait = 300) => { await page.waitForTimeout(wait); await page.screenshot({ path: out + P + name + '.png' }); };
+  const shot = async (name, wait = 300) => { await page.waitForTimeout(wait); await page.screenshot({ path: out + P + name + '.png', scale: 'css', timeout: 150000 }); };
   const toTitle = () => page.evaluate(() => { for (let i = 0; i < 4 && FF.G.state !== 'title'; i++) { document.getElementById('coursesbtn')?.click(); FF.advance(0.05, 60, true); } });
   await page.evaluate(() => FF.advance(0.5, 60, true));
   await shot('00-title', 800);
-  await page.evaluate(() => window.scrollTo(0, 99999)); await page.evaluate(() => document.querySelector('#title .inner')?.scrollTo?.(0, 99999));
+  await page.evaluate(() => window.scrollTo(0, 99999)); await page.evaluate(() => document.querySelector('#title .menu-content').scrollTo(0, 99999));
   await shot('01-title-bottom');
 
   const courses = which === 'phone' ? [['cart', 'plaza'], ['cart', 'carwash']] : [['cart', 'plaza'], ['cart', 'loading-dock'], ['cart', 'skatepark'], ['cart', 'garage'], ['cart', 'carwash'], ['wheelchair', 'ramp']];
@@ -42,11 +44,11 @@ const which = process.argv[2] || 'desktop';
     await page.evaluate(() => { FF.G.charge = 0.8; FF.key('Space', 'keyup'); FF.advance(0.6, 60, true); });
     await shot(`${course}-2-roll`);
     const r = await page.evaluate(() => {
-      const cue = document.getElementById('huckCue'); let pressed = false, soonShot = false;
+      const cue = document.getElementById('huckCue');
       for (let i = 0; i < 900 && FF.G.state === 'rolling'; i++) {
         FF.advance(1 / 120, 120, false);
         const soon = cue.classList.contains('bail-soon') && !cue.hidden, open = !cue.hidden && !soon && !cue.classList.contains('bail-locked');
-        if (open && !pressed) { FF.advance(0.001, 60, true); return 'open'; }
+        if (open) { FF.advance(0.001, 60, true); return 'open'; }
       }
       return FF.G.state;
     });
@@ -61,7 +63,7 @@ const which = process.argv[2] || 'desktop';
     await shot(`${course}-7-settle`, 100);
     await page.evaluate(() => { for (let i = 0; i < 1200 && FF.G.state !== 'report'; i++) FF.advance(1 / 30, 30, false); FF.advance(0.1, 30, true); });
     await shot(`${course}-8-report`, 3500);
-    await page.evaluate(() => { const r = document.getElementById('report'); r.scrollTo(0, 99999); r.querySelector('.panel, .inner, section')?.scrollTo?.(0, 99999); });
+    await page.evaluate(() => { const r = document.getElementById('report'); r.scrollTo(0, 99999); r.querySelector('.paper')?.scrollTo(0, 99999); });
     await shot(`${course}-9-report-bottom`, 400);
     console.log(course, r);
   }
@@ -80,7 +82,7 @@ const which = process.argv[2] || 'desktop';
   await shot('s-4-judges', 100);
   await page.evaluate(() => { for (let i = 0; i < 2400 && FF.G.state !== 'report'; i++) FF.advance(1 / 30, 30, false); FF.advance(0.1, 30, true); });
   await shot('s-5-report', 3500);
-  await page.evaluate(() => document.getElementById('report').scrollTo(0, 99999));
+  await page.evaluate(() => document.querySelector('#report .paper')?.scrollTo(0, 99999));
   await shot('s-6-report-bottom', 400);
 
   // Career
@@ -95,8 +97,9 @@ const which = process.argv[2] || 'desktop';
   await page.evaluate(() => { document.getElementById('settings-back').click(); document.getElementById('pm-controls').click(); });
   await shot('x-2-controls');
   await page.evaluate(() => { document.getElementById('help-back').click(); document.getElementById('exit-run').click(); FF.advance(0.2, 60, true); });
-  await page.evaluate(() => { const g = document.getElementById('gearbtn'); g.hidden = false; g.click(); FF.advance(0.2, 60, true); });
+  await page.evaluate(() => { document.querySelector('[data-mode=safety]').click(); document.getElementById('gearbtn').click(); FF.advance(0.2, 60, true); });
   await shot('x-3-gear');
-  console.log('ERRORS', JSON.stringify([...new Set(errors)], null, 1));
+  console.log('WARNINGS', [...new Set(warnings)], 'ERRORS', [...new Set(errors)]);
+  if (errors.length) process.exitCode = 1;
   await b.close();
 })();

@@ -44,8 +44,11 @@ const CalledShot = (() => {
   const chip = $('called-chip');
   let want = null, tier = TIERS.even, state = 'off', until = -1, shown = '';
 
+  let airTime = 0, contactPart = '', contactSurface = '', supportForce = 0;
+
   // rng: a seeded generator in balance runs, so the same seed asks for the same part
   function start(rng = Math.random) {
+    airTime = 0; supportForce = 0; contactPart = ''; contactSurface = '';
     want = null; tier = TIERS.even; state = 'off'; until = -1;
     if (isSafety() || !RUN || Tutorial.active) { draw(); return; }
     const course = activeCourse.id, pool = KEYS.filter(k => oddsFor(course, k) !== 'never');
@@ -65,13 +68,37 @@ const CalledShot = (() => {
     return { label: (LANDED[type] ?? 'body'), match: matches(type) };
   }
 
-  function touchdown(type, air) {
-    if (state !== 'open' || air < MIN_AIR || !RUN?.called) return;
+  // A low forecast, a brush against a wall or the departing ride cannot decide the
+  // shot. Of simultaneous supporting contacts, use the strongest upward force.
+  function contact(part, surface, up, force) {
+    if (state !== 'open' || !surface || up < 0.35) return;
+    const strength = up * force;
+    if (strength < supportForce || (strength === supportForce && part >= contactPart)) return;
+    supportForce = strength;
+    contactPart = part;
+    contactSurface = surface.name;
+  }
+
+  function step(h) {
+    if (state !== 'open' || G.state !== 'ragdoll') return;
+    if (Aerial.airborne()) airTime += h;
+    if (!supportForce) return;
+    const flight = airTime;
+    airTime = supportForce = 0;
+    if (flight < MIN_AIR) return;
+    touchdown(Tricks.landingType(contactPart), flight, contactSurface);
+  }
+
+  function touchdown(type, flight, surface = 'the course') {
+    if (state !== 'open' || !(flight >= MIN_AIR) || !RUN?.called) return;
     RUN.called.landed = LANDED[type] ?? 'body';
+    RUN.called.surface = surface;
+    RUN.called.air = flight;
+    RUN.called.at = G.simT;
     if (matches(type)) {
       state = 'hit'; until = G.simT + WINDOW; RUN.called.hit = true;
       const flat = Math.round(tier.flat * hypeMult());
-      RUN.score += flat; RUN.called.bonus += flat;
+      RUN.called.flatAward = flat; RUN.score += flat; RUN.called.bonus += flat;
       const c = RB.chest.translation(), long = tier === TIERS.long;
       spawnText(V3(c.x, c.y + 0.9, c.z), long ? 'LONG SHOT!' : 'CALLED IT!', `${TARGETS[want].label.toLowerCase()} first · ×${tier.mult}`, long ? '#ffd23f' : '#7dff9a', true);
       HUD.pop(`${long ? 'LONG SHOT' : 'CALLED IT'} · +${fmt(flat)}`, `${TARGETS[want].label.toLowerCase()} first · ×${tier.mult} on this impact`);
@@ -101,9 +128,10 @@ const CalledShot = (() => {
     if (!c) return '';
     const odds = c.odds === 'long' ? ' (long shot)' : c.odds === 'sure' ? ' (safe bet)' : '';
     const what = c.hit ? `Called it · ${c.label.toLowerCase()} first${odds}` : `Asked for ${c.label.toLowerCase()}${odds}`;
-    const sub = c.hit ? `+${fmt(c.flat ?? FLAT)} and ×${c.mult ?? MULT} on the trick and injuries of that impact` : c.landed ? `landed ${c.landed} first · steer or turn to bring the ${c.label.toLowerCase()} under you` : 'no clean touchdown after the bail';
+    const evidence = c.landed ? `Landed ${c.landed} first on ${c.surface} after ${c.air.toFixed(2)} s in the air` : 'No qualifying landing after 0.35 s in the air';
+    const sub = c.hit ? `${evidence} · +${fmt(c.flatAward)} and ×${c.mult} on impact` : evidence;
     return `<div class="row called${c.hit ? ' hit' : ''}"><div class="dot" style="background:${c.hit ? '#2fbf71' : '#9fb3cf'}"></div><div><span>${what}</span><small>${sub}</small></div><div class="p">+${fmt(c.bonus)}</div></div>`;
   }
 
-  return { TARGETS: KEYS, ODDS, TIERS, oddsFor, get tier() { return tier; }, start, forecast, touchdown, mult, credit, draw, reportRow, get want() { return want; }, get state() { return state; }, MULT };
+  return { TARGETS: KEYS, ODDS, TIERS, oddsFor, get tier() { return tier; }, start, forecast, contact, step, touchdown, mult, credit, draw, reportRow, get want() { return want; }, get state() { return state; }, MULT };
 })();

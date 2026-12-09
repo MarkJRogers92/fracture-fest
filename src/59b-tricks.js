@@ -30,7 +30,10 @@ const Tricks = (() => {
       const t = RB[k].translation(), g = t.y - groundAt(t.x, t.z);
       if (g < gap) { gap = g; best = k; }
     }
-    let type = partType(best);
+    return landingType(best);
+  }
+  function landingType(part) {
+    let type = partType(part);
     if (type === 'chest') {
       const r = RB.chest.rotation();
       type = _fwd.set(0, 0, 1).applyQuaternion(_rq.set(r.x, r.y, r.z, r.w)).y < 0 ? 'belly' : 'back';
@@ -112,7 +115,6 @@ const Tricks = (() => {
       if (half > (acc.half ?? 0)) { acc.half = half; SFX.spin(0.75 + Math.hypot(wx, wy, wz) / 12); }
     } else if (acc && groundT === 0 && (groundT += h)) {
       acc.landing = touchdown();
-      CalledShot.touchdown(acc.landing, acc.t);
     } else if (acc && (groundT += h) > LAND_GRACE) {
       land(acc); acc = null;
     }
@@ -133,5 +135,5 @@ const Tricks = (() => {
     return acc ? { pitch: acc.pitch / TAU, roll: acc.roll / TAU } : null;
   }
 
-  return { reset, step, pending, progress };
+  return { reset, step, pending, progress, landingType };
 })();

@@ -257,6 +257,7 @@ const BAIL_AT_LIP = 0.1, BAIL_HOLD_MAX = 1.2;
 function bailPress() {
   if (!G.riderAttached || G.bailQueued) return;
   const p = cartBody.translation(), timing = bailTiming(p);
+  Replay.markBailPress();
   const queue = timing.phase === 'open' || (timing.phase === 'approach' && timing.lead <= HUCK_READY_S);
   if (!queue) { releaseRider(true); return; }
   const perfect = timing.phase === 'open';
@@ -666,6 +667,7 @@ function handleForce(e) {
     // the body and the ground, which used to turn gentle tumbles into compound fractures.
     const dvF = F * G.h / PARTS[part].mass;
     const n = e.maxForceDirection(), pv = prevVel[part] || _v.set(0, 0, 0);
+    if (!cartHandles.has(other)) CalledShot.contact(part, surfByHandle.get(other), p1 ? -n.y : n.y, F);
     let ox = 0, oy = 0, oz = 0; const ob = world.getCollider(other)?.parent();
     if (ob && ob.isDynamic()) { const ov = ob.linvel(); ox = ov.x; oy = ov.y; oz = ov.z; }
     const approach = Math.abs((pv.x - ox) * n.x + (pv.y - oy) * n.y + (pv.z - oz) * n.z);
@@ -804,6 +806,7 @@ function physicsStep(simDt) {
     }
     pending.clear();
     eq.drainContactForceEvents(handleForce);
+    CalledShot.step(h);  // open the multiplier before scoring this contact batch
     for (const [part, p] of pending) if (p.dv >= 2.0 && G.simT - (RUN.lastHit[part] ?? -1) > 0.12) onImpact(part, p.dv, p.surf);
     Tricks.step(h);
     if (G.riderAttached) {
@@ -829,206 +832,6 @@ function physicsStep(simDt) {
     }
     if (G.cartIgnoreT > 0 && (G.cartIgnoreT -= h) <= 0) setRiderGroups(RIDER_FULL);
   }
-}
-
-// ---------- camera ----------
-function riderCenter(out) { const t = RB.chest.translation(); return out.set(t.x, t.y, t.z); }
-// The settle camera picks a side with a clear view of the rider: rays from the head, chest and pelvis toward
-// each candidate camera spot, blocked by anything but the rider (props, the cart, walls). It prefers the
-// current side, and on a portrait screen it looks down from higher up so the cart cannot sit in front.
-const SETTLE_PARTS = ['head', 'chest', 'pelvis'];
-const _settleRay = new THREE.Raycaster(), _v3 = new THREE.Vector3(), _settleScene = [];
-function solidHit(h) {
-  for (let o = h.object; o; o = o.parent) if (!o.visible) return false;
-  const m = h.object.material;
-  return h.object.isMesh && !(m && (m.transparent && m.opacity < 0.6 || m.depthWrite === false));
-}
-const _textNdc = new THREE.Vector3();
-// Is there a clear line from p along the unit direction for reach metres? Colliders other than the rider's
-// block it, and so do the drawn course and cart: buildings, walls and trim are drawn without colliders. The drawn
-// check runs from the far end back to p, since a wall is only solid from the side it is drawn on.
-function sightClear(p, direction, reach) {
-  if (world.castRay(new RAPIER.Ray(p, direction), reach, true, undefined, undefined, undefined, undefined, collider => !riderByHandle.has(collider.handle))) return false;
-  _settleRay.camera = camera; _settleScene.length = 0; _settleScene.push(courseGroup, cartGroup);
-  _v3.set(-direction.x, -direction.y, -direction.z);
-  _settleRay.set(_v.set(p.x, p.y, p.z).addScaledVector(_v3, -reach), _v3); _settleRay.far = reach - 0.1;
-  return !_settleRay.intersectObjects(_settleScene, true).some(solidHit);
-}
-// How far the chase camera can sit from p along the unit direction before something solid is in the way: colliders
-// (not the rider's or the cart's, which is see-through wire) and the drawn course, checked from the far end back.
-function chaseReach(p, direction, reach) {
-  let free = reach;
-  const hit = world.castRay(new RAPIER.Ray(p, direction), reach, true, undefined, undefined, undefined, undefined,
-    collider => !riderByHandle.has(collider.handle) && collider.parent()?.handle !== cartBody.handle);
-  if (hit) free = Math.min(free, hit.timeOfImpact ?? hit.toi);
-  _settleRay.camera = camera; _settleScene.length = 0; _settleScene.push(courseGroup);
-  _v3.set(-direction.x, -direction.y, -direction.z);
-  _settleRay.set(_v.set(p.x, p.y, p.z).addScaledVector(_v3, -reach), _v3); _settleRay.far = reach - 0.1;
-  for (const h of _settleRay.intersectObjects(_settleScene, true)) if (solidHit(h)) free = Math.min(free, reach - h.distance);
-  return free;
-}
-const CHASE_MIN = 2.2, CHASE_GAP = 0.4, CHASE_EVERY = 0.08, CHASE_STEPS = [1, 0.8, 0.62, 0.46, 0.32], _v4 = new THREE.Vector3();
-const SETTLE_SWAY = 0.22;
-function settleView() {
-  const portrait = camera.aspect < 0.85, pitch = portrait ? 0.72 : 0.42, dist = portrait ? 6.4 : 5.4;
-  const from = RB.chest.translation(), start = Math.atan2(camera.position.x - from.x, camera.position.z - from.z);
-  // checks reach a little past the camera, which can sit a touch further out than asked (zoom, damping)
-  const reach = dist * 1.1 + 0.3;
-  const clearAt = yaw => {
-    const direction = { x: Math.cos(pitch) * Math.sin(yaw), y: Math.sin(pitch), z: Math.cos(pitch) * Math.cos(yaw) };
-    let clear = 0;
-    for (const k of SETTLE_PARTS) {
-      const p = RB[k].translation();
-      if (sightClear({ x: p.x, y: p.y + 0.05, z: p.z }, direction, reach)) clear++;
-    }
-    // the camera spot itself must be above the ground there
-    const cx = from.x + direction.x * dist, cz = from.z + direction.z * dist;
-    if (from.y + direction.y * dist < groundAt(cx, cz) + 0.5) clear = Math.min(clear, 1);
-    return clear;
-  };
-  let best = null;
-  for (let i = 0; i < 16; i++) {
-    const yaw = start + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (Math.PI / 8), clear = clearAt(yaw);
-    const score = clear * 10 - i * 0.1;
-    if (!best || score > best.score) best = { yaw, score, clear };
-    if (clear === SETTLE_PARTS.length) break;
-  }
-  // the camera sways slowly to keep the shot alive, but only if both ends of the sway are clear too
-  const full = SETTLE_PARTS.length;
-  const sway = best.clear === full && clearAt(best.yaw - SETTLE_SWAY) === full && clearAt(best.yaw + SETTLE_SWAY) === full ? SETTLE_SWAY : 0;
-  // when the current side is blocked, cut to the clear one: a swing round would pass through whatever is in the way
-  return { yaw: best.yaw, pitch, dist, clear: best.clear, sway, snap: best.yaw !== start };
-}
-function updateCamera(dt) {
-  const C = G.cam; let target = _v2, yaw, pitch, dist, fov = 50;
-  if (G.state === 'title') {
-    // a three-quarter close-up of the rider waiting in the cart, set to the right of the menu panel
-    G.titleT += dt;
-    const c = cartBody.translation(), r = cartBody.rotation();
-    _v.set(0, 0, 1).applyQuaternion(_q.set(r.x, r.y, r.z, r.w));
-    yaw = Math.atan2(_v.x, _v.z) + 0.78 + (settings.motion ? 0 : Math.sin(G.titleT * 0.12) * 0.16);
-    const wide = innerWidth / innerHeight > 1.15, side = wide ? 1.35 : 0;
-    target.set(c.x, c.y + (wide ? 1.0 : 1.25), c.z);
-    target.x -= Math.cos(yaw) * side; target.z += Math.sin(yaw) * side;
-    pitch = 0.2; dist = wide ? 5.6 : 7.4; fov = 46;
-    const o = activeCourse.titleCamera?.(target);
-    if (o) { yaw += o.yaw ?? 0; pitch = o.pitch ?? pitch; dist = o.dist ?? dist; }
-  } else if (G.state === 'aim' || G.state === 'rolling') {
-    const t = cartBody.translation(); target.set(t.x + 0.3, t.y + 1.0, t.z + 1.6);
-    yaw = 2.72; pitch = 0.38; dist = 6.2;
-    if (activeCourse.id !== 'plaza') { target.z += 1.15; yaw = 2.84; pitch = 0.42; dist = 7.1; }
-    // dressing the set: look down at the slot being changed, then drift back to the cart
-    const slot = Dressing.view();
-    if (slot) { target.set(slot.x, slot.y + 0.3, slot.z); yaw = 2.62; pitch = 0.72; dist = 7.4; }
-    if (G.state === 'rolling') {
-      const v = cartBody.linvel();
-      target.z += Math.min(2.2, v.z * 0.15);
-      dist += Math.min(1.6, Math.hypot(v.x, v.z) * 0.12);
-    }
-  } else {
-    riderCenter(target); const v = RB.chest.linvel(); target.x += v.x * 0.12; target.y += v.y * 0.06 + 0.2; target.z += v.z * 0.15;
-    yaw = 1.2; pitch = 0.27; dist = 7.2;
-    // air time: a slow push in while the clock runs slow, released as it speeds back up for the landing
-    if (!settings.motion && G.state === 'ragdoll' && G.slowT <= 0 && G.timeScale < 0.95) { const k = (1 - G.timeScale) / 0.7; dist *= 1 - 0.2 * k; fov = 50 - 7 * k; }
-    // in flight, frame the predicted landing too: the target leans toward it and the camera rises a little, so
-    // the marker sits in the middle of the screen instead of under the HUD. Reduce motion uses a fixed lift instead.
-    if (G.state === 'ragdoll' && Aerial.airborne()) {
-      const spot = Aerial.landing(), portrait = camera.aspect < 0.85;
-      if (spot && !settings.motion) {
-        _v.set(spot[0], spot[1], spot[2]);
-        const gap = _v.distanceTo(target), dx = _v.x - target.x, dz = _v.z - target.z, flat = Math.hypot(dx, dz);
-        // aim between rider and landing and pull back far enough to fit both. The camera looks across the flight
-        // (side-on and a little behind) on a wide screen, and straight down it on a portrait screen so the flight
-        // runs up the screen instead of off its narrow sides. Steering that moves the landing swings it round.
-        target.lerp(_v, 0.5);
-        const behind = flat > 0.5 ? Math.atan2(-dx, -dz) : G.aimYaw + Math.PI;
-        if (portrait) { yaw = behind; pitch = 0.62; }
-        else {
-          const sides = [behind + 1.15, behind - 1.15];
-          yaw = Math.cos(sides[0] - C.yaw) >= Math.cos(sides[1] - C.yaw) ? sides[0] : sides[1];
-          pitch += 0.14;
-        }
-        yaw = C.yaw + Math.atan2(Math.sin(yaw - C.yaw), Math.cos(yaw - C.yaw));
-        dist = clamp(Math.max(dist, gap * (portrait ? 1.05 : 0.85) + 2.5), dist, 19);
-      } else if (settings.motion) { pitch += 0.1; dist += 0.8; }
-    }
-    if (G.state === 'settle' || G.state === 'report') {
-      G.titleT += dt;
-      if (!G.settleView) { const t0 = performance.now(); G.settleView = settleView(); G.settleView.ms = performance.now() - t0; }
-      const view = G.settleView;
-      // a slow sway around the clear side instead of a full orbit, which would swing behind whatever was in the way
-      yaw = view.yaw + (settings.motion ? 0 : Math.sin(G.titleT * 0.35) * view.sway); dist = view.dist; pitch = view.pitch;
-      yaw = C.yaw + Math.atan2(Math.sin(yaw - C.yaw), Math.cos(yaw - C.yaw));
-    }
-    // a course can lift the camera where walls would hide the rider (the car wash tunnel is open-topped)
-    const o = activeCourse.camera?.(target);
-    if (o) { pitch = o.pitch; dist = o.dist; if (o.yaw != null && G.state === 'ragdoll') yaw = o.yaw; }
-  }
-  if (!settings.motion && G.focusT > 0 && G.focus) {
-    // the punch-in only happens if the camera's line to the hit is clear (not through the cart or a wall)
-    const t = RB[G.focus].translation();
-    if (G.focusClear == null) {
-      _v.set(camera.position.x - t.x, camera.position.y - t.y, camera.position.z - t.z);
-      const reach = _v.length(); _v.normalize();
-      G.focusClear = sightClear({ x: t.x, y: t.y, z: t.z }, { x: _v.x, y: _v.y, z: _v.z }, reach);
-    }
-    if (G.focusClear) { target.lerp(_v.set(t.x, t.y, t.z), 0.7); dist *= camera.aspect < 0.85 ? 0.78 : 0.5; fov = camera.aspect < 0.85 ? 46 : 40; }
-  } else G.focusClear = null;
-  if (settings.motion) G.cut = null;
-  const cut = G.cut && G.cut.t > 0 && G.state !== 'title' ? G.cut : null;
-  if (cut) {
-    cut.t -= dt;
-    const t = RB[cut.part].translation(), c = RB.chest.translation();
-    target.set((t.x + c.x) / 2, (t.y + c.y) / 2 + 0.1, (t.z + c.z) / 2);
-    yaw = cut.yaw; pitch = cut.pitch; dist = cut.dist; fov = cut.fov;
-  }
-  if (G.fovKick > 0.01 && !settings.motion) { fov -= G.fovKick; dist *= 1 - G.fovKick * 0.02; }
-  G.fovKick = damp(G.fovKick || 0, 0, 7, dt);
-  yaw += C.userYaw; pitch = clamp(pitch + C.userPitch, 0.05, 1.2); dist *= C.zoom;
-  // in the tumble, the camera comes in front of a pillar, a wall or a parked ambulance rather than film through it
-  let blocked = false;
-  if (G.state === 'ragdoll' && !cut) {
-    G.chaseT = (G.chaseT ?? 0) - dt;
-    if (G.chaseT <= 0) {
-      G.chaseT = CHASE_EVERY;
-      // step the camera in along its line until the rider's chest can see it; the look target can sit between the
-      // rider and the landing, so the check runs from the rider, not the target
-      const cp0 = Math.cos(pitch), dx = Math.sin(yaw) * cp0, dy = Math.sin(pitch), dz = Math.cos(yaw) * cp0;
-      const chest = RB.chest.translation();
-      G.chaseFree = Infinity;
-      for (const k of CHASE_STEPS) {
-        const d = Math.max(CHASE_MIN, dist * k);
-        _v4.set(C.tgt.x + dx * d - chest.x, C.tgt.y + dy * d - chest.y, C.tgt.z + dz * d - chest.z);
-        const len = _v4.length(); _v4.divideScalar(len);
-        if (chaseReach(chest, { x: _v4.x, y: _v4.y, z: _v4.z }, len + CHASE_GAP) >= len + CHASE_GAP - 0.05) { if (k < 1) G.chaseFree = d; break; }
-        if (d === CHASE_MIN) break; // blocked all the way in: coming closer would not help
-      }
-    }
-    if (G.chaseFree < dist) { dist = G.chaseFree; blocked = true; }
-  } else G.chaseFree = Infinity;
-  // the chase camera trails a falling rider a little, so big tumbles have weight
-  const k = cut ? 12 : G.state === 'title' ? 1.5 : G.state === 'ragdoll' ? 3.4 : 5;
-  if (cut?.fresh) {
-    cut.fresh = false;
-    C.tgt.copy(target); C.yaw = yaw; C.pitch = pitch; C.dist = dist; C.fov = fov;
-  }
-  if (G.settleView?.snap && !cut && G.state === 'settle') {
-    G.settleView.snap = false;
-    C.tgt.copy(target); C.yaw = yaw; C.pitch = pitch; C.dist = dist; C.fov = fov;
-  }
-  C.tgt.x = damp(C.tgt.x, target.x, k, dt); C.tgt.y = damp(C.tgt.y, target.y, k, dt); C.tgt.z = damp(C.tgt.z, target.z, k, dt);
-  const hold = cut ? 9 : 1;
-  C.yaw = damp(C.yaw, yaw, 2.5 * hold, dt); C.pitch = damp(C.pitch, pitch, 3 * hold, dt); C.dist = damp(C.dist, dist, (blocked && dist < C.dist ? 12 : G.focusT > 0 ? 6 : 2.5) * hold, dt); C.fov = damp(C.fov, fov, G.fovKick > 0.5 ? 18 : 5, dt);
-  const cp = Math.cos(C.pitch);
-  camera.position.set(C.tgt.x + Math.sin(C.yaw) * cp * C.dist, C.tgt.y + Math.sin(C.pitch) * C.dist, C.tgt.z + Math.cos(C.yaw) * cp * C.dist);
-  camera.position.y = Math.max(camera.position.y, groundAt(camera.position.x, camera.position.z) + 0.6);
-  // the jolt of a big break runs along the direction of the hit, not at random
-  if (!settings.motion && G.kickT > 0) camera.position.addScaledVector(G.kickDir, Math.sin((KICK_TIME - G.kickT) * 75) * (G.kickT / KICK_TIME) * 0.09);
-  if (!settings.motion && G.shake > 0.001) { const s = G.shake * 0.12; camera.position.x += rand(-s, s); camera.position.y += rand(-s, s); camera.position.z += rand(-s, s); }
-  camera.lookAt(C.tgt);
-  if (Math.abs(camera.fov - C.fov) > 0.01) { camera.fov = C.fov; camera.updateProjectionMatrix(); }
-  sky.position.copy(camera.position);
-  sun.position.copy(C.tgt).addScaledVector(SUN_DIR, 40); sun.target.position.copy(C.tgt);
 }
 
 // ---------- visuals sync & effects ----------
@@ -1750,7 +1553,7 @@ addEventListener('keydown', e => {
     if (!e.repeat) { e.preventDefault(); if (G.state === 'report') openCoursePicker(true); else openSettings(); }
     return;
   }
-  const editing = e.target instanceof Element && e.target.matches('button,input,select,textarea');
+  const editing = e.target instanceof Element && e.target.matches('button,input,select,textarea,summary');
   if (editing && (e.code === 'Space' || e.code.startsWith('Arrow'))) return;
   if (isDriving() && e.code.startsWith('Arrow')) e.preventDefault();
   G.padSeen = false;
@@ -1914,6 +1717,7 @@ addEventListener('resize', () => sceneDirty = true);
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (window.FF?.manualFrames) return;
   pollGamepad();
   if (!pauseDialog.open) Tutorial.update(dt);
   // the report freezes the scene, except while the medic is still on her way over or checking on the rider
@@ -2089,6 +1893,6 @@ window.__boot?.(1, 'Ready');
     G.splashDismiss = () => dismiss();
   }
 }
-window.FF = { THREE, Rank, courseGroup, setFace, get face() { return currentFace; }, CalledShot, Dressing, SafetyMat, Medic, Guard, Attendant, Fans, Drill, Wind, Scars, get texts() { return FX.texts; }, Tutorial, UI, Career, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails };
-FF.advance = (sec, fps = 60, render = true) => { for (let i = 0; i < sec * fps; i++) { if (G.state === 'report' && !Replay.active) { if (Medic.busy) Medic.update(1 / fps); if (Attendant.busy) Attendant.update(1 / fps); } update(1 / fps); } if (render) composer.render(1 / fps); };
+window.FF = { THREE, Rank, get courseGroup() { return courseGroup; }, setFace, get face() { return currentFace; }, CalledShot, Dressing, SafetyMat, Medic, Guard, Attendant, Fans, Drill, Wind, Scars, get texts() { return FX.texts; }, Tutorial, UI, Career, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails };
+FF.advance = (sec, fps = 60, render = true) => { for (let i = 0; i < sec * fps; i++) { if (G.state === 'report' && !Replay.active) { if (Medic.busy) Medic.update(1 / fps); if (Attendant.busy) Attendant.update(1 / fps); } update(1 / fps); } if (render) { composer.render(1 / fps); Guard.drawFeed(); } };
 FF.key = (code, type = 'keydown') => dispatchEvent(new KeyboardEvent(type, { code }));

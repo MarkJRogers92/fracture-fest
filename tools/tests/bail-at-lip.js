@@ -45,6 +45,29 @@ const { chromium } = require('playwright');
           if (!FF.Aerial.airborne()) landZ = p.z;
         }
         for (let i = 0; i < 1200 && FF.G.state !== 'report'; i++) FF.advance(1 / 30, 30, false);
+        if (course === 'plaza' && charge === 1) {
+          document.getElementById('replaybtn').click();
+          const button = document.getElementById('replay-bail');
+          if (button.hidden) throw new Error('Manual bail missing from replay');
+          button.click();
+          const slider = document.getElementById('replay-time');
+          const readAt = t => {
+            slider.value = t;
+            slider.dispatchEvent(new Event('input'));
+            return document.getElementById('replay-impact').textContent;
+          };
+          const span = Number(slider.max) - Number(slider.min);
+          const states = new Set();
+          for (let t = Number(slider.min); t <= Number(slider.max); t += 0.05) states.add(readAt(t));
+          if (!['Approaching', 'Bail pressed', 'Rider released'].every(label => states.has(label))) {
+            throw new Error('Incomplete bail timeline: ' + [...states].join(', '));
+          }
+          const verdict = document.getElementById('replay-mode').textContent;
+          if (!(when === 'open' ? verdict.includes('Perfect timing') : verdict.includes('s early'))) throw new Error(verdict);
+          document.getElementById('replay-full').click();
+          if (Number(slider.max) <= span || button.getAttribute('aria-pressed') !== 'false') throw new Error('Full replay not restored');
+          document.getElementById('replay-back').click();
+        }
         return { ride, course, charge, when, lip: FF.course.lip, pressZ, releaseZ, locked, huck: !!FF.run.huck, cause: FF.run.releaseCause, early: !!FF.run.bailTiming?.early, landZ, peakY };
       }, [ride, course, charge, when]);
       rows.push(r);

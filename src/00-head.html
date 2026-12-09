@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fracture Fest</title>
-<meta name="application-version" content="1.32.0">
+<meta name="application-version" content="1.33.0">
 <meta name="claude:search" content="Fracture Fest is a 3D ragdoll physics crash game: launch a shopping cart or a hospital wheelchair down stairs, ramps, a parking garage and a car wash, bail at the edge and score points for every bruise and broken bone. It has a Crash Arcade with combos, air tricks, mutators and a daily challenge, and Safety Trials where you brake and brace to land softly. Cartoon city courses with an X-ray hit camera and an ER report card. Similar to stair-dismount and ragdoll stunt games.">
 <script>
   let reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -34,7 +34,9 @@ canvas#c:active{cursor:grabbing}
 #score{font-family:Bungee;font-size:56px;line-height:1;text-shadow:0 4px 0 rgba(0,0,0,.55),0 0 30px rgba(0,0,0,.45);transition:transform .12s}
 #score.bump{transform:scale(1.12)}
 #scorelbl{font-weight:800;font-size:10px;letter-spacing:4px;opacity:.75}
+.score-multipliers,.combo-group{display:contents}
 #combo{margin:8px auto 0;display:inline-flex;align-items:center;gap:8px;padding:5px 14px;border-radius:999px;background:linear-gradient(90deg,#ff5a36,#ff9f1c);font-family:Bungee;font-size:18px;box-shadow:0 6px 18px rgba(255,90,54,.45);opacity:0;transform:scale(.6);transition:opacity .2s,transform .25s cubic-bezier(.2,1.6,.4,1)}
+#combo span{font:800 11px Inter,sans-serif;letter-spacing:2px}
 #combo.on{opacity:1;transform:scale(1)}
 #iron-hud{margin-top:5px;font:800 11px/1.3 Inter,system-ui,sans-serif;letter-spacing:.08em;color:#d9fff1;text-shadow:0 2px 6px rgba(0,0,0,.6)}
 #iron-hud .hp{display:block;width:150px;height:6px;margin:3px auto 0;background:#33404f;border-radius:4px;overflow:hidden}
@@ -260,10 +262,19 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #cctv span{position:absolute;left:8px;bottom:8px;text-shadow:0 1px 2px #000}
 @keyframes cctvrec{50%{opacity:0}}
 @media(max-width:620px){#cctv{top:auto;bottom:196px;right:10px;width:42vw}}
-/* keep the start button on screen while the course goals scroll under it */
-#title{padding-bottom:0!important}
-#title .inner{padding-bottom:clamp(18px,4vh,48px)}
-#title .menu-actions{position:sticky;bottom:0;z-index:2;margin:0 -12px;padding:14px 12px 16px;background:linear-gradient(0deg,rgba(9,13,24,.97) 62%,rgba(9,13,24,0))}
+/* The menu scrolls independently of the action row, so the row never covers a control. */
+#title{overflow:hidden;padding-bottom:max(14px,env(safe-area-inset-bottom))}
+#title .inner{width:min(100%,535px);height:100%;min-height:0;display:flex;flex-direction:column;justify-content:center}
+#title .menu-content{min-height:0;overflow:auto;overscroll-behavior:contain;padding:4px 9px 6px 3px;scroll-padding:8px;scrollbar-width:thin;scrollbar-color:#556376 transparent}
+#title .menu-actions{flex:none;border-top:1px solid #75839570;padding:12px 3px 0;gap:9px}
+#title .menu-actions .quiet{min-height:44px}
+.rider-options{margin-top:10px;border-block:1px solid #75839565}
+.rider-options summary{padding:10px 5px;cursor:pointer;font:800 13px/1.4 Inter,system-ui;color:#e9edf2}
+.rider-options summary:focus-visible{outline:2px solid #75e8f6;outline-offset:-2px}
+.rider-options[open]{padding-bottom:10px}
+.rider-options:not([open])>:not(summary){display:none!important}
+.rider-options #rank-badge{margin-top:3px}
+#dress-toggle{display:none}
 @media(max-height:820px) and (min-width:621px){
   #title h1{font-size:clamp(44px,6vw,74px)}
   #title .tagline{margin:13px 0 12px}
@@ -308,11 +319,11 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .quiet:active,.pm:active,.course:active{transform:scale(.97)}
 .course{transition:transform .12s,border-color .12s,background .12s}
 .course:not(:disabled):hover{transform:translateY(-2px);border-color:#9aa8bb}
-#title.enter .inner>*{animation:ui-rise .5s cubic-bezier(.2,1,.3,1) both}
-#title.enter .inner>*:nth-child(2){animation-delay:.04s}#title.enter .inner>*:nth-child(3){animation-delay:.08s}
-#title.enter .inner>*:nth-child(4){animation-delay:.12s}#title.enter .inner>*:nth-child(5){animation-delay:.16s}
-#title.enter .inner>*:nth-child(6){animation-delay:.2s}#title.enter .inner>*:nth-child(7){animation-delay:.24s}
-#title.enter .inner>*:nth-child(n+8){animation-delay:.28s}
+#title.enter .menu-content>*{animation:ui-rise .5s cubic-bezier(.2,1,.3,1) both}
+#title.enter .menu-content>*:nth-child(2){animation-delay:.04s}#title.enter .menu-content>*:nth-child(3){animation-delay:.08s}
+#title.enter .menu-content>*:nth-child(4){animation-delay:.12s}#title.enter .menu-content>*:nth-child(5){animation-delay:.16s}
+#title.enter .menu-content>*:nth-child(6){animation-delay:.2s}#title.enter .menu-content>*:nth-child(7){animation-delay:.24s}
+#title.enter .menu-content>*:nth-child(n+8){animation-delay:.28s}
 #tutorial-card{position:fixed;z-index:13;left:50%;bottom:clamp(120px,24vh,230px);transform:translateX(-50%);width:min(440px,calc(100% - 28px));padding:14px 18px 16px;border-radius:14px;background:rgba(12,18,32,.92);border:1px solid #ffd23f88;box-shadow:0 14px 40px #0009,0 0 0 4px #ffd23f1a;color:#fff;pointer-events:auto}
 #tutorial-card.in{animation:tut-in .38s cubic-bezier(.2,1.4,.4,1)}
 #tutorial-card.urgent{border-color:#ffd23f;box-shadow:0 14px 40px #0009,0 0 0 4px #ffd23f40,0 0 40px #ffd23f40}
@@ -456,7 +467,25 @@ canvas#c{touch-action:none}
 @media(max-width:620px){
   #title{padding:58px 18px 20px;background:linear-gradient(90deg,#090d18f0,#090d18c2 75%,#090d18a0)}
   #title h1{font-size:clamp(37px,12vw,64px)}
-  #course-picker{gap:5px}
+  #title .menu-content{padding-inline:2px 5px}
+  #title .menu-actions{padding-top:9px}
+  .rider-options summary,#mode-picker button,#ride-picker button{min-height:44px}
+  #course-picker{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+  .course.ride-only{display:block;grid-column:auto}
+  .course.ride-only strong:before{display:block;margin:0 0 7px}
+  .course.ride-only small{margin-top:4px}
+  #dress-controls{position:absolute;right:10px;top:max(10px,env(safe-area-inset-top));text-align:right}
+  #dress-toggle{display:inline-flex;align-items:center;gap:5px;min-height:44px;padding:5px 8px;border:1px solid #8595ab;border-radius:8px;background:#101b2ded;color:#fff;font:800 11px/1.2 Inter,system-ui;pointer-events:auto}
+  #dress-toggle:after{content:'▾';color:#ffd23f}
+  #dress-toggle[aria-expanded=true]:after{content:'▴'}
+  #dress-toggle[aria-expanded=false]+#dress-panel{display:none}
+  #dress-panel{position:static;text-align:left;margin-top:3px;background:#101b2df5}
+  #dress-panel .dp-slot{min-height:44px}
+  #air-panel{width:min(310px,calc(100vw - 28px));max-width:100%}
+  #air-keys{gap:3px 5px}
+  #feed .card:nth-child(n+4){display:none}
+  #touch-controls{inset-inline:max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-right))}
+  #meter{max-width:100%}
   .course{padding:9px 7px}
   .course strong{font-size:12px}
   .course small{font-size:10px}
@@ -465,8 +494,19 @@ canvas#c{touch-action:none}
   #settingsbtn{left:10px;top:46px}
   #score{font-size:35px}
   #bodymap{display:none}
-  /* below the combo and crowd meter, which the called-shot chip pushes down to about 170px */
-  #feed{width:148px;top:186px;gap:4px}
+  /* The injury feed starts below however many score rows this run needs. */
+  #hud{display:grid;grid-template-columns:1fr;grid-template-rows:auto auto 1fr;align-content:start}
+  #scorebox{position:static;transform:none;grid-row:1;grid-column:1;justify-self:center;width:52%;margin-top:12px}
+  .score-multipliers{display:flex;justify-content:center;align-items:center;gap:5px;margin-top:4px}
+  .combo-group{display:grid;justify-items:stretch}
+  #combo:not(.on),#combobar:not(.on),#hype:not(.on){display:none}
+  #combo{margin:0;padding:2px 6px;gap:3px;font-size:13px}
+  #combo span{font-size:8px;letter-spacing:.04em}
+  #combobar{height:2px;width:100%;margin:2px 0 0}
+  #hype{display:grid;grid-template-columns:auto auto;gap:2px 3px;margin:0;font-size:8px;letter-spacing:.05em}
+  #hype b{grid-column:1 / -1;grid-row:2;width:100%;height:3px}
+  #hype span{min-width:0;font-size:10px}
+  #feed{position:static;grid-column:1;grid-row:2;justify-self:end;width:148px;margin:6px 10px 0 0;gap:4px}
   #feed .card{backdrop-filter:none;padding:4px 30px 5px 8px;border-left-width:4px;border-radius:9px}
   #feed .card b{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #feed .card em{display:block;font-size:9px;letter-spacing:.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -568,9 +608,12 @@ canvas#c{touch-action:none}
 <div id="hud" class="hud hidden">
   <div id="voice-caption" role="status" aria-live="polite" hidden></div>
   <div id="logo">FRACTURE<span>FEST</span><small id="hud-course">Civic Center Steps</small></div>
-  <div id="scorebox"><div id="score">0</div><div id="scorelbl">POINTS</div><div id="ghostline" hidden></div><div id="iron-hud" hidden></div><div id="trickline" hidden></div><div id="called-chip" hidden></div><div id="combo">×1.0 <span style="font-family:Inter;font-weight:800;font-size:11px;letter-spacing:2px">COMBO</span></div><div id="combobar"><i></i></div><div id="hype" aria-hidden="true">CROWD <b><i></i></b><span>×1</span></div></div>
+  <div id="scorebox"><div id="score">0</div><div id="scorelbl">POINTS</div><div id="ghostline" hidden></div><div id="iron-hud" hidden></div><div id="trickline" hidden></div><div id="called-chip" hidden></div><div class="score-multipliers"><div class="combo-group"><div id="combo">×1.0 <span >COMBO</span></div><div id="combobar"><i></i></div></div><div id="hype" aria-hidden="true">CROWD <b><i></i></b><span>×1</span></div></div></div>
   <div id="feed"></div>
-  <div id="dress-panel" hidden aria-label="Set dressing"></div>
+  <div id="dress-controls" hidden>
+    <button id="dress-toggle" type="button" aria-controls="dress-panel" aria-expanded="false">Set dressing</button>
+    <div id="dress-panel" hidden aria-label="Set dressing"></div>
+  </div>
   <div id="bodymap"><div class="ttl">DAMAGE</div><svg id="bodysvg" viewBox="0 0 100 180" width="98"></svg></div>
   <div id="hint"></div>
   <div id="safety-dashboard" hidden>
@@ -585,36 +628,41 @@ canvas#c{touch-action:none}
 <div id="flash"></div>
 <main id="title" class="hidden" inert>
   <div class="inner">
-    <h1>FRACTURE<span>FEST</span></h1>
-    <p class="tagline" id="tagline">Shopping cart. Questionable judgment.</p>
-    <div id="rank-badge"></div>
-    <div id="mode-picker" role="group" aria-label="Game mode">
-      <button type="button" data-mode="arcade" aria-pressed="true">Crash Arcade</button>
-      <button type="button" data-mode="safety" aria-pressed="false">Safety Trials</button>
-      <button type="button" data-mode="career" aria-pressed="false">Career</button>
+    <div class="menu-content">
+      <h1>FRACTURE<span>FEST</span></h1>
+      <p class="tagline" id="tagline">Shopping cart. Questionable judgment.</p>
+      <div id="mode-picker" role="group" aria-label="Game mode">
+        <button type="button" data-mode="arcade" aria-pressed="true">Crash Arcade</button>
+        <button type="button" data-mode="safety" aria-pressed="false">Safety Trials</button>
+        <button type="button" data-mode="career" aria-pressed="false">Career</button>
+      </div>
+      <div id="career-board" hidden></div>
+      <div id="ride-picker" role="group" aria-label="Ride">
+        <button type="button" data-ride="cart" aria-pressed="true">Shopping cart</button>
+        <button type="button" data-ride="wheelchair" aria-pressed="false">Wheelchair</button>
+      </div>
+      <div id="course-picker" role="group" aria-label="Course">
+        <button class="course" type="button" data-course="plaza" aria-pressed="true"><strong>Civic Center Steps</strong><small>24 steps · Rails · Planters</small></button>
+        <button class="course" type="button" data-course="loading-dock" aria-pressed="false"><strong>Freight Yard</strong><small>Loading drop · Barrels · Boxes</small></button>
+        <button class="course" type="button" data-course="skatepark" aria-pressed="false"><strong>Drainpipe Skatepark</strong><small>Roll-in · Rails · Runoff</small></button>
+        <button class="course" type="button" data-course="garage" aria-pressed="false"><strong>Skyline Parkade</strong><small>Ramps · Pillars · Car alarms</small></button>
+        <button class="course" type="button" data-course="carwash" aria-pressed="false"><strong>Suds City Car Wash</strong><small>Ski jump · Foam pit · Brushes</small></button>
+        <button class="course ride-only" type="button" data-course="ramp" aria-pressed="false" hidden><strong>Mercy General Ramp</strong><small>Wheelchair only · Two flights · Ambulance bay</small></button>
+      </div>
+      <details class="rider-options">
+        <summary>Rider options</summary>
+        <div id="rank-badge"></div>
+        <div id="mutator-picker" role="group" aria-labelledby="mutator-label"><span id="mutator-label">Mutators</span></div>
+        <div id="paint-picker" role="group" aria-labelledby="paint-label"></div>
+      </details>
+      <div id="course-goals"></div>
+      <p class="ctrls" id="title-controls">Hold <kbd>Space</kbd> to charge. Release to launch. Press again to bail.</p>
     </div>
-    <div id="career-board" hidden></div>
-    <div id="ride-picker" role="group" aria-label="Ride">
-      <button type="button" data-ride="cart" aria-pressed="true">Shopping cart</button>
-      <button type="button" data-ride="wheelchair" aria-pressed="false">Wheelchair</button>
-    </div>
-    <div id="course-picker" role="group" aria-label="Course">
-      <button class="course" type="button" data-course="plaza" aria-pressed="true"><strong>Civic Center Steps</strong><small>24 steps · Rails · Planters</small></button>
-      <button class="course" type="button" data-course="loading-dock" aria-pressed="false"><strong>Freight Yard</strong><small>Loading drop · Barrels · Boxes</small></button>
-      <button class="course" type="button" data-course="skatepark" aria-pressed="false"><strong>Drainpipe Skatepark</strong><small>Roll-in · Rails · Runoff</small></button>
-      <button class="course" type="button" data-course="garage" aria-pressed="false"><strong>Skyline Parkade</strong><small>Ramps · Pillars · Car alarms</small></button>
-      <button class="course" type="button" data-course="carwash" aria-pressed="false"><strong>Suds City Car Wash</strong><small>Ski jump · Foam pit · Brushes</small></button>
-      <button class="course ride-only" type="button" data-course="ramp" aria-pressed="false" hidden><strong>Mercy General Ramp</strong><small>Wheelchair only · Two flights · Ambulance bay</small></button>
-    </div>
-    <div id="mutator-picker" role="group" aria-labelledby="mutator-label"><span id="mutator-label">Mutators</span></div>
-    <div id="paint-picker" role="group" aria-labelledby="paint-label"></div>
-    <div id="course-goals"></div>
     <div class="menu-actions">
       <button class="btn" id="startbtn" type="button" data-pad-default>Crash now</button>
       <button class="quiet" id="learnbtn" type="button">Learn the controls</button>
       <button class="quiet" id="gearbtn" type="button" hidden>Gear Shop <span data-gear-balance></span></button>
     </div>
-    <p class="ctrls" id="title-controls">Hold <kbd>Space</kbd> to charge. Release to launch. Press again to bail.</p>
   </div>
 </main>
 <button inert id="settingsbtn" class="quiet" type="button">Settings</button>

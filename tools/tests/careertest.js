@@ -1,11 +1,16 @@
+const assert = require('node:assert/strict');
+const { resolve } = require('node:path');
+const { pathToFileURL } = require('node:url');
 const { chromium } = require('playwright');
 (async () => {
-  const b = await chromium.launch({ args: ['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'] });
-  const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
+  const b = await chromium.launch({ executablePath: process.env.FF_CHROMIUM_PATH, args: ['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'] });
+  const p = await b.newPage({ viewport: { width: 800, height: 540 } });
+  await p.addInitScript(() => localStorage.setItem('ff-settings-v1',
+    JSON.stringify({ quality: 'performance', rider: 'classic', motion: true })));
   const errs = []; p.on('pageerror', e => errs.push(e.message));
-  await p.goto('http://127.0.0.1:8038/'); await p.waitForFunction(() => window.FF, null, { timeout: 120000 });
+  await p.goto(pathToFileURL(resolve(__dirname, '../../index.html')).href); await p.waitForFunction(() => window.FF, null, { timeout: 120000 });
   await p.click('[data-mode="career"]'); await p.waitForTimeout(400);
-  await p.screenshot({ path: 'ca-0-board.png' });
+  await p.screenshot({ timeout: 120000, path: 'ca-0-board.png' });
   const play = (charge, bail) => p.evaluate(([charge, bail]) => {
     FF.advance(0.2, 30, false);
     FF.key('Space'); for (let i = 0; i < 90 && FF.G.charge < charge; i++) FF.advance(1/30, 30, false); FF.key('Space', 'keyup');
@@ -16,12 +21,12 @@ const { chromium } = require('playwright');
   }, [charge, bail]);
   await p.click('#startbtn');
   console.log('run1', JSON.stringify(await play(0.95, true)));
-  await p.waitForTimeout(2500); await p.screenshot({ path: 'ca-1-report.png' });
+  await p.waitForTimeout(2500); await p.screenshot({ timeout: 120000, path: 'ca-1-report.png' });
   console.log('next btn', await p.textContent('#career-next').catch(() => 'none'));
   await p.click('#career-next');
   console.log('run2 setup', await p.evaluate(() => [FF.mode, FF.course.id, FF.Career.active?.id]));
   console.log('run2', JSON.stringify(await play(0.45, false)));
-  await p.waitForTimeout(2500); await p.screenshot({ path: 'ca-2-safety.png' });
+  await p.waitForTimeout(2500); await p.screenshot({ timeout: 120000, path: 'ca-2-safety.png' });
   await p.click('#career-back'); await p.waitForTimeout(400);
   console.log('back', await p.evaluate(() => [FF.G.state, FF.Career.viewing, FF.Career.active, !document.getElementById('career-board').hidden, JSON.parse(localStorage.getItem('ff-career-v1'))]));
   // a mutator contract: moonlighting needs chapter 2; force-unlock for the test
@@ -29,7 +34,7 @@ const { chromium } = require('playwright');
   await p.reload(); await p.waitForFunction(() => window.FF, null, { timeout: 120000 });
   await p.click('[data-mode="career"]'); await p.waitForTimeout(300);
   await p.click('[data-contract="moonlighting"]'); await p.waitForTimeout(300);
-  await p.screenshot({ path: 'ca-3-ch2.png' });
+  await p.screenshot({ timeout: 120000, path: 'ca-3-ch2.png' });
   await p.click('#startbtn');
   console.log('moon', await p.evaluate(() => [FF.mode, FF.course.id, FF.Mutators.active(), document.getElementById('hud-course').textContent]));
   await play(0.9, true);
@@ -37,6 +42,6 @@ const { chromium } = require('playwright');
   console.log('after leave', await p.evaluate(() => [FF.Mutators.active(), FF.Career.active]));
   await p.click('[data-mode="arcade"]'); await p.waitForTimeout(200);
   console.log('arcade view', await p.evaluate(() => [FF.Career.viewing, document.getElementById('career-board').hidden, document.getElementById('course-picker').hidden]));
-  console.log('errors', JSON.stringify(errs));
+  assert.deepEqual(errs, []);
   await b.close();
 })();

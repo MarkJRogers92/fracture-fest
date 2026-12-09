@@ -55,6 +55,7 @@ const Replay = (() => {
     };
     const run = recording;
     run.time += dt;
+    if (run.bail && run.bail.release == null && !G.riderAttached) run.bail.release = run.time;
     if (run.pendingHit) {
       const hit = { ...run.pendingHit, time: run.time };
       const previous = run.impacts.at(-1);
@@ -67,6 +68,11 @@ const Replay = (() => {
     if (last && run.time - last.time < sampleInterval - 0.0001) return;
     const marks = last?.diagnoses === RUN.injuries.length ? last.marks : fractures();
     run.frames.push(snapshot(run.nodes, run.time, marks));
+  }
+
+  function markBailPress() {
+    if (!recording || recording.bail) return;
+    recording.bail = { press: recording.time, release: null };
   }
 
   function impact(speed, surface, tier, effect) {
@@ -87,6 +93,10 @@ const Replay = (() => {
     recording = null;
     if (!run || run.frames.length < 2) return;
     run.end = run.frames.at(-1).time;
+    if (run.bail) {
+      const timing = RUN.bailTiming;
+      run.bail.verdict = timing ? `${timing.s.toFixed(2)} s ${timing.early ? 'early' : 'late'}` : 'Perfect timing';
+    }
     run.total = total;
     run.injuries = RUN.injuries.slice();
     const peakInjury = run.injuries.reduce((best, entry) => !best || entry.pts > best.pts ? entry : best, null);
@@ -185,7 +195,7 @@ const Replay = (() => {
       <div id="replay-cues"><button id="replay-peak" type="button" aria-label="Seek to strongest impact" title="Strongest impact" hidden><i aria-hidden="true"></i></button></div>
       </div>
       <div class="replay-actions"><button id="replay-play" data-pad-default type="button">Pause</button>
-      <button id="replay-full" type="button">Full run</button><button id="replay-highlight" type="button">Biggest hit</button>
+      <button id="replay-full" type="button">Full run</button><button id="replay-bail" type="button" hidden>Bail timing</button><button id="replay-highlight" type="button">Biggest hit</button>
       <button id="replay-best" type="button">Top run</button><button id="replay-trick" type="button">Best trick</button><button id="replay-clip" type="button" title="Record this replay to a video file">● Save clip</button><button id="replay-postcard" type="button" title="Save this moment as a postcard image (C)">Postcard</button></div>
       <div class="replay-options">
       <label for="replay-camera">Camera</label><select id="replay-camera"><option value="director">Director</option><option value="wide">Wide</option></select>
@@ -226,6 +236,7 @@ const Replay = (() => {
     $('replay-play').onclick = togglePlay;
     $('replay-full').onclick = () => select(latest, 'full');
     $('replay-highlight').onclick = () => select(playback.run, 'highlight');
+    $('replay-bail').onclick = () => select(playback.run, 'bail');
     $('replay-best').onclick = () => select(bestRuns.get(latest.key), 'best');
     $('replay-trick').onclick = () => select(latest, 'trick');
     $('replay-clip').onclick = () => clip ? stopClip(clip.phase !== 'recording') : saveClip();
@@ -268,10 +279,11 @@ const Replay = (() => {
   function select(run, mode) {
     if (!run) return;
     const highlight = mode === 'highlight', best = mode === 'trick' ? run.bestTrick : null;
-    if (mode === 'trick' && !best) return;
-    Object.assign(playback, { run, playing: true,
-      low: best ? Math.max(0, best.start - 0.25) : highlight ? Math.max(0, run.highlight - 1.5) : 0,
-      high: best ? Math.min(run.end, best.time + 0.9) : highlight ? Math.min(run.end, run.highlight + 3.2) : run.end,
+    const bail = mode === 'bail' ? run.bail : null;
+    if ((mode === 'trick' && !best) || (mode === 'bail' && bail?.release == null)) return;
+    Object.assign(playback, { run, bail, playing: true,
+      low: bail ? Math.max(0, bail.press - 0.75) : best ? Math.max(0, best.start - 0.25) : highlight ? Math.max(0, run.highlight - 1.5) : 0,
+      high: bail ? Math.min(run.end, bail.release + 1) : best ? Math.min(run.end, best.time + 0.9) : highlight ? Math.min(run.end, run.highlight + 3.2) : run.end,
       closeup: !!best && !settings.motion, orbit: Math.random() * Math.PI * 2,
     });
     // the best trick plays at half speed (on top of any slow motion recorded in the run)
@@ -280,9 +292,11 @@ const Replay = (() => {
     CM.shirt.color.set(run.shirt);
     CM.cap.color.set(run.cap);
     const bestLabel = !run.safety ? `${fmt(run.total)} pts` : `${run.frames.at(-1).score}% condition`;
-    $('replay-mode').textContent = best ? `Best trick · ${best.name} · ${fmt(best.pts)} pts` : mode === 'best' ? `Session best · ${bestLabel}` : highlight ? 'Biggest hit' : 'Last run';
+    $('replay-mode').textContent = bail ? `Bail timing · ${bail.verdict}` : best ? `Best trick · ${best.name} · ${fmt(best.pts)} pts` : mode === 'best' ? `Session best · ${bestLabel}` : highlight ? 'Biggest hit' : 'Last run';
     $('replay-trick').setAttribute('aria-pressed', String(!!best));
     $('replay-trick').hidden = !latest.bestTrick;
+    $('replay-bail').hidden = run.bail?.release == null;
+    $('replay-bail').setAttribute('aria-pressed', String(!!bail));
     $('replay-full').setAttribute('aria-pressed', String(mode === 'full'));
     $('replay-highlight').setAttribute('aria-pressed', String(highlight));
     $('replay-best').setAttribute('aria-pressed', String(mode === 'best'));
@@ -291,7 +305,7 @@ const Replay = (() => {
     slider.min = playback.low;
     slider.max = playback.high;
     const peak = $('replay-peak');
-    peak.hidden = $('replay-highlight').hidden || playback.high <= playback.low;
+    peak.hidden = $('replay-highlight').hidden || playback.high <= playback.low || run.highlight < playback.low || run.highlight > playback.high;
     if (!peak.hidden) peak.style.setProperty('--peak', `${100 * (run.highlight - playback.low) / (playback.high - playback.low)}%`);
     seek(playback.low, false);
   }
@@ -333,7 +347,8 @@ const Replay = (() => {
     bloom.strength = 0.32 + grade.uniforms.uXray.value * 0.15;
     bloom.threshold = 0.95 + grade.uniforms.uXray.value * 3;
     const injury = run.injuries[a.diagnoses - 1];
-    $('replay-impact').textContent = injury ? `${xray ? 'X-RAY · ' : ''}${injury.label} · ${injury.detail}` : '';
+    const bail = playback.bail;
+    $('replay-impact').textContent = bail ? (time < bail.press ? 'Approaching' : time < bail.release ? 'Bail pressed' : 'Rider released') : injury ? `${xray ? 'X-RAY · ' : ''}${injury.label} · ${injury.detail}` : '';
     showAirControl(a.air);
     $('replay-time').value = time;
     $('replay-clock').textContent = `${(time - low).toFixed(1)} / ${(high - low).toFixed(1)}s · ${run.safety ? a.score + '% condition' : fmt(a.score) + ' pts'}`;
@@ -639,7 +654,7 @@ const Replay = (() => {
     return true;
   }
 
-  return { reset, record, impact, finish, key, update, saveClip, savePostcard, postcardCanvas: () => playback ? postcardCanvas() : null, get recording() { return Boolean(clip); },
+  return { reset, record, markBailPress, impact, finish, key, update, saveClip, savePostcard, postcardCanvas: () => playback ? postcardCanvas() : null, get recording() { return Boolean(clip); },
     get active() { return Boolean(playback); },
     get playing() { return Boolean(playback?.playing); },
     reportButtons: () => latest ? '<button class="btn ff-replay-launch" id="replaybtn" type="button">Watch replay</button>'

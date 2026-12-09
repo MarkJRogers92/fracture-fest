@@ -1,17 +1,44 @@
-#!/bin/bash
-# Runs the acceptance suite four tests at a time and writes one line per test to tools/test-results/summary.txt.
-# careertest.js and tuttest.js load the game from a local server: start one first, from the repository root:
-#   python3 -m http.server 8038 --bind 127.0.0.1
-# The rest open index.html as a file. Build first (node tools/build.mjs). A full run takes about 30 minutes.
-set -u
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"; T="$ROOT/tools/tests"; OUT="$ROOT/tools/test-results"
-mkdir -p "$OUT"; : > "$OUT/summary.txt"
-run() { (cd "$OUT" && timeout 1500 node "$T/$1" > "$1.log" 2>&1); echo "$1 exit=$?" >> "$OUT/summary.txt"; }
-for batch in "settle-report.js seedtest.js regress.js input-transitions.js" "settle-view.js cliptest.js bail-window.js trick-finish.js" \
-  "careertest.js bullet-doubles.js landing-guide.js called-shot.js" "rank-judges.js bail-at-lip.js set-dressing.js postcard.js" \
-  "safety-landing.js tuttest.js carwash-fans.js daily-drill.js" "patient-rider.js wind-gear.js security-guard.js medic-gurney.js" \
-  "carwash-attendant.js safety-guide.js xray-readable.js"; do
-  for t in $batch; do run "$t" & done; wait
+#!/usr/bin/env bash
+# Build index.html first. All acceptance cases can open the file directly.
+# Install Playwright with npm ci --prefix tools/tests and install Chromium or set FF_CHROMIUM_PATH.
+set -e
+root=$(cd "$(dirname "$0")/.." && pwd)
+tests="$root/tools/tests"
+out="${FF_TEST_OUT:-$root/tools/test-results}"
+parallel="${FF_TEST_JOBS:-4}"
+[[ $parallel =~ ^[1-9][0-9]*$ ]] || { echo 'FF_TEST_JOBS must be a positive integer' >&2; exit 2; }
+mkdir -p "$out"
+out=$(cd "$out" && pwd)
+summary="$out/summary.txt"
+: > "$summary"
+
+# GNU timeout is optional on macOS (Homebrew names it gtimeout).
+timer=''
+if command -v timeout >/dev/null; then timer=timeout
+elif command -v gtimeout >/dev/null; then timer=gtimeout
+fi
+
+# The remaining JavaScript files are acceptance tests. These six are manual diagnostic probes.
+cases=()
+for file in "$tests"/*.js "$tests"/*.test.mjs; do
+  case "${file##*/}" in padtest.js|reactmeasure.js|reacttest.js|reportshot.js|splash.js|titlecams.js) continue;; esac
+  cases+=("$file")
 done
-(cd "$ROOT" && timeout 300 node --test tools/tests/career-progress.test.mjs > "$OUT/career-progress.log" 2>&1); echo "career-progress exit=$?" >> "$OUT/summary.txt"
-fails=$(grep -vc 'exit=0' "$OUT/summary.txt"); echo "DONE: $(wc -l < "$OUT/summary.txt") tests, $fails failed" | tee -a "$OUT/summary.txt"
+# Keep all slots busy when long video or course tests finish after their neighbours.
+runner_status=0
+printf '%s\0' "${cases[@]}" | xargs -0 -n 1 -P "$parallel" bash -c '
+  cd "$1" || exit 1
+  file=$3
+  name=${file##*/}
+  args=()
+  if [[ "$name" == *.test.mjs ]]; then args+=(--test); fi
+  if [[ -n "$2" ]]; then limit=("$2" 1500); else limit=(); fi
+  code=0
+  "${limit[@]}" node "${args[@]}" "$file" > "$name.log" 2>&1 || code=$?
+  printf "%s exit=%s\n" "$name" "$code" | tee -a summary.txt
+  exit "$code"
+' _ "$out" "$timer" || runner_status=$?
+passed=$(grep -c ' exit=0$' "$summary" || true)
+failed=$(( ${#cases[@]} - passed ))
+printf 'DONE: %s tests, %s failed\n' "${#cases[@]}" "$failed" | tee -a "$summary"
+(( failed == 0 && runner_status == 0 ))

@@ -1,6 +1,6 @@
-# Fracture Fest — handoff for an outside review (1.32)
+# Fracture Fest — handoff for an outside review (1.33)
 
-This is a briefing for another AI model or developer who will review Fracture Fest and make improvements. It covers what the game is, how it is built and tested, the rules the project follows, and where the open problems are. For player-facing detail, read `README.md`. Each release since 1.3 has its own changelog: `HANDOFF-1.3.md` to `HANDOFF-1.32.md`. Where any document disagrees with the code, the code is right.
+This is a briefing for another AI model or developer who will review Fracture Fest and make improvements. It covers what the game is, how it is built and tested, the rules the project follows, and where the open problems are. For player-facing detail, read `README.md`. Each release since 1.3 has its own changelog: `HANDOFF-1.3.md` to `HANDOFF-1.33.md`. Where any document disagrees with the code, the code is right.
 
 ## What it is
 
@@ -24,10 +24,10 @@ node tools/build.mjs             # writes index.html
 open index.html                  # or serve the folder; both work
 ```
 
-**Tests.** Start a local server first, because `careertest.js` and `tuttest.js` load the game over HTTP:
+**Tests.** From 1.33 onward, the suite opens the built HTML directly. Install the test browser or set `FF_CHROMIUM_PATH` to a compatible Chromium executable.
 
 ```sh
-python3 -m http.server 8038 --bind 127.0.0.1 &
+npx --prefix tools/tests playwright install chromium
 tools/run-tests.sh   # about 30 minutes; results in tools/test-results/summary.txt
 ```
 
@@ -53,7 +53,8 @@ Headless Chromium needs `--use-angle=swiftshader --enable-unsafe-swiftshader` fo
 | `57-replay.js`, `57b-ghost.js` | Replays, clip and postcard export, best-run ghost |
 | `58-feedback.js` … `58c-scars.js` | Hit feedback, menu and controller UI, surface scars |
 | `59-aerial.js` … `59g-dressing.js` | Air time, tricks, trails, crowd, Meshy fans, tutorial, Called Shot, Set Dressing |
-| `60-game.js` | The game loop and state machine, bail and launch, camera, HUD updates, reports, the `window.FF` test hook (2,100 lines: the biggest refactor candidate) |
+| `59h-camera.js` | Aim, tumble, impact and settle camera positions and sightline checks |
+| `60-game.js` | Game loop, state machine, bail and launch, HUD, reports and test hooks |
 
 **Game states** (`G.state`): `title` → `aim` → `rolling` → `ragdoll` → `settle` → `report`. Release from the cart happens in `releaseRider()`. Since 1.31.1 a pressed bail locks in (`G.bailQueued`) and goes at the lip (`stepQueuedBail()`).
 
@@ -73,7 +74,7 @@ URL flags:
 - `?nointro` skips the splash.
 - `?balanceSeed=<text>` seeds the randomness, so runs repeat.
 
-A typical test opens `index.html`, drives a run with `FF.advance` and asserts on `FF.run` or the DOM. The game's own requestAnimationFrame loop keeps running in real time between harness calls. Assertions after `FF.advance` are exact; screenshots taken after a `waitForTimeout` are only roughly timed.
+Open the offline build, set `FF.manualFrames = true` to stop the live loop, and drive the simulation with `FF.advance`. The screenshot tour uses this mode so a slow screenshot cannot advance past a bail cue. CSS transitions and the report's count-up retain their normal clocks.
 
 ## Rules this project follows
 
@@ -84,18 +85,12 @@ A typical test opens `index.html`, drives a run with `FF.advance` and asserts on
 - **Make the smallest change that fixes the problem.** Keep per-course tuning in the course definition (e.g. `huckLift` and `bailLift` on the Car Wash) rather than special cases in `60-game.js`.
 - **Game content is original.** No recreating an existing game's names, characters, art or levels.
 
-## Open problems and suggestions
+## Follow-up items
 
-These are ranked by how much a player would notice. Each one says how sure we are.
+The camera, Called Shot, phone HUD, dusk and title-screen findings from 1.32 are covered in [the 1.33 release notes](HANDOFF-1.33.md). Two questions remain.
 
-1. **People outside the owner's organization may not be able to open the published game.** The artifact service couldn't review the 13 MB single file. The likely cause is the size and the many embedded `data:` URIs (the base64 GLB models, fonts and sounds). Splitting the models into separate files is the likely fix, which means moving off one file or loading the assets from sibling files. That is a product decision for the owner. *Confirmed by the publish warnings; the cause is not confirmed.*
-2. **The phone portrait HUD is still crowded.** 1.32 removed the overlaps the tour found: injury feed vs combo, security camera vs air card, brace ring vs air card. But the top of the screen still holds the logo, Settings, score, called-shot chip, combo, crowd meter and feed. Locked Safety course cards still wrap to three lines. A simpler phone HUD would help, for example folding the crowd meter into the combo pill. *Seen in tour screenshots.*
-3. **`60-game.js` is 2,100 lines.** The camera (`updateCamera`, `settleView`, `chaseReach`), the bail and launch flow, and the report builders (`showReport`, `showSafetyReport`) are natural modules to split out. Keep behaviour identical and let the suite prove it. *Code review.*
-4. **The Called Shot verdict may resolve on a mid-air contact.** One Skyline Parkade tour shot showed "ER asked for feet · landed tailbone" while the air card was still up. The rider may have clipped a parked car on the way down, which would count as landing, or the verdict may fire too early. Check `src/59f-called.js` against the first ground contact. *Seen once; not reproduced in a deterministic run.*
-5. **The tumble camera can still lose the rider.** 1.32 added a pull-in, which steps the camera in front of whatever blocks its line to the chest, down to 2.2 m. If the blocker is closer to the rider than that, the camera keeps its distance and the rider stays hidden. A side-switch, like the settle camera's, would cover that case. *Code review; a deterministic probe found the rider hidden in 2 of about 400 sampled airborne frames on the Parkade, Mercy ramp, Steps and Freight Yard.*
-6. **The title menu at 720 px is tall.** The Daily Shift card and the challenge list scroll under the sticky start row. It works, but a laptop player sees half a card. Collapsing the Daily Shift card to a single line until it is opened would help. *Seen in tour screenshots.*
-7. **Dusk courses are dark.** Drainpipe Skatepark and Mercy General Ramp run at dusk by default, and in the tour some frames were dark enough to lose the rider against the background. A rim light or a raised exposure in dusk lighting is worth testing. *Seen in tour screenshots at the `balanced` quality setting.*
-8. **The suite takes about 30 minutes.** The tests run four at a time in software WebGL. Sharing one browser per batch, or rendering less (`render=false` is already used for most steps), would shorten it. Some tests depend on landing distances (`set-dressing.js` tries several launch strengths): any physics or launch tuning needs a full run. *Measured.*
+- An earlier artifact host reported a review warning for the single embedded HTML. The original handoff did not establish the cause. Verify public access from a signed-out session when deploying this build.
+- The fixed course-by-course Called Shot payout tiers predate contact-based judging. A broader balance study would be needed to recalibrate their odds. The current tests exercise each requested body part, the miss path and the score multiplier.
 
 ## How to judge a change
 

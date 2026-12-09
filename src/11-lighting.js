@@ -24,7 +24,7 @@ const Lighting = (() => {
     },
     // blue hour: the sun sits on the horizon, the sky deepens and most of the city is lit
     dusk: {
-      dir: [-0.6, 0.055, 0.8], sun: 0xff7040, sunI: 1.5, hemiSky: 0x6a78b8, hemiGround: 0x48384a, hemiI: 1.05,
+      dir: [-0.6, 0.055, 0.8], sun: 0xff7040, sunI: 1.5, hemiSky: 0x93a2cf, hemiGround: 0x716678, hemiI: 1.1,
       top: 0x0b1436, mid: 0x3a3d7c, fog: 0x585a80, fogSun: 0xd77a52, fogD: 0.0038, ground: 0x4c4658, haze: 1.2,
       sunColor: [1, 0.42, 0.2], cloudLit: [0.98, 0.56, 0.48], cloudDark: [0.2, 0.2, 0.32],
       exposure: 1.22, env: 0.55, glow: 0.62, lit: 0.62, shade: 0.18, flare: 0.85, tint: [1, 0.5, 0.3],
