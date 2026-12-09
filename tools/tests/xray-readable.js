@@ -36,6 +36,8 @@ const COURSES = (process.env.FF_COURSES || 'plaza,loading-dock,skatepark').split
         FF.key('Space'); FF.advance(1 / 60, 60, false); FF.G.charge = 0.9; FF.key('Space', 'keyup');
         const cue = document.getElementById('huckCue');
         for (let i = 0; i < 900 && FF.G.state === 'rolling'; i++) { FF.advance(1 / 60, 60, false); if (!cue.hidden && !cue.classList.contains('bail-soon')) { FF.key('Space'); FF.advance(1 / 60, 60, false); FF.key('Space', 'keyup'); break; } }
+        // the bail locks in and goes at the lip (1.31.1): ride on until the rider leaves the cart
+        for (let i = 0; i < 120 && FF.G.state === 'rolling'; i++) FF.advance(1 / 60, 60, false);
         for (let i = 0; i < 1500 && !FF.G.xrayOn && FF.G.state === 'ragdoll'; i++) FF.advance(1 / 120, 120, false);
         if (!FF.G.xrayOn) return { xray: false };
         const scarsAtBreak = FF.Scars.count;

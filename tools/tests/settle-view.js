@@ -44,6 +44,8 @@ const PASS = 0.8;
             FF.advance(1 / 60, 60, false);
             if (!cue.hidden && !cue.classList.contains('bail-soon')) { FF.key('Space'); FF.advance(1 / 60, 60, false); FF.key('Space', 'keyup'); for (const k of keys) FF.key(k); break; }
           }
+          // the bail locks in and goes at the lip (1.31.1): ride on until the rider leaves the cart
+          for (let i = 0; i < 120 && FF.G.state === 'rolling'; i++) FF.advance(1 / 60, 60, false);
           for (let i = 0; i < 1200 && FF.G.state === 'ragdoll'; i++) FF.advance(1 / 60, 60, false);
           for (const k of keys) FF.key(k, 'keyup');
           const hint = document.getElementById('hint'), hintGone = hint.classList.contains('fade-out') || !hint.textContent.trim();

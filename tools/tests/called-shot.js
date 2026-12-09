@@ -49,6 +49,8 @@ const CASES = [
           FF.advance(1 / 60, 60, false);
           if (!cue.hidden && !cue.classList.contains('bail-soon')) { FF.key('Space'); FF.advance(1 / 60, 60, false); if (!hold) FF.key('Space', 'keyup'); for (const k of keys) FF.key(k); break; }
         }
+        // the bail locks in and goes at the lip (1.31.1): ride on until the rider leaves the cart
+        for (let i = 0; i < 120 && FF.G.state === 'rolling'; i++) FF.advance(1 / 60, 60, false);
         const call = document.getElementById('air-call');
         let released = false, sawCall = '';
         for (let i = 0; i < 900 && FF.G.state === 'ragdoll'; i++) {

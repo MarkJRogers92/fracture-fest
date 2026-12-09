@@ -38,6 +38,8 @@ const CHARGES = [0.6, 0.85, 1];
           FF.advance(1 / 60, 60, false);
           if (!cue.hidden && !cue.classList.contains('bail-soon')) { FF.key('Space'); for (const k of keys) FF.key(k); break; }
         }
+        // the bail locks in and goes at the lip (1.31.1): ride on until the rider leaves the cart
+        for (let i = 0; i < 120 && FF.G.state === 'rolling'; i++) FF.advance(1 / 60, 60, false);
         let peak = 0;
         for (let i = 0; i < 1200 && FF.G.state === 'ragdoll' && (FF.Aerial.airborne() || i < 6); i++) {
           FF.advance(1 / 60, 60, false);

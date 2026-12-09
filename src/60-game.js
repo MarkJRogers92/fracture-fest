@@ -477,7 +477,7 @@ function releaseRider(bail, cause = bail ? 'bail' : 'unknown') {
     HUD.pop(RUN.sideBail ? 'SIDE HUCK' : 'PERFECT BAIL', RUN.sideBail ? 'kicked sideways off the lip' : 'launched off the lip');
   }
   // the lift a perfect bail and a plain one add; the car wash kicker already throws the cart upward at its lip, so both add less
-  const huckLift = activeCourse.huckLift ?? [5.2, 2.6], bailLift = activeCourse.bailLift ?? [3.2, 0.8];
+  const huckLift = activeCourse.huckLift ?? [5.2, 0.8], bailLift = activeCourse.bailLift ?? [3.2, 0.8];
   // some rides add a forward somersault to the huck so the rider doesn't just float down still seated
   const spin = huck ? (Vehicles.current.huckSpin ?? 0) : 0;
   const sx = Math.cos(G.aimYaw) * spin, sz = -Math.sin(G.aimYaw) * spin, pc = RB.pelvis.translation();

@@ -43,8 +43,10 @@ const COVERS = ['#bodymap', '#scorebox', '#air-panel', '#hint', '#touch-controls
             FF.advance(1 / 60, 60, false);
             if (!cue.hidden && !cue.classList.contains('bail-soon')) { FF.key('Space'); FF.advance(1 / 60, 60, false); FF.key('Space', 'keyup'); for (const k of keys) FF.key(k); break; }
           }
+          // the bail locks in and goes at the lip (1.31.1): ride on until the rider leaves the cart
+          for (let i = 0; i < 120 && FF.G.state === 'rolling'; i++) FF.advance(1 / 60, 60, false);
           const v = new FF.THREE.Vector3(), W = innerWidth, H = innerHeight;
-          let frames = 0, good = 0, flown = 0, at03 = null, contact = null, wasAir = false, lastT = FF.G.simT;
+          let frames = 0, good = 0, flown = 0, at03 = null, contact = null, wall = false, wasAir = false, lastT = FF.G.simT;
           for (let i = 0; i < 400 && FF.G.state === 'ragdoll'; i++) {
             FF.advance(1 / 60, 60, false);
             const air = FF.Aerial.airborne();
@@ -70,13 +72,14 @@ const COVERS = ['#bodymap', '#scorebox', '#air-panel', '#hint', '#touch-controls
                 });
                 if (onScreen && !covered) good++;
               }
-            } else if (wasAir && contact === null) { contact = FF.RB.chest.translation().x; break; }
+            } else if (wasAir && contact === null) { contact = FF.RB.chest.translation().x; wall = Object.hasOwn(FF.run.hits, 'Building'); break; }
           }
           for (const k of keys) FF.key(k, 'keyup');
           for (let i = 0; i < 1200 && FF.G.state !== 'report'; i++) FF.advance(1 / 30, 30, false);
-          return { huck: !!FF.run.huck, frames, visible: frames ? +(good / frames).toFixed(2) : 0, at03: at03 === null ? null : +at03.toFixed(2), contact: contact === null ? null : +contact.toFixed(2), score: FF.run.score };
+          return { huck: !!FF.run.huck, frames, visible: frames ? +(good / frames).toFixed(2) : 0, at03: at03 === null ? null : +at03.toFixed(2), contact: contact === null ? null : +contact.toFixed(2), wall, score: FF.run.score };
         }, [course, keys, COVERS]);
-        rows.push({ view: name, course, input, ...r, error: r.at03 === null || r.contact === null ? null : +Math.abs(r.at03 - r.contact).toFixed(2) });
+        // the ring predicts where you meet the ground; a flight steered into a building wall stops short of it
+        rows.push({ view: name, course, input, ...r, error: r.at03 === null || r.contact === null || r.wall ? null : +Math.abs(r.at03 - r.contact).toFixed(2) });
       }
       assert.deepEqual(errors, []);
       await context.close();

@@ -107,14 +107,16 @@ The automatic throws were fine. With no bail, every course releases the rider at
 
 ## Car Wash lift — `src/23-carwash.js`
 
-The kicker already throws the cart upward at its lip. Adding the full bail lift there sent perfect bails 21 to 28 m, deep into the brush tunnel. Courses can now set their own lift with `huckLift` and `bailLift`. The defaults are [5.2, 2.6] and [3.2, 0.8], as before. The Car Wash uses [2.4, 0.4] and [0.9, 0.1].
+The kicker already throws the cart upward at its lip. Adding the full bail lift there sent perfect bails 21 to 28 m, deep into the brush tunnel. Courses can now set their own lift with `huckLift` and `bailLift` (`[up, forward]`). The Car Wash uses [2.4, 0.4] and [0.9, 0.1].
+
+On the flat courses, the perfect bail's forward push drops from 2.6 to 0.8 (the default `huckLift` is now [5.2, 0.8]; `bailLift` stays [3.2, 0.8]). Leaving at the edge rather than 3 to 5 m before it had added 2 to 4 m to every perfect bail, past the props and set dressing laid out for the old landings. With the smaller push, Civic Center Steps lands at 6.3 to 16.7 m from charge 0.3 to 1 (1.31.0: 6.7 to 15.4 m).
 
 | Car Wash, cart | Perfect bail lands | Early bail lands |
 |---|---|---|
 | 1.31.0 (left the cart on the in-run) | 12 to 17 m | −4 to −6 m (on the in-run) |
 | 1.31.1 (leaves at the kicker) | 11 to 21 m (foam pit to tunnel mouth) | 3.5 to 7 m (apron) |
 
-On the flat courses, perfect bails now leave from the edge itself and land 2 to 4 m further than before. Flips reach the same turn as before: 9 of 9 on every axis in `trick-finish.js`.
+Flips reach the same turn as before: 9 of 9 on every axis in `trick-finish.js`.
 
 ## Tests
 
@@ -123,4 +125,6 @@ On the flat courses, perfect bails now leave from the edge itself and land 2 to 
   - the rider leaves within 1 m before or 0.6 m after the lip;
   - a press in the window is a perfect bail and a press in the beat is early;
   - on the Car Wash, the perfect bail flies higher than the early one.
-- **`tools/tests/trick-finish.js`.** It now keeps the keys held until the rider leaves the cart.
+- **Tests that bail in the window now ride on until the rider leaves the cart** before they watch the flight: `trick-finish`, `bullet-doubles`, `called-shot`, `landing-guide`, `settle-view`, `set-dressing` and `xray-readable`.
+- **`landing-guide.js`.** It skips the lateral-error check when the flight hits a building first. Steered hard right on the Steps, the rider now meets the wall beside the plaza before the ground the ring predicts.
+- **`set-dressing.js`.** The Double Booking run tries a few launch strengths (0.8, 0.9, 0.7, 1, 0.6) and keeps the first that pays two props.
