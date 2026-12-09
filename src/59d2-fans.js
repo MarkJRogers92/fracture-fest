@@ -1,6 +1,6 @@
 // ================= MESHY FANS =================
-// Five rigged Meshy spectators (a hoodie fan, a raincoat fan, an older fan in a cardigan, a nurse in scrubs and a teenager
-// with a foam finger), each packed with idle, cheer and "ooh" clips. The crowd swaps a handful of its front-row block
+// Five rigged Meshy spectators (a hoodie fan, a raincoat fan, an older fan in a cardigan, a nurse in scrubs and a face-painted
+// teenager), each packed with idle, cheer and "ooh" clips. The crowd swaps a handful of its front-row block
 // figures nearest the landing for clones of these, and plays their clips with the crowd's moods. Purely visual: no colliders.
 import { GLTFLoader as FanLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
