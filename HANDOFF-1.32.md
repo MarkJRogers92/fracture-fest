@@ -36,4 +36,4 @@ Every 0.08 s while the rider is loose (not in an impact cut), the camera now che
 
 ## Tests
 
-Full suite run in progress; results to follow in the next commit.
+The full suite passes on the 1.32 build: 26 Playwright acceptance tests, `careertest.js` and `career-progress.test.mjs` (28 of 28). New in the repository: `tools/run-tests.sh` runs that suite, and `tools/tour.js` takes the screenshot tour.
