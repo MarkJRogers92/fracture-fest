@@ -1,17 +1,20 @@
-// ================= SET DRESSING (Arcade, Civic Center Steps) =================
-// While aiming you can dress the set: three marked slots on the course each take a mattress, a nested row of
-// shopping carts, or nothing. Tab (LB/RB on a controller) picks a slot, ↑/↓ (the d-pad) picks the prop, and on a
-// touch screen you tap the slot in the panel. The layout stays put between retries, so only the launch changes.
-// Each prop scores its own interaction:
+// ================= SET DRESSING (Arcade and Daily Shift) =================
+// While aiming you can dress the set: three marked slots on Civic Center Steps, the Freight Yard and the Skyline
+// Parkade each take a mattress, a nested row of shopping carts, a wet floor, or nothing. Tab (LB/RB on a
+// controller) picks a slot, ↑/↓ (the d-pad) picks the prop, and on a touch screen you tap the slot in the panel.
+// The layout stays put between retries, so only the launch changes. Each prop scores its own interaction:
 //   - Mattress: every bounce off it pops the rider back up and pays BOING ×n (600 × n, up to ×4; six bounces at most).
 //   - Cart row: knock three of the four carts out of line for RE-STOCKED (2,500); tip all four for CLEAN-UP,
 //     AISLE 4 (1,500 more).
+//   - Wet floor: a slick spill running downhill from the slot. Sliding across it pays SLIP 'N' SLIDE (900 a metre,
+//     0.6 m to 4 m); knocking over its caution sign pays IGNORED THE SIGN (750).
 // Dressed runs keep their own best score, challenge clears and ghost (the record key gains "+dressed"), so a
-// mattress can't pad the plain course record. Off in Safety, Career, Daily Shift and the tutorial.
+// mattress can't pad the plain course record. A Daily Shift on one of these courses comes with a fixed set picked
+// from the date. Off in Safety, Career, Iron Patient and the tutorial.
 const Dressing = (() => {
   const STORE = 'ff-dressing-v1';
-  const PROPS_ORDER = ['none', 'mattress', 'carts'];
-  const NAMES = { none: 'Empty', mattress: 'Mattress', carts: 'Cart row' };
+  const PROPS_ORDER = ['none', 'mattress', 'carts', 'wet'];
+  const NAMES = { none: 'Empty', mattress: 'Mattress', carts: 'Cart row', wet: 'Wet floor' };
   // Slots come from where riders actually land (pelvis at first touchdown over 63 launches on this course):
   // no-bail and early bails come down on the halfway landing; hucks at 0.55–0.8 charge first touch down around
   // z 10–13 on the plaza floor; full-charge flips reach z 17–19 by the bollards.
@@ -21,18 +24,55 @@ const Dressing = (() => {
       { id: 'floor', name: 'Plaza floor', x: -1.25, z: 11.9 },
       { id: 'bollards', name: 'By the bollards', x: -1.0, z: 17.9 },
     ],
+    // Freight Yard (21 launches, aim straight): back flips and early bails touch down at z 3–6, 0.55 hucks and
+    // no-bail runs at z 9.6–10.8, full-charge flips at z 15–20. The box stacks at z 7.1, 16.6 and 22.9 stay clear.
+    'loading-dock': [
+      { id: 'apron', name: 'Below the dock', x: 0, z: 4.0 },
+      { id: 'yard', name: 'Yard floor', x: 0, z: 10.6 },
+      { id: 'far', name: 'Far yard', x: 0, z: 19.6 },
+    ],
+    // Skyline Parkade, the Express pit: no-bail runs come down at z 3–5.5, 0.8 hucks at z 13, full-charge runs
+    // at z 15.5. Parked cars fill z -2–2, 5.5–9.5 and from z 17, so the slots sit in the gaps.
+    garage: [
+      { id: 'kicker', name: 'Under the kicker', x: 0, z: 3.4 },
+      { id: 'pit', name: 'Pit floor', x: 0, z: 11.2 },
+      { id: 'exit', name: 'Pit exit', x: 0, z: 14.8 },
+    ],
   };
   const SURF_MATTRESS = { name: 'Mattress', hard: 0.22, dress: 'mattress' };
   const SURF_CARTS = { name: 'Cart row', hard: 0.75, metal: true, dress: 'carts' };
+  const SURF_WET = { name: 'Wet floor', hard: 0.95, dress: 'wet' };
+  const SURF_SIGN = { name: 'Caution sign', hard: 0.5, dress: 'wet' };
   const BOUNCE = 600, BOUNCE_MAX = 4, BOUNCE_PAID = 6, RESTOCK = 2500, CLEANUP = 1500;
+  // wet floor: a slick spill that runs downhill from the slot (along +z, the fall line), with a caution sign
+  // It reaches up to WET_BACK uphill and WET_AHEAD downhill of the slot, but only over flat ground.
+  const WET_W = 1.9, WET_BACK = 0.7, WET_AHEAD = 2.5, SLIDE_PER_M = 900, SLIDE_MIN = 0.6, SLIDE_MAX = 4, SIGN_PTS = 750;
   const CART_GAP = 0.36, CART_COUNT = 4;
 
   let layouts = {};
   try { layouts = JSON.parse(localStorage.getItem(STORE)) || {}; } catch { layouts = {}; }
   const save = () => { try { localStorage.setItem(STORE, JSON.stringify(layouts)); } catch {} };
   const slotsFor = id => SLOTS[id] || null;
+  // Daily Shift: the shift's course comes with a fixed set, picked from the date like the rest of the shift (its own
+  // random stream, so the course, mutators and target of every past shift stay the same)
+  const daily = new Map();
+  function dailyLayout(date, id) {
+    const key = date + ':' + id;
+    if (!daily.has(key)) {
+      const r = seededRandom('fracture-fest:dress:' + key), l = {};
+      const slots = slotsFor(id);
+      for (const s of slots) l[s.id] = PROPS_ORDER[Math.floor(r() * PROPS_ORDER.length)];
+      if (Object.values(l).filter(p => p !== 'none').length < 2) {
+        // at least two props, so every set is worth playing
+        for (const s of slots) if (l[s.id] === 'none') { l[s.id] = PROPS_ORDER[1 + Math.floor(r() * (PROPS_ORDER.length - 1))]; if (Object.values(l).filter(p => p !== 'none').length >= 2) break; }
+      }
+      daily.set(key, Object.freeze(l));
+    }
+    return daily.get(key);
+  }
   function layout(id = activeCourse.id) {
     const slots = slotsFor(id); if (!slots) return null;
+    if (Daily.active && Daily.active.course === id) return dailyLayout(Daily.active.date, id);
     const l = layouts[id] ||= {};
     for (const s of slots) if (!PROPS_ORDER.includes(l[s.id])) l[s.id] = 'none';
     return l;
@@ -40,10 +80,11 @@ const Dressing = (() => {
   let selected = 0, focusUntil = 0;
   const FOCUS_MS = 2600;   // after a change the aim camera looks at the slot for this long, then returns to the cart
   const entries = [];     // every prop that could stand in a slot: { course, slot, prop, pr, body, spawn }
-  const markers = [];     // per slot: { group, frame, label }
+  const markerSets = new Map();   // per course, per slot: { group, frame, label }
+  const markersFor = id => markerSets.get(id) || [];
   const panel = $('dress-panel');
 
-  const available = () => !!slotsFor(activeCourse.id) && !isSafety() && !Career.active && !Daily.active && !Iron.active && !Tutorial.active;
+  const available = () => !!slotsFor(activeCourse.id) && !isSafety() && !Career.active && !Iron.active && !Tutorial.active;
   const dressed = () => available() && Object.values(layout()).some(p => p !== 'none');
   const suffix = () => dressed() ? '+dressed' : '';
 
@@ -103,14 +144,73 @@ const Dressing = (() => {
     }
     return out;
   }
+  const spillTex = makeTex(256, 384, (ctx, w, h) => {
+    // an irregular spill: overlapping soft blobs, a darker wet rim and a few bright reflections
+    ctx.clearRect(0, 0, w, h);
+    const r = seededRandom('wet-floor');
+    const blobs = [];
+    for (let i = 0; i < 14; i++) blobs.push([w * (0.22 + r() * 0.56), h * (0.12 + r() * 0.76), 34 + r() * 42]);
+    ctx.fillStyle = 'rgba(70,110,150,0.55)';
+    for (const [x, y, rad] of blobs) { ctx.beginPath(); ctx.arc(x, y, rad + 5, 0, Math.PI * 2); ctx.fill(); }
+    ctx.globalCompositeOperation = 'source-atop';
+    const g = ctx.createLinearGradient(0, 0, w, h); g.addColorStop(0, 'rgba(150,195,235,0.9)'); g.addColorStop(1, 'rgba(95,140,190,0.9)');
+    ctx.fillStyle = g; for (const [x, y, rad] of blobs) { ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fill(); }
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    for (let i = 0; i < 6; i++) { const [x, y, rad] = blobs[i * 2]; ctx.beginPath(); ctx.ellipse(x - rad * 0.3, y - rad * 0.2, rad * 0.35, rad * 0.08, -0.5, 0, Math.PI * 2); ctx.fill(); }
+    ctx.globalCompositeOperation = 'source-over';
+  });
+  const signTex = makeTex(128, 192, (ctx, w, h) => {
+    ctx.fillStyle = '#ffd21f'; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#151515'; ctx.fillRect(0, 10, w, 34);
+    ctx.fillStyle = '#ffd21f'; ctx.font = 'bold 24px Inter, Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('CAUTION', w / 2, 28);
+    ctx.fillStyle = '#151515'; ctx.font = 'bold 21px Inter, Arial, sans-serif'; ctx.fillText('WET', w / 2, 150); ctx.fillText('FLOOR', w / 2, 174);
+    // the slipping figure: head, torso thrown back, legs kicked up
+    ctx.strokeStyle = '#151515'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(44, 66, 9, 0, Math.PI * 2); ctx.fillStyle = '#151515'; ctx.fill();
+    ctx.beginPath(); ctx.moveTo(50, 78); ctx.lineTo(66, 104); ctx.lineTo(92, 86); ctx.moveTo(66, 104); ctx.lineTo(96, 112);
+    ctx.moveTo(56, 86); ctx.lineTo(34, 96); ctx.moveTo(56, 86); ctx.lineTo(76, 70); ctx.stroke();
+    ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(20, 126); ctx.lineTo(108, 126); ctx.stroke();
+  });
+  const spillMat = std(0xffffff, 0.06, 0.15, { map: spillTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  const signMat = std(0xffffff, 0.5, 0, { map: signTex }), signEdge = std(0xe0b400, 0.55);
+  function buildWet(group, slot, ground, groundAt) {
+    // walk out from the slot while the ground stays level across the spill's width (the plaza's halfway landing is
+    // only 2.2 m long, with steps either side)
+    const flat = z => [-WET_W / 2, 0, WET_W / 2].every(dx => Math.abs(groundAt(slot.x + dx, z) - ground) < 0.005);
+    let z0 = slot.z, z1 = slot.z;
+    while (z0 - 0.05 >= slot.z - WET_BACK && flat(z0 - 0.05)) z0 -= 0.05;
+    while (z1 + 0.05 <= slot.z + WET_AHEAD && flat(z1 + 0.05)) z1 += 0.05;
+    z0 += 0.08; z1 -= 0.08;   // stop short of the edge of a step
+    const L = z1 - z0, cz = (z0 + z1) / 2;
+    const spill = new THREE.Mesh(new THREE.PlaneGeometry(WET_W, L).rotateX(-Math.PI / 2), spillMat);
+    spill.geometry.attributes.uv.array.forEach((v, i, a) => { if (i % 2) a[i] = v * L / 3.2; });   // the same spill texture scale whatever the length
+    spill.receiveShadow = true; spill.renderOrder = 2; spill.visible = false; group.add(spill);
+    const out = [{ mesh: spill, pos: V3(slot.x, ground + 0.021, cz), rotY: 0, fixed: true, surf: SURF_WET, kinematic: null,
+      wet: { x0: slot.x - WET_W / 2, x1: slot.x + WET_W / 2, z0, z1, y: ground },
+      // the collider sits 2 cm proud of the ground so the rider rests on it, and Min friction keeps it slick against anything
+      colliders: [{ d: () => RAPIER.ColliderDesc.cuboid(WET_W / 2, 0.01, L / 2).setTranslation(0, -0.011, 0), m: 1, friction: 0.02, frictionMin: true, rest: 0.05 }] }];
+    // the A-frame sign stands just beside the spill's uphill end, on the same level ground
+    const sign = new THREE.Group();
+    for (const side of [-1, 1]) {
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.64, 0.014), [signEdge, signEdge, signEdge, signEdge, signMat, signMat]);
+      panel.position.set(0, 0.31, side * 0.075); panel.rotation.x = side * 0.24; sign.add(panel);
+    }
+    sign.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    sign.visible = false; group.add(sign);
+    out.push({ mesh: sign, pos: V3(slot.x + WET_W / 2 + 0.3, groundAt(slot.x + WET_W / 2 + 0.3, z0 + 0.35) + 0.004, z0 + 0.35), rotY: 0.35, surf: SURF_SIGN, kinematic: null, sign: true,
+      colliders: [{ d: () => RAPIER.ColliderDesc.cuboid(0.21, 0.31, 0.15).setTranslation(0, 0.31, 0), m: 1.4, friction: 0.6 }] });
+    return out;
+  }
+  const BUILDERS = [['mattress', buildMattress], ['carts', buildCarts], ['wet', buildWet]];
   function install(id) {
     const slots = slotsFor(id), cached = courseCache.get(id);
     if (!slots || !cached || cached.dressing) return;
     cached.dressing = true;
+    const markers = []; markerSets.set(id, markers);
     const ground = (x, z) => COURSES[id].groundAt(x, z);
     slots.forEach((slot, index) => {
-      for (const [prop, build] of [['mattress', buildMattress], ['carts', buildCarts]]) {
-        for (const pr of build(cached.group, slot, ground(slot.x, slot.z))) {
+      for (const [prop, build] of BUILDERS) {
+        for (const pr of build(cached.group, slot, ground(slot.x, slot.z), ground)) {
           pr.dress = { course: id, slot: slot.id, prop };
           cached.props.push(pr);
           entries.push({ course: id, slot: slot.id, prop, pr, body: null, spawn: pr.pos.clone(), rotY: pr.rotY });
@@ -119,6 +219,9 @@ const Dressing = (() => {
       markers[index] = marker(cached.group, slot, index, ground(slot.x, slot.z));
     });
   }
+
+  // a course's props are built the first time its world is (courses are built only when first picked)
+  function ensure(id = activeCourse.id) { install(id); }
 
   // ---------- slot markers: a dashed footprint and a number, shown only while aiming ----------
   function numberTex(n) {
@@ -203,10 +306,10 @@ const Dressing = (() => {
   // where the aim camera should look while the player is dressing: the selected slot, or null
   function view() {
     if (G.state !== 'aim' || !available() || performance.now() > focusUntil || G.charging) return null;
-    const slot = slotsFor(activeCourse.id)[selected];
+    const slot = slotsFor(activeCourse.id)[selected]; if (!slot) return null;
     return { x: slot.x, y: COURSES[activeCourse.id].groundAt(slot.x, slot.z), z: slot.z };
   }
-  const canChoose = () => G.state === 'aim' && !G.charging && available();
+  const canChoose = () => G.state === 'aim' && !G.charging && available() && !Daily.active;   // a shift's set is fixed
   // the keys on the aim screen: Tab / Shift+Tab move between slots, ↑ / ↓ change the prop
   function key(e) {
     if (!canChoose()) return false;
@@ -221,7 +324,8 @@ const Dressing = (() => {
     else if (just(12)) pickProp(-1); else if (just(13)) pickProp(1);
   }
   panel.addEventListener('click', e => {
-    const button = e.target.closest('[data-slot]'); if (!button || !canChoose()) return;
+    const button = e.target.closest('[data-slot]'); if (!button || !(G.state === 'aim' && available())) return;
+    if (Daily.active) { selected = Number(button.dataset.slot); focusUntil = performance.now() + FOCUS_MS; draw(true); return; }
     const index = Number(button.dataset.slot);
     if (index !== selected) { selected = index; focusUntil = performance.now() + FOCUS_MS; draw(true); } else pickProp(1);
     canvas.focus({ preventScroll: true });
@@ -232,17 +336,19 @@ const Dressing = (() => {
   function draw(force = false) {
     const slots = slotsFor(activeCourse.id), show = G.state === 'aim' && available() && slots;
     const l = show ? layout() : null;
-    const html = !show ? '' : `<div class="dp-h">SET DRESSING<small>${G.padSeen ? 'LB / RB · d-pad' : coarsePointer.matches ? 'tap to change' : 'Tab · ↑ ↓'}</small></div>` + slots.map((s, i) =>
+    const hint = Daily.active ? 'fixed for the shift' : G.padSeen ? 'LB / RB · d-pad' : coarsePointer.matches ? 'tap to change' : 'Tab · ↑ ↓';
+    const html = !show ? '' : `<div class="dp-h">${Daily.active ? "TODAY'S SET" : 'SET DRESSING'}<small>${hint}</small></div>` + slots.map((s, i) =>
       `<button type="button" class="dp-slot" data-slot="${i}" aria-pressed="${i === selected}" data-prop="${l[s.id]}"><span>${i + 1} · ${s.name}</span><b>${NAMES[l[s.id]]}</b></button>`).join('');
     if (html === shown && !force) return;
-    shown = html; panel.innerHTML = html; panel.hidden = !html;
+    shown = html; panel.innerHTML = html; panel.hidden = !html; panel.toggleAttribute('data-fixed', !!Daily.active);
   }
   function update(t) {
     if (applied !== signature()) apply();
     draw();
     const show = G.state === 'aim' && available();
     const slots = slotsFor(activeCourse.id);
-    for (const [i, m] of markers.entries()) {
+    for (const [id, set] of markerSets) if (id !== activeCourse.id) for (const m of set) if (m) m.group.visible = false;
+    for (const [i, m] of markersFor(activeCourse.id).entries()) {
       if (!m) continue;
       const on = show && !!slots && i < slots.length;
       m.group.visible = on;
@@ -253,7 +359,7 @@ const Dressing = (() => {
       m.label.material.opacity = sel ? 1 : 0.6;
       m.label.scale.setScalar(sel ? 0.68 : 0.5);
     }
-    if (RUN?.dress && (G.state === 'ragdoll' || G.state === 'rolling' || G.state === 'settle')) checkRow();
+    if (RUN?.dress && (G.state === 'ragdoll' || G.state === 'rolling' || G.state === 'settle')) { checkRow(); checkWet(); }
   }
 
   // ---------- scoring ----------
@@ -266,7 +372,7 @@ const Dressing = (() => {
   }
   function start() {
     if (!RUN) return;
-    RUN.dress = dressed() ? { layout: { ...layout() }, bounces: 0, bouncePts: 0, restocked: 0, cleanup: 0, lastBounce: -1 } : null;
+    RUN.dress = dressed() ? { layout: { ...layout() }, bounces: 0, bouncePts: 0, restocked: 0, cleanup: 0, lastBounce: -1, slide: 0, slidePts: 0, sliding: false, last: null, sign: 0 } : null;
   }
   // called for every rider impact: a mattress contact pops the rider back up and pays the next bounce
   function hit(surf, v, point) {
@@ -314,6 +420,38 @@ const Dressing = (() => {
     }
   }
 
+  // the wet floor: distance the pelvis slides across the spill, paid once when the slide ends, plus the sign
+  function checkWet() {
+    const d = RUN.dress;
+    for (const e of entries) {
+      if (e.prop !== 'wet' || !e.body?.isEnabled()) continue;
+      if (e.pr.sign && !d.sign) {
+        const r = e.body.rotation(); _up.set(0, 1, 0).applyQuaternion(_q.set(r.x, r.y, r.z, r.w));
+        if (_up.y < 0.45) { const t = e.body.translation(); d.sign = pay(SIGN_PTS, 'IGNORED THE SIGN', 'caution sign down', '#ffd21f', V3(t.x, t.y + 1, t.z)); if (AU.ctx) AU.clang(2); }
+      }
+    }
+    if (d.slidePts || G.state === 'rolling') return;   // only the thrown rider slides, never a seated one rolling through
+    // one slide state for the whole layout: on any spill counts, so the other spills never cut a slide short
+    const p = RB.pelvis.translation(), v = RB.pelvis.linvel(), speed = Math.hypot(v.x, v.z);
+    const inside = entries.some(e => {
+      const w = e.pr.wet;
+      return w && e.prop === 'wet' && e.body?.isEnabled() && p.x > w.x0 && p.x < w.x1 && p.z > w.z0 && p.z < w.z1 && p.y < w.y + 0.55;
+    });
+    if (inside && speed > 0.4) {
+      if (d.last) d.slide += Math.hypot(p.x - d.last.x, p.z - d.last.z);
+      d.last = { x: p.x, z: p.z }; d.sliding = true;
+    } else if (d.sliding) {
+      d.sliding = false; d.last = null;
+      if (d.slide >= SLIDE_MIN) {
+        const m = Math.min(d.slide, SLIDE_MAX);
+        d.slidePts = pay(SLIDE_PER_M * m, "SLIP 'N' SLIDE", `${m.toFixed(1)} m on the wet floor`, '#8fd0ff', V3(p.x, p.y + 0.6, p.z));
+        HUD.pop(`SLIP 'N' SLIDE · +${fmt(d.slidePts)}`, `${m.toFixed(1)} m on the wet floor`);
+        if (AU.ctx) AU.tone('sine', 900, 260, 0.08, 0.35);
+        Crowd.hype(0.06);
+      } else d.slide = 0;
+    }
+  }
+
   // the report section: the layout and what each prop paid
   function reportRows() {
     const d = RUN?.dress; if (!d) return '';
@@ -325,13 +463,23 @@ const Dressing = (() => {
     if (hasMattress) html += row(d.bounces ? `Bounce house · ${d.bounces} bounce${d.bounces > 1 ? 's' : ''}` : 'Mattress unused', d.bounces ? `600 × bounce number, up to ×${BOUNCE_MAX}` : 'land on it to bounce: each one pays more', d.bouncePts, '#9fe7ff');
     if (hasCarts) html += row(d.restocked ? 'Re-stocked' : 'Cart row untouched', d.restocked ? 'three or more carts knocked out of line' : 'knock three carts out of line for 2,500', d.restocked, '#ffb23f');
     if (d.cleanup) html += row('Clean-up, aisle 4', 'all four carts on their sides', d.cleanup, '#ffd23f');
+    if (Object.values(d.layout).includes('wet')) html += row(d.slidePts ? `Slip 'n' slide · ${Math.min(d.slide, SLIDE_MAX).toFixed(1)} m` : 'Wet floor dry', d.slidePts ? `${SLIDE_PER_M} a metre slid on the spill, up to ${SLIDE_MAX} m` : `slide ${SLIDE_MIN} m or more across the spill for ${SLIDE_PER_M} a metre`, d.slidePts, '#8fd0ff');
+    if (d.sign) html += row('Ignored the sign', 'caution sign knocked over', d.sign, '#ffd21f');
     return html;
+  }
+
+  // a short description of a shift's set for the Daily card, or '' when the course has no slots
+  function describe(date, id) {
+    const slots = slotsFor(id); if (!slots) return '';
+    const l = dailyLayout(date, id);
+    return slots.map((s, i) => l[s.id] !== 'none' ? `${i + 1} ${NAMES[l[s.id]].toLowerCase()}` : '').filter(Boolean).join(' · ');
   }
 
   install('plaza');
   return {
+    describe, dailyLayout,
     SLOTS, PROPS: PROPS_ORDER, available, dressed, suffix, layout, view, wants, attach, apply, start, hit, update, key, pad, draw, reportRows,
-    pickSlot, pickProp, get selected() { return selected; }, entries, markers,
-    set(courseId, value) { const l = layout(courseId); Object.assign(l, value); save(); apply(); updateHudCourse?.(); },
+    pickSlot, pickProp, get selected() { return selected; }, entries, get markers() { return markersFor(activeCourse.id); }, ensure,
+    set(courseId, value) { Object.assign(layouts[courseId] ||= {}, value); save(); apply(); updateHudCourse?.(); },   // the Arcade layout (a shift's set is fixed)
   };
 })();

@@ -87,6 +87,7 @@ const Daily = (() => {
     return `<section class="daily-shift${met ? ' met' : ''}" aria-label="Daily shift">
       <div><span class="daily-kicker">Daily shift · ${p.name}</span>
       <strong>${COURSES[p.course].name} · ${mutatorNames(p)}</strong>
+      ${Dressing.describe(p.date, p.course) ? `<small class="daily-set">Today's set · ${Dressing.describe(p.date, p.course)}</small>` : ''}
       <small>Target ${fmt(p.target)}${b ? ` · Today's best ${fmt(b)}` : ''}${s ? ` · Streak ${s} day${s === 1 ? '' : 's'}` : ''}</small>
       ${weekHTML()}</div>
       <button class="quiet" type="button" id="dailybtn">${met ? 'Play again' : 'Start shift'}</button>
@@ -141,6 +142,7 @@ dailyStyle.textContent = `
   .daily-shift.met .daily-kicker { color: #7dff9a; }
   .daily-shift strong { font-size: 13px; margin: 2px 0; }
   .daily-shift small { font-size: 11px; color: #c8d0db; }
+  .daily-shift small.daily-set { color: #9fe7ff; }
   .daily-shift button { flex: none; }
   .daily-report { display: block; color: #222; background: #fff6d6; border-color: #e0b84a; }
   .daily-report.met { background: #e6f8e8; border-color: #5cb46c; }

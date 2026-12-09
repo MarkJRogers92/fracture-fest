@@ -76,14 +76,16 @@ function buildPhysics() {
     j.setContactsEnabled(false);
   }
   // ---- props ----
+  Dressing.ensure();   // a course's set-dressing props are added to its prop list the first time its world is built
   for (const pr of PROPS) {
     if (pr.dress && !Dressing.wants(pr.dress)) continue;   // set-dressing props get a body only when placed
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, pr.rotY, 0));
     // kinematic props (the parkade's moving car) are driven by their course each physics step
-    const b = world.createRigidBody((pr.kinematic ? RAPIER.RigidBodyDesc.kinematicPositionBased() : RAPIER.RigidBodyDesc.dynamic()).setTranslation(pr.pos.x, pr.pos.y, pr.pos.z).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }).setLinearDamping(0.05).setAngularDamping(0.3));
+    const b = world.createRigidBody((pr.kinematic ? RAPIER.RigidBodyDesc.kinematicPositionBased() : pr.fixed ? RAPIER.RigidBodyDesc.fixed() : RAPIER.RigidBodyDesc.dynamic()).setTranslation(pr.pos.x, pr.pos.y, pr.pos.z).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }).setLinearDamping(0.05).setAngularDamping(0.3));
     for (const c of pr.colliders) {
       const desc = c.d().setMass(c.m).setFriction(c.friction ?? 0.7).setRestitution(c.rest ?? 0.2).setCollisionGroups(groups(GRP.PROPS, 0xffff));
       if (c.restMax) desc.setRestitutionCombineRule(RAPIER.CoefficientCombineRule.Max);   // a mattress stays springy against the rider's dead limbs
+      if (c.frictionMin) desc.setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min);   // a wet floor stays slick whatever slides on it
       const col = world.createCollider(desc, b);
       surfByHandle.set(col.handle, pr.surf);
     }

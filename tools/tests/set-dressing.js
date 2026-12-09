@@ -1,6 +1,10 @@
-// Acceptance test for Set Dressing (Arcade, Civic Center Steps).
+// Acceptance test for Set Dressing (Arcade and Daily Shift; Civic Center Steps, Freight Yard, Skyline Parkade).
 // - The aim screen shows the panel and three slot markers in Arcade on the plaza, and nothing in Safety or on
-//   another course. Tab moves between slots, ↑ / ↓ changes the prop, and the panel and the world follow.
+//   a course without slots. Tab moves between slots, ↑ / ↓ changes the prop, and the panel and the world follow.
+// - The Freight Yard and the Skyline Parkade have their own three slots and markers.
+// - A wet floor pays SLIP 'N' SLIDE for a slide across it.
+// - Daily Shift on a dressed course: the card names today's set, the panel is read-only, and the set is the one
+//   picked from the date.
 // - Props not in the layout have no physics body and are hidden; props in it have a live body and are visible.
 // - The layout survives a retry and a reload, and a dressed layout gets its own record key ("+dressed").
 // - Playing: a mattress on the halfway landing bounces a rider who doesn't bail and pays at least one bounce;
@@ -96,15 +100,26 @@ const { chromium } = require('playwright');
       const retry = { ...FF.Dressing.layout() }, retryOn = propState().filter(p => p.on).length;
       startOn('safety', 'plaza');
       const safety = { panel: panelState().hidden, props: propState().filter(p => p.on || p.visible).length, markers: FF.Dressing.markers.some(m => m.group.visible), suffix: FF.Dressing.suffix() };
-      startOn('arcade', 'loading-dock');
-      const dock = { panel: panelState().hidden, markers: FF.Dressing.markers.some(m => m.group.visible), suffix: FF.Dressing.suffix() };
-      return { retry, retryOn, safety, dock };
+      startOn('arcade', 'skatepark');
+      const park = { panel: panelState().hidden, markers: FF.Dressing.markers.some(m => m.group.visible), suffix: FF.Dressing.suffix() };
+      const courses = {};
+      for (const id of ['loading-dock', 'garage']) {
+        startOn('arcade', id);
+        courses[id] = { slots: panelState().rows.map(r => r.text.replace(/^\d · /, '').replace(/(Empty|Mattress|Cart row|Wet floor)$/, '')), markers: FF.Dressing.markers.map(m => m.group.visible) };
+      }
+      return { retry, retryOn, safety, park, courses };
     });
     log.push(['kept', kept]);
     assert.deepEqual(kept.retry, { landing: 'mattress', floor: 'carts', bollards: 'none' }, 'layout survives a retry');
     assert.equal(kept.retryOn, 1 + 4, 'one mattress and four carts on after the retry');
     assert.deepEqual(kept.safety, { panel: true, props: 0, markers: false, suffix: '' }, 'Safety: no panel, no props');
-    assert.deepEqual(kept.dock, { panel: true, markers: false, suffix: '' }, 'other courses: no panel');
+    assert.deepEqual(kept.park, { panel: true, markers: false, suffix: '' }, 'a course without slots: no panel');
+    assert.deepEqual(kept.courses['loading-dock'], { slots: ['Below the dock', 'Yard floor', 'Far yard'], markers: [true, true, true] });
+    assert.deepEqual(kept.courses.garage, { slots: ['Under the kicker', 'Pit floor', 'Pit exit'], markers: [true, true, true] });
+    // Chromium hands localStorage writes to the browser process asynchronously, so an instant reload can read a stale
+    // copy: confirm the saved layout and give the write a moment before reloading
+    assert.match(await page.evaluate(() => localStorage.getItem('ff-dressing-v1')), /"landing":"mattress","floor":"carts"/);
+    await page.waitForTimeout(500);
     await boot(); await page.evaluate(helpers);
     const reloaded = await page.evaluate(() => { startOn('arcade', 'plaza'); return { layout: { ...FF.Dressing.layout() }, on: propState().filter(p => p.on).length }; });
     assert.deepEqual(reloaded.layout, { landing: 'mattress', floor: 'carts', bollards: 'none' }, 'layout survives a reload');
@@ -123,11 +138,57 @@ const { chromium } = require('playwright');
     assert.ok(carts.dress.restocked >= 2500, `RE-STOCKED paid (${carts.dress.restocked})`);
     assert.ok(carts.rows.some(r => /Re-stocked/.test(r)));
 
+    const wet = await page.evaluate(() => { FF.Dressing.set('plaza', { landing: 'wet', floor: 'wet', bollards: 'wet' }); startOn('arcade', 'plaza'); return playRun(0.8, 'nobail'); });
+    log.push(['wet', wet.dress, wet.rows]);
+    assert.ok(wet.surfaces.includes('Wet floor'), 'rider hit the wet floor');
+    assert.ok(wet.dress.slide >= 0.6 && wet.dress.slidePts >= 540, `slid and paid (${wet.dress.slide.toFixed(2)} m, ${wet.dress.slidePts})`);
+    assert.ok(wet.rows.some(r => /Slip 'n' slide · \d\.\d m/.test(r)), 'report row names the slide');
+
     const empty = await page.evaluate(() => { FF.Dressing.set('plaza', { landing: 'none', floor: 'none', bollards: 'none' }); startOn('arcade', 'plaza'); return playRun(0.55, 'nobail'); });
     log.push(['empty', empty.dress, empty.surfaces]);
     assert.equal(empty.dress, null, 'an empty layout is a plain run');
-    assert.ok(!empty.surfaces.includes('Mattress') && !empty.surfaces.includes('Cart row'), 'switched-off props never touch the rider');
+    assert.ok(!empty.surfaces.some(s => /Mattress|Cart row|Wet floor|Caution sign/.test(s)), 'switched-off props never touch the rider');
     assert.equal(empty.section, false);
+    assert.deepEqual(errors, []);
+
+    // ---- Daily Shift: a day whose shift is on a dressed course, with the clock fixed to that day ----
+    const day = await page.evaluate(() => {
+      const d = new Date(2027, 0, 1, 12);
+      for (let i = 0; i < 60; i++, d.setDate(d.getDate() + 1)) {
+        const p = FF.Daily.plan(FF.Daily.dateKey(d));
+        if (FF.Dressing.SLOTS[p.course]) return { time: d.getTime(), date: p.date, course: p.course, set: { ...FF.Dressing.dailyLayout(p.date, p.course) }, describe: FF.Dressing.describe(p.date, p.course) };
+      }
+      return null;
+    });
+    assert.ok(day, 'a dressed shift within 60 days');
+    assert.ok(Object.values(day.set).filter(p => p !== 'none').length >= 2, 'a shift set has at least two props');
+    const dailyPage = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    dailyPage.on('pageerror', error => errors.push(error.message));
+    await dailyPage.clock.setFixedTime(day.time);
+    await dailyPage.addInitScript(() => localStorage.setItem('ff-settings-v1', JSON.stringify({ quality: 'performance', rider: 'classic', motion: false })));
+    await dailyPage.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 120000 });
+    await dailyPage.waitForFunction(() => window.FF, null, { timeout: 120000 });
+    const shift = await dailyPage.evaluate(() => {
+      for (let i = 0; i < 4 && FF.G.state !== 'title'; i++) { document.getElementById('coursesbtn')?.click(); FF.advance(0.05, 60, false); }
+      document.querySelector('[data-mode=arcade]').click();
+      const card = document.querySelector('.daily-set')?.textContent ?? '';
+      document.getElementById('dailybtn').click(); FF.advance(0.3, 60, false);
+      const layout = { ...FF.Dressing.layout() };
+      FF.key('Tab'); FF.key('Tab', 'keyup'); FF.key('ArrowDown'); FF.key('ArrowDown', 'keyup'); FF.advance(0.1, 60, false);
+      const panel = document.getElementById('dress-panel');
+      return { card, course: FF.course.id, layout, after: { ...FF.Dressing.layout() }, header: panel.querySelector('.dp-h')?.textContent, hidden: panel.hidden,
+        on: FF.Dressing.entries.filter(e => e.body?.isEnabled()).map(e => e.slot + '/' + e.prop), hud: document.getElementById('hud-course').textContent };
+    });
+    log.push(['daily', day.date, day.course, day.set, shift.card]);
+    await dailyPage.close();
+    assert.equal(shift.course, day.course);
+    assert.equal(shift.card, `Today's set · ${day.describe}`, 'the Daily card names the set');
+    assert.deepEqual(shift.layout, day.set, "the shift plays the date's set");
+    assert.deepEqual(shift.after, day.set, 'the set cannot be changed during a shift');
+    assert.equal(shift.hidden, false);
+    assert.match(shift.header, /^TODAY'S SET/);
+    assert.match(shift.hud, /Daily shift · .* · Dressed/);
+    for (const [slot, prop] of Object.entries(day.set)) if (prop !== 'none') assert.ok(shift.on.includes(`${slot}/${prop}`), `${slot}/${prop} has a body in the shift`);
     assert.deepEqual(errors, []);
   } finally {
     for (const l of log) console.log(JSON.stringify(l));
