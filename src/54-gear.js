@@ -7,6 +7,8 @@ const Gear = (() => {
     armor: { name: 'Body Armor', coverage: 'Padded vest and hip plates protect the torso', costs: [40, 65], factors: [1, 0.78, 0.61] },
     // not armour: deepens the slow motion in the air, so there is longer to steer and brace
     focus: { name: 'Reflex Training', coverage: 'Bullet time in the air: more real seconds to steer and brace', costs: [24, 45], factors: [0.55, 0.42, 0.3], slow: true },
+    // not armour either: a snug jacket that catches less of the Daily Drill's and Iron Patient's crosswind
+    windbreaker: { name: 'Windbreaker', coverage: 'A snug jacket: crosswinds push you around less', costs: [20, 40], factors: [1, 0.65, 0.4], wind: true },
   };
   const itemList = Object.entries(items);
   const medalReward = { Bronze: 18, Silver: 24, Gold: 32 };
@@ -60,7 +62,7 @@ const Gear = (() => {
     for (const [id, item] of itemList) {
       const current = level(id), next = item.costs[current];
       const { effect, action } = cards[id];
-      const protection = i => item.slow ? `${item.factors[i]}× air speed` : effectLabel(item.factors[i] * kits[kit].impact, 'impact');
+      const protection = i => item.slow ? `${item.factors[i]}× air speed` : item.wind ? effectLabel(item.factors[i], 'wind push') : effectLabel(item.factors[i] * kits[kit].impact, 'impact');
       effect.textContent = next ? `Current: ${protection(current)} · Next: ${protection(current + 1)}` :
         `Equipped: ${protection(current)}`;
       action.textContent = next ? `${current ? 'Upgrade' : 'Buy'} · ${next}` : 'Maxed out';
@@ -211,6 +213,6 @@ const Gear = (() => {
 
   // extra credits for skills and gauntlet progress, on top of reward()
   function grant(n) { if (!(n > 0)) return 0; readWallet(); credits += Math.round(n); saveWallet(); return Math.round(n); }
-  return { level, mitigation, reward, grant, settleCareer, open, balance: () => credits, airControl: () => kits[kit].air, airSlow: () => items.focus.factors[level('focus')],
+  return { level, mitigation, reward, grant, settleCareer, open, balance: () => credits, airControl: () => kits[kit].air, airSlow: () => items.focus.factors[level('focus')], windResist: () => items.windbreaker.factors[level('windbreaker')],
     kitName: () => kits[kit].name, isOpen: () => Boolean(shop?.open), close: () => shop?.open && shop.close() };
 })();

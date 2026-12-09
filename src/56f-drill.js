@@ -32,6 +32,26 @@ const Drill = (() => {
   const streak = () => store.lastMet === Daily.dateKey() || store.lastMet === yesterday() ? store.streak : 0;
   const best = (date = Daily.dateKey()) => store.days[date]?.best ?? 0;
 
+  // this week, Monday to Sunday: which drills you met, tried or have still to come
+  function week(d = new Date()) {
+    const m = new Date(d.getFullYear(), d.getMonth(), d.getDate()); m.setDate(m.getDate() - (m.getDay() + 6) % 7);
+    const today = Daily.dateKey();
+    return [...Array(7)].map((_, i) => {
+      const x = new Date(m); x.setDate(m.getDate() + i);
+      const date = Daily.dateKey(x), day = store.days[date];
+      return { date, best: day?.best ?? 0, met: day?.met === true, today: date === today, future: date > today };
+    });
+  }
+  function weekHTML() {
+    const days = week(), letters = 'MTWTFSS';
+    const cells = days.map((x, i) => {
+      const p = plan(x.date), tip = `${Safety.stage(courseFor(p)).name} · target ${p.target}${x.best ? ` · best ${x.best}` : ''}`;
+      return `<i class="${x.met ? 'met' : x.best ? 'tried' : x.future ? 'future' : ''}${x.today ? ' today' : ''}" title="${tip}">${letters[i]}${x.best ? `<b>${x.best}</b>` : ''}</i>`;
+    }).join('');
+    return `<div class="daily-week drill-week" aria-label="This week's drills"><div>${cells}</div></div>`;
+  }
+  const metThisWeek = () => week().filter(x => x.met).length;
+
   let active = null;
   // world +x is screen-left from the start deck
   const windText = w => w ? `crosswind ${w > 0 ? '←' : '→'} ${Math.abs(w).toFixed(1)}` : 'no wind';
@@ -41,6 +61,7 @@ const Drill = (() => {
     return `<section class="daily-shift drill${met ? ' met' : ''}" aria-label="Daily drill">
       <div><span class="daily-kicker">Daily drill · ${p.name}</span>
       <strong>${Safety.stage(course).name} · mat ${SafetyMat.laneName(course, p.lane)}</strong>
+      ${weekHTML()}
       <small>${p.wind ? `Wind ${p.wind > 0 ? '←' : '→'} ${Math.abs(p.wind).toFixed(1)} · ` : ''}Target ${p.target}${met ? '' : ` for +${reward(store.lastMet === yesterday() ? store.streak + 1 : 1)} credits`}${b ? ` · Best ${b}` : ''}${s ? ` · Streak ${s}` : ''}</small></div>
       <button class="quiet" type="button" id="drillbtn">${met ? 'Play again' : 'Start drill'}</button>
     </section>`;
@@ -57,7 +78,7 @@ const Drill = (() => {
   // the day's crosswind, on the rider in the air (world x is across every drill stage)
   function applyWind(h) {
     if (!active || !active.wind || !isSafety() || activeCourse.id !== active.course || G.state !== 'ragdoll' || !Aerial.airborne()) return;
-    for (const k of ORDER) { const b = RB[k]; b.applyImpulse({ x: active.wind * b.mass() * h, y: 0, z: 0 }, true); }
+    for (const k of ORDER) { const b = RB[k]; b.applyImpulse({ x: active.wind * Gear.windResist() * b.mass() * h, y: 0, z: 0 }, true); }
   }
 
   // the drill score: condition, plus the mat and the brace. A trial that isn't passed scores nothing.
@@ -88,7 +109,7 @@ const Drill = (() => {
     const s = streak(), credits = firstMet ? Gear.grant(reward(s)) : 0;
     const how = result.passed ? parts.map(([name, v], i) => `${i ? '+ ' : ''}${name} ${v}`).join(' ') : 'trial not passed';
     return { credits, html: `<section class="safety-trial drill-card${met ? ' met' : ''}"><h3>Daily drill · ${total} <span>${met ? (firstMet ? `Target met · +${credits} credits` : 'Cleared') : `Target ${p.target}`}</span></h3>
-      <p>${how}</p><p>Today's best ${best(p.date)}${s ? ` · Streak ${s} day${s === 1 ? '' : 's'}` : ''}</p>${unlock ? '<p class="drill-unlock"><strong>New rider: The Patient</strong> · Pick him in Settings.</p>' : ''}</section>`, unlock };
+      <p>${how}</p><p>Today's best ${best(p.date)}${s ? ` · Streak ${s} day${s === 1 ? '' : 's'}` : ''} · ${metThisWeek()}/7 this week</p>${unlock ? '<p class="drill-unlock"><strong>New rider: The Patient</strong> · Pick him in Settings.</p>' : ''}</section>`, unlock };
   }
 
   const style = document.createElement('style');
@@ -99,9 +120,10 @@ const Drill = (() => {
     .daily-shift.drill.met .daily-kicker { color: #7dff9a; }
     .drill-card { border-left-color: #4aa8e8; background: rgba(80,170,240,.1); }
     .drill-card.met { border-left-color: #3fae5f; background: rgba(80,200,120,.12); }
+    .daily-shift.drill .drill-week { margin: 5px 0 4px; }
     .drill-card h3 span { margin-left: 6px; font-weight: 700; opacity: .8; }
   `;
   document.head.append(style);
 
-  return { unlockedPatient: () => store.patient, plan, previewHTML, hudHTML, begin, end, applyWind, finish, score, reward, streak, best, get active() { return active; }, windText };
+  return { unlockedPatient: () => store.patient, week, plan, previewHTML, hudHTML, begin, end, applyWind, finish, score, reward, streak, best, get active() { return active; }, windText };
 })();

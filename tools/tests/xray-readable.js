@@ -43,7 +43,8 @@ const COURSES = (process.env.FF_COURSES || 'plaza,loading-dock,skatepark').split
         let maxGap = 0;
         for (let i = 0; i < 12; i++) {
           FF.advance(1 / 60, 60, false);
-          if (label && label.life > 0) { const b = FF.RB[label.follow].translation(); maxGap = Math.max(maxGap, Math.hypot(label.s.position.x - b.x, label.s.position.y - b.y, label.s.position.z - b.z)); }
+          // near the screen edge the word is pulled back on screen on purpose, so only measure it while the bone is well inside
+          if (label && label.life > 0 && Math.abs(new FF.THREE.Vector3().copy(FF.RB[label.follow].translation()).project(FF.camera).x) < 0.8) { const b = FF.RB[label.follow].translation(); maxGap = Math.max(maxGap, Math.hypot(label.s.position.x - b.x, label.s.position.y - b.y, label.s.position.z - b.z)); }
         }
         FF.advance(1 / 60, 60, true);
         const src = FF.renderer.domElement, c = document.createElement('canvas'); c.width = 240; c.height = 135;

@@ -34,7 +34,7 @@ const Iron = (() => {
   // crosswind on the rider in the air (world x is across every circuit course)
   function applyWind(h) {
     if (!active || !wind || G.state !== 'ragdoll' || !Aerial.airborne()) return;
-    for (const k of ORDER) { const b = RB[k]; b.applyImpulse({ x: wind * b.mass() * h, y: 0, z: 0 }, true); }
+    for (const k of ORDER) { const b = RB[k]; b.applyImpulse({ x: wind * Gear.windResist() * b.mass() * h, y: 0, z: 0 }, true); }
   }
 
   function finish(result) {

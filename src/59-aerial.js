@@ -228,14 +228,16 @@ const Aerial = (() => {
     let previous = p.y - groundAt(p.x, p.z) - 0.29;
     // held steering keeps pushing until the reserve runs out, so add that push to the ballistic path
     const drift = t => { const ts = Math.min(t, steerFor); return 0.5 * ts * ts + ts * (t - ts); };
+    // a crosswind (Daily Drill, Iron Patient) is a steady sideways push, so the ring shows where it carries you
+    const wx = Wind.current() * Gear.windResist();
     for (let i = 1; i <= 28; i++) {
       let t = i * 0.10;
-      const x = p.x + v.x * t + steerAx * drift(t), z = p.z + v.z * t + steerAz * drift(t);
+      const x = p.x + v.x * t + steerAx * drift(t) + 0.5 * wx * t * t, z = p.z + v.z * t + steerAz * drift(t);
       const gap = p.y + v.y * t + 0.5 * Mutators.gravity() * t * t - groundAt(x, z) - 0.29;
       if (gap <= 0) {
         if (previous > 0) t -= 0.10 * -gap / (previous - gap);
         landIn = Math.max(0, t);
-        const spotX = p.x + v.x * t + steerAx * drift(t), spotZ = p.z + v.z * t + steerAz * drift(t);
+        const spotX = p.x + v.x * t + steerAx * drift(t) + 0.5 * wx * t * t, spotZ = p.z + v.z * t + steerAz * drift(t);
         return markedPoint.set(spotX, groundAt(spotX, spotZ) + lift, spotZ);
       }
       previous = gap;
