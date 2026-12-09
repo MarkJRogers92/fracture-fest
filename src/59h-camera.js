@@ -10,6 +10,42 @@ function solidHit(h) {
   const m = h.object.material;
   return h.object.isMesh && !(m && (m.transparent && m.opacity < 0.6 || m.depthWrite === false));
 }
+// A character (medic, attendant, guard) standing between the camera and the rider fades to a see-through
+// ghost until they move clear, so the landing and the reaction stay in view. Their body is checked as a
+// vertical post from knee to head height against the line from the camera to the rider's chest.
+const _ghostSeg = new THREE.Vector3(), _ghostEye = new THREE.Vector3(), _ghostAt = new THREE.Vector3(), _ghostP = new THREE.Vector3();
+function blocksRider(root, height) {
+  if (!root.visible || G.state === 'title' || G.state === 'aim') return false;
+  riderCenter(_ghostSeg); _ghostEye.copy(camera.position);
+  _ghostSeg.sub(_ghostEye);
+  const reach = _ghostSeg.length();
+  if (reach < 0.5) return false;
+  _ghostSeg.divideScalar(reach);
+  root.getWorldPosition(_ghostAt);
+  for (const k of [0.3, 0.55, 0.8]) {
+    _ghostP.copy(_ghostAt); _ghostP.y += height * k;
+    const along = _ghostP.clone().sub(_ghostEye).dot(_ghostSeg);
+    if (along < 0.4 || along > reach - 0.35) continue;
+    if (_ghostP.distanceTo(_v.copy(_ghostEye).addScaledVector(_ghostSeg, along)) < 0.42) return true;
+  }
+  return false;
+}
+function ghostIfBlocking(root, height, dt) {
+  const mats = root.userData.ghostMats ??= (() => {
+    const list = [];
+    root.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (!list.includes(m)) list.push(m); });
+    return list.map(m => ({ m, opacity: m.opacity, transparent: m.transparent, depthWrite: m.depthWrite }));
+  })();
+  const target = blocksRider(root, height) ? 0.22 : 1;
+  const now = root.userData.ghost ?? 1, next = damp(now, target, 10, dt);
+  root.userData.ghost = Math.abs(next - target) < 0.01 ? target : next;
+  const ghost = root.userData.ghost < 0.99;
+  for (const e of mats) {
+    if (e.m.transparent !== (ghost || e.transparent)) { e.m.transparent = ghost || e.transparent; e.m.needsUpdate = true; }
+    e.m.opacity = e.opacity * root.userData.ghost;
+    e.m.depthWrite = ghost ? false : e.depthWrite;
+  }
+}
 const _textNdc = new THREE.Vector3();
 // Is there a clear line from p along the unit direction for reach metres? Colliders other than the rider's
 // block it, and so do the drawn course and cart: buildings, walls and trim are drawn without colliders. The drawn

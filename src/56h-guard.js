@@ -8,11 +8,9 @@ import { GLTFLoader as GuardLoader } from 'three/addons/loaders/GLTFLoader.js';
 // Unpack a rigged Meshy character embedded in the page: stood on the ground at a person's height, whatever units the
 // export used, with an action per clip. Clips not listed in `loops` play once and hold their last frame.
 async function loadMeshyRig(id, height, loops) {
-  const encoded = document.getElementById(id)?.textContent.trim();
-  if (!encoded) return null;
+  if (!hasModel(id)) return null;
   try {
-    const bytes = Uint8Array.from(atob(encoded), char => char.charCodeAt(0));
-    const gltf = await new GuardLoader().parseAsync(bytes.buffer, '');
+    const gltf = await loadModel(new GuardLoader(), id);
     const model = gltf.scene;
     model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
     const box = new THREE.Box3().setFromObject(model), size = box.getSize(V3());
@@ -157,6 +155,7 @@ const Guard = (() => {
       cctv.lookAt(cctvLook);
     }
     mixer.update(dt * (G.timeScale ?? 1));
+    ghostIfBlocking(root, HEIGHT, dt);
   }
 
   (window.requestIdleCallback || setTimeout)(() => load(), { timeout: 5000 });

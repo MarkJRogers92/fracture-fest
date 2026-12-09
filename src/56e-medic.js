@@ -70,11 +70,9 @@ const Medic = (() => {
   function load() {
     if (loading) return loading;
     loading = (async () => {
-      const encoded = document.getElementById('meshy-medic-glb')?.textContent.trim();
-      if (!encoded) return false;
+      if (!hasModel('meshy-medic-glb')) return false;
       try {
-        const bytes = Uint8Array.from(atob(encoded), char => char.charCodeAt(0));
-        const gltf = await new MedicLoader().parseAsync(bytes.buffer, '');
+        const gltf = await loadModel(new MedicLoader(), 'meshy-medic-glb');
         model = gltf.scene;
         model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
         // stand her on the ground at a person's height, whatever units the export used
@@ -238,6 +236,7 @@ const Medic = (() => {
     else if (task !== 'post') root.visible = true;
     gurney.visible = carry && !Replay.active;
     mixer.update(dt * (task === 'post' ? (G.timeScale ?? 1) : 1));
+    ghostIfBlocking(root, HEIGHT, dt);
   }
 
   // unpack her once the page has settled, so she is ready before the first Safety trial

@@ -19,6 +19,39 @@ let layoutRandom = Math.random;
 let runRandom = Math.random;
 const layoutRange = (lo, hi) => lo + layoutRandom() * (hi - lo);
 
+// ---------- shipped assets ----------
+// Models and sounds ship two ways. The offline build (index.html) embeds them as base64 in <script> blocks. The web
+// build (dist/) serves them as files beside the page, models as glTF JSON with JPEG textures, and lists them in
+// window.__ffFiles. Every loader asks here, so the game runs the same from either build.
+const SHIPPED = window.__ffFiles ?? null;
+function embeddedBytes(id) {
+  const text = document.getElementById(id)?.textContent.trim();
+  return text ? Uint8Array.from(atob(text), char => char.charCodeAt(0)).buffer : null;
+}
+const hasModel = id => !!(document.getElementById(id)?.textContent.trim() || SHIPPED?.models?.[id]);
+// parse a model with the caller's loader; null when the build left it out
+async function loadModel(loader, id) {
+  const bytes = embeddedBytes(id);
+  if (bytes) return loader.parseAsync(bytes, '');
+  const url = SHIPPED?.models?.[id];
+  if (!url) return null;
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`model ${url}: ${response.status}`);
+  return loader.parseAsync(await response.text(), url.slice(0, url.lastIndexOf('/') + 1));
+}
+// name -> ArrayBuffer for every sound effect, each delivered as it arrives
+function loadSounds(each) {
+  let data = null;
+  try { data = JSON.parse(document.getElementById('sfx-data')?.textContent || 'null'); } catch {}
+  if (data) {
+    for (const [name, b64] of Object.entries(data)) each(name, Uint8Array.from(atob(b64), char => char.charCodeAt(0)).buffer);
+    return;
+  }
+  for (const name of SHIPPED?.sfx ?? []) {
+    fetch(`sfx/${name}.mp3`).then(r => r.ok ? r.arrayBuffer() : null).then(buffer => buffer && each(name, buffer), () => {});
+  }
+}
+
 // ---------- small helpers ----------
 const rand = (a = 0, b = 1) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));

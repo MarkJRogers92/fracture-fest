@@ -1,7 +1,7 @@
 // ================= SAFETY TRIAL =================
 const Safety = (() => {
   const stages = {
-    plaza: { checkpoint: 3, width: 6.8, name: 'Plaza', label: 'Lower staircase', budget: 11, number: 1, next: 'loading-dock', goal: 'Land on the crash mat', seat: 'Just ride, press nothing. At the top step you fly out.' },
+    plaza: { checkpoint: 3, width: 6.8, name: 'Civic Steps', label: 'Lower staircase', budget: 11, number: 1, next: 'loading-dock', goal: 'Land on the crash mat', seat: 'Just ride, press nothing. At the top step you fly out.' },
     'loading-dock': { checkpoint: 3, width: 17, name: 'Freight Yard', label: 'Yard landing', budget: 11, number: 2, previous: 'plaza', next: 'skatepark', goal: 'Land on the crash mat', seat: 'Just ride, press nothing. At the dock edge you fly out.' },
     skatepark: { checkpoint: 7, width: 13, name: 'Skatepark', label: 'Bowl exit', budget: 11, number: 3, previous: 'loading-dock', next: 'garage', tip: 'Carry speed through the bowl. Brake only if you must.', goal: 'Get your rider over the green line past the bowl', seat: 'Ride it down. Carry speed: the far lip throws you over the line.', land: 'The far lip throws you: brace as the ring turns green' },
     garage: { checkpoint: 13, x: -5.7, width: 5.2, name: 'Parkade', label: 'Exit lane', budget: 11, number: 4, previous: 'skatepark', next: 'carwash', tip: 'Hold the brake all the way down. The foam wall at the bottom is soft.', goal: 'Ride the EXIT lane down to the green line', aim: 'Aim right until the dots run into EXIT', launch: 'Aim right into EXIT, then launch soft', power: [0.08, 0.3], seat: 'Hold the brake all the way down the EXIT lane.' },
@@ -76,7 +76,7 @@ const Safety = (() => {
       <p class="trial-goal"><b>Goal</b>${stage.goal}${mat ? ': your rider, not the cart' : ''}</p>
       <ol class="trial-steps"><li><b>Launch</b>${mat ? 'Aim at the ✚ beacon over the mat' : stage.launch ?? 'Aim down the run'}</li>
         <li><b>Ride</b>${mat ? 'Just ride, press nothing: you fly out at the edge' : stage.tip}</li>
-        <li><b>Land</b>${mat ? '← → line up over the mat, ↑ ↓ get your feet down, then hold brace as the ring turns green' : stage.land ?? 'If you are thrown, brace as the ring turns green'}</li></ol>
+        <li><b>Land</b>${mat ? '← → over the mat, ↑ ↓ feet down, then hold brace as the ring turns green' : stage.land ?? 'If you are thrown, brace as the ring turns green'}</li></ol>
       ${record || judged != null ? `<p class="trial-record">${record ? `Best: <b>${record.medal}</b> · ${record.burden} damage` : ''}${record && judged != null ? ' · ' : ''}${judged != null ? `Judges <b>${String(judged).replace('.0', '')}</b> / 30` : ''}</p>` : ''}
       ${medalBoard(campaign())}
     </section>`;

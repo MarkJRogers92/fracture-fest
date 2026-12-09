@@ -89,6 +89,7 @@ const Attendant = (() => {
     lastState = state;
     root.visible = !Replay.active;
     mixer.update(dt * (task === 'call' || task === 'jog' ? 1 : (G.timeScale ?? 1)));
+    ghostIfBlocking(root, HEIGHT, dt);
   }
 
   (window.requestIdleCallback || setTimeout)(() => load(), { timeout: 5000 });

@@ -11,10 +11,8 @@ const Fans = (() => {
   let loading = null, done = false;
 
   async function unpack([id, height]) {
-    const encoded = document.getElementById(id)?.textContent.trim();
-    if (!encoded) return null;
-    const bytes = Uint8Array.from(atob(encoded), char => char.charCodeAt(0));
-    const gltf = await new FanLoader().parseAsync(bytes.buffer, '');
+    if (!hasModel(id)) return null;
+    const gltf = await loadModel(new FanLoader(), id);
     const model = gltf.scene;
     model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
     // a person's height with their feet on the ground, whatever units the export used

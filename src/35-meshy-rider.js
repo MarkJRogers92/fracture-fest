@@ -141,11 +141,9 @@ const MeshyRider = (() => {
   function load(id = 'meshy') {
     if (!SKINS[id]) id = 'meshy';
     loads[id] ??= (async () => {
-      const encoded = document.getElementById(SKINS[id].id)?.textContent.trim();
-      if (!encoded) return false;
+      if (!hasModel(SKINS[id].id)) return false;
       try {
-        const bytes = Uint8Array.from(atob(encoded), char => char.charCodeAt(0));
-        const gltf = await new GLTFLoader().parseAsync(bytes.buffer, '');
+        const gltf = await loadModel(new GLTFLoader(), SKINS[id].id);
         bindModel(gltf.scene, SKINS[id].name);
         loaded[id] = { model, mesh, shell, bindings, standard, ghost };
         _ray.layers.enable(1);
@@ -165,7 +163,7 @@ const MeshyRider = (() => {
     load, sync,
     get available() { return Boolean(model); },
     get skin() { return model ? skin : null; },
-    has: id => Boolean(document.getElementById(SKINS[id]?.id)),
+    has: id => Boolean(SKINS[id] && hasModel(SKINS[id].id)),
     use(id) { wanted = id; return load(id); },
     get active() { return Boolean(model) && enabled; },
     enable(next) { enabled = next; updateVisibility(); sync(); },

@@ -8,13 +8,7 @@ const SFX = (() => {
   function load() {
     if (started || !AU.ctx) return;
     started = true;
-    let data = {};
-    try { data = JSON.parse(document.getElementById('sfx-data')?.textContent || '{}'); } catch {}
-    for (const [name, b64] of Object.entries(data)) {
-      const bin = atob(b64), bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      AU.ctx.decodeAudioData(bytes.buffer).then(buffer => { buffers[name] = buffer; }, () => {});
-    }
+    loadSounds((name, bytes) => AU.ctx.decodeAudioData(bytes).then(buffer => { buffers[name] = buffer; }, () => {}));
   }
 
   // opts: gain, rate, vary (random pitch spread), delay (s), cool (per-sample cooldown, s), dry (skip the muffle)

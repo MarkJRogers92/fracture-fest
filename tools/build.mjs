@@ -1,4 +1,4 @@
-import { readFile, readdir, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { build } from 'esbuild';
 
@@ -66,3 +66,62 @@ const html = head.replace('<!-- RIDER_ASSET -->', `<script type="application/oct
 await writeFile('index.html.tmp', html);
 await rename('index.html.tmp', 'index.html');
 console.log(`Built offline index.html (${(Buffer.byteLength(html) / 1024 / 1024).toFixed(1)} MB)`);
+
+// ---------- web build (dist/) ----------
+// The same game as files for hosting: a small index.html, game.js, models as glTF JSON (geometry in one data URI)
+// with their textures as JPEG files beside them, and the sounds as MP3 files. Hosts that review or serve files by type
+// (the artifact viewer serves no .glb) can take every one of these. The game finds them through window.__ffFiles.
+function splitGLB(glb, name) {
+  const jsonLength = glb.readUInt32LE(12);
+  const gltf = JSON.parse(glb.subarray(20, 20 + jsonLength).toString('utf8'));
+  const binLength = glb.readUInt32LE(20 + jsonLength);
+  const bin = glb.subarray(28 + jsonLength, 28 + jsonLength + binLength);
+  const imageViews = new Set((gltf.images ?? []).map(image => image.bufferView).filter(view => view != null));
+  const files = (gltf.images ?? []).map((image, k) => {
+    const view = gltf.bufferViews[image.bufferView], start = view.byteOffset ?? 0;
+    const file = `${name}-${k}.${image.mimeType === 'image/png' ? 'png' : 'jpg'}`;
+    delete image.bufferView; delete image.mimeType; image.uri = file;
+    return [file, bin.subarray(start, start + view.byteLength)];
+  });
+  // repack the buffer without the image bytes, 4-byte aligned, and renumber the views that remain
+  const parts = [], views = [], renumber = new Map();
+  let offset = 0;
+  gltf.bufferViews.forEach((view, i) => {
+    if (imageViews.has(i)) return;
+    const pad = (4 - offset % 4) % 4;
+    if (pad) { parts.push(Buffer.alloc(pad)); offset += pad; }
+    const start = view.byteOffset ?? 0;
+    parts.push(bin.subarray(start, start + view.byteLength));
+    renumber.set(i, views.length);
+    views.push({ ...view, buffer: 0, byteOffset: offset });
+    offset += view.byteLength;
+  });
+  gltf.bufferViews = views;
+  for (const accessor of gltf.accessors ?? []) {
+    if (accessor.bufferView != null) accessor.bufferView = renumber.get(accessor.bufferView);
+    if (accessor.sparse) { accessor.sparse.indices.bufferView = renumber.get(accessor.sparse.indices.bufferView); accessor.sparse.values.bufferView = renumber.get(accessor.sparse.values.bufferView); }
+  }
+  const packed = Buffer.concat(parts);
+  gltf.buffers = [{ byteLength: packed.length, uri: 'data:application/octet-stream;base64,' + packed.toString('base64') }];
+  return [[`${name}.json`, Buffer.from(JSON.stringify(gltf))], ...files];
+}
+const models = [['meshy-rider-glb', 'rider'], ['meshy-medic-glb', 'medic'], ['meshy-patient-glb', 'patient'], ['meshy-guard-glb', 'guard'], ['meshy-attendant-glb', 'attendant'],
+  ...['a', 'b', 'c', 'd', 'e'].map(k => [`meshy-fan-${k}-glb`, `fan-${k}`])];
+await rm('dist', { recursive: true, force: true });
+await mkdir('dist/models', { recursive: true });
+await mkdir('dist/sfx', { recursive: true });
+const shipped = { models: {}, sfx: sfxFiles.map(file => file.slice(0, -4)) };
+for (const [id, name] of models) {
+  let glb;
+  try { glb = await readFile(`assets/${name}.glb`); } catch { continue; }
+  for (const [file, bytes] of splitGLB(glb, name)) await writeFile(`dist/models/${file}`, bytes);
+  shipped.models[id] = `models/${name}.json`;
+}
+for (const file of sfxFiles) await writeFile(`dist/sfx/${file}`, await readFile('assets/sfx/' + file));
+const moduleTag = '<script type="module">';
+if (!head.trimEnd().endsWith(moduleTag)) throw new Error('src/00-head.html should end with the module script tag');
+const webHTML = head.trimEnd().slice(0, -moduleTag.length).replace('<!-- RIDER_ASSET -->', `<script>window.__ffFiles = ${JSON.stringify(shipped)};</script>`)
+  + '<script type="module" src="game.js"></script>\n<!--\n' + notices.join('\n\n') + '\n-->\n</body>\n</html>\n';
+await writeFile('dist/index.html', webHTML);
+await writeFile('dist/game.js', result.outputFiles[0].text);
+console.log(`Built web dist/ (index.html ${(Buffer.byteLength(webHTML) / 1024).toFixed(0)} KB, game.js ${(result.outputFiles[0].text.length / 1024 / 1024).toFixed(1)} MB, ${Object.keys(shipped.models).length} models, ${shipped.sfx.length} sounds)`);
