@@ -1,6 +1,6 @@
-# Fracture Fest — handoff for an outside review (1.33.1)
+# Fracture Fest — handoff for an outside review (1.34)
 
-This is a briefing for another AI model or developer who will review Fracture Fest and make improvements. It covers what the game is, how it is built and tested, the rules the project follows, and where the open problems are. For player-facing detail, read `README.md`. Each release since 1.3 has its own changelog: `HANDOFF-1.3.md` to `HANDOFF-1.33.1.md`. Where any document disagrees with the code, the code is right.
+This is a briefing for another AI model or developer who will review Fracture Fest and make improvements. It covers what the game is, how it is built and tested, the rules the project follows, and where the open problems are. For player-facing detail, read `README.md`. Each release since 1.3 has its own changelog: `HANDOFF-1.3.md` to `HANDOFF-1.34.md`. Where any document disagrees with the code, the code is right.
 
 ## What it is
 

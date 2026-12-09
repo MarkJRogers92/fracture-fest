@@ -195,7 +195,7 @@ function buildRamp() {
 COURSES.ramp = {
   id: 'ramp', name: 'Mercy General Ramp', ride: 'wheelchair', start: V3(0, RAMP_TOP, -8),
   lip: RAMP_Z.foot, lipName: 'foot of the ramp', huckBack: 3, huckForward: 0.6, huckWidth: RAMP_HALF * 2,
-  previewTarget: V3(0, 1.6, 14), previewYaw: 0.85, previewPitch: 0.36, previewDist: 36, rideRamps: true, rollTime: 22, alignFrom: RAMP_Z.platform, brakeStopZ: RAMP_Z.foot,
+  previewTarget: V3(0, 1.6, 14), previewYaw: 0.85, previewPitch: 0.36, previewDist: 36, rideRamps: true, rollTime: 22, alignFrom: RAMP_Z.platform, brakeStopZ: RAMP_BAY.z0 + 0.4,   // a brake held all the way down rolls into the drop-off box before it stops
   build: buildRamp, groundAt: rampGroundAt,
   reset: () => MercyRamp.reset(), onHit: (surf, speed, point) => MercyRamp.hit(surf, speed, point),
 };

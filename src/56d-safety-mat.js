@@ -8,12 +8,14 @@ const SafetyMat = (() => {
   // x, z: the centre lane's middle; jz: how far the mat may slide along the run; lane: the side lanes' offset.
   // The plaza's half of the stairs is too narrow for side lanes (centre rail one side, cheek wall the other),
   // so its lanes run down the stairs instead: close in, the mid landing, or further down.
+  // reach: where the rider first touches down for a launch at charge 0, 0.1 ... 1 (aimed straight, no air input),
+  // so the charge meter's green band can sit on the launch that reaches this attempt's mat.
   const STAGES = {
-    plaza: { x: -1.65, z: 1.0, jz: 0.2, lane: 1.2, axis: 'z' },
-    'loading-dock': { x: 0, z: 6.0, jz: 0.7, lane: 2.8 },
+    plaza: { x: -1.65, z: 1.0, jz: 0.2, lane: 1.2, axis: 'z', reach: [-3.66, -2.91, -0.73, -0.05, 0.77, 1.18, 1.89, 2.56, 3.38, 4.05, 4.93] },
+    'loading-dock': { x: 0, z: 6.0, jz: 0.7, lane: 2.8, reach: [0.99, 1.73, 2.63, 3.44, 4.27, 5.17, 6.04, 6.3, 6.14, 6.71, 9.51] },
     // the Car Wash is the final exam: the mat lies in the foam pit, at its front, middle or back, so charge (and
     // the brake) set the distance. The pit's foam is firmer in Safety, so the mat is still the soft spot.
-    carwash: { x: 0, zs: [10.4, 12.6, 14.8], jz: 0.25, jx: 1.2, axis: 'z', names: ['at the front of the pit', 'mid-pit', 'at the back of the pit'] },
+    carwash: { x: 0, zs: [10.4, 12.6, 14.8], jz: 0.25, jx: 1.2, axis: 'z', names: ['at the front of the pit', 'mid-pit', 'at the back of the pit'], reach: [9.24, 9.33, 10.26, 11.12, 11.83, 12.83, 13.78, 14.49, 15.33, 18.02, 19.34] },
   };
   const W = 2.3, L = 3.0, BULL = 0.62, LIFT = 0.05;
   const SURF_MAT = { name: 'Crash mat', hard: 0.55, foam: true };
@@ -204,8 +206,20 @@ const SafetyMat = (() => {
     return null;
   }
 
+  // the charge band that lands on the current mat: [low, high], or null with no mat
+  function power() {
+    const reach = STAGES[activeCourse.id]?.reach;
+    if (!current || !reach) return null;
+    let charge = current.z <= reach[0] ? 0 : 1;
+    for (let i = 1; i < reach.length; i++) {
+      if (current.z <= reach[i]) { charge = (i - 1 + (current.z - reach[i - 1]) / (reach[i] - reach[i - 1])) / 10; break; }
+    }
+    charge = clamp(charge, 0.06, 0.94);
+    return [charge - 0.06, charge + 0.06];
+  }
+
   return {
-    place, hide, preview, next, covers, rate, step, update, side, laneName, surface, landed, skill,
+    place, hide, preview, next, covers, rate, step, update, side, laneName, surface, landed, skill, power,
     has: id => !!STAGES[id],
     get current() { return current; },
     GRADES, BULL, W, L,

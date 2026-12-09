@@ -421,6 +421,7 @@ COURSES.garage = {
   id: 'garage', name: 'Skyline Parkade', start: V3(0, GAR_TOP, -19.6),
   lip: GAR_LIP, lipName: 'roof edge', huckBack: 3.3, huckForward: 0.45, huckWidth: 17, previewTarget: V3(0, 2.2, 4),
   previewYaw: 0.72, previewPitch: 0.42, previewDist: 36, rideRamps: true,
+  aimMax: 0.42,   // wide enough that the aim dots can run down the middle of the EXIT lane
   build: buildGarage, groundAt: garageGroundAt, step: () => Garage.step(),
   reset: () => Garage.reset(), update: () => Garage.update(), onHit: (surf, speed, point) => Garage.hit(surf, speed, point),
 };

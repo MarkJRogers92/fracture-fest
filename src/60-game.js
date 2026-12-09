@@ -142,7 +142,8 @@ function updateSafetyDashboard(burden) {
   const stage = Safety.stage(activeCourse.id);
   const distance = Math.max(0, Math.ceil(stage.checkpoint - G.furthestZ));
   burden ??= Safety.burden(RUN);
-  setHudText($('safety-distance'), distance ? `Landing ${distance} m` : 'Landing reached');
+  const word = flightStage() ? 'Landing' : 'Line';
+  setHudText($('safety-distance'), distance ? `${word} ${distance} m` : flightStage() ? 'Landing reached' : 'Line crossed');
   setHudText($('safety-condition'), `${burden} / ${stage.budget} damage`);
   $('safety-condition').classList.toggle('over-limit', burden > stage.budget);
   dashboard.style.setProperty('--reserve', G.braceTime / BRACE_LIMIT);
@@ -291,6 +292,12 @@ function safetyGuide(step, body) {
   const goal = step === 0 && Safety.stage(activeCourse.id)?.goal;
   return `${goal ? `<div class="sg-goal"><b>Goal</b>${goal}</div>` : ''}<div class="sg-steps" data-step="${step}">${pills}</div>${body}`;
 }
+// The meter's green band is the launch power that suits this attempt: the charge that reaches the crash mat,
+// a gentle roll on the Parkade, a medium one elsewhere.
+function safetyMeter() {
+  const [lo, hi] = SafetyMat.power() ?? Safety.stage(activeCourse.id)?.power ?? [0.55, 0.65];
+  return `<div id="meter" aria-hidden="true" style="--sweet:${lo * 100}%;--sweet-w:${(hi - lo) * 100}%"><i></i><b></b></div>`;
+}
 function braceKey() { return coarsePointer.matches ? 'Brace' : 'Space'; }
 // The Land step, one instruction at a time: move over the mat with the arrows, then brace once the ring turns green.
 function landHint(phase) {
@@ -426,7 +433,7 @@ function startRun() {
   if (dayNote) HUD.pop(dayNote.toUpperCase(), 'the sun is back up');
   Iron.hud();
   HUD.hint(isSafety()
-    ? safetyGuide(0, `${SafetyMat.current ? `Aim at the ✚ beacon · crash mat ${SafetyMat.side()}` : 'Aim down the run'}${drillOn() && Drill.active.wind ? ` · ${Drill.windText(Drill.active.wind)}` : ''}<div id="meter" aria-hidden="true"><i></i><b></b></div><small class="key-hint">← / → aim &nbsp; · &nbsp; hold ${braceKey()}, let go in the green part of the meter</small>`)
+    ? safetyGuide(0, `${SafetyMat.current ? `Aim at the ✚ beacon · crash mat ${SafetyMat.side()}` : Safety.stage(activeCourse.id)?.aim ?? 'Aim down the run'}${drillOn() && Drill.active.wind ? ` · ${Drill.windText(Drill.active.wind)}` : ''}${safetyMeter()}<small class="key-hint">← / → aim &nbsp; · &nbsp; hold ${braceKey()}, let go in the green part of the meter</small>`)
     : `Aim the ${Vehicles.current.id === 'wheelchair' ? 'chair' : 'cart'} · Release when the meter is full<div id="meter" aria-hidden="true"><i></i><b></b></div><small class="key-hint">The meter swings while you hold &nbsp; · &nbsp; ← / → aim &nbsp; · &nbsp; Space or A</small>`);
 }
 
@@ -1752,7 +1759,7 @@ function update(dt) {
     if (G.state === 'aim' && G.charging) { G.charge += G.chargeDir * dt * 1.15; if (G.charge >= 1) { G.charge = 1; G.chargeDir = -1; } if (G.charge <= 0) { G.charge = 0; G.chargeDir = 1; } }
     if (G.state === 'aim') {
       const st = steerInput();
-      if (st) G.aimYaw = clamp(G.aimYaw - st * dt * 0.7, -AIM_MAX, AIM_MAX);
+      if (st) G.aimYaw = clamp(G.aimYaw - st * dt * 0.7, -(activeCourse.aimMax ?? AIM_MAX), activeCourse.aimMax ?? AIM_MAX);
       const q = aimQuat(G.aimYaw);
       cartBody.setTranslation({ x: activeCourse.start.x, y: activeCourse.start.y + 0.002, z: activeCourse.start.z }, true); cartBody.setRotation(q, true);
       cartBody.setLinvel({ x: 0, y: 0, z: 0 }, true); cartBody.setAngvel({ x: 0, y: 0, z: 0 }, true);
