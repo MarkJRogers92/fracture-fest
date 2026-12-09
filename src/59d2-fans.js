@@ -1,12 +1,12 @@
 // ================= MESHY FANS =================
-// Three rigged Meshy spectators (a hoodie fan, a raincoat fan and an older fan in a cardigan), each packed with
-// idle, cheer and "ooh" clips. The crowd swaps a handful of its front-row block figures nearest the landing for
-// clones of these, and plays their clips with the crowd's moods. Purely visual: no colliders.
+// Five rigged Meshy spectators (a hoodie fan, a raincoat fan, an older fan in a cardigan, a nurse in scrubs and a teenager
+// with a foam finger), each packed with idle, cheer and "ooh" clips. The crowd swaps a handful of its front-row block
+// figures nearest the landing for clones of these, and plays their clips with the crowd's moods. Purely visual: no colliders.
 import { GLTFLoader as FanLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 
 const Fans = (() => {
-  const SOURCES = [['meshy-fan-a-glb', 1.74], ['meshy-fan-b-glb', 1.66], ['meshy-fan-c-glb', 1.72]];
+  const SOURCES = [['meshy-fan-a-glb', 1.74], ['meshy-fan-b-glb', 1.66], ['meshy-fan-c-glb', 1.72], ['meshy-fan-d-glb', 1.66], ['meshy-fan-e-glb', 1.6]];
   const kinds = [];
   let loading = null, done = false;
 

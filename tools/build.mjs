@@ -52,7 +52,8 @@ const script = result.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 const rider = (await readFile('assets/rider.glb')).toString('base64');
 const medic = (await readFile('assets/medic.glb')).toString('base64');
 const patient = (await readFile('assets/patient.glb')).toString('base64');
-const fans = await Promise.all(['a', 'b', 'c'].map(async k => `<script type="application/octet-stream" id="meshy-fan-${k}-glb">${(await readFile(`assets/fan-${k}.glb`)).toString('base64')}</script>`));
+// fans whose asset is missing are left out; the game loads the ones that are there
+const fans = (await Promise.all(['a', 'b', 'c', 'd', 'e'].map(async k => { try { return `<script type="application/octet-stream" id="meshy-fan-${k}-glb">${(await readFile(`assets/fan-${k}.glb`)).toString('base64')}</script>`; } catch { return ''; } }))).filter(Boolean);
 // sound effect samples (assets/sfx/*.mp3) ride along as one JSON block of base64 strings
 const sfxFiles = (await readdir('assets/sfx')).filter(file => file.endsWith('.mp3')).sort();
 const sfx = Object.fromEntries(await Promise.all(sfxFiles.map(async file => [file.slice(0, -4), (await readFile('assets/sfx/' + file)).toString('base64')])));

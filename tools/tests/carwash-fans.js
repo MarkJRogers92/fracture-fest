@@ -39,7 +39,7 @@ const { chromium } = require('playwright');
     });
     console.log('fans', JSON.stringify(fans));
     assert.ok(fans.n >= 3, `only ${fans.n} Meshy fans in the plaza crowd`);
-    assert.equal(fans.kinds, 3, 'the fans are not all three kinds');
+    assert.equal(fans.kinds, 5, 'the fans are not all five kinds');
     assert.ok(fans.idle.every(p => p === 'idle'), 'fans are not idle before a reaction');
     assert.ok(fans.cheer.filter(p => p === 'cheer').length >= fans.n / 2, 'most fans did not cheer');
     assert.ok(fans.after.every(p => p === 'idle'), 'fans did not settle back to idle');

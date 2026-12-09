@@ -63,7 +63,7 @@ const Crowd = (() => {
   const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
   function addFans(crowd, group) {
     const course = activeCourse, focus = course.lip + (course.fanFocus ?? 7);
-    const cap = settings.quality === 'performance' ? 4 : 9, picked = [];
+    const cap = settings.quality === 'performance' ? 5 : 10, picked = [];
     const front = crowd.people.filter(s => s.row === 0).sort((a, b) => Math.abs(a.z - focus) - Math.abs(b.z - focus));
     for (const s of front) {
       if (picked.length >= cap) break;
