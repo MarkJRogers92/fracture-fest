@@ -64,7 +64,7 @@ const Iron = (() => {
     const el = $('iron-hud');
     el.hidden = !active || !isSafety();
     if (el.hidden) return;
-    const w = wind ? ` · <span class="wind">WIND ${wind < 0 ? '←' : '→'} ${Math.abs(wind).toFixed(1)}</span>` : '';
+    const w = wind ? ` · <span class="wind">WIND ${wind > 0 ? '←' : '→'} ${Math.abs(wind).toFixed(1)}</span>` : '';
     el.innerHTML = `IRON PATIENT · STAGE ${cleared + 1} · LAP ${lap()}${w}<span class="hp"><i style="transform:scaleX(${health() / 100})"></i></span>`;
   }
 

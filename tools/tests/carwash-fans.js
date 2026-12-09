@@ -1,4 +1,5 @@
-// Acceptance test for 1.20: Meshy fans in the crowd, and the Car Wash Safety stage.
+// Acceptance test for 1.20 and 1.21: Meshy fans in the crowd, the Car Wash Safety stage, and the medic who
+// jogs over to check on the rider after an Arcade crash.
 // - Once the fans have unpacked, the plaza's front row has Meshy fans (all three kinds) in place of block figures.
 //   A cheer plays their cheer clip, an "ooh" their ooh clip, and they settle back to idle afterwards.
 // - Car Wash Safety: the mat lies in the foam pit at its front, middle or back, and the aim hint names which.
@@ -84,6 +85,28 @@ const { chromium } = require('playwright');
 
     assert.ok(wash.cubes.shown > 10, 'no foam cubes in the pit');
     assert.equal(wash.cubes.inside, 0, 'a foam cube sits on the crash mat');
+
+    // ---- the medic checks on the rider after an Arcade crash ----
+    const medic = await page.evaluate(() => {
+      for (let i = 0; i < 4 && FF.G.state !== 'title'; i++) { document.getElementById('coursesbtn')?.click(); FF.advance(0.05, 60, false); }
+      document.querySelector('[data-mode=arcade]').click(); document.querySelector('[data-course="loading-dock"]').click(); FF.advance(0.05, 60, false);
+      const before = FF.Medic.visible;
+      document.getElementById('startbtn').click(); FF.advance(0.3, 60, false);
+      FF.key('Space'); FF.advance(1 / 60, 60, false); FF.G.charge = 0.7; FF.key('Space', 'keyup');
+      const tasks = new Set();
+      for (let i = 0; i < 3000 && FF.G.state !== 'report'; i++) { FF.advance(1 / 60, 60, false); tasks.add(FF.Medic.task); }
+      FF.advance(2, 30, false); tasks.add(FF.Medic.task);
+      const p = FF.RB.pelvis.translation(), m = FF.Medic.root.position;
+      return { before, tasks: [...tasks], task: FF.Medic.task, near: Math.hypot(p.x - m.x, p.z - m.z), visible: FF.Medic.visible, busy: FF.Medic.busy };
+    });
+    console.log('medic', JSON.stringify(medic));
+    assert.equal(medic.before, false, 'the medic shows on an Arcade title screen');
+    assert.ok(medic.tasks.includes('run'), 'the medic never ran to the rider');
+    assert.equal(medic.task, 'tend');
+    assert.ok(medic.visible && medic.near < 1.3, `the medic is not beside the rider (${medic.near.toFixed(2)} m)`);
+    const back = await page.evaluate(() => { FF.key('KeyR'); FF.advance(0.3, 60, false); return { task: FF.Medic.task, visible: FF.Medic.visible }; });
+    assert.deepEqual(back, { task: 'post', visible: false }, 'a retry did not send the medic away');
+
     assert.deepEqual(errors, []);
     console.log('PASS carwash-fans');
   } finally {

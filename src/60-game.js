@@ -373,7 +373,7 @@ function startRun() {
   if (dayNote) HUD.pop(dayNote.toUpperCase(), 'the sun is back up');
   Iron.hud();
   HUD.hint(isSafety()
-    ? `${SafetyMat.current ? `Crash mat ${SafetyMat.side()}` : 'Aim for the landing'} · Release in the green<div id="meter" aria-hidden="true"><i></i><b></b></div><small class="key-hint">← / → aim &nbsp; · &nbsp; hold Space</small>`
+    ? `${SafetyMat.current ? `Crash mat ${SafetyMat.side()}` : 'Aim for the landing'}${drillOn() && Drill.active.wind ? ` · ${Drill.windText(Drill.active.wind)}` : ''} · Release in the green<div id="meter" aria-hidden="true"><i></i><b></b></div><small class="key-hint">← / → aim &nbsp; · &nbsp; hold Space</small>`
     : `Aim the ${Vehicles.current.id === 'wheelchair' ? 'chair' : 'cart'} · Release when the meter is full<div id="meter" aria-hidden="true"><i></i><b></b></div><small class="key-hint">The meter swings while you hold &nbsp; · &nbsp; ← / → aim &nbsp; · &nbsp; Space or A</small>`);
 }
 
@@ -715,7 +715,7 @@ function physicsStep(simDt) {
     if (activeCourse.rideRamps && G.state === 'rolling' && G.riderAttached && !st) alignOnRamp(h);
     activeCourse.step?.(h);
     Aerial.step(h, st, foreAftInput(), G.wantsFlail && !isSafety(), G.wantsFlail || G.braced || (isSafety() && G.wantsBrace), isSafety() && G.wantsBrace);
-    Iron.applyWind(h);
+    Iron.applyWind(h); Drill.applyWind(h);
     world.step(eq);
     G.simT += h;
     if (G.state !== 'settle') SafetyAir.step(h);
@@ -1053,7 +1053,8 @@ function showSafetyReport() {
   const earned = Gear.reward(result, progress) + skillCredits + (iron?.credits ?? 0);
   const condition = safetyCondition();
   const career = Career.finish({ safety: true, result, condition, run: RUN });
-  const next = Career.active ? null : Safety.nextCourse(activeCourse.id);
+  const next = Career.active || drillOn() ? null : Safety.nextCourse(activeCourse.id);
+  const drillHTML = drillOn() ? Drill.finish(result, condition) : '';
   const landingHTML = `<section class="safety-trial landing-card"><h3>Your landing${skillCredits ? ` · +${skillCredits} credits` : ''}</h3>
     <ul class="landing-grades">${SafetyAir.grades().map(([name, value, tone]) => `<li data-tone="${tone}"><span>${name}</span><b>${value}</b></li>`).join('')}</ul>
     ${skills.length ? `<p class="landing-skills">${skills.map(([name, credits]) => `<span>${name} <em>+${credits}</em></span>`).join('')}</p>` : ''}</section>`;
@@ -1084,6 +1085,7 @@ function showSafetyReport() {
     </div></div>
     ${career?.html ?? ''}
     ${Iron.reportHTML(iron)}
+    ${drillHTML}
     ${result.objectivesHTML}
     ${landingHTML}
     ${result.claimedMilestones?.map(award => `<p class="trial-tip"><strong>${award.name}</strong> · +${fmt(award.credits)} credits</p>`).join('') ?? ''}
@@ -1467,13 +1469,15 @@ function updateCoursePicker() {
     button.setAttribute('aria-pressed', selected);
   }
   const { best } = courseProgress(activeCourse.id);
-  $('course-goals').innerHTML = isSafety() ? Safety.previewHTML(activeCourse.id) + Iron.cardHTML() :
+  $('course-goals').innerHTML = isSafety() ? Safety.previewHTML(activeCourse.id) + Drill.previewHTML() + Iron.cardHTML() :
     Daily.previewHTML() + courseGoalsHTML(activeCourse.id) + Contracts.previewHTML(activeCourse.id) + (best ? `<p class="course-best">Best${Mutators.label() ? ` with ${Mutators.label()}` : ''}: ${fmt(best)} points</p>` : Mutators.label() ? '<p class="course-best">Mutator runs keep their own best, challenges and ghost.</p>' : '');
   if (!isSafety()) Contracts.bindPreview($('course-goals'), activeCourse.id);
   const dailyButton = $('dailybtn');
   if (dailyButton) dailyButton.onclick = startDailyShift;
   const ironButton = $('ironbtn');
   if (ironButton) ironButton.onclick = startIron;
+  const drillButton = $('drillbtn');
+  if (drillButton) drillButton.onclick = startDrill;
   $('gearbtn').hidden = !isSafety() && !career;
   $('gearbtn').querySelector('[data-gear-balance]').textContent = Gear.balance();
   const startLabel = career ? 'Start contract' : isSafety() ? 'Start trial' : 'Crash now';
@@ -1488,7 +1492,7 @@ function positionIdleRider() {
   poseRiderInCart();
   syncBodies(true);
 }
-function updateHudCourse() { $('hud-course').textContent = (Career.active ? `Career · ${Career.active.name} · ` : '') + (Daily.active ? 'Daily shift · ' : '') + activeCourse.name + (Mutators.label() ? ' · ' + Mutators.label() : '') + (Dressing.dressed() ? ' · Dressed' : ''); }
+function updateHudCourse() { $('hud-course').textContent = (Career.active ? `Career · ${Career.active.name} · ` : '') + (Daily.active ? 'Daily shift · ' : '') + (drillOn() ? 'Daily drill · ' : '') + activeCourse.name + (Mutators.label() ? ' · ' + Mutators.label() : '') + (Dressing.dressed() ? ' · Dressed' : ''); }
 function chooseCourse(id, force = false, persistRide = true) {
   if (isSafety() && !force && !Safety.isUnlocked(id)) return;
   if (COURSES[id].ride && COURSES[id].ride !== Vehicles.current.id) chooseRide(COURSES[id].ride, persistRide);
@@ -1508,7 +1512,7 @@ function cycleCourse(direction) {
   chooseCourse(available[index].dataset.course);
   return available[index];
 }
-for (const button of courseButtons) button.onclick = () => chooseCourse(button.dataset.course);
+for (const button of courseButtons) button.onclick = () => { if (Drill.active && button.dataset.course !== Drill.active.course) Drill.end(); chooseCourse(button.dataset.course); };
 $('course-picker').addEventListener('keydown', event => {
   if (event.code !== 'ArrowLeft' && event.code !== 'ArrowRight') return;
   event.preventDefault();
@@ -1517,7 +1521,7 @@ $('course-picker').addEventListener('keydown', event => {
 });
 function openCoursePicker(focus = false) {
   G.reportPending = false;
-  Daily.end(); Iron.end(); Iron.hud(); Career.leave();
+  Daily.end(); Iron.end(); Drill.end(); Iron.hud(); Career.leave();
   const previous = Tutorial.leave();
   if (previous) {
     chooseMode(previous.mode);
@@ -1534,7 +1538,7 @@ function openCoursePicker(focus = false) {
   aimArrow.visible = false; aimPips.visible = false; huckStrip.visible = false;
   showLayer('title', true);
   $('settingsbtn').hidden = false;
-  updateCoursePicker();
+  updateCoursePicker(); updateHudCourse();
   placeCheckpointMarker();
   if (focus) {
     const selected = Career.viewing
@@ -1554,15 +1558,25 @@ function begin() {
   enableGameAudio();
   $('startbtn').blur();
   if (Career.viewing) { if (!Career.start()) return; }
-  else if (!Daily.active && !Iron.active && Tutorial.shouldStart() && Tutorial.start()) return;
+  else if (!Daily.active && !Iron.active && !drillOn() && Tutorial.shouldStart() && Tutorial.start()) return;
   showLayer('title', false);
   startRun();
 }
 $('startbtn').onclick = begin;
 $('learnbtn').onclick = () => { enableGameAudio(); Tutorial.start(true); };
 function startIron() {
+  Drill.end();
   Iron.begin();
   chooseCourse(Iron.course(), true);
+  begin();
+}
+// the Daily Drill is on while its stage is the one picked in Safety Trials; picking another stage ends it
+function drillOn() { return isSafety() && !!Drill.active && Drill.active.course === activeCourse.id; }
+function startDrill() {
+  Iron.end(); Iron.hud();
+  const d = Drill.begin();
+  chooseCourse(d.course, true);
+  placeCheckpointMarker();
   begin();
 }
 function startDailyShift() {
@@ -1768,7 +1782,10 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   pollGamepad();
   if (!pauseDialog.open) Tutorial.update(dt);
-  if (pauseDialog.open || Gear.isOpen() || (G.state === 'report' && !Replay.playing && !sceneDirty)) return;
+  // the report freezes the scene, except while the medic is still on her way over or checking on the rider
+  const medicTail = G.state === 'report' && !Replay.active && !pauseDialog.open && !Gear.isOpen() && Medic.busy;
+  if (pauseDialog.open || Gear.isOpen() || (G.state === 'report' && !Replay.playing && !sceneDirty && !medicTail)) return;
+  if (medicTail) Medic.update(dt);
   update(dt); composer.render(dt); sceneDirty = false;
 }
 function update(dt) {
@@ -1937,6 +1954,6 @@ window.__boot?.(1, 'Ready');
     G.splashDismiss = () => dismiss();
   }
 }
-window.FF = { THREE, CalledShot, Dressing, SafetyMat, Medic, Fans, Scars, get texts() { return FX.texts; }, Tutorial, UI, Career, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails };
-FF.advance = (sec, fps = 60, render = true) => { for (let i = 0; i < sec * fps; i++) update(1 / fps); if (render) composer.render(1 / fps); };
+window.FF = { THREE, CalledShot, Dressing, SafetyMat, Medic, Fans, Drill, Scars, get texts() { return FX.texts; }, Tutorial, UI, Career, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails };
+FF.advance = (sec, fps = 60, render = true) => { for (let i = 0; i < sec * fps; i++) { if (G.state === 'report' && !Replay.active && Medic.busy) Medic.update(1 / fps); update(1 / fps); } if (render) composer.render(1 / fps); };
 FF.key = (code, type = 'keydown') => dispatchEvent(new KeyboardEvent(type, { code }));

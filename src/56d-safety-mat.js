@@ -77,11 +77,11 @@ const SafetyMat = (() => {
   // the foam lies over the ground and bridges stair edges, so it sits on the step noses rather than in each step
   const drape = (x, z) => Math.max(groundAt(x, z), groundAt(x, z - 0.2), groundAt(x, z + 0.2)) + LIFT;
 
-  function place(lane) {
+  function place(lane, seedKey) {
     current = null; mesh.visible = false;
     const stage = STAGES[activeCourse.id];
     if (!isSafety() || !stage) return null;
-    const r = balanceSeed !== null ? seededRandom(`${balanceSeed}:mat:${activeCourse.id}:${attempt}`) : Math.random;
+    const r = seedKey ? seededRandom(seedKey) : balanceSeed !== null ? seededRandom(`${balanceSeed}:mat:${activeCourse.id}:${attempt}`) : Math.random;
     attempt++;
     // never the same lane twice running, so each attempt asks for a different line
     if (lane == null) {
@@ -113,9 +113,17 @@ const SafetyMat = (() => {
   }
   function hide() { current = null; mesh.visible = false; beacon.g.visible = false; }
   // the title screen shows the mat the next attempt will use; starting a run commits to it, and the run after gets a new lane
+  // the Daily Drill fixes the mat: the same lane and spot every attempt, for everyone on that day
   function preview() {
     if (!isSafety() || !STAGES[activeCourse.id]) return hide();
-    if (current && current.course === activeCourse.id && !current.used) { mesh.visible = beacon.g.visible = true; return; }
+    const drill = Drill.active?.course === activeCourse.id ? Drill.active : null;
+    if (drill) {
+      if (current?.drill === drill.date && current.course === activeCourse.id) { mesh.visible = beacon.g.visible = true; return; }
+      place(drill.lane, `drill:${drill.date}:${activeCourse.id}`);
+      if (current) current.drill = drill.date;
+      return;
+    }
+    if (current && current.course === activeCourse.id && !current.used && !current.drill) { mesh.visible = beacon.g.visible = true; return; }
     place();
   }
   function next() {
@@ -181,12 +189,13 @@ const SafetyMat = (() => {
     }
   }
   // which way the mat is from the start, as the screen shows it (+x is screen-left)
-  function side() {
-    if (!current) return '';
-    const stage = STAGES[current.course];
-    if (stage.axis === 'z') return (stage.names ?? ['close in', 'mid-way', 'further down'])[current.lane + 1];
-    return current.lane === 0 ? 'straight ahead' : (current.x > stage.x) ? 'on the left' : 'on the right';
+  function laneName(id, lane) {
+    const stage = STAGES[id];
+    if (!stage) return '';
+    if (stage.axis === 'z') return (stage.names ?? ['close in', 'mid-way', 'further down'])[lane + 1];
+    return lane === 0 ? 'straight ahead' : lane > 0 ? 'on the left' : 'on the right';
   }
+  function side() { return current ? laneName(current.course, current.lane) : ''; }
 
   // credits on the report
   function skill(target) {
@@ -196,7 +205,7 @@ const SafetyMat = (() => {
   }
 
   return {
-    place, hide, preview, next, covers, rate, step, update, side, surface, landed, skill,
+    place, hide, preview, next, covers, rate, step, update, side, laneName, surface, landed, skill,
     has: id => !!STAGES[id],
     get current() { return current; },
     GRADES, BULL, W, L,
