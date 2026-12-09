@@ -8,15 +8,70 @@ const Crowd = (() => {
   const SHIRTS = [0xe94b3c, 0x2f7bd8, 0xf2c230, 0x36a86b, 0xf27ec2, 0xffffff, 0x8f5bd6, 0xff8b2b, 0x22b5c9, 0x2d2f36];
   const SKIN = [0xf1c7a5, 0xd9a07a, 0xa86f4c, 0x6d4430, 0xf5d6be];
   const PANTS = [0x2b3a55, 0x33302d, 0x5c5045, 0x1f2a3a, 0x6b6f78];
+  const HAIR = [0x2a1d14, 0x14110f, 0x6b4426, 0xc9a25a, 0x9a3b1c, 0x8d8d8d];
+  // Each part is a few shapes merged into one geometry, so the whole crowd stays at six draw calls. A
+  // per-vertex shade darkens the shoes against the trouser colour each spectator is given.
+  const shade = (g, v) => { const n = g.attributes.position.count; g.setAttribute('color', new THREE.Float32BufferAttribute(new Array(n * 3).fill(v), 3)); return g; };
+  const merged = list => mergeGeometries(list.map(([g, v]) => shade(g.index ? g.toNonIndexed() : g, v)));
   const geo = {
-    legs: new THREE.BoxGeometry(0.3, 0.8, 0.18).translate(0, 0.4, 0),
-    torso: new THREE.CapsuleGeometry(0.19, 0.34, 3, 8).translate(0, 1.13, 0),
-    head: new THREE.SphereGeometry(0.135, 10, 8).translate(0, 1.6, 0),
-    arm: new THREE.CapsuleGeometry(0.05, 0.46, 3, 6).translate(0, -0.26, 0),   // pivots at the shoulder
+    legs: merged([
+      [new THREE.BoxGeometry(0.13, 0.74, 0.16).translate(-0.075, 0.45, 0), 1],
+      [new THREE.BoxGeometry(0.13, 0.74, 0.16).translate(0.075, 0.45, 0), 1],
+      [new THREE.BoxGeometry(0.3, 0.14, 0.18).translate(0, 0.82, 0), 1],
+      [new THREE.BoxGeometry(0.14, 0.09, 0.25).translate(-0.075, 0.045, 0.04), 0.3],
+      [new THREE.BoxGeometry(0.14, 0.09, 0.25).translate(0.075, 0.045, 0.04), 0.3],
+    ]),
+    torso: merged([[new THREE.CapsuleGeometry(0.19, 0.34, 3, 10).scale(1.08, 1, 0.74).translate(0, 1.13, 0), 1]]),
+    head: merged([
+      [new THREE.SphereGeometry(0.135, 12, 9).scale(1, 1.08, 1).translate(0, 1.6, 0), 1],
+      [new THREE.BoxGeometry(0.04, 0.05, 0.05).translate(0, 1.59, 0.135), 0.9],   // a nose shows which way they face
+    ]),
+    hair: merged([[new THREE.SphereGeometry(0.148, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.56).scale(1, 1.06, 1.04).translate(0, 1.62, -0.014), 1]]),
+    arm: merged([[new THREE.CapsuleGeometry(0.055, 0.42, 3, 6).translate(0, -0.25, 0), 1]]),   // pivots at the shoulder
+    hand: merged([[new THREE.SphereGeometry(0.058, 8, 6).translate(0, -0.53, 0), 1]]),
   };
-  const mat = new THREE.MeshStandardMaterial({ roughness: 0.75, metalness: 0 });
+  const PARTS = ['legs', 'torso', 'head', 'hair', 'arms', 'hands'];
+  const mat = new THREE.MeshStandardMaterial({ roughness: 0.75, metalness: 0, vertexColors: true });
   let current = null, mood = 'idle', moodT = 0, moodDelay = 0, moodId = 0;
   const m4 = new THREE.Matrix4(), base = new THREE.Matrix4(), part = new THREE.Matrix4(), qv = new THREE.Quaternion(), e = new THREE.Euler(), one = V3(1, 1, 1), p3 = V3();
+
+  // A few spectators in the back rows hold up cardboard signs. Every message sits in one canvas atlas, so
+  // each sign is a single mesh with one shared material; the last cell is plain cardboard for the edges.
+  const SIGNS = ['OUCH!', '10/10', 'SEND IT', 'DO A FLIP', 'MORE BONES', 'CALL 911', 'HI MOM!', 'NICE BAIL', 'FULL SEND', 'ER VIP', 'I ♥ CARTS', 'AGAIN!'];
+  let signMat = null;
+  const signGeos = [];
+  function signMaterial() {
+    if (signMat) return signMat;
+    const W = 256, H = 144, c = document.createElement('canvas'); c.width = W * 4; c.height = H * 4;
+    const g = c.getContext('2d');
+    const boards = ['#f3eee2', '#c99f68', '#fff27a', '#ffc4dd', '#f3eee2', '#bfe8ff'], inks = ['#16181d', '#c8231c', '#1f4fb8'];
+    g.fillStyle = '#b48a55'; g.fillRect(W * 3, H * 3, W, H);   // cardboard edge cell
+    SIGNS.forEach((text, n) => {
+      const x = (n % 4) * W, y = Math.floor(n / 4) * H;
+      g.fillStyle = boards[n % boards.length]; g.fillRect(x, y, W, H);
+      g.strokeStyle = 'rgba(0,0,0,.18)'; g.lineWidth = 6; g.strokeRect(x + 3, y + 3, W - 6, H - 6);
+      g.save(); g.translate(x + W / 2, y + H / 2 + 4); g.rotate(((n * 37) % 9 - 4) * 0.012);
+      let size = 64; g.font = `900 ${size}px "Bungee", Impact, "Arial Black", sans-serif`;
+      while (g.measureText(text).width > W - 26 && size > 26) { size -= 3; g.font = `900 ${size}px "Bungee", Impact, "Arial Black", sans-serif`; }
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = inks[n % inks.length]; g.fillText(text, 0, 0);
+      g.restore();
+    });
+    const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = MAXANI;
+    signMat = new THREE.MeshStandardMaterial({ map, roughness: 0.85, metalness: 0 });
+    return signMat;
+  }
+  function signGeometry(n) {
+    if (signGeos[n]) return signGeos[n];
+    const g = new THREE.BoxGeometry(0.64, 0.36, 0.02), uv = g.attributes.uv;
+    const cell = (k, u, v) => [((k % 4) + u) / 4, 1 - (Math.floor(k / 4) + 1 - v) / 4];
+    for (let i = 0; i < uv.count; i++) {
+      const face = Math.floor(i / 4), u = uv.getX(i), v = uv.getY(i);
+      const [a, b] = face === 4 ? cell(n, u, v) : cell(15, 0.3 + u * 0.4, 0.3 + v * 0.4);
+      uv.setXY(i, a, b);
+    }
+    g.translate(0, 2.02, 0.13);   // held overhead by both hands
+    return (signGeos[n] = g);
+  }
 
   function place(group) {
     const course = activeCourse, out = [];
@@ -47,15 +102,25 @@ const Crowd = (() => {
     const n = out.length;
     if (!n) return { people: out, meshes: [] };
     const mk = (g, count) => { const im = new THREE.InstancedMesh(g, mat, count); im.castShadow = true; im.frustumCulled = false; group.add(im); return im; };
-    const legs = mk(geo.legs, n), torso = mk(geo.torso, n), head = mk(geo.head, n), arms = mk(geo.arm, n * 2);
+    const legs = mk(geo.legs, n), torso = mk(geo.torso, n), head = mk(geo.head, n), hair = mk(geo.hair, n);
+    const arms = mk(geo.arm, n * 2), hands = mk(geo.hand, n * 2);
     const c = new THREE.Color();
     out.forEach((s, i) => {
-      legs.setColorAt(i, c.setHex(pick(PANTS))); torso.setColorAt(i, c.setHex(pick(SHIRTS)));
-      const skin = pick(SKIN); head.setColorAt(i, c.setHex(skin));
-      arms.setColorAt(i * 2, c.setHex(skin)); arms.setColorAt(i * 2 + 1, c.setHex(skin));
+      const shirt = pick(SHIRTS), skin = pick(SKIN), sleeve = Math.random() < 0.65 ? shirt : skin;
+      s.bald = Math.random() < 0.1;
+      legs.setColorAt(i, c.setHex(pick(PANTS))); torso.setColorAt(i, c.setHex(shirt));
+      head.setColorAt(i, c.setHex(skin)); hair.setColorAt(i, c.setHex(pick(HAIR)));
+      for (const k of [i * 2, i * 2 + 1]) { arms.setColorAt(k, c.setHex(sleeve)); hands.setColorAt(k, c.setHex(skin)); }
     });
-    for (const im of [legs, torso, head, arms]) im.instanceColor.needsUpdate = true;
-    return { people: out, legs, torso, head, arms };
+    for (const im of [legs, torso, head, hair, arms, hands]) im.instanceColor.needsUpdate = true;
+    const holders = out.filter(s => s.row > 0).sort(() => Math.random() - 0.5).slice(0, settings.quality === 'performance' ? 4 : 9);
+    const mat2 = holders.length ? signMaterial() : null, first = Math.floor(Math.random() * SIGNS.length);
+    holders.forEach((s, k) => {
+      const n = (first + k) % SIGNS.length;   // no two alike on a course
+      s.sign = new THREE.Mesh(signGeometry(n), mat2); s.signText = SIGNS[n];
+      s.sign.matrixAutoUpdate = false; s.sign.castShadow = true; group.add(s.sign);
+    });
+    return { people: out, legs, torso, head, hair, arms, hands };
   }
 
   // The front-row spots nearest where riders come down get a Meshy fan in place of the block figure,
@@ -118,26 +183,28 @@ const Crowd = (() => {
         else if (!still && f.playing === 'idle' && fan > 0 && Math.random() < dt * 0.3) Fans.play(f, 'cheer', now);
         else if (f.playing !== 'idle' && now > f.backAt) Fans.play(f, 'idle', now);
         f.mixer.update(dt * (G.timeScale ?? 1));
-        current.legs.setMatrixAt(i, ZERO); current.torso.setMatrixAt(i, ZERO); current.head.setMatrixAt(i, ZERO);
-        current.arms.setMatrixAt(i * 2, ZERO); current.arms.setMatrixAt(i * 2 + 1, ZERO);
+        for (const k of ['legs', 'torso', 'head', 'hair']) current[k].setMatrixAt(i, ZERO);
+        for (const k of ['arms', 'hands']) { current[k].setMatrixAt(i * 2, ZERO); current[k].setMatrixAt(i * 2 + 1, ZERO); }
         return;
       }
       base.compose(p3.set(s.x + s.dx, s.y + hop + bob + (still ? 0 : dodge * 0.12), s.z + s.dz), qv.setFromEuler(e.set(0, s.yaw, 0)), one.set(s.scale, s.scale, s.scale));
       current.legs.setMatrixAt(i, base);
       // an "ooh" leans the body back from the crash
       part.makeRotationX(-0.28 * ooh); m4.multiplyMatrices(base, part);
-      current.torso.setMatrixAt(i, m4); current.head.setMatrixAt(i, m4);
+      current.torso.setMatrixAt(i, m4); current.head.setMatrixAt(i, m4); current.hair.setMatrixAt(i, s.bald ? ZERO : m4);
+      if (s.sign) { s.sign.matrix.copy(m4); s.sign.matrixWorldNeedsUpdate = true; }   // the cheer hop bounces it
       for (const side of [-1, 1]) {
         // idle: arms down and swinging a little; cheer: straight up and pumping; ooh: hands to the head
-        const swing = still ? 0 : Math.sin(time * 1.3 + s.phase + side) * 0.06;
-        const raise = cheer * (2.75 + (still ? 0 : Math.sin(time * 9 + s.phase) * 0.25)) + ooh * 2.45;
-        const splay = side * (0.12 + cheer * 0.18 + ooh * 0.55);
-        part.compose(p3.set(side * 0.24, 1.36, 0), qv.setFromEuler(e.set(raise * -1 + swing, 0, splay * (1 - ooh * 0.3) + side * ooh * 0.35)), one.set(1, 1 - ooh * 0.35, 1));
+        // a sign holder keeps both hands on the sign whatever the mood
+        const swing = still || s.sign ? 0 : Math.sin(time * 1.3 + s.phase + side) * 0.06, hands = s.sign ? 0 : ooh;
+        const raise = s.sign ? 2.9 : cheer * (2.75 + (still ? 0 : Math.sin(time * 9 + s.phase) * 0.25)) + ooh * 2.45;
+        const splay = s.sign ? side * 0.075 : side * (0.12 + cheer * 0.18 + ooh * 0.55);
+        part.compose(p3.set(side * 0.24, 1.36, 0), qv.setFromEuler(e.set(raise * -1 + swing, 0, splay * (1 - hands * 0.3) + side * hands * 0.35)), one.set(1, 1 - hands * 0.35, 1));
         m4.multiplyMatrices(base, _m4b.makeRotationX(-0.28 * ooh)).multiply(part);
-        current.arms.setMatrixAt(i * 2 + (side > 0 ? 1 : 0), m4);
+        current.arms.setMatrixAt(i * 2 + (side > 0 ? 1 : 0), m4); current.hands.setMatrixAt(i * 2 + (side > 0 ? 1 : 0), m4);
       }
     });
-    for (const k of ['legs', 'torso', 'head', 'arms']) current[k].instanceMatrix.needsUpdate = true;
+    for (const k of PARTS) current[k].instanceMatrix.needsUpdate = true;
   }
   const _m4b = new THREE.Matrix4();
   // Crowd Hype (Arcade): tricks, big breaks and knockouts fill it; it pays out on the ER report
@@ -148,5 +215,5 @@ const Crowd = (() => {
     G.hypeFlash = 0.5;
     if (before < 1 && RUN.hype >= 1) { HUD.pop('CROWD GOES WILD', 'Hype maxed'); SFX.cheer(0.9, 0.1); }
   }
-  return { update, react, hype, get fans() { return current?.people.filter(s => s.fan).map(s => s.fan) ?? []; } };
+  return { update, react, hype, get people() { return current?.people ?? []; }, get fans() { return current?.people.filter(s => s.fan).map(s => s.fan) ?? []; } };
 })();

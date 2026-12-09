@@ -46,6 +46,22 @@ const { chromium } = require('playwright');
     assert.ok(fans.after.every(p => p === 'idle'), 'fans did not settle back to idle');
     assert.ok(fans.ooh.filter(p => p === 'ooh').length >= fans.n / 2, 'most fans did not ooh');
 
+    // ---- cardboard signs: back rows only, all different, held overhead through a cheer and an ooh ----
+    const signs = await page.evaluate(() => {
+      const holders = FF.Crowd.people.filter(s => s.sign), v = new FF.THREE.Vector3();
+      const lift = () => holders.map(s => v.set(0, 2.02, 0.13).applyMatrix4(s.sign.matrix).y - s.y);   // board centre above the feet
+      const out = { n: holders.length, rows: holders.map(s => s.row), texts: holders.map(s => s.signText), fans: holders.filter(s => s.fan).length, idle: lift() };
+      FF.Crowd.react('cheer'); FF.advance(0.8, 30, false); out.cheer = lift();
+      FF.advance(6, 30, false); FF.Crowd.react('ooh'); FF.advance(0.8, 30, false); out.ooh = lift();
+      return out;
+    });
+    console.log('signs', JSON.stringify(signs));
+    assert.ok(signs.n >= 2 && signs.n <= 9, `${signs.n} sign holders in the plaza crowd`);
+    assert.ok(signs.rows.every(r => r > 0), 'a sign holder stands in the front row');
+    assert.equal(signs.fans, 0, 'a Meshy fan holds a sign');
+    assert.equal(new Set(signs.texts).size, signs.n, 'two signs say the same thing');
+    for (const k of ['idle', 'cheer', 'ooh']) assert.ok(signs[k].every(y => y > 1.7 && y < 2.6), `a sign is not held overhead (${k}: ${signs[k].map(y => y.toFixed(2))})`);
+
     // ---- the Car Wash in Safety ----
     const wash = await page.evaluate(() => {
       for (let i = 0; i < 4 && FF.G.state !== 'title'; i++) { document.getElementById('coursesbtn')?.click(); FF.advance(0.05, 60, false); }
