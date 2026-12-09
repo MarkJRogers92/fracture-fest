@@ -32,7 +32,7 @@ const Aerial = (() => {
   let steerAx = 0, steerAz = 0, steerFor = 0;
   const up = V3(0, 1, 0), normal = V3();
   const markedPoint = V3();
-  const air = { airborne: false, steer: 0, flail: false, brace: false, righting: false, side: 0, lean: 0, reserve: 1, inSide: 0, inLean: 0, inAction: false };
+  const air = { airborne: false, steer: 0, flail: false, brace: false, tip: false, side: 0, lean: 0, reserve: 1, inSide: 0, inLean: 0, inAction: false };
   let timeLeft = capacity, started = -Infinity, contacted = -Infinity, yaw = 0, spotted = false;
   let slowArmed = false, flew = false, landIn = Infinity;
   const airPanel = $('air-panel'), airMeter = $('air-meter'), airMode = $('air-mode'), airKeys = $('air-keys'), airCall = $('air-call');
@@ -51,6 +51,7 @@ const Aerial = (() => {
 
   function begin(heading) {
     reset();
+    spin = tumbleTurn = 0; tipped = false;
     started = G.simT;
     yaw = heading;
     slowArmed = true;
@@ -73,7 +74,7 @@ const Aerial = (() => {
   function end() {
     air.airborne = false;
     air.steer = air.side = air.lean = 0;
-    air.flail = air.brace = air.righting = false;
+    air.flail = air.brace = air.tip = false;
     marker.visible = false; arc.visible = false;
     steerAx = steerAz = steerFor = 0;
     airPanel.hidden = true;
@@ -108,22 +109,41 @@ const Aerial = (() => {
     }
   }
 
-  // Safety Trials: the body rights itself in the air, head up, so the arrows only ever move you and Space only braces.
-  // It turns the whole body about its centre (the landing spot does not move) until the head is clearly above the hips.
-  const RIGHT_RATE = 5.5, RIGHT_UP = 0.6;
-  function selfRight(h) {
-    const hd = RB.head.translation(), pv = RB.pelvis.translation();
-    let ux = hd.x - pv.x, uy = hd.y - pv.y, uz = hd.z - pv.z;
-    const n = Math.hypot(ux, uy, uz) || 1; ux /= n; uy /= n; uz /= n;
-    air.righting = uy < RIGHT_UP;
-    if (!air.righting) return;
-    // turning about (head direction × up) swings the head straight up; head-down, roll forward about the side axis
-    let ax = -uz, az = ux;
-    const an = Math.hypot(ax, az);
-    if (an < 0.05) { ax = Math.cos(yaw); az = -Math.sin(yaw); } else { ax /= an; az /= an; }
-    const rate = RIGHT_RATE * Gear.airControl() * clamp((RIGHT_UP - uy) / 0.6, 0.35, 1);
-    spinWhole(ax * rate, az * rate, 1 - Math.exp(-10 * h));
+  // Safety Trials: one job per key in the air. Left and right slide you over the mat; up and down tip your body
+  // forward or back to get your feet under you. A throw off an edge starts a forward tumble (tumble) that keeps
+  // going through the flight until you counter it: tipping sets how fast the body turns, and once you have tipped,
+  // letting go holds the pose. The turn is about the body's centre, so it never moves the landing spot.
+  const TIP_RATE = 3.4, TIP_COST = 0.62, SLIDE_COST = 0.78;
+  let spin = 0, tumbleTurn = 0, tipped = false;
+  function safetyStep(h, side, lean) {
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    const slide = timeLeft > 0 ? Math.min(1, Math.abs(side)) : 0;
+    const tip = timeLeft > 0 && Math.abs(lean) > 0.3 ? Math.min(1, Math.abs(lean)) : 0;
+    const cost = (slide > 0.1 ? slide * SLIDE_COST : 0) + tip * TIP_COST;
+    const applied = cost > 0.03 ? Math.min(h, timeLeft / cost) : 0;
+    if (applied) { timeLeft -= applied * cost; air.reserve = Math.max(0, timeLeft / capacity); }
+    if (slide > 0.1 && applied) {
+      air.steer = slide; air.side = Math.sign(side) * slide;
+      const drive = 7.2 * Gear.airControl();
+      steerAx = -c * air.side * drive; steerAz = s * air.side * drive;
+      steerFor = Math.max(0, timeLeft) / cost;
+      for (const part of ORDER) {
+        const body = RB[part], mass = body.mass();
+        body.applyImpulse({ x: steerAx * applied * mass, y: 0, z: steerAz * applied * mass }, true);
+      }
+      RUN.airSteerSeconds += applied;
+    }
+    // the tumble is sized to the flight: about the same share of a turn by touchdown whatever the stage
+    if (tumbleTurn && landIn > 0.15 && landIn < Infinity) { spin = tumbleTurn / Math.max(0.5, landIn); tumbleTurn = 0; }
+    if (tip && applied) {
+      air.tip = true; air.lean = Math.sign(lean) * tip; tipped = true;
+      spin += (air.lean * TIP_RATE * Gear.airControl() - spin) * (1 - Math.exp(-6 * h));
+      RUN.airTipSeconds = (RUN.airTipSeconds || 0) + applied;
+    } else if (tipped || air.brace) spin *= Math.exp(-3 * h);
+    if (Math.abs(spin) > 0.04 || tipped) spinWhole(c * spin, -s * spin, 1 - Math.exp(-8 * h));
   }
+  // how far (radians) a throw will tumble the body forward by touchdown if nobody counters it
+  function tumble(turn) { tumbleTurn = turn; spin = 0; tipped = false; }
 
   function step(h, side, lean, wantsFlail, wantsAction) {
     air.inSide = side; air.inLean = lean; air.inAction = !!wantsAction;
@@ -137,17 +157,17 @@ const Aerial = (() => {
     air.side = air.lean = air.steer = 0;
     air.flail = false;
     air.brace = air.airborne && G.braced;
-    air.righting = false;
+    air.tip = false;
     if (!air.airborne) return;
     flew = true;
 
-    if (isSafety()) selfRight(h);
-    // A brace steadies the torso even after steering energy is spent (once the body is head up).
-    if (air.brace && !air.righting) {
+    // A brace steadies the torso even after steering energy is spent.
+    if (air.brace) {
       const damping = 1 - Math.exp(-1.85 * h);
       rotate('chest', 0, 0, damping);
       rotate('pelvis', 0, 0, damping);
     }
+    if (isSafety()) { safetyStep(h, side, lean); return; }
     if (timeLeft <= 0) return;
 
     const magnitude = Math.hypot(side, lean);
@@ -195,8 +215,6 @@ const Aerial = (() => {
     const blend = 1 - Math.exp(-(flail ? 6.1 : 2.5) * applied * Math.max(finish.pitch, finish.roll));
     const x = c * pitch + s * roll, z = c * roll - s * pitch;
     if (trick) spinWhole(x, z, blend * 0.55);
-    // Safety steering slides the body without tipping it: it rights itself (selfRight)
-    else if (isSafety()) { /* translation only */ }
     else {
       rotate('chest', x, z, blend);
       rotate('pelvis', x * 0.87, z * 0.87, blend);
@@ -273,7 +291,7 @@ const Aerial = (() => {
     if (live) {
       airMeter.style.setProperty('--air', air.reserve.toFixed(3));
       airMode.textContent = air.flail ? (air.lean > 0.3 ? 'Front flip!' : air.lean < -0.3 ? 'Back flip!' : Math.abs(air.side) > 0.3 ? 'Barrel roll!' : 'Flailing') :
-        air.brace ? 'Braced' : air.steer ? 'Steering' : air.reserve > 0 ? (isSafety() ? 'Air control' : 'Air time') : 'Air control spent';
+        air.tip ? (air.lean < 0 ? 'Tipping back' : 'Tipping forward') : air.brace ? 'Braced' : air.steer ? 'Steering' : air.reserve > 0 ? (isSafety() ? 'Air control' : 'Air time') : 'Air control spent';
       drawKeys();
     }
     const point = live ? predict() : null;
@@ -331,7 +349,8 @@ const Aerial = (() => {
     reset, begin, contact, step, draw, end, timeTarget,
     read: () => ({ ...air }),
     airborne: () => air.airborne,
-    righting: () => air.righting,
+    tipping: () => air.tip,
+    tumble,
     landIn: () => landIn,
     landing: () => marker.visible ? marker.position.toArray() : null,
   };

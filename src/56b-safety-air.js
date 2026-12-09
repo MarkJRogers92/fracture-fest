@@ -1,6 +1,6 @@
 // ================= SAFETY AIR SKILLS =================
 // Reading the fall in Safety Trials: a live call of which body part will land first, a graded brace, a call on the
-// actual touchdown. (The body rights itself in the air, so there is no turning to do: arrows move, Space braces.)
+// actual touchdown, and a mid-air save for tipping a head-first fall (with ↑ ↓) into a safe landing.
 // The brace is graded by how long it was held when the first big hit landed: in the last 0.3 s is perfect, up to
 // 0.7 s is good, and longer than that the arms tire and let more through. A ring on screen closes as the ground
 // comes up, so the timing can be read rather than guessed. Each landing gets one pop that sums it up: the crash mat,
@@ -24,14 +24,25 @@ const SafetyAir = (() => {
   };
   const _fwd = new THREE.Vector3(), _rq = new THREE.Quaternion();
   let airT = 0, wasAir = false, sawHead = false, warned = false, braceStart = -9, braceWas = false;
-  let graded = false, pendingBrace = null, popAt = Infinity, popInfo = null;
+  let graded = false, pendingBrace = null, popAt = Infinity, popInfo = null, poseK = 1, poseUntil = -1;
+  // how you land scales the hit, for the first moment of a landing: feet or back soak it up, hands and face don't
+  // read from how the body is turned, not from whichever hand or foot brushes the ground first
+  const POSE_K = { upright: 0.6, back: 0.7, front: 1.25, headDown: 1.6 };
+  function pose() {
+    const h = RB.head.translation(), p = RB.pelvis.translation();
+    const uy = (h.y - p.y) / (Math.hypot(h.x - p.x, h.y - p.y, h.z - p.z) || 1);
+    if (uy > 0.55) return 'upright';
+    if (uy < -0.35) return 'headDown';
+    const r = RB.chest.rotation();
+    return _fwd.set(0, 0, 1).applyQuaternion(_rq.set(r.x, r.y, r.z, r.w)).y < 0 ? 'front' : 'back';
+  }
 
   function reset() {
-    airT = 0; wasAir = sawHead = warned = braceWas = graded = false; braceStart = -9;
+    airT = 0; wasAir = sawHead = warned = braceWas = graded = false; braceStart = -9; poseK = 1; poseUntil = -1;
     pendingBrace = popInfo = null; popAt = Infinity;
     ring.el.hidden = true;
   }
-  const S = () => RUN.safe || (RUN.safe = { landing: null, perfect: 0, landings: 0, brace: null, target: null });
+  const S = () => RUN.safe || (RUN.safe = { landing: null, perfect: 0, saves: 0, tipSec: 0, landings: 0, brace: null, target: null });
 
   // the body part that reaches the ground first if everything keeps moving as it is for `ahead` seconds
   function classify(ahead) {
@@ -51,9 +62,16 @@ const SafetyAir = (() => {
     return type;
   }
 
+  // the call shown and scored for a landing: the body's pose first (the same read that scales the hit), and only when
+  // upright the part that reaches the ground first (feet, knees or tailbone)
+  function bodyCall(ahead) {
+    const p = pose();
+    return p === 'headDown' ? 'head' : p === 'front' ? 'belly' : p === 'back' ? 'back' : classify(ahead);
+  }
+
   function forecast(landIn) {
     if (!isSafety() || !RUN || !Aerial.airborne()) return null;
-    const type = classify(clamp(Number.isFinite(landIn) ? landIn : 0.45, 0, 0.45));
+    const type = bodyCall(clamp(Number.isFinite(landIn) ? landIn : 0.45, 0, 0.45));
     const [label, kind] = FORECAST[type] ?? ['Body', 'meh'];
     if (type === 'head' && airT > 0.12 && landIn < 1.4) {
       sawHead = true;
@@ -63,25 +81,35 @@ const SafetyAir = (() => {
   }
 
   function touchdown() {
-    const s = S(), type = classify(0), p = RB.pelvis.translation();
+    const s = S(), type = bodyCall(0), p = RB.pelvis.translation();
     s.landings++;
+    const save = type !== 'head' && sawHead && s.tipSec > 0.12;
+    if (save) s.saves++;
     const first = !s.landing;
     if (first) s.landing = type;
     // the first touchdown is graded against the crash mat
     const target = first ? SafetyMat.landed(p.x, p.z) : null;
     if (target) s.target = target;
-    if (first) { popInfo = { type, target }; popAt = G.simT + 0.12; }
+    if (save || first) { popInfo = { type, save, target }; popAt = G.simT + 0.12; }
     sawHead = warned = false;
   }
 
   // one pop per landing: what you landed on in big letters, the brace and the body part underneath
   function landingPop() {
-    const { type, target } = popInfo;
+    const { type, save, target } = popInfo;
     popInfo = null; popAt = Infinity;
     const [call, sub] = CALLS[type] ?? CALLS.back;
     const brace = pendingBrace ? BRACES[pendingBrace.grade][0].toLowerCase() : 'soft landing';
     pendingBrace = null;
     const c = RB.chest.translation(), at = V3(c.x, c.y + 0.7, c.z);
+    if (save) {
+      HUD.pop('MID-AIR SAVE', `${brace} · ${sub}`);
+      spawnText(at, 'MID-AIR SAVE', 'tipped it around', '#7cf0ff', true);
+      if (AU.ctx) { AU.tone('triangle', 520, 1040, 0.12, 0.22); AU.tone('triangle', 780, 1560, 0.08, 0.26, 0.07); }
+      SFX.cheer?.(0.5, 0.1);
+      if (target) Medic.react(target.grade);
+      return;
+    }
     if (target) {
       Medic.react(target.grade);
       HUD.pop(target.label.toUpperCase(), `${brace} · ${sub}${target.grade === 'miss' ? ` · ${target.miss.toFixed(1)} m off` : ''}`);
@@ -104,7 +132,7 @@ const SafetyAir = (() => {
     const air = G.state === 'ragdoll' && Aerial.airborne();
     if (air) {
       if (!wasAir) graded = false;   // a new flight: its first big hit gets graded
-      airT += h;
+      airT += h; if (Aerial.tipping()) S().tipSec += h;
     } else {
       if (wasAir && airT > 0.3) touchdown();
       airT = 0;
@@ -128,6 +156,7 @@ const SafetyAir = (() => {
     const grade = !G.braced ? 'none' : held <= PERFECT_WINDOW ? 'perfect' : held <= GOOD_WINDOW ? 'good' : 'early';
     if (!graded) {
       graded = true;
+      S().pose = pose(); poseK = POSE_K[S().pose]; poseUntil = G.simT + 1.0;
       const s = S();
       s.brace ??= grade;
       if (grade === 'perfect') {
@@ -137,7 +166,8 @@ const SafetyAir = (() => {
       pendingBrace = { grade, t: G.simT };
     }
     void at;
-    return grade === 'none' ? OPEN_K : grade === 'perfect' ? PERFECT_K : grade === 'good' ? GOOD_K : Math.min(TIRED_MAX, GOOD_K + (held - GOOD_WINDOW) * 0.3);
+    const landK = G.simT <= poseUntil ? poseK : 1;
+    return landK * (grade === 'none' ? OPEN_K : grade === 'perfect' ? PERFECT_K : grade === 'good' ? GOOD_K : Math.min(TIRED_MAX, GOOD_K + (held - GOOD_WINDOW) * 0.3));
   }
 
   // The brace ring: closes on the inner circle as the ground comes up, green once a brace now would be perfect.
@@ -184,6 +214,7 @@ const SafetyAir = (() => {
     if (s.landing === 'foot') out.push(['Feet first', 6]);
     else if (s.landing === 'back') out.push(['Back slap', 3]);
     if (s.perfect) out.push([`Perfect brace${s.perfect > 1 ? ` ×${Math.min(3, s.perfect)}` : ''}`, 4 * Math.min(3, s.perfect)]);
+    if (s.saves) out.push([`Mid-air save${s.saves > 1 ? ` ×${Math.min(2, s.saves)}` : ''}`, 8 * Math.min(2, s.saves)]);
     if (result.checkpointReached && !RUN.headHits) out.push(['Head protected', 5]);
     return out;
   }

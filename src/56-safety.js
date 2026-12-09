@@ -76,7 +76,7 @@ const Safety = (() => {
       <p class="trial-goal"><b>Goal</b>${stage.goal}${mat ? ': your rider, not the cart' : ''}</p>
       <ol class="trial-steps"><li><b>Launch</b>${mat ? 'Aim at the ✚ beacon over the mat' : 'Aim down the run'}</li>
         <li><b>Ride</b>${mat ? 'Just ride, press nothing: you fly out at the edge' : stage.tip}</li>
-        <li><b>Land</b>${mat ? 'Steer yourself onto the mat. Hold brace as the ring turns green' : 'If you are thrown, brace as the ring turns green'}</li></ol>
+        <li><b>Land</b>${mat ? '← → line up over the mat, ↑ ↓ get your feet down, then hold brace as the ring turns green' : 'If you are thrown, brace as the ring turns green'}</li></ol>
       ${record ? `<p class="trial-record">Best: <b>${record.medal}</b> · ${record.burden} damage</p>` : ''}
       ${medalBoard(campaign())}
     </section>`;

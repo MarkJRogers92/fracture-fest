@@ -257,6 +257,7 @@ function setHudText(node, text) {
 // Safety Trials walk you through each run in three steps, shown over the hint: launch, ride (stay seated: there is no
 // bail in Safety), land (brace as the ring turns green). One step is lit at a time, with one line on what to do.
 function flightStage() { return SafetyMat.has(activeCourse.id); }
+const TUMBLE_TURN = 3.6, TUMBLE_PER_CHARGE = 1.4;
 const EDGE_LIFT = 0.8, EDGE_CART_KEEP = 0.55, EDGE_CART_DROP = 1.5, EDGE_CART_TIP = 3, EDGE_PIVOT = 7.3, EDGE_EASE = 0.45;
 function safetyGuide(step, body) {
   const names = ['Launch', 'Ride', 'Land'];
@@ -269,8 +270,9 @@ function braceKey() { return coarsePointer.matches ? 'Brace' : 'Space'; }
 // The Land step, one instruction at a time: move over the mat with the arrows, then brace once the ring turns green.
 function landHint(phase) {
   if (phase === 'brace') return safetyGuide(2, `<div class="sg-now go">Hold <kbd>${braceKey()}</kbd> now</div>`);
-  const where = SafetyMat.current ? 'over the mat' : 'to a clear landing';
-  return safetyGuide(2, `<div class="sg-now">${coarsePointer.matches ? 'Steer' : 'Arrows'}: move ${where}</div><small class="key-hint">wait for the green ring</small>`);
+  const where = SafetyMat.current ? 'line up over the mat' : 'line up your landing';
+  const keys = coarsePointer.matches ? ['‹ ›', '↑ ↓'] : ['<kbd>←</kbd><kbd>→</kbd>', '<kbd>↑</kbd><kbd>↓</kbd>'];
+  return safetyGuide(2, `<div class="sg-now">${keys[0]} ${where} &nbsp;·&nbsp; ${keys[1]} feet down</div><small class="key-hint">then hold ${braceKey()} on the green ring</small>`);
 }
 function updateLandHint() {
   if (!isSafety() || !G.flightHint || G.landPhase === 'brace') return;
@@ -467,12 +469,14 @@ function releaseRider(bail, cause = bail ? 'bail' : 'unknown') {
     cartBody.setLinvel({ x: cv.x * EDGE_CART_KEEP, y: cv.y - EDGE_CART_DROP, z: cv.z * EDGE_CART_KEEP }, true);
     cartBody.setAngvel({ x: cw.x + Math.cos(yaw) * EDGE_CART_TIP, y: cw.y, z: cw.z - Math.sin(yaw) * EDGE_CART_TIP }, true);
   }
-  if ((edgeThrow || kickerPop) && RUN) { RUN.thrownClear = true; HUD.pop("YOU'RE FLYING!", `arrows: move ${SafetyMat.current ? 'over the mat' : 'to a clear landing'}`); }
+  if ((edgeThrow || kickerPop) && RUN) { RUN.thrownClear = true; HUD.pop("YOU'RE FLYING!", 'get your feet under you'); }
   setRiderGroups(RIDER_NOCART); G.cartIgnoreT = kickerPop || edgeThrow ? 1.6 : dockSpill ? 0.92 : 0.45;
   G.state = 'ragdoll'; G.releaseT = 0; G.braking = false; RUN.lastContact = G.simT;
   // the press that bails (or one already held when the rider flies off) carries straight into the flip/flail hold
   if (G.actionHeld && !isSafety()) G.wantsFlail = true;
   Aerial.begin(G.aimYaw);
+  // In Safety a throw starts a forward tumble, more of a turn for a harder launch: tip back (↓) to get your feet under you
+  if (isSafety() && (edgeThrow || kickerPop || dockSpill)) Aerial.tumble(TUMBLE_TURN + TUMBLE_PER_CHARGE * G.charge);
   setFace('scared'); AU.whoosh(); SFX.fall();
   G.landPhase = 'move';
   HUD.hint(isSafety() ? landHint('move') :
@@ -670,6 +674,7 @@ function onImpact(part, dv, surf) {
   const side = dir.clone().applyQuaternion(_q).x > 0 ? 'L' : 'R';
   const protectedSpeed = isSafety() ? v * SafetyAir.braceFactor(v, cpt, part) * Gear.mitigation(part) : v;
   const tier = injure(part, protectedSpeed, side);
+  if (isSafety() && RUN.hitLog && RUN.hitLog.length < 40) RUN.hitLog.push([+G.simT.toFixed(2), part, +v.toFixed(1), +protectedSpeed.toFixed(1), tier]);
   if (partType(part) === 'head' && protectedSpeed >= 5) concuss(protectedSpeed);
   const impactTier = Math.max(tier, part === 'head' && protectedSpeed >= 5 && RUN.concussion ? RUN.concussion + 2 : 0);
   const hitEffect = Feedback.impact(cpt, dir, surf, v, G.simT, G.braced, impactTier, part);
@@ -1106,7 +1111,8 @@ function showSafetyReport() {
   const tip = !result.checkpointReached ? 'More launch power, or less brake, to reach the line.' :
     s.brace === 'early' ? 'You braced too early. Wait for the ring to turn green.' :
     s.brace === 'none' && (result.severe || !result.passed) ? `Hold ${braceKey()} when the ring turns green. It halves the hit.` :
-    s.target?.grade === 'miss' ? 'Use the arrows in the air to move over the mat.' :
+    s.target?.grade === 'miss' ? 'Use ← → in the air to line up over the mat.' :
+    s.pose === 'headDown' || s.pose === 'front' ? `You landed ${s.pose === 'headDown' ? 'head first' : 'on your front'}. Hold ↓ in the air to tip back onto your feet.` :
     result.severe ? 'Gear can protect the parts you hit most often.' :
     result.passed ? '' : 'Steer clear of the hardest surfaces.';
   $('report').innerHTML = `<div class="board"><div class="clip"></div><div class="paper" tabindex="-1">
@@ -1719,8 +1725,8 @@ function updateTouchControls() {
   $('touch-brake').hidden = !isSafety() || G.state !== 'rolling';
   $('touch-action').textContent = G.state === 'aim' ? 'Hold to charge' : isSafety() ? (G.state === 'rolling' && flightStage() ? 'Brace in the air' : 'Hold to brace') : G.state === 'rolling' ? 'Bail' : 'Hold to flail';
   if (isSafety()) {
-    $('title-controls').innerHTML = coarsePointer.matches ? 'No bailing here. Launch at the beacon and press nothing: you fly out at the edge. Then steer over the mat and hold <kbd>Brace</kbd> when the ring turns green.' :
-      'No bailing here. Launch at the beacon and press nothing: you fly out at the edge. Then the arrows move you over the mat. Hold <kbd>Space</kbd> when the ring turns green.';
+    $('title-controls').innerHTML = coarsePointer.matches ? 'No bailing here. Launch at the beacon and press nothing: you fly out at the edge. Then ‹ › line you up, ↑ ↓ tip your feet down, and hold <kbd>Brace</kbd> when the ring turns green.' :
+      'No bailing here. Launch at the beacon and press nothing: you fly out at the edge. Then ← → line you up over the mat and ↑ ↓ tip your feet down. Hold <kbd>Space</kbd> when the ring turns green.';
     return;
   }
   $('title-controls').innerHTML = coarsePointer.matches ? 'Hold <kbd>Charge</kbd> and release to launch. Press <kbd>Bail</kbd> and keep holding it, plus an arrow, to flip.' :

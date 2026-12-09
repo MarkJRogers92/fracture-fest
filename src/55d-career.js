@@ -56,7 +56,7 @@ const Career = (() => {
     C(3, 'wheels', 'Wheels of Fortune', 'Steer as you bail at the lip to kick the chair sideways.', 'arcade', 'plaza', 'wheelchair', [score(8000), sideHuck, both(sideHuck, score(32000))]),
     C(3, 'mercy', 'Mercy Me', 'Ride the hospital ramp and aim for a gurney.', 'arcade', 'ramp', 'wheelchair', [score(8000), gurney, both(gurney, score(30000))]),
     C(3, 'accessible', 'Accessible Exit', 'Ride the ramp down without needing a second ambulance.', 'safety', 'ramp', 'wheelchair', medals),
-    C(3, 'feet-first', 'Feet First', 'Your body turns head up in the air. Move over the mat and brace on the green ring to land on your feet.', 'safety', 'plaza', 'cart', [feetFirst, both(feetFirst, perfectBrace), both(both(feetFirst, perfectBrace), medal('Gold'))]),
+    C(3, 'feet-first', 'Feet First', 'The throw tumbles you forward. Hold ↓ in the air to tip back and get your feet under you.', 'safety', 'plaza', 'cart', [feetFirst, both(feetFirst, perfectBrace), both(both(feetFirst, perfectBrace), medal('Gold'))]),
     C(4, 'head-case', 'Head Case', 'Big Head is on. Use it.', 'arcade', 'loading-dock', 'cart', [concussed, both(concussed, score(20000)), score(40000)], ['bighead']),
     C(4, 'full-house', 'Full House', 'The parking garage needs eight diagnoses, a car alarm and a full chart.', 'arcade', 'garage', 'cart', [injuries(8), both(injuries(8), alarm), injuries(18)]),
     C(4, 'glass', 'Glass Bones', 'Everything breaks. Make it count.', 'arcade', 'carwash', 'cart', [breaks(4), breaks(8), both(breaks(8), score(45000))], ['glass']),

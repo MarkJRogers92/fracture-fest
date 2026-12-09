@@ -1,4 +1,4 @@
-// Acceptance test for 1.27 to 1.29: the Safety Trials step guide, the goal and the throw at the edge.
+// Acceptance test for 1.27 to 1.30: the Safety Trials step guide, the goal and the throw at the edge.
 // - The stage card in the menu lists the three steps: Launch, Ride (stay seated, no bailing), Land.
 // - In a run the hint lights one step at a time: Launch while aiming, Ride once the cart rolls (with the stage's own
 //   line), Land once the rider is thrown (hold brace as the ring turns green). The goal heads the Launch step.
@@ -8,8 +8,10 @@
 //   NOT YET nudge instead, once. Space in the air still braces. On a stage you ride down (the parkade), Space on
 //   the approach braces as before.
 // - In Safety the air card drops its key row, since the guide says what the keys do.
-// - 1.29: the Land step gives one instruction at a time: 'Arrows: move over the mat' while flying, 'Hold Space now'
-//   once the ring turns green (NOW!). With no input the body turns head up before it lands.
+// - 1.29: the Land step gives one instruction at a time: line up and feet down while flying, 'Hold Space now'
+//   once the ring turns green (NOW!).
+// - 1.30: the throw tumbles the rider forward. With no input they do not land upright; tipping back (↓) gets the feet
+//   under them and softens the landing.
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -83,13 +85,14 @@ const { chromium } = require('playwright');
     assert.equal(plaza.nudge.wants, false);
     assert.equal(plaza.land.state, 'ragdoll');
     assert.equal(plaza.land.step, '3 Land');
-    assert.match(plaza.land.line, /Arrows: move over the mat/);
-    assert.match(plaza.land.line, /wait for the green ring/);
+    assert.match(plaza.land.line, /line up over the mat/);
+    assert.match(plaza.land.line, /feet down/);
+    assert.match(plaza.land.line, /then hold Space on the green ring/);
     assert.doesNotMatch(plaza.land.line, /Hold Space now/);
     assert.equal(plaza.land.ring, 'now', 'the ring never turned green before the landing');
     assert.match(plaza.land.label, /NOW!/);
     assert.match(plaza.land.now, /Hold Space now/);
-    assert.doesNotMatch(plaza.land.now, /Arrows/);
+    assert.doesNotMatch(plaza.land.now, /feet down/);
     assert.equal(plaza.land.keys, 'none', 'the air card still shows its key row in Safety');
     assert.equal(plaza.land.wants, true, 'Space in the air did not brace');
 
@@ -113,8 +116,45 @@ const { chromium } = require('playwright');
     const zs = spread.map(s => s?.z ?? null);
     assert.ok(zs.every(z => z !== null && z > -1.7 && z < 3.7), `a medium launch missed the mat's lanes (${zs})`);
     assert.ok(zs[0] < zs[1] && zs[1] < zs[2], `more charge did not fly further (${zs})`);
-    // with no input the body turns head up in the air before it lands
-    assert.ok(spread.every(s => s.headUp), `the rider came down head below the hips (${JSON.stringify(spread)})`);
+
+    // 1.30: the throw starts a forward tumble that nobody rights: with no input the rider does not land upright.
+    // Tipping back with ↓ gets the feet under you, earns an upright landing and lets less of the hit through.
+    const tip = [];
+    for (const play of [false, true]) tip.push(await page.evaluate(play => {
+      for (let i = 0; i < 4 && FF.G.state !== 'title'; i++) { document.getElementById('coursesbtn')?.click(); FF.advance(0.05, 60, false); }
+      document.querySelector('[data-course="plaza"]').click(); document.querySelector('[data-mode=safety]').click(); FF.advance(0.1, 60, false);
+      document.getElementById('startbtn').click(); FF.advance(0.5, 60, false);
+      FF.key('Space'); FF.advance(1 / 60, 60, false); FF.G.charge = 0.5; FF.key('Space', 'keyup');
+      for (let t = 0; t < 20 * 60 && FF.G.state === 'rolling'; t++) FF.advance(1 / 60, 60, false);
+      for (let t = 0; t < 120 && !FF.Aerial.airborne(); t++) FF.advance(1 / 60, 60, false);
+      const yaw = FF.G.aimYaw, fx = Math.sin(yaw), fz = Math.cos(yaw);
+      let held = '', tipped = false, maxLean = -1;
+      for (let t = 0; t < 6 * 60 && FF.Aerial.airborne(); t++) {
+        const h = FF.RB.head.translation(), p = FF.RB.pelvis.translation(), n = Math.hypot(h.x - p.x, h.y - p.y, h.z - p.z);
+        const uy = (h.y - p.y) / n, lean = ((h.x - p.x) * fx + (h.z - p.z) * fz) / n;
+        maxLean = Math.max(maxLean, lean);
+        const want = !play ? '' : lean > 0.15 || (uy < 0.5 && lean > -0.2) ? 'ArrowDown' : lean < -0.55 ? 'ArrowUp' : '';
+        if (want !== held) { if (held) FF.key(held, 'keyup'); if (want) FF.key(want); held = want; }
+        const ring = document.getElementById('brace-ring');
+        if (!FF.G.wantsBrace && !ring.hidden && ring.dataset.state === 'now') FF.key('Space');
+        FF.advance(1 / 60, 60, false);
+        if (FF.Aerial.tipping()) tipped = true;
+      }
+      if (held) FF.key(held, 'keyup');
+      for (let k = 0; k < 30; k++) FF.advance(1 / 60, 60, false);
+      FF.key('Space', 'keyup');
+      for (let k = 0; k < 240 && FF.G.state === 'ragdoll'; k++) FF.advance(1 / 60, 60, false);
+      const hurt = FF.run.injuries.reduce((sum, i) => sum + i.tier, 0);
+      return { play, tipped, maxLean: +maxLean.toFixed(2), pose: FF.run.safe?.pose, landed: FF.run.safe?.landing, hurt };
+    }, play));
+    console.log('tip', JSON.stringify(tip));
+    assert.ok(tip[0].maxLean > 0.8, `the throw did not tumble the rider forward (${tip[0].maxLean})`);
+    assert.notEqual(tip[0].pose, 'upright', 'the rider landed upright with no input');
+    assert.equal(tip[0].tipped, false);
+    assert.ok(tip[1].tipped, 'holding an arrow did not tip the body');
+    assert.ok(['upright', 'back'].includes(tip[1].pose), `tipping back did not bring the rider down safely (${tip[1].pose})`);
+    assert.ok(['foot', 'back'].includes(tip[1].landed), `tipping back did not land feet or back first (${tip[1].landed})`);
+    assert.ok(tip[1].hurt <= tip[0].hurt, `tipping back did not soften the landing (${tip[1].hurt} vs ${tip[0].hurt})`);
 
     // a stage you ride down: Space on the approach still braces
     const garage = await page.evaluate(() => {

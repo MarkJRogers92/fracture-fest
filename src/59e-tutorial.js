@@ -4,23 +4,24 @@
 // the clock slows almost to a stop and a card says what to press; doing it lets time run again.
 const Tutorial = (() => {
   const KEY = 'ff-tutorial-v1';
-  const TOTAL = 6;
+  const TOTAL = 7;
   const CARDS = {
     charge: { n: 1, title: 'Charge and launch', body: k => `Hold <kbd>${k.charge}</kbd> to build power. Release to launch.` },
     bail: { n: 2, title: 'Bail now!', body: k => `Press <kbd>${k.bail}</kbd> as the lip turns orange for extra height.`, slow: 0.04 },
     flip: { n: 3, title: 'Flip it', body: k => `Hold <kbd>${k.flail}</kbd> and ${k.steer} to flip or twist.`, slow: 0.06 },
     crash: { n: 4, title: 'Score the damage', body: () => 'Every break scores. Bigger hits, tricks and a loud crowd multiply it.' },
     aim2: { n: 5, title: 'Safety Trials', body: k => `Aim for the blue crash mat. Hold <kbd>${k.charge}</kbd> and release to roll. No bailing here: press nothing, and you fly out at the top step.` },
-    brace: { n: 6, title: 'Brace!', body: k => `The ring is closing on your landing. Hold <kbd>${k.brace}</kbd> now to brace.`, slow: 0.05 },
+    tip: { n: 6, title: 'Feet down', body: k => `You are tumbling forward. ${k.tip} to tip back and get your feet under you.`, slow: 0.07 },
+    brace: { n: 7, title: 'Brace!', body: k => `The ring is closing on your landing. Hold <kbd>${k.brace}</kbd> now to brace.`, slow: 0.05 },
     done: { title: 'Certified reckless', body: () => 'Tutorial complete. Pick any course or try a contract.' },
   };
   function inputDevice() { return UI.padMode ? 'pad' : coarsePointer.matches ? 'touch' : 'keys'; }
   const prompts = {
-    pad: { charge: 'A', bail: 'A', flail: 'A', brace: 'A', brake: 'LT', steer: 'move the left stick' },
-    touch: { charge: 'Charge', bail: 'Bail', flail: 'Flail', brace: 'Brace', brake: 'Brake', steer: 'press a direction button' },
-    keys: { charge: 'Space', bail: 'Space', flail: 'Space', brace: 'Space', brake: 'Shift', steer: 'press an arrow key or WASD' },
+    pad: { charge: 'A', bail: 'A', flail: 'A', brace: 'A', brake: 'LT', steer: 'move the left stick', tip: 'Pull the left stick back' },
+    touch: { charge: 'Charge', bail: 'Bail', flail: 'Flail', brace: 'Brace', brake: 'Brake', steer: 'press a direction button', tip: 'Hold ↓' },
+    keys: { charge: 'Space', bail: 'Space', flail: 'Space', brace: 'Space', brake: 'Shift', steer: 'press an arrow key or WASD', tip: 'Hold <kbd>↓</kbd>' },
   };
-  let active = false, step = '', device = '', scale = 1, shownT = 0, hideT = 0, card = null;
+  let tipShown = false, active = false, step = '', device = '', scale = 1, shownT = 0, hideT = 0, card = null;
   let normalSpeed = false, trainingRules = false, returnTo = null;
   function progress() { try { return localStorage.getItem(KEY); } catch { return null; } }
   function save(value) { try { localStorage.setItem(KEY, value); } catch {} }
@@ -166,10 +167,16 @@ const Tutorial = (() => {
         }
         break;
       case 'part2': if (G.state !== 'report') { if (isSafety()) show('aim2'); else finish(false); } break;
-      case 'aim2': if (G.state === 'rolling') hide('fall'); break;
+      case 'aim2': if (G.state === 'rolling') { tipShown = false; hide('fall'); } break;
       case 'fall':
         if (isSafety() && G.state === 'ragdoll' && Aerial.airborne() && Aerial.landIn() < 0.6) show('brace');
+        else if (isSafety() && G.state === 'ragdoll' && Aerial.airborne() && !tipShown && G.releaseT > 0.12) { tipShown = true; show('tip'); }
         else if (G.state === 'settle' || G.state === 'report') finish();
+        break;
+      case 'tip':
+        want = CARDS.tip.slow;
+        if (Aerial.tipping() || shownT > 3) { hide('fall'); want = 1; }
+        else if (!Aerial.airborne() || Aerial.landIn() < 0.6) hide('fall');
         break;
       case 'brace':
         want = CARDS.brace.slow;
