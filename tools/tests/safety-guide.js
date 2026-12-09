@@ -1,4 +1,4 @@
-// Acceptance test for 1.27 and 1.28: the Safety Trials step guide, the goal and the throw at the edge.
+// Acceptance test for 1.27 to 1.29: the Safety Trials step guide, the goal and the throw at the edge.
 // - The stage card in the menu lists the three steps: Launch, Ride (stay seated, no bailing), Land.
 // - In a run the hint lights one step at a time: Launch while aiming, Ride once the cart rolls (with the stage's own
 //   line), Land once the rider is thrown (hold brace as the ring turns green). The goal heads the Launch step.
@@ -8,6 +8,8 @@
 //   NOT YET nudge instead, once. Space in the air still braces. On a stage you ride down (the parkade), Space on
 //   the approach braces as before.
 // - In Safety the air card drops its key row, since the guide says what the keys do.
+// - 1.29: the Land step gives one instruction at a time: 'Arrows: move over the mat' while flying, 'Hold Space now'
+//   once the ring turns green (NOW!). With no input the body turns head up before it lands.
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -49,6 +51,12 @@ const { chromium } = require('playwright');
       FF.advance(0.5, 60, false);
       const r = FF.RB.pelvis.translation(), c = FF.cart.translation();
       land.apart = Math.hypot(r.x - c.x, r.y - c.y, r.z - c.z);
+      // one instruction at a time: the hint switches to the brace once the ring turns green
+      const ringEl = document.getElementById('brace-ring');
+      for (let i = 0; i < 240 && !(FF.Aerial.airborne() && !ringEl.hidden && ringEl.dataset.state === 'now'); i++) FF.advance(1 / 60, 60, false);
+      land.ring = ringEl.hidden ? '' : ringEl.dataset.state; land.label = ringEl.textContent;
+      FF.advance(1 / 60, 60, false);
+      land.now = line();
       FF.key('Space'); FF.advance(1 / 60, 60, false);
       land.wants = FF.G.wantsBrace;
       FF.key('Space', 'keyup');
@@ -56,7 +64,7 @@ const { chromium } = require('playwright');
     });
     console.log('plaza', JSON.stringify(plaza));
     assert.equal(plaza.card.length, 3, 'the stage card does not list three steps');
-    assert.match(plaza.card[0], /Launch/); assert.match(plaza.card[1], /Ride.*Just ride, press nothing/); assert.match(plaza.card[2], /Land.*brace as the ring turns green/);
+    assert.match(plaza.card[0], /Launch/); assert.match(plaza.card[1], /Ride.*Just ride, press nothing/); assert.match(plaza.card[2], /Land.*brace as the ring turns green/i);
     assert.match(plaza.cardGoal, /Goal\s*Land on the crash mat: your rider, not the cart/);
     assert.equal(plaza.aim.step, '1 Launch');
     assert.match(plaza.aim.goal, /Goal\s*Land on the crash mat/);
@@ -75,7 +83,13 @@ const { chromium } = require('playwright');
     assert.equal(plaza.nudge.wants, false);
     assert.equal(plaza.land.state, 'ragdoll');
     assert.equal(plaza.land.step, '3 Land');
-    assert.match(plaza.land.line, /as the ring turns green/);
+    assert.match(plaza.land.line, /Arrows: move over the mat/);
+    assert.match(plaza.land.line, /wait for the green ring/);
+    assert.doesNotMatch(plaza.land.line, /Hold Space now/);
+    assert.equal(plaza.land.ring, 'now', 'the ring never turned green before the landing');
+    assert.match(plaza.land.label, /NOW!/);
+    assert.match(plaza.land.now, /Hold Space now/);
+    assert.doesNotMatch(plaza.land.now, /Arrows/);
     assert.equal(plaza.land.keys, 'none', 'the air card still shows its key row in Safety');
     assert.equal(plaza.land.wants, true, 'Space in the air did not brace');
 
@@ -91,13 +105,16 @@ const { chromium } = require('playwright');
       for (let t = 0; t < 8 * 60 && FF.G.state === 'ragdoll'; t++) {
         FF.advance(1 / 60, 60, false);
         const a = FF.Aerial.airborne(); if (a) flew = true;
-        if (flew && !a) return FF.RB.pelvis.translation().z;
+        if (flew && !a) { const h = FF.RB.head.translation(), p = FF.RB.pelvis.translation(); return { z: p.z, headUp: h.y > p.y }; }
       }
       return null;
     }, charge));
     console.log('spread', JSON.stringify(spread));
-    assert.ok(spread.every(z => z !== null && z > -1.7 && z < 3.7), `a medium launch missed the mat's lanes (${spread})`);
-    assert.ok(spread[0] < spread[1] && spread[1] < spread[2], `more charge did not fly further (${spread})`);
+    const zs = spread.map(s => s?.z ?? null);
+    assert.ok(zs.every(z => z !== null && z > -1.7 && z < 3.7), `a medium launch missed the mat's lanes (${zs})`);
+    assert.ok(zs[0] < zs[1] && zs[1] < zs[2], `more charge did not fly further (${zs})`);
+    // with no input the body turns head up in the air before it lands
+    assert.ok(spread.every(s => s.headUp), `the rider came down head below the hips (${JSON.stringify(spread)})`);
 
     // a stage you ride down: Space on the approach still braces
     const garage = await page.evaluate(() => {

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fracture Fest</title>
-<meta name="application-version" content="1.28.0">
+<meta name="application-version" content="1.29.0">
 <meta name="claude:search" content="Fracture Fest is a 3D ragdoll physics crash game: launch a shopping cart or a hospital wheelchair down stairs, ramps, a parking garage and a car wash, bail at the edge and score points for every bruise and broken bone. It has a Crash Arcade with combos, air tricks, mutators and a daily challenge, and Safety Trials where you brake and brace to land softly. Cartoon city courses with an X-ray hit camera and an ER report card. Similar to stair-dismount and ragdoll stunt games.">
 <script>
   let reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -95,6 +95,7 @@ canvas#c:active{cursor:grabbing}
 .sg-steps span.done{color:#9affbf;border-color:rgba(154,255,191,.35)}
 .sg-steps span.on{background:#61d8c7;color:#0b2427;border-color:#61d8c7;box-shadow:0 0 12px rgba(97,216,199,.45)}
 .sg-steps i{width:14px;height:2px;border-radius:1px;background:rgba(255,255,255,.28)}
+.sg-now{font-size:19px;line-height:1.3}.sg-now.go{color:#7dffb4;font-size:22px}.sg-now.go kbd{background:#7dffb4;box-shadow:0 3px 0 #2f9e6e}
 /* Safety: the step guide under it says what the keys do, so the air card keeps to the mode and the landing call */
 #hud.safety-hud #air-keys{display:none}@media(pointer:fine){#hud.safety-hud #air-panel{bottom:104px}}@media(max-width:620px){#hud.safety-hud #air-panel{bottom:188px}}
 #hint kbd{display:inline-block;padding:2px 9px;margin:0 3px;border-radius:6px;background:#fff;color:#111;font-family:Inter;font-weight:800;font-size:13px;box-shadow:0 3px 0 #9aa}
@@ -532,7 +533,7 @@ canvas#c{touch-action:none}
       'Bail when the lip turns orange for <b>extra air</b> and a perfect-bail bonus.',
       'Keep <b>Space</b> held after the bail and add an arrow to <b>flip</b>.',
       'Landing on your <b>head</b> pays big in Crash Arcade. In Safety Trials it ends careers.',
-      'In Safety Trials, hold <b>Space + an arrow</b> in the air to turn your feet under you.',
+      'In Safety Trials, the arrows move you over the mat. Your body turns head up by itself.',
       'In Safety Trials, brace when the ring turns <b>green</b> for a Perfect Brace. Too early and your arms tire.',
       'Safety Trials: land on the <b>crash mat</b>. The bullseye is the softest spot.',
       'The crowd gets louder the gnarlier you go. A full <b>Crowd</b> bar multiplies everything.',
@@ -644,8 +645,8 @@ canvas#c{touch-action:none}
         <tr><td>Brake</td><td><kbd>Shift</kbd></td><td><kbd>LT</kbd></td></tr>
         <tr><td>Bail</td><td><kbd>Space</kbd></td><td><kbd>A</kbd></td></tr>
         <tr><td>Flip, twist</td><td>Hold <kbd>Space</kbd> + arrow</td><td>Hold <kbd>A</kbd> + stick</td></tr>
-        <tr><td>Safety: brace</td><td><kbd>Space</kbd></td><td><kbd>A</kbd></td></tr>
-        <tr><td>Safety: turn body</td><td><kbd>Space</kbd> + arrow</td><td><kbd>A</kbd> + stick</td></tr>
+        <tr><td>Safety: move in the air</td><td><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></td><td>Left stick</td></tr>
+        <tr><td>Safety: brace on green</td><td>Hold <kbd>Space</kbd></td><td>Hold <kbd>A</kbd></td></tr>
         <tr><td>Retry</td><td><kbd>R</kbd></td><td><kbd>Y</kbd></td></tr>
         <tr><td>Pause</td><td><kbd>Esc</kbd> <kbd>P</kbd></td><td><kbd>Start</kbd></td></tr>
         <tr><td>Camera</td><td>Drag, scroll</td><td>Right stick</td></tr>

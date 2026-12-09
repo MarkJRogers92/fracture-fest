@@ -1,6 +1,6 @@
 // ================= SAFETY AIR SKILLS =================
 // Reading the fall in Safety Trials: a live call of which body part will land first, a graded brace, a call on the
-// actual touchdown, and a mid-air save for turning a head-first fall into a safe landing.
+// actual touchdown. (The body rights itself in the air, so there is no turning to do: arrows move, Space braces.)
 // The brace is graded by how long it was held when the first big hit landed: in the last 0.3 s is perfect, up to
 // 0.7 s is good, and longer than that the arms tire and let more through. A ring on screen closes as the ground
 // comes up, so the timing can be read rather than guessed. Each landing gets one pop that sums it up: the crash mat,
@@ -31,7 +31,7 @@ const SafetyAir = (() => {
     pendingBrace = popInfo = null; popAt = Infinity;
     ring.el.hidden = true;
   }
-  const S = () => RUN.safe || (RUN.safe = { landing: null, perfect: 0, saves: 0, turnSec: 0, landings: 0, brace: null, target: null });
+  const S = () => RUN.safe || (RUN.safe = { landing: null, perfect: 0, landings: 0, brace: null, target: null });
 
   // the body part that reaches the ground first if everything keeps moving as it is for `ahead` seconds
   function classify(ahead) {
@@ -65,32 +65,23 @@ const SafetyAir = (() => {
   function touchdown() {
     const s = S(), type = classify(0), p = RB.pelvis.translation();
     s.landings++;
-    const save = type !== 'head' && sawHead && s.turnSec > 0.12;
-    if (save) s.saves++;
     const first = !s.landing;
     if (first) s.landing = type;
     // the first touchdown is graded against the crash mat
     const target = first ? SafetyMat.landed(p.x, p.z) : null;
     if (target) s.target = target;
-    if (save || first) { popInfo = { type, save, target }; popAt = G.simT + 0.12; }
+    if (first) { popInfo = { type, target }; popAt = G.simT + 0.12; }
     sawHead = warned = false;
   }
 
   // one pop per landing: what you landed on in big letters, the brace and the body part underneath
   function landingPop() {
-    const { type, save, target } = popInfo;
+    const { type, target } = popInfo;
     popInfo = null; popAt = Infinity;
     const [call, sub] = CALLS[type] ?? CALLS.back;
     const brace = pendingBrace ? BRACES[pendingBrace.grade][0].toLowerCase() : 'soft landing';
     pendingBrace = null;
     const c = RB.chest.translation(), at = V3(c.x, c.y + 0.7, c.z);
-    if (save) {
-      HUD.pop('MID-AIR SAVE', `${brace} · ${sub}`);
-      spawnText(at, 'MID-AIR SAVE', 'turned it around', '#7cf0ff', true);
-      if (AU.ctx) { AU.tone('triangle', 520, 1040, 0.12, 0.22); AU.tone('triangle', 780, 1560, 0.08, 0.26, 0.07); }
-      SFX.cheer?.(0.5, 0.1);
-      return;
-    }
     if (target) {
       Medic.react(target.grade);
       HUD.pop(target.label.toUpperCase(), `${brace} · ${sub}${target.grade === 'miss' ? ` · ${target.miss.toFixed(1)} m off` : ''}`);
@@ -113,7 +104,7 @@ const SafetyAir = (() => {
     const air = G.state === 'ragdoll' && Aerial.airborne();
     if (air) {
       if (!wasAir) graded = false;   // a new flight: its first big hit gets graded
-      airT += h; if (Aerial.turning()) S().turnSec += h;
+      airT += h;
     } else {
       if (wasAir && airT > 0.3) touchdown();
       airT = 0;
@@ -125,7 +116,7 @@ const SafetyAir = (() => {
       const [name] = BRACES[pendingBrace.grade];
       // only for the run's first graded hit; later bounces stay quiet so they don't contradict the landing card
       if (S().landings || G.state !== 'ragdoll' || pendingBrace.grade !== S().brace) { pendingBrace = null; return; }
-      HUD.pop(name.toUpperCase(), pendingBrace.grade === 'early' ? 'hold it later, as the ring closes' : pendingBrace.grade === 'none' ? 'brace as the ring closes' : 'timed it');
+      HUD.pop(name.toUpperCase(), pendingBrace.grade === 'early' ? 'hold it later, when the ring turns green' : pendingBrace.grade === 'none' ? 'brace when the ring turns green' : 'timed it');
       pendingBrace = null;
     }
   }
@@ -153,7 +144,7 @@ const SafetyAir = (() => {
   const ring = (() => {
     const el = document.createElement('div');
     el.id = 'brace-ring'; el.hidden = true; el.setAttribute('aria-hidden', 'true');
-    el.innerHTML = '<i></i><u></u><b>BRACE</b>';
+    el.innerHTML = '<i></i><u></u><b>WAIT</b>';
     $('hud').append(el);
     return { el, outer: el.firstElementChild, label: el.lastElementChild, state: '', scale: -1, text: '', x: -1, y: -1 };
   })();
@@ -169,7 +160,7 @@ const SafetyAir = (() => {
     // with the brace already on, say what it will grade at the predicted touchdown
     const atImpact = held + t;
     const state = G.braced ? (atImpact <= PERFECT_WINDOW + 0.04 ? 'perfect' : atImpact <= GOOD_WINDOW ? 'good' : 'early') : t <= PERFECT_WINDOW ? 'now' : 'wait';
-    const text = { wait: 'BRACE', now: 'NOW!', perfect: 'PERFECT', good: 'BRACED', early: 'TOO EARLY' }[state];
+    const text = { wait: 'WAIT', now: 'NOW!', perfect: 'PERFECT', good: 'BRACED', early: 'TOO EARLY' }[state];
     if (Math.abs(scale - ring.scale) > 0.01) { ring.scale = scale; ring.outer.style.transform = `scale(${scale.toFixed(3)})`; }
     // centred on the landing marker, so the ring closes on the spot you are steering for
     const spot = Aerial.landing();
@@ -193,7 +184,6 @@ const SafetyAir = (() => {
     if (s.landing === 'foot') out.push(['Feet first', 6]);
     else if (s.landing === 'back') out.push(['Back slap', 3]);
     if (s.perfect) out.push([`Perfect brace${s.perfect > 1 ? ` ×${Math.min(3, s.perfect)}` : ''}`, 4 * Math.min(3, s.perfect)]);
-    if (s.saves) out.push([`Mid-air save${s.saves > 1 ? ` ×${Math.min(2, s.saves)}` : ''}`, 8 * Math.min(2, s.saves)]);
     if (result.checkpointReached && !RUN.headHits) out.push(['Head protected', 5]);
     return out;
   }
@@ -212,7 +202,10 @@ const SafetyAir = (() => {
     return out;
   }
 
-  return { reset, forecast, classify, step, braceFactor, skills, grades, drawRing, PERFECT_WINDOW, GOOD_WINDOW };
+  // the ring's call while it shows ('wait', 'now', 'perfect', 'good', 'early'), or '' when it is hidden
+  const ringState = () => ring.el.hidden ? '' : ring.state;
+
+  return { ringState, reset, forecast, classify, step, braceFactor, skills, grades, drawRing, PERFECT_WINDOW, GOOD_WINDOW };
 })();
 {
   const style = document.createElement('style');
