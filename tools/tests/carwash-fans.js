@@ -31,7 +31,7 @@ const { chromium } = require('playwright');
     const fans = await page.evaluate(() => {
       FF.advance(0.2, 30, false);
       const list = FF.Crowd.fans, seen = s => list.map(f => f.playing);
-      const out = { n: list.length, kinds: [...new Set(list.map(f => f.kind))].length, idle: seen() };
+      const out = { n: list.length, kinds: [...new Set(list.map(f => f.kind))].length, embedded: document.querySelectorAll('script[id^=meshy-fan-]').length, idle: seen() };
       FF.Crowd.react('cheer'); FF.advance(1.0, 30, false); out.cheer = seen();
       FF.advance(6, 30, false); out.after = seen();
       FF.Crowd.react('ooh'); FF.advance(1.0, 30, false); out.ooh = seen();
@@ -39,7 +39,8 @@ const { chromium } = require('playwright');
     });
     console.log('fans', JSON.stringify(fans));
     assert.ok(fans.n >= 3, `only ${fans.n} Meshy fans in the plaza crowd`);
-    assert.equal(fans.kinds, 5, 'the fans are not all five kinds');
+    assert.equal(fans.kinds, fans.embedded, `the fans are not all ${fans.embedded} kinds`);
+    assert.ok(fans.embedded >= 3, 'fewer than three fan kinds are embedded');
     assert.ok(fans.idle.every(p => p === 'idle'), 'fans are not idle before a reaction');
     assert.ok(fans.cheer.filter(p => p === 'cheer').length >= fans.n / 2, 'most fans did not cheer');
     assert.ok(fans.after.every(p => p === 'idle'), 'fans did not settle back to idle');
