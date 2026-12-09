@@ -38,6 +38,8 @@ const SEEDS = (process.env.FF_SEEDS || 'trick-a,trick-b,trick-c').split(',');
             FF.advance(1 / 60, 60, false);
             if (!cue.hidden && !cue.classList.contains('bail-soon') && open++ >= delay) { FF.key('Space'); for (const k of keys) FF.key(k); break; }
           }
+          // a bail in the window locks in and goes at the lip: keep the keys held until then
+          for (let i = 0; i < 120 && FF.G.state === 'rolling'; i++) FF.advance(1 / 60, 60, false);
           // hold the trick until the rider first touches down, as the air card asks
           let peak = 0;
           for (let i = 0; i < 400 && FF.G.state === 'ragdoll' && (FF.Aerial.airborne() || i < 6); i++) {

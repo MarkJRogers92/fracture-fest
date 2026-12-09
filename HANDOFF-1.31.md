@@ -80,3 +80,47 @@ A typical Arcade run pays 30 to 55 XP and a Safety run 40 to 90 XP.
   - an Arcade run pays XP;
   - crossing into Porter pays credits and opens Ember, while Siren stays locked.
 - **`tools/tests/safety-landing.js`.** The landing card now has four rows, and the fourth is *Judges n / 30*.
+
+---
+
+# 1.31.1 — bailing at the lip
+
+The player reported that on Suds City the bail came too early: the cart was still on the in-run, and the rider fell out before the kicker. The probe agreed. The perfect-bail window is sized in time (0.38 s, after a 0.45 s get-ready beat), so at Car Wash speeds it opens about 5 m before the kicker, at the bottom of the in-run. A bail at the start of the window threw the rider out there. The get-ready beat began on the downhill itself. The flat courses had the same issue, milder: the window opened 3 to 5 m before the edge.
+
+The automatic throws were fine. With no bail, every course releases the rider at the edge in both modes: the Steps, the Freight Yard and the skatepark as the cart drops, the parkade roof and the Car Wash kicker as the cart tips at the lip, and the Mercy ramp at the ambulance bay.
+
+## The locked-in bail — `src/60-game.js`
+
+- **`bailPress()`** replaces the immediate `releaseRider(true)` in Arcade.
+  - A press in the open window, or in the get-ready beat, sets `G.bailQueued = { perfect, t, side }`.
+  - Any other press bails on the spot, as before. That means far too early, or late.
+  - An early press records `RUN.bailTiming` and pops **TOO EARLY** at once: "bailing at the kicker".
+- **`stepQueuedBail()`** runs each physics step while rolling. It releases the rider when the cart reaches `lip − 0.1`, or after 1.2 s if the cart never gets there.
+- **Any release takes over.** If something else releases the rider first (a tip at the lip, a drop or a jolt), `releaseRider` uses the queued bail instead. `huck` comes from `queued.perfect`, not from where the cart is now.
+- **While locked in:**
+  - steering is off, so arrows held for the coming flip don't swerve the cart;
+  - the side-bail direction is taken at the press;
+  - the rider keeps the seated pose. The brace pose spread the body out and slowed flips, from 1.0 to 0.85 of a turn.
+- **Cue.**
+  - The banner turns cyan (`.bail-locked`) and reads **LOCKED IN · LAUNCHING AT THE KICKER**, with **HOLD ON…** (or **TOO EARLY**).
+  - The lip strip stays lit until the release.
+
+## Car Wash lift — `src/23-carwash.js`
+
+The kicker already throws the cart upward at its lip. Adding the full bail lift there sent perfect bails 21 to 28 m, deep into the brush tunnel. Courses can now set their own lift with `huckLift` and `bailLift`. The defaults are [5.2, 2.6] and [3.2, 0.8], as before. The Car Wash uses [2.4, 0.4] and [0.9, 0.1].
+
+| Car Wash, cart | Perfect bail lands | Early bail lands |
+|---|---|---|
+| 1.31.0 (left the cart on the in-run) | 12 to 17 m | −4 to −6 m (on the in-run) |
+| 1.31.1 (leaves at the kicker) | 11 to 21 m (foam pit to tunnel mouth) | 3.5 to 7 m (apron) |
+
+On the flat courses, perfect bails now leave from the edge itself and land 2 to 4 m further than before. Flips reach the same turn as before: 9 of 9 on every axis in `trick-finish.js`.
+
+## Tests
+
+- **New: `tools/tests/bail-at-lip.js`.** It covers the five cart courses plus the wheelchair Car Wash and Mercy ramp, at charges 0.3 and 1, with a press at the window opening and in the get-ready beat. It checks:
+  - the bail locks in;
+  - the rider leaves within 1 m before or 0.6 m after the lip;
+  - a press in the window is a perfect bail and a press in the beat is early;
+  - on the Car Wash, the perfect bail flies higher than the early one.
+- **`tools/tests/trick-finish.js`.** It now keeps the keys held until the rider leaves the cart.

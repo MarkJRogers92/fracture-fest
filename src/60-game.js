@@ -250,6 +250,30 @@ function bailTiming(p = cartBody.translation(), v = cartBody.linvel()) {
   if (p.z <= end && canHuck(p)) return { phase: 'open', lead: 0 };
   return { phase: 'past', lag: Math.max(p.z - end, 0) / vz };
 }
+// A bail pressed in the window, or in the get-ready beat just before it, locks in: the rider grips the cart and is
+// thrown at the lip itself, so the launch is always off the top step, the dock edge or the kicker, never from the
+// approach. The window stays as forgiving as it was in time; only where the rider leaves the cart moves.
+const BAIL_AT_LIP = 0.1, BAIL_HOLD_MAX = 1.2;
+function bailPress() {
+  if (!G.riderAttached || G.bailQueued) return;
+  const p = cartBody.translation(), timing = bailTiming(p);
+  const queue = timing.phase === 'open' || (timing.phase === 'approach' && timing.lead <= HUCK_READY_S);
+  if (!queue) { releaseRider(true); return; }
+  const perfect = timing.phase === 'open';
+  G.bailQueued = { perfect, t: G.simT, side: steerInput() };   // a side bail is chosen as you press
+  if (!perfect) {
+    RUN.bailTiming = { early: true, s: timing.lead };
+    HUD.pop('TOO EARLY', `early by ${timing.lead.toFixed(2)} s · bailing at the ${activeCourse.lipName}`);
+  } else if (AU.ctx) { AU.tone('square', 1320, 1760, 0.05, 0.08); }
+  updateBailCue();
+}
+// once per physics step while rolling: a locked-in bail goes when the cart reaches the lip
+function stepQueuedBail() {
+  const q = G.bailQueued;
+  if (!q || !G.riderAttached || G.state !== 'rolling') return;
+  const p = cartBody.translation();
+  if (p.z >= activeCourse.lip - BAIL_AT_LIP || G.simT - q.t > BAIL_HOLD_MAX) releaseRider(true);
+}
 const bailCue = $('huckCue'), bailLabel = $('huckLabel'), bailPrompt = $('huckPrompt');
 function setHudText(node, text) {
   if (node.textContent !== text) node.textContent = text;
@@ -308,9 +332,11 @@ function updateBailCue() {
     while ((G.bailTicks ?? 0) < due) { const i = G.bailTicks = (G.bailTicks ?? 0) + 1; if (AU.ctx) AU.tone('square', 760 + i * 260, 700 + i * 240, 0.045, 0.045); }
   }
   if (ready && !G.bailOpenCue) { G.bailOpenCue = true; if (AU.ctx) { AU.tone('square', 2050, 1850, 0.07, 0.08); AU.tone('triangle', 1540, 1500, 0.05, 0.12); } }
-  bailCue.classList.toggle('bail-soon', soon);
-  setHudText(bailLabel, soon ? 'GET READY · BAIL ON ORANGE' : 'BAIL WINDOW · HOLD + ARROW TO FLIP');
-  setHudText(bailPrompt, soon ? 'WAIT FOR IT' : 'BAIL NOW');
+  const locked = rolling && G.bailQueued;
+  bailCue.classList.toggle('bail-soon', soon && !locked);
+  bailCue.classList.toggle('bail-locked', !!locked);
+  setHudText(bailLabel, locked ? `LOCKED IN · LAUNCHING AT THE ${activeCourse.lipName.toUpperCase()}` : soon ? 'GET READY · BAIL ON ORANGE' : 'BAIL WINDOW · HOLD + ARROW TO FLIP');
+  setHudText(bailPrompt, locked ? (G.bailQueued.perfect ? 'HOLD ON…' : 'TOO EARLY') : soon ? 'WAIT FOR IT' : 'BAIL NOW');
   if (rolling && HUD.bailMeter) {
     const meter = HUD.bailMeter;
     const distance = huckSpan().from - activeCourse.start.z;
@@ -318,14 +344,14 @@ function updateBailCue() {
     meter.classList.toggle('soon', soon);
     meter.classList.toggle('ready', ready);
   }
-  const hidden = !ready && !soon;
+  const hidden = !ready && !soon && !locked;
   if (bailCue.hidden !== hidden) bailCue.hidden = hidden;
-  huckStrip.visible = ready || soon;
-  if (!ready && !soon) return;
+  huckStrip.visible = ready || soon || !!locked;
+  if (!ready && !soon && !locked) return;
   // white sweeping up to full brightness while the window approaches, solid orange while it's open;
   // with Reduce motion the ready strip is steady
-  const sweep = soon ? (settings.motion ? 0.85 : 0.35 + 0.65 * (1 - timing.lead / HUCK_READY_S)) : 1;
-  huckStrip.material.color.setHex(soon ? HUCK_SOON_COLOR : HUCK_OPEN_COLOR);
+  const sweep = soon && !locked ? (settings.motion ? 0.85 : 0.35 + 0.65 * (1 - timing.lead / HUCK_READY_S)) : 1;
+  huckStrip.material.color.setHex(soon && !locked ? HUCK_SOON_COLOR : HUCK_OPEN_COLOR);
   huckStrip.material.opacity = sweep;
   const stripZ = activeCourse.lip - 0.16, stripY = activeCourse.rideRamps ? groundAt(0, stripZ) : activeCourse.start.y;
   huckStrip.position.set(0, stripY + 0.035, stripZ);
@@ -406,7 +432,7 @@ function startRun() {
 function launch() {
   const speed = (4.5 + G.charge * 9) * (Vehicles.current.speed ?? 1) * Mutators.launch();
   cartBody.setLinvel({ x: Math.sin(G.aimYaw) * speed, y: 0, z: Math.cos(G.aimYaw) * speed }, true);
-  G.state = 'rolling'; G.releaseT = 0; G.huckFrom = null; G.bailTicks = 0; G.bailOpenCue = false; G.approachAccel = 0; G.approachT = null; AU.whoosh(); setFace('happy'); aimArrow.visible = false; aimPips.visible = false;
+  G.state = 'rolling'; G.releaseT = 0; G.huckFrom = null; G.bailQueued = null; G.bailTicks = 0; G.bailOpenCue = false; G.approachAccel = 0; G.approachT = null; AU.whoosh(); setFace('happy'); aimArrow.visible = false; aimPips.visible = false;
   if (isSafety()) HUD.hint(safetyGuide(1, `${Safety.stage(activeCourse.id)?.seat ?? 'Just ride.'}<small class="key-hint">← / → steer &nbsp; · &nbsp; ${coarsePointer.matches ? 'Brake' : 'Shift'} brake &nbsp; · &nbsp; no bailing in Safety</small>`));
   else HUD.hint(`Lean the ${Vehicles.current.id === 'wheelchair' ? 'chair' : 'cart'} · Bail when the ${activeCourse.lipName} turns orange<div id="bail-meter" aria-hidden="true"><i></i></div><small class="key-hint">Space to bail &nbsp; · &nbsp; Hold ← / → to kick sideways</small>`);
   updateTouchControls();
@@ -415,18 +441,22 @@ function launch() {
 function releaseRider(bail, cause = bail ? 'bail' : 'unknown') {
   if (!G.riderAttached) return;
   G.riderAttached = false;
+  // a locked-in bail takes over from whatever releases the rider first (the lip, a tip or a jolt on the way there)
+  const queued = G.bailQueued;
+  G.bailQueued = null;
+  if (queued) { bail = true; cause = 'bail'; }
   RUN.releaseCause = cause;
   const cv = cartBody.linvel(), cw = cartBody.angvel(), cp = cartBody.translation();
   // bailing in the last stretch before the top step launches you off the lip
-  const huck = bail && canHuck(cp);
+  const huck = queued ? queued.perfect : bail && canHuck(cp);
   // a missed bail records how early or late it was, for the HUD pop and the report tip
-  if (bail && !huck && !isSafety()) {
+  if (bail && !huck && !queued && !isSafety()) {
     const timing = bailTiming(cp, cv);
     const early = timing.phase === 'approach', s = early ? timing.lead : Math.max(timing.lag, 0.01);
     RUN.bailTiming = { early, s };
     if (s < 0.6) HUD.pop(early ? 'TOO EARLY' : 'TOO LATE', `${early ? 'early' : 'late'} by ${s.toFixed(2)} s`);
   }
-  const sideBail = bail ? steerInput() : 0;
+  const sideBail = queued ? queued.side : bail ? steerInput() : 0;
   const kick = sideBail * (huck ? 3.7 : 2.8);
   if (Math.abs(sideBail) > 0.2) RUN.sideBail = true;
   const dockSpill = !bail && activeCourse.id === "loading-dock";
@@ -446,6 +476,8 @@ function releaseRider(bail, cause = bail ? 'bail' : 'unknown') {
     const c = RB.chest.translation(); spawnText(V3(c.x, c.y + 0.6, c.z), 'HUCK IT!', 'perfect bail', '#7cf0ff', true);
     HUD.pop(RUN.sideBail ? 'SIDE HUCK' : 'PERFECT BAIL', RUN.sideBail ? 'kicked sideways off the lip' : 'launched off the lip');
   }
+  // the lift a perfect bail and a plain one add; the car wash kicker already throws the cart upward at its lip, so both add less
+  const huckLift = activeCourse.huckLift ?? [5.2, 2.6], bailLift = activeCourse.bailLift ?? [3.2, 0.8];
   // some rides add a forward somersault to the huck so the rider doesn't just float down still seated
   const spin = huck ? (Vehicles.current.huckSpin ?? 0) : 0;
   const sx = Math.cos(G.aimYaw) * spin, sz = -Math.sin(G.aimYaw) * spin, pc = RB.pelvis.translation();
@@ -455,7 +487,7 @@ function releaseRider(bail, cause = bail ? 'bail' : 'unknown') {
     const v = { x: cv.x + cw.y * rz - cw.z * ry, y: cv.y + cw.z * rx - cw.x * rz, z: cv.z + cw.x * ry - cw.y * rx };
     v.x -= Math.cos(G.aimYaw) * kick;
     v.z += Math.sin(G.aimYaw) * kick;
-    if (huck) { v.y += 5.2; v.z += 2.6; } else if (bail) { v.y += 3.2; v.z += 0.8; } else if (dockSpill) { v.y += 0.6; v.z += 1.9; } else if (kickerPop) { v.y += 1.6; v.z += 0.8; } else if (edgeThrow) { v.y += EDGE_LIFT; v.x *= edgeSqueeze; v.z *= edgeSqueeze; }
+    if (huck) { v.y += huckLift[0]; v.z += huckLift[1]; } else if (bail) { v.y += bailLift[0]; v.z += bailLift[1]; } else if (dockSpill) { v.y += 0.6; v.z += 1.9; } else if (kickerPop) { v.y += 1.6; v.z += 0.8; } else if (edgeThrow) { v.y += EDGE_LIFT; v.x *= edgeSqueeze; v.z *= edgeSqueeze; }
     const w = { x: cw.x * 0.5, y: cw.y * 0.5, z: cw.z * 0.5 };
     if (spin) {
       const qx = p.x - pc.x, qy = p.y - pc.y, qz = p.z - pc.z;
@@ -750,7 +782,8 @@ function physicsStep(simDt) {
     if (!G.riderAttached) applyJointLimits(h, G.braced ? 10 : currentFace === 'ko' ? 1.2 : 2.6);
     for (const k of ORDER) { const v = RB[k].linvel(); (prevVel[k] || (prevVel[k] = V3())).set(v.x, v.y, v.z); }
     const st = steerInput();
-    if (st && G.state === 'rolling' && G.riderAttached && cartOnGround()) {
+    // a locked-in bail stops steering: the arrows held now are for the flip that follows
+    if (st && G.state === 'rolling' && G.riderAttached && !G.bailQueued && cartOnGround()) {
       const ride = Vehicles.current, a = 4.2 * ride.steer * cartBody.mass() * h * st;
       cartBody.applyImpulse({ x: -Math.cos(G.aimYaw) * a, y: 0, z: Math.sin(G.aimYaw) * a }, true);
       if (ride.yaw) cartBody.applyTorqueImpulse({ x: 0, y: -ride.yaw * h * st, z: 0 }, true);
@@ -774,7 +807,8 @@ function physicsStep(simDt) {
     Tricks.step(h);
     if (G.riderAttached) {
       poseRiderInCart(G.state === 'rolling' ? Math.sin(G.simT * 40) * 0.004 : 0, G.braced ? BRACE_POSE : SEAT_POSE);
-      if (G.state === 'rolling') {
+      if (G.state === 'rolling') stepQueuedBail();
+      if (G.state === 'rolling' && G.riderAttached) {
         const cy = cartBody.translation().y, uy = cartUpright();
         // ramp courses keep the rider aboard until the cart is genuinely falling
         // On ramp courses a steep in-run is fast but not a fall, and a cart floating over a brow lands back on
@@ -1650,7 +1684,7 @@ function actionDown() {
     if (!G.seatNudged) { G.seatNudged = true; HUD.pop('NOT YET', 'no bailing in Safety · you fly out at the edge'); }
   }
   else if (isSafety() && (G.state === 'rolling' || G.state === 'ragdoll')) G.wantsBrace = true;
-  else if (G.state === 'rolling') releaseRider(true);
+  else if (G.state === 'rolling') bailPress();
   else if (G.state === 'ragdoll') G.wantsFlail = true;
   else if (G.state === 'settle' && G.endT > 0.35) G.reportPending = true;
   else if (G.state === 'report') startRun();

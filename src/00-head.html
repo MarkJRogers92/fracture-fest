@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fracture Fest</title>
-<meta name="application-version" content="1.31.0">
+<meta name="application-version" content="1.31.1">
 <meta name="claude:search" content="Fracture Fest is a 3D ragdoll physics crash game: launch a shopping cart or a hospital wheelchair down stairs, ramps, a parking garage and a car wash, bail at the edge and score points for every bruise and broken bone. It has a Crash Arcade with combos, air tricks, mutators and a daily challenge, and Safety Trials where you brake and brace to land softly. Cartoon city courses with an X-ray hit camera and an ER report card. Similar to stair-dismount and ragdoll stunt games.">
 <script>
   let reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -405,6 +405,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .xray{align-self:start}
 #huckCue{position:absolute;top:20%;left:50%;transform:translateX(-50%);text-align:center;color:#1d0d02;background:#ff7a1a;padding:7px 22px;border:2px solid #ffd2a8;border-radius:8px;box-shadow:0 8px 28px #0008}
 #huckCue.bail-soon{background:#f4f7ff;border-color:#9fb3cf;color:#1b2533}
+#huckCue.bail-locked{background:#7cf0ff;border-color:#2a8ea0;color:#062a33}
 #huckCue small,#huckCue strong{display:block}
 #huckCue small{font-size:9px;font-weight:800;letter-spacing:.16em}
 #huckCue strong{font-family:Bungee;font-size:clamp(17px,4vw,25px);line-height:1.25}

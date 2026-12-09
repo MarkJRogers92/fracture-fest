@@ -427,7 +427,7 @@ function buildCarWash() {
 
 COURSES.carwash = {
   id: 'carwash', name: 'Suds City Car Wash', start: V3(0, WASH_TOP, -29),
-  lip: WASH_LIP, lipName: 'kicker', safetyLaunch: true, huckBack: 3.2, huckForward: 0.4, huckWidth: WASH_HALF * 2, previewTarget: V3(0, 2.4, 10),
+  lip: WASH_LIP, lipName: 'kicker', safetyLaunch: true, huckLift: [2.4, 0.4], bailLift: [0.9, 0.1], huckBack: 3.2, huckForward: 0.4, huckWidth: WASH_HALF * 2, previewTarget: V3(0, 2.4, 10),
   previewYaw: 0.9, previewPitch: 0.38, previewDist: 40, rideRamps: true,
   // inside the tunnel the walls would hide the rider, so look down into it from above and behind
   camera: t => Math.abs(t.x) < WASH_TUNNEL.half + 0.6 && t.z > WASH_TUNNEL.z0 - 1 && t.z < WASH_TUNNEL.z1 + 0.5 && t.y < 2.6 ? { yaw: 2.95, pitch: 1.02, dist: 9 } : null,
