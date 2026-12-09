@@ -1897,7 +1897,7 @@ function update(dt) {
   syncBodies(); updateCamera(dt); Trails.update(dt); Crowd.update(dt); Backdrop.update(dt); updateFX(dt, dt * G.timeScale, t);
   Feedback.update(dt, settings.motion, G.xrayOn);
   Aerial.draw(dt, settings.landingGuide, G.xrayOn);
-  SafetyAir.drawRing(G.xrayOn); SafetyMat.update(dt, t); Medic.update(dt); Wind.update(dt);
+  SafetyAir.drawRing(G.xrayOn); SafetyMat.update(dt, t); Medic.update(dt); Guard.update(dt); Wind.update(dt);
   Ghost.update();
   activeCourse.update?.(dt);
   if (['rolling', 'ragdoll', 'settle'].includes(G.state)) Replay.record(dt);
@@ -1959,6 +1959,6 @@ window.__boot?.(1, 'Ready');
     G.splashDismiss = () => dismiss();
   }
 }
-window.FF = { THREE, CalledShot, Dressing, SafetyMat, Medic, Fans, Drill, Wind, Scars, get texts() { return FX.texts; }, Tutorial, UI, Career, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails };
+window.FF = { THREE, CalledShot, Dressing, SafetyMat, Medic, Guard, Fans, Drill, Wind, Scars, get texts() { return FX.texts; }, Tutorial, UI, Career, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails };
 FF.advance = (sec, fps = 60, render = true) => { for (let i = 0; i < sec * fps; i++) { if (G.state === 'report' && !Replay.active && Medic.busy) Medic.update(1 / fps); update(1 / fps); } if (render) composer.render(1 / fps); };
 FF.key = (code, type = 'keydown') => dispatchEvent(new KeyboardEvent(type, { code }));
