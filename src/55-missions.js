@@ -3,7 +3,7 @@ const courseChallenges = {
   plaza: [
     { id: 'huck', name: 'Perfect Bail', detail: 'Bail when the stair lip turns orange.', test: run => run.huck },
     { id: 'rail', name: 'Rail Inspector', detail: 'Hit a handrail with the rider.', test: run => run.surfaces.has('Handrail') },
-    { id: 'score', name: 'Trauma Ward', detail: 'Finish with 20,000 points.', test: (_run, total) => total >= 20_000 },
+    { id: 'score', name: 'Trauma Ward', detail: 'Finish with 20,000 points.', test: (_run, total) => total >= 20_000, progress: (_run, total) => `${fmt(total)} of 20,000` },
   ],
   'loading-dock': [
     { id: 'boxes', name: 'Handle With Care', detail: 'Crash the rider into the cardboard boxes.', test: run => run.surfaces.has('Cardboard box') },
@@ -13,16 +13,16 @@ const courseChallenges = {
   skatepark: [
     { id: 'side-huck', name: 'Side Exit', detail: 'Hold a direction during a perfect bail.', test: run => run.huck && run.sideBail },
     { id: 'park-rail', name: 'Rail Rattle', detail: 'Hit the skate rail with the rider.', test: run => run.surfaces.has('Grind rail') },
-    { id: 'airtime', name: 'Hang Time', detail: 'Stay airborne for at least one second.', test: run => run.maxAir >= 1 },
+    { id: 'airtime', name: 'Hang Time', detail: 'Stay airborne for at least one second.', test: run => run.maxAir >= 1, progress: run => `best ${(run.maxAir ?? 0).toFixed(1)} s of 1.0 s` },
   ],
   garage: [
     { id: 'bus', name: 'Next Stop', detail: 'Fly the express lane into the shuttle bus.', test: run => run.surfaces.has('Shuttle bus') },
-    { id: 'pillars', name: 'Load Bearing', detail: 'Hit concrete pillars three times.', test: run => (run.hits?.['Concrete pillar'] ?? 0) >= 3 },
-    { id: 'alarms', name: 'Neighbourhood Watch', detail: 'Set off two different car alarms.', test: run => (run.alarms?.size ?? 0) >= 2 },
+    { id: 'pillars', name: 'Load Bearing', detail: 'Hit concrete pillars three times.', test: run => (run.hits?.['Concrete pillar'] ?? 0) >= 3, progress: run => `${run.hits?.['Concrete pillar'] ?? 0} of 3` },
+    { id: 'alarms', name: 'Neighbourhood Watch', detail: 'Set off two different car alarms.', test: run => (run.alarms?.size ?? 0) >= 2, progress: run => `${run.alarms?.size ?? 0} of 2` },
   ],
   carwash: [
     { id: 'pit', name: 'Bubble Bath', detail: 'Land in the foam pit.', test: run => run.surfaces.has('Foam pit') || run.surfaces.has('Foam cube') },
-    { id: 'brushes', name: 'Full Service', detail: 'Get scrubbed by the brushes four times.', test: run => (run.hits?.['Wash brush'] ?? 0) >= 4 },
+    { id: 'brushes', name: 'Full Service', detail: 'Get scrubbed by the brushes four times.', test: run => (run.hits?.['Wash brush'] ?? 0) >= 4, progress: run => `${run.hits?.['Wash brush'] ?? 0} of 4` },
     { id: 'customer', name: 'Tip Jar', detail: "Hit the customer's freshly washed car.", test: run => run.surfaces.has("Customer's car") },
   ],
   ramp: [
@@ -72,8 +72,8 @@ function courseProgress(courseId) {
 
 function challengeMarkup(title, goals) {
   return `<section class="course-challenges" aria-label="Course challenges">
-    <h3>${title}</h3><ul>${goals.map(({ name, detail, status, complete }) =>
-      `<li><span class="goal-status${complete ? ' complete' : ''}">${status}</span><span><strong>${name}</strong><small>${detail}</small></span></li>`
+    <h3>${title}</h3><ul>${goals.map(({ name, detail, status, complete, amount }) =>
+      `<li><span class="goal-status${complete ? ' complete' : ''}">${status}</span><span><strong>${name}</strong><small>${detail}</small>${amount ? `<em class="goal-amount">${amount}</em>` : ''}</span></li>`
     ).join('')}</ul>
   </section>`;
 }
@@ -105,7 +105,9 @@ function finishCourseRun(courseId, run, total) {
     const complete = earned.includes(goal.id);
     const clearedBefore = before.cleared.includes(goal.id);
     const status = complete ? (clearedBefore ? 'Cleared' : 'New clear') : (clearedBefore ? 'Past clear' : 'Missed');
-    return { ...goal, complete, status };
+    // a counted goal says how far this run got, so a miss reads as "3 of 4" rather than just "Missed"
+    const amount = !complete && goal.progress ? goal.progress(run, total) : '';
+    return { ...goal, complete, status, amount };
   }));
   return { best, previous: before.best, newBest: total > before.best, objectivesHTML };
 }
@@ -119,7 +121,8 @@ courseChallengeStyle.textContent = `
   .course-challenges small { display: inline-block; margin-left: .45em; font-size: 11px; }
   .course-challenges .goal-status { font-size: 10px; font-weight: 800; letter-spacing: .045em; text-transform: uppercase; }
   .course-challenges .goal-status.complete { color: #aef699; }
+  .course-challenges .goal-amount { display: inline-block; margin-left: .45em; font: 800 11px Inter, system-ui, sans-serif; font-style: normal; color: #b0412e; white-space: nowrap; }
   .paper .course-challenges .goal-status.complete { color: #24662c; }
-  @media (max-width: 500px) { .course-challenges small { display: block; margin-left: 0; } }
+  @media (max-width: 500px) { .course-challenges small, .course-challenges .goal-amount { display: block; margin-left: 0; } }
 `;
 document.head.append(courseChallengeStyle);

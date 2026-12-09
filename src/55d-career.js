@@ -47,7 +47,7 @@ const Career = (() => {
     C(1, 'frequent-flyer', 'Frequent Flyer', 'Hang time. As much of it as you can.', 'arcade', 'plaza', 'cart', [air(1.0), air(1.6), air(2.2)]),
     C(2, 'drop-in', 'Drop In', 'The drainpipe skatepark is open late.', 'arcade', 'skatepark', 'cart', [score(8000), turns(1), both(turns(1), score(30000))]),
     C(2, 'skate-safe', 'Skate Safe', 'Survive the roll-in and land the runoff.', 'safety', 'skatepark', 'cart', medals),
-    C(2, 'trick-ticket', 'Trick Ticket', 'Hold the bail action and steer in the air. Each completed rotation counts, even in a single landing.', 'arcade', 'skatepark', 'cart', [turns(1), turns(2), both(turns(2), mixedTrick)]),
+    C(2, 'trick-ticket', 'Trick Ticket', 'Bullet Time is on. Keep the bail action held, add an arrow, and hold it right through the slow motion: the flip goes round twice.', 'arcade', 'skatepark', 'cart', [turns(1), turns(2), both(turns(2), mixedTrick)], ['bullet']),
     C(2, 'level-up', 'Level Up', 'Make enough noise to wake the cars below the roof deck.', 'arcade', 'garage', 'cart', [score(10000), alarm, both(alarm, score(40000))]),
     C(2, 'parking', 'Parking Enforcement', 'Bring it down the parkade ramps and stop at the line.', 'safety', 'garage', 'cart', medals),
     C(2, 'moonlighting', 'Moonlighting', 'Low gravity, long falls. Make the most of it.', 'arcade', 'garage', 'cart', [air(1.5), air(2.5), both(air(2.5), score(30000))], ['moon']),

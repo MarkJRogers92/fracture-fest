@@ -101,7 +101,7 @@ const Replay = (() => {
 
   function paintBone(material, tier, isRib) {
     material.userData.broken = tier;
-    material.color.set(tier ? (isRib || tier >= 4 ? 0xff6d6d : 0xffc58a) : 0xd8cfb8);
+    material.color.set(tier ? (isRib || tier >= 4 ? 0xff0000 : 0xffc58a) : 0xd8cfb8);
     material.emissive.set(tier ? BROKEN_COLORS[Math.min(tier, 5)] : 0xdff0ff);
   }
 
@@ -159,7 +159,7 @@ const Replay = (() => {
     const xray = grade.uniforms.uXray.value;
     setXray(xray > 0.35);
     MeshyRider.sync();
-    const hot = xray * (5 + 2 * Math.sin(grade.uniforms.uTime.value * 10));
+    const hot = xray * (8 + 2 * Math.sin(grade.uniforms.uTime.value * 10));
     for (const material of Object.values(boneMats)) material.emissiveIntensity = material.userData.broken ? hot : xray * 3.4;
     for (const mesh of playback.ribs) mesh.material.emissiveIntensity = mesh.material.userData.broken ? hot : xray * 3.4;
     for (const list of Object.values(boneMeshes)) for (const mesh of list) {
@@ -242,7 +242,7 @@ const Replay = (() => {
     if (!latest || playback) return;
     const nodes = objects(), ribMeshes = ribs();
     const decorations = [...decals, ...ORDER.flatMap(key => RV[key].limb?.extras || []), FX.stars,
-      ...FX.dust.map(fx => fx.s), ...FX.rings.map(fx => fx.m), ...FX.texts.map(fx => fx.s)];
+      ...FX.dust.map(fx => fx.s), ...FX.rings.map(fx => fx.m), ...FX.texts.map(fx => fx.s), FX.flash.s, ...Scars.meshes];
     playback = {
       nodes, ribs: ribMeshes, ribMaterials: ribMeshes.map(mesh => mesh.material),
       saved: snapshot(nodes, 0, fractures()),

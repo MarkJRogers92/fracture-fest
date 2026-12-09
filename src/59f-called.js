@@ -1,0 +1,78 @@
+// ================= CALLED SHOT (Crash Arcade) =================
+// Each Arcade run the ER asks for one body part to land on: feet, hands, tailbone or knees. The air card
+// says which part is heading for the ground, so a steer or a flip can bring the right one under you. The first
+// real touchdown (after at least 0.35 s of air) is the shot: land the requested part for a flat 1,500 (with the
+// crowd's hype), and everything scored in the next 0.8 s (the trick and the injuries of that impact) pays ×1.5.
+// One shot per run.
+const CalledShot = (() => {
+  const MULT = 1.5, WINDOW = 0.8, MIN_AIR = 0.35, FLAT = 1500;
+  // Head and back were left out: from a seated launch they almost never land first (1 in 60 tries of ten
+  // strategies across three courses), so a request for them would be a coin with no heads.
+  const TARGETS = {
+    feet: { label: 'FEET', types: ['foot'] },
+    hands: { label: 'HANDS', types: ['upperArm', 'forearm'] },
+    tailbone: { label: 'TAILBONE', types: ['pelvis'] },
+    knees: { label: 'KNEES', types: ['thigh', 'shin'] },
+  };
+  const LANDED = { head: 'head', back: 'back', belly: 'front', pelvis: 'tailbone', foot: 'feet', upperArm: 'hands', forearm: 'hands', thigh: 'knees', shin: 'knees' };
+  const KEYS = Object.keys(TARGETS);
+  const chip = $('called-chip');
+  let want = null, state = 'off', until = -1, shown = '';
+
+  // rng: a seeded generator in balance runs, so the same seed asks for the same part
+  function start(rng = Math.random) {
+    want = null; state = 'off'; until = -1;
+    if (isSafety() || !RUN || Tutorial.active) { draw(); return; }
+    want = KEYS[Math.floor(rng() * KEYS.length) % KEYS.length];
+    state = 'open';
+    RUN.called = { want, label: TARGETS[want].label, hit: false, landed: '', bonus: 0 };
+    draw();
+  }
+  const matches = type => !!want && TARGETS[want].types.includes(type);
+
+  // the live forecast for the air card: which part is heading for the ground and whether it is the one asked for
+  function forecast(landIn) {
+    if (state !== 'open' || !Aerial.airborne()) return null;
+    const type = SafetyAir.classify(clamp(Number.isFinite(landIn) ? landIn : 0.45, 0, 0.45));
+    return { label: (LANDED[type] ?? 'body'), match: matches(type) };
+  }
+
+  function touchdown(type, air) {
+    if (state !== 'open' || air < MIN_AIR || !RUN?.called) return;
+    RUN.called.landed = LANDED[type] ?? 'body';
+    if (matches(type)) {
+      state = 'hit'; until = G.simT + WINDOW; RUN.called.hit = true;
+      const flat = Math.round(FLAT * hypeMult());
+      RUN.score += flat; RUN.called.bonus += flat;
+      const c = RB.chest.translation();
+      spawnText(V3(c.x, c.y + 0.9, c.z), 'CALLED IT!', `${TARGETS[want].label.toLowerCase()} first · ×${MULT}`, '#7dff9a', true);
+      HUD.pop(`CALLED IT · +${fmt(flat)}`, `${TARGETS[want].label.toLowerCase()} first · ×${MULT} on this impact`);
+      if (AU.ctx) { AU.tone('triangle', 660, 1320, 0.1, 0.2); AU.tone('triangle', 990, 1980, 0.1, 0.22, 0.09); }
+      Crowd.hype(0.12);
+    } else state = 'miss';
+    draw();
+  }
+
+  // the multiplier for points scored right now; the extra is tallied for the report
+  function mult() { return state === 'hit' && G.simT <= until ? MULT : 1; }
+  function credit(pts) { if (state === 'hit' && G.simT <= until && RUN?.called) RUN.called.bonus += Math.round(pts - pts / MULT); }
+
+  function draw() {
+    const text = !want ? '' : state === 'open' ? `ER requests · <b>${TARGETS[want].label}</b> first · ×${MULT}` :
+      state === 'hit' ? `Called it · <b>${TARGETS[want].label}</b> ✓` : `ER asked for ${TARGETS[want].label.toLowerCase()} · landed ${RUN?.called?.landed || 'elsewhere'}`;
+    if (text === shown) return;
+    shown = text;
+    chip.innerHTML = text; chip.hidden = !text; chip.dataset.state = state;
+  }
+
+  // the report row: what was asked and how it went
+  function reportRow() {
+    const c = RUN?.called;
+    if (!c) return '';
+    const what = c.hit ? `Called it · ${c.label.toLowerCase()} first` : `Asked for ${c.label.toLowerCase()}`;
+    const sub = c.hit ? `+${fmt(Math.round(FLAT))} and ×${MULT} on the trick and injuries of that impact` : c.landed ? `landed ${c.landed} first · steer or turn to bring the ${c.label.toLowerCase()} under you` : 'no clean touchdown after the bail';
+    return `<div class="row called${c.hit ? ' hit' : ''}"><div class="dot" style="background:${c.hit ? '#2fbf71' : '#9fb3cf'}"></div><div><span>${what}</span><small>${sub}</small></div><div class="p">+${fmt(c.bonus)}</div></div>`;
+  }
+
+  return { TARGETS: KEYS, start, forecast, touchdown, mult, credit, draw, reportRow, get want() { return want; }, get state() { return state; }, MULT };
+})();

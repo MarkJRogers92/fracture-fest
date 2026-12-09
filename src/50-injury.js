@@ -74,6 +74,9 @@ const _ray = new THREE.Raycaster();
   const st = new THREE.Shape(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 0.018 : 0.042, a = i / 10 * Math.PI * 2; i ? st.lineTo(Math.sin(a) * r, Math.cos(a) * r) : st.moveTo(0, r); }
   const sg = new THREE.ExtrudeGeometry(st, { depth: 0.012, bevelEnabled: false }); sg.center();
   FX.stars = new THREE.Group(); FX.stars.visible = false; scene.add(FX.stars);
+  // the contact flash: a bright blink at the point of a big break, gone in about two frames
+  FX.flash = { s: new THREE.Sprite(new THREE.SpriteMaterial({ map: PUFF, color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })), life: 0, size: 0.5 };
+  FX.flash.s.material.color.setRGB(3.2, 2.9, 2.4); FX.flash.s.visible = false; FX.flash.s.renderOrder = 3; scene.add(FX.flash.s);
   for (let i = 0; i < 5; i++) { const m = new THREE.Mesh(sg, std(0xffd23f, 0.3, 0.2, { emissive: 0xffb000, emissiveIntensity: 1.6 })); FX.stars.add(m); }
 }
 function spawnDust(p, n, speed, color = 0xd9cbb4) {
@@ -85,12 +88,18 @@ function spawnDust(p, n, speed, color = 0xd9cbb4) {
     d.s.material.color.set(color); d.s.material.rotation = rand(0, 6.28); d.rot = rand(-1.2, 1.2); d.s.visible = true;
   }
 }
+const FLASH_LIFE = 0.07;
+function spawnFlash(p, size) {
+  const f = FX.flash; f.life = FLASH_LIFE; f.size = size; f.s.position.copy(p); f.s.visible = true;
+}
 function spawnRing(p, size, color = 0xffffff) {
   const r = FX.rings.find(x => x.life <= 0) || FX.rings[0];
   r.life = 1; r.size = size; r.m.position.copy(p); r.m.material.color.set(color); r.m.visible = true;
 }
 let lastTextAt = -1;
-function spawnText(p, big, small, color = '#ffd23f', force = false) {
+// follow: a body part key. The word then rides just above that part (an x-ray break's label stays on the bone)
+// rather than drifting up from where it was spawned.
+function spawnText(p, big, small, color = '#ffd23f', force = false, follow = null) {
   // keep the comic words readable: at most one every 0.3s (real time), stacked above any word still nearby
   const now = performance.now() / 1000;
   if (!force && now - lastTextAt < 0.3) return;
@@ -107,7 +116,7 @@ function spawnText(p, big, small, color = '#ffd23f', force = false) {
   const gr = g.createLinearGradient(0, 130 - fs * 0.75, 0, 130); gr.addColorStop(0, '#fff6c8'); gr.addColorStop(0.55, color); gr.addColorStop(1, color);
   g.lineWidth = Math.max(10, fs * 0.17); g.strokeStyle = '#1b0b02'; g.strokeText(big, 256, 130 + (96 - fs) * 0.3); g.fillStyle = gr; g.fillText(big, 256, 130 + (96 - fs) * 0.3);
   if (small) { g.font = '800 40px Inter, Arial, sans-serif'; g.lineWidth = 9; g.strokeText(small, 256, 196); g.fillStyle = '#fff'; g.fillText(small, 256, 196); }
-  T.t.needsUpdate = true; T.life = 1.4; T.s.position.copy(p); T.v.set(rand(-0.3, 0.3), 1.1, rand(-0.3, 0.3)); T.s.visible = true; T.s.material.rotation = rand(-0.15, 0.15);
+  T.t.needsUpdate = true; T.life = 1.4; T.s.position.copy(p); T.follow = RB[follow] ? follow : null; T.lift = lift; T.v.set(rand(-0.3, 0.3), 1.1, rand(-0.3, 0.3)); T.s.visible = true; T.s.material.rotation = rand(-0.15, 0.15);
 }
 const bruiseMat = (tex, op) => new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85, transparent: true, depthWrite: false, opacity: op, polygonOffset: true, polygonOffsetFactor: -4 });
 const SKIN_PARTS = new Set(['head', 'forearmL', 'forearmR']);
@@ -188,7 +197,8 @@ const hypeMult = () => isSafety() || !RUN ? 1 : 1 + 0.4 * RUN.hype;
 const partFatigue = n => Math.max(SCORE_TUNE.fatigueFloor, 1 - SCORE_TUNE.fatigueStep * (n - 1));
 function award(part, key, label, detail, tier, base, extraBill = 0) {
   const n = RUN.partAwards[part] = (RUN.partAwards[part] || 0) + 1;
-  const pts = Math.round(base * comboMult() * partFatigue(n) * hypeMult());
+  const pts = Math.round(base * comboMult() * partFatigue(n) * hypeMult() * CalledShot.mult());
+  CalledShot.credit(pts);
   RUN.score += pts; RUN.bill += (TIER[tier]?.bill || 0) + extraBill;
   RUN.injuries.push({ part, key, label, detail, tier, pts });
   RUN.parts[part] = Math.max(RUN.parts[part] || 0, tier);
@@ -260,16 +270,17 @@ function concuss(v) {
 }
 
 // bone highlight + bent limbs
-const BROKEN_COLORS = { 3: new THREE.Color(0xff9f43), 4: new THREE.Color(0xff3045), 5: new THREE.Color(0xff1030) };
+// tier 4 and 5 glow pure red: the x-ray grade keys on that exact hue to keep them red (see 10-core.js)
+const BROKEN_COLORS = { 3: new THREE.Color(0xff9f43), 4: new THREE.Color(0xff0000), 5: new THREE.Color(0xff0000) };
 function markBone(key, tier) {
   const mat = boneMats[key]; if (!mat) return;
-  mat.userData.broken = tier; mat.color.set(tier >= 4 ? 0xff6d6d : 0xffc58a); mat.emissive.copy(BROKEN_COLORS[Math.min(5, tier)]);
+  mat.userData.broken = tier; mat.color.set(tier >= 4 ? 0xff0000 : 0xffc58a); mat.emissive.copy(BROKEN_COLORS[Math.min(5, tier)]);
   for (const m of boneMeshes[key] || []) if (m.userData.breakMark) m.userData.showMark = true;
 }
 function markRib(side, n, tier) {
   for (const m of boneMeshes['ribs-' + side] || []) if (m.userData.rib === n) {
     if (!m.userData.ownMat) { m.material = m.material.clone(); m.userData.ownMat = true; }
-    m.material.color.set(0xff6d6d); m.material.emissive.copy(BROKEN_COLORS[Math.min(5, tier)]); m.material.userData.broken = tier;
+    m.material.color.set(0xff0000); m.material.emissive.copy(BROKEN_COLORS[Math.min(5, tier)]); m.material.userData.broken = tier;
   }
 }
 function kinkLimb(part, angle) {

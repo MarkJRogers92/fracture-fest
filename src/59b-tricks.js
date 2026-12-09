@@ -77,7 +77,8 @@ const Tricks = (() => {
     const name = parts.map(p => p.name).join(' + ');
     const style = STYLES[a.landing] ?? null;
     const mult = comboMult();
-    const pts = Math.round(raw * mult * (style?.mult ?? 1) * hypeMult());
+    const pts = Math.round(raw * mult * (style?.mult ?? 1) * hypeMult() * CalledShot.mult());
+    CalledShot.credit(pts);
     RUN.score += pts;
     RUN.chain += Math.min(4, parts.reduce((sum, p) => sum + p.n, 0)); RUN.comboT = 1.8;
     Replay.trick(name, pts, a.t);
@@ -111,6 +112,7 @@ const Tricks = (() => {
       if (half > (acc.half ?? 0)) { acc.half = half; SFX.spin(0.75 + Math.hypot(wx, wy, wz) / 12); }
     } else if (acc && groundT === 0 && (groundT += h)) {
       acc.landing = touchdown();
+      CalledShot.touchdown(acc.landing, acc.t);
     } else if (acc && (groundT += h) > LAND_GRACE) {
       land(acc); acc = null;
     }

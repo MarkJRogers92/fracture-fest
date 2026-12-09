@@ -152,12 +152,17 @@ const GradeShader = {
     col *= mix(vec3(.96,.99,1.04), vec3(1.04,1.0,.95), smoothstep(.05,.6,l)); // cool shadows, warm highlights
     col = mix(col, col*col*(3.-2.*clamp(col,0.,1.)), uSlow*0.35);
     col *= mix(vec3(1.), vec3(0.94,0.99,1.06), uSlow*0.5);
-    float hot = clamp((col.r - max(col.g,col.b))*2.5, 0., 1.);   // keep broken (red) bones red
+    // keep broken bones red. They glow pure red (no green or blue at all), which nothing else in a course does:
+    // sunlit cones, brick and red shirts all carry some green, so they still go navy
+    float hot = smoothstep(0.8, 1.6, col.r) * (1. - smoothstep(0.03, 0.07, max(col.g,col.b)/max(col.r,1e-3)));
     float lt = l/(1.+l);                                          // scene is HDR: compress before the x-ray ramp
-    vec3 xr = pow(vec3(lt),vec3(2.2))*0.55*vec3(0.30,0.62,1.0) + vec3(0.0,0.012,0.035);
-    xr += smoothstep(2.6,8.0,l)*vec3(0.8,0.92,1.0)*0.95;          // only glowing bones get this bright
+    // a dark navy film: the lit scene falls to a dim blue so the glowing skeleton reads against it
+    vec3 xr = pow(vec3(lt),vec3(2.4))*0.3*vec3(0.26,0.5,1.0) + vec3(0.006,0.016,0.05);
+    xr += smoothstep(2.6,8.0,l)*vec3(0.8,0.92,1.0)*1.05;          // only glowing bones get this bright
     xr *= 1.0 - 0.06*sin(vUv.y*uRes.y*1.6 + uTime*30.);
-    col = mix(col, xr, uXray*0.85*(1.-hot));
+    col = mix(col, xr, uXray*0.96*(1.-hot));
+    // a glowing bone is so bright that tone mapping would bleach it to cream: paint it a fixed, pulsing red
+    col = mix(col, vec3(0.7,0.0,0.0)*(0.85 + 0.15*sin(uTime*10.)), hot*uXray);   // a modest pure red: brighter, ACES drifts it to orange
     // lens flare: strength comes from how much of the sun disc is actually visible in this frame,
     // so buildings, the rider and passing clouds all block it
     float fl = uFlare*(1.-uXray);

@@ -151,7 +151,9 @@ const Aerial = (() => {
     }
     const flail = wantsFlail && !air.brace;
     const trick = flail && steer > 0.3;
-    const cost = trick ? 0.95 : steer * 0.78 + (flail ? 0.48 : 0);
+    // Bullet Time (the Arcade mutator) is where doubles live: held tricks spin faster and draw the reserve slower
+    const bullet = trick && bulletTime();
+    const cost = trick ? 0.95 * (bullet ? BULLET_COST : 1) : steer * 0.78 + (flail ? 0.48 : 0);
     if (cost < 0.03) return;
 
     const applied = Math.min(h, timeLeft / cost);
@@ -184,8 +186,9 @@ const Aerial = (() => {
     // Finishing assist: once a held trick is most of the way round its current turn, the spin speeds up so a
     // flip held through an ordinary perfect-bail hang lands instead of stalling just short.
     const finish = trick ? finishBoost() : { pitch: 1, roll: 1 };
-    const roll = air.side * (flail ? 6.1 : 1.1) * finish.roll + rollWobble;
-    const pitch = air.lean * (flail ? 5.9 : 0.9) * finish.pitch + pitchWobble;
+    const spin = bullet ? BULLET_SPIN : 1;
+    const roll = air.side * (flail ? 6.1 : 1.1) * finish.roll * spin + rollWobble;
+    const pitch = air.lean * (flail ? 5.9 : 0.9) * finish.pitch * spin + pitchWobble;
     const blend = 1 - Math.exp(-(flail ? 6.1 : 2.5) * applied * Math.max(finish.pitch, finish.roll));
     const x = c * pitch + s * roll, z = c * roll - s * pitch;
     if (trick) spinWhole(x, z, blend * 0.55);
@@ -203,6 +206,8 @@ const Aerial = (() => {
   }
 
   const FINISH_FROM = 0.5, FINISH_GAIN = 1.2;
+  const BULLET_SPIN = 1.8, BULLET_COST = 0.7;
+  const bulletTime = () => !isSafety() && Mutators.airSlow() != null;
   function boostFor(input, turns) {
     if (Math.abs(input) <= 0.3 || Math.sign(turns) !== Math.sign(input)) return 1;
     const part = Math.abs(turns) % 1;
@@ -271,6 +276,14 @@ const Aerial = (() => {
       call = SafetyAir.forecast(landIn);
       airCall.textContent = call ? `Landing: ${call.label}` : '';
       airCall.dataset.k = call?.kind ?? '';
+    } else if (live && !xray) {
+      // Crash Arcade with a called shot open: which part is heading for the ground, green when it is the one asked for
+      const shot = CalledShot.forecast(landIn);
+      if (shot) {
+        call = shot;
+        airCall.textContent = shot.match ? `Landing: ${shot.label} ✓` : `Landing: ${shot.label} · want ${CalledShot.want}`;
+        airCall.dataset.k = shot.match ? 'want' : 'meh';
+      }
     }
     airCall.hidden = !call;
     if (point && (!showGuide || xray)) { marker.visible = false; arc.visible = false; spotted = false; return; }

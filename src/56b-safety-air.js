@@ -116,7 +116,7 @@ const SafetyAir = (() => {
     return out;
   }
 
-  return { reset, forecast, step, braceFactor, skills };
+  return { reset, forecast, classify, step, braceFactor, skills };
 })();
 {
   const style = document.createElement('style');

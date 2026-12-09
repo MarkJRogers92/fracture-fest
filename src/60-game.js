@@ -48,7 +48,7 @@ const HUD = {
 
 // ================= GAME STATE =================
 const G = {
-  state: 'title', simT: 0, h: 1 / 120, timeScale: 1, slowT: 0, slowScale: 1, slowCool: 0, hitStop: 0, xray: 0, xrayT: 0, flash: 0,
+  state: 'title', simT: 0, h: 1 / 120, timeScale: 1, slowT: 0, slowScale: 1, slowCool: 0, hitStop: 0, kickT: 0, kickDir: V3(0, -1, 0), xray: 0, xrayT: 0, flash: 0,
   charge: 0, chargeDir: 1, charging: false, riderAttached: true, cartIgnoreT: 0, releaseT: 0, stillT: 0, endT: 0,
   shake: 0, focus: null, focusT: 0, shownScore: 0, painT: 0, xrayOn: false, lastClang: 0, titleT: 0,
   aimYaw: 0, keys: {}, xrayCool: 0, braceTime: 0, wantsBrace: false, wantsFlail: false, braced: false, braking: false, furthestZ: -Infinity,
@@ -330,10 +330,11 @@ function resetVisuals() {
     CM.cap.color.set(Gear.level('helmet') ? 0xf3d159 : 0x203a58);
   }
   $('feed').innerHTML = '';
-  for (const effect of [...FX.dust, ...FX.rings, ...FX.texts]) {
+  for (const effect of [...FX.dust, ...FX.rings, ...FX.texts, FX.flash]) {
     effect.life = 0;
     (effect.s || effect.m).visible = false;
   }
+  Scars.reset(); G.kickT = 0;
 }
 
 function startRun() {
@@ -345,6 +346,7 @@ function startRun() {
   Replay.reset(); cancelInput(); quietBeds(); SFX.reset(); Trails.clear(); SafetyAir.reset();
   newRun(); G.airSlowCue = false;
   Tutorial.onStart();
+  CalledShot.start(balanceSeed !== null ? seededRandom(balanceSeed + ':called') : Math.random);
   const dayNote = Lighting.nextRun();
   RUN.contractId = isSafety() ? '' : Contracts.selected(activeCourse.id);
   buildPhysics(); resetVisuals(); positionIdleRider(); Ghost.reset(); activeCourse.reset?.(); updateHudCourse();
@@ -475,6 +477,7 @@ function crashCut(part, dur) {
     break;
   }
 }
+const KICK_TIME = 0.2;
 function slowmo(scale, dur, xray, focusPart) {
   if (G.slowCool > 0 && !xray) return;
   G.slowT = Math.max(G.slowT, dur); G.slowScale = Math.min(G.slowScale, scale); G.slowCool = dur + 0.9;
@@ -638,8 +641,16 @@ function onImpact(part, dv, surf) {
     } else { G.hitStop = Math.max(G.hitStop, 0.055); G.flash = 0.12; G.fovKick = 4; }
     queueImpactRumble(1, 0.9, xray ? 220 : 130);
     AU.crack(v); SFX.fracture(part, v, true, xray); Crowd.hype(xray ? 0.12 : 0.07);
-    spawnText(cpt, pick(['CRACK!', 'SNAP!', 'KRAK!', 'CRUNCH!']), last ? last.label : '', '#ff5a5a');
+    spawnText(cpt, pick(['CRACK!', 'SNAP!', 'KRAK!', 'CRUNCH!']), last ? last.label : '', '#ff5a5a', xray, xray ? part : null);
     spawnRing(cpt, 0.9, 0xffe6a0);
+    if (xray) {
+      // brutal but readable: a blink at the contact, a puff off the surface, a jolt along the hit, and a crack left behind
+      spawnFlash(cpt, 0.55);
+      if (!settings.motion && !surf.grass) spawnDust(cpt, 7, v * 0.7, surf.metal ? 0xb8bcc2 : 0xdccfb8);
+      if (!settings.motion && surf.grass) spawnDust(cpt, 6, v * 0.6, 0x8a7a52);
+      G.kickT = KICK_TIME; G.kickDir.copy(dir);
+      Scars.add(cpt, dir, surf, v);
+    }
     HUD.pop(last.detail.toUpperCase().replace('RE-INJURED: ', ''), last.label);
   } else if (tier === 3) {
     slowmo(0.25, 0.65, false, part); G.fovKick = Math.max(G.fovKick || 0, 5); AU.crack(v * 0.7); SFX.fracture(part, v, false, false); Crowd.hype(0.04);
@@ -884,6 +895,8 @@ function updateCamera(dt) {
   const cp = Math.cos(C.pitch);
   camera.position.set(C.tgt.x + Math.sin(C.yaw) * cp * C.dist, C.tgt.y + Math.sin(C.pitch) * C.dist, C.tgt.z + Math.cos(C.yaw) * cp * C.dist);
   camera.position.y = Math.max(camera.position.y, groundAt(camera.position.x, camera.position.z) + 0.6);
+  // the jolt of a big break runs along the direction of the hit, not at random
+  if (!settings.motion && G.kickT > 0) camera.position.addScaledVector(G.kickDir, Math.sin((KICK_TIME - G.kickT) * 75) * (G.kickT / KICK_TIME) * 0.09);
   if (!settings.motion && G.shake > 0.001) { const s = G.shake * 0.12; camera.position.x += rand(-s, s); camera.position.y += rand(-s, s); camera.position.z += rand(-s, s); }
   camera.lookAt(C.tgt);
   if (Math.abs(camera.fov - C.fov) > 0.01) { camera.fov = C.fov; camera.updateProjectionMatrix(); }
@@ -928,10 +941,12 @@ function updateFX(dt, sdt, t) {
     r.m.material.opacity = Math.pow(L, 1.5) * 0.5; if (r.life <= 0) r.m.visible = false;
   }
   for (const T of FX.texts) if (T.life > 0) {
-    T.life -= dt; T.s.position.addScaledVector(T.v, dt * 0.6);
+    T.life -= dt;
     const age = 1.4 - T.life, pop = age < 0.12 ? age / 0.12 * 1.25 : age < 0.22 ? 1.25 - (age - 0.12) * 2.5 : 1;
     // sized against the screen height, so a tall phone screen shrinks the word to fit its narrow width,
     // and nudged sideways so the whole starburst stays on screen
+    if (T.follow) { const b = RB[T.follow].translation(); T.s.position.set(b.x, b.y + 0.24 + T.lift + age * 0.06, b.z); }
+    else T.s.position.addScaledVector(T.v, dt * 0.6);
     const d = camera.position.distanceTo(T.s.position), sc = d * 0.075 * pop * clamp(camera.aspect * 1.15, 0.55, 1);
     T.s.scale.set(sc * 2, sc, 1); T.s.material.opacity = Math.min(1, T.life * 2.5);
     _textNdc.copy(T.s.position).project(camera);
@@ -941,6 +956,12 @@ function updateFX(dt, sdt, t) {
     }
     if (T.life <= 0) T.s.visible = false;
   }
+  if (FX.flash.life > 0) {
+    const f = FX.flash; f.life -= dt;
+    const k = Math.max(0, f.life / FLASH_LIFE), sz = f.size * (1.4 - k * 0.4);
+    f.s.scale.set(sz, sz, 1); f.s.material.opacity = k; if (f.life <= 0) f.s.visible = false;
+  }
+  Scars.update(dt);
   for (const d of decals) if (d.material.opacity < d.userData.target) d.material.opacity = Math.min(d.userData.target, d.material.opacity + dt * 0.8);
   for (const k of ORDER) { const L = RV[k].limb; if (L && L.kinked) { L.cur = damp(L.cur, L.target, 14, sdt * 8 + dt * 0.5); L.up.quaternion.setFromAxisAngle(L.axis, L.cur); L.lo.quaternion.setFromAxisAngle(L.axis, -L.cur); } }
   for (const f of flags) {
@@ -953,7 +974,7 @@ function updateFX(dt, sdt, t) {
     FX.stars.children.forEach((s, i) => { const a = t * 3 + i / 5 * Math.PI * 2; s.position.set(Math.cos(a) * 0.17, Math.sin(t * 6 + i) * 0.02, Math.sin(a) * 0.17); s.rotation.set(0, -a, t * 4); });
   }
   // bones glow during x-ray; broken ones pulse red
-  const glow = G.xray * 3.4, hotGlow = G.xray * (5 + 2 * Math.sin(t * 10));
+  const glow = G.xray * 3.4, hotGlow = G.xray * (8 + 2 * Math.sin(t * 10));
   for (const mat of Object.values(boneMats)) mat.emissiveIntensity = mat.userData.broken ? hotGlow : glow;
   for (const list of Object.values(boneMeshes)) for (const m of list) if (m.userData.ownMat) m.material.emissiveIntensity = hotGlow;
 }
@@ -1105,6 +1126,7 @@ function showReport() {
     : '<div class="row"><div></div><div><span>No injuries recorded</span><small>Try more speed</small></div><div></div></div>';
   const bonRows = bon.map(b => `<div class="row"><div class="dot" style="background:#3a86ff"></div><div><span>${b[0]}</span><small>${b[1]}</small></div><div class="p">+${fmt(b[2])}</div></div>`).join('');
   const nearRow = RUN.nearMiss ? `<div class="row near-miss"><div class="dot" style="background:#9fb3cf"></div><div><span>So close · ${RUN.nearMiss.label}</span><small>a full turn needs about 92% · keep holding to touchdown</small></div><div class="p">+0</div></div>` : '';
+  const calledRow = CalledShot.reportRow();
   const trickRows = (RUN.tricks || []).map(k => `<div class="row"><div class="dot" style="background:#7cf0ff"></div><div><span>${k.name}</span><small>${k.landing ? k.landing.toLowerCase().replace(/^./, c => c.toUpperCase()) + ' · ' : ''}${k.air.toFixed(1)} s of air</small></div><div class="p">+${fmt(k.pts)}</div></div>`).join('') + nearRow;
   const bailNote = RUN.bailTiming && (RUN.bailTiming.early
     ? `Early by ${RUN.bailTiming.s.toFixed(2)} s · wait until the ${activeCourse.lipName} strip turns orange for a perfect bail.`
@@ -1127,7 +1149,7 @@ function showReport() {
     ${objectivesHTML}
     ${contract.html}
     <div class="cols"><div class="xray">${skeletonSVG()}</div>
-    <div class="inj"><h4>DIAGNOSES (${inj.length})</h4>${rows}${bon.length ? `<h4>STYLE BONUSES</h4>${bonRows}` : ''}${trickRows ? `<h4>AIR TRICKS (${(RUN.tricks || []).length})</h4>${trickRows}` : ''}
+    <div class="inj"><h4>DIAGNOSES (${inj.length})</h4>${rows}${bon.length ? `<h4>STYLE BONUSES</h4>${bonRows}` : ''}${trickRows ? `<h4>AIR TRICKS (${(RUN.tricks || []).length})</h4>${trickRows}` : ''}${calledRow ? `<h4>CALLED SHOT</h4>${calledRow}` : ''}
     <div class="note">Dr's note: ${doctorNote()}</div></div></div>
     </div></div>`;
   showReportLayer(); bindCareerReport(career);
@@ -1163,7 +1185,9 @@ function reportFlourish({ value, format, stamp, tone, record }) {
     if (!stamp || board.querySelector('.rstamp')) return;
     const el = document.createElement('div');
     el.className = `rstamp ${tone || ''}`; el.innerHTML = stamp;
-    board.append(el);
+    // on a phone the stamp sits in the totals block, after the bill and before the buttons, not over the title
+    const actions = matchMedia('(max-width: 620px)').matches && board.querySelector('.totals > .report-actions');
+    if (actions) actions.before(el); else board.append(el);
     if (audible) {
       if (!quick) { board.classList.remove('thud'); void board.offsetWidth; board.classList.add('thud'); }
       UI.sound('stamp'); rumble(0.5, 0.3, 120);
@@ -1818,7 +1842,7 @@ function update(dt) {
   G.xray = damp(G.xray, G.xrayT > 0 ? 1 : 0, G.xrayT > 0 ? 12 : 4, dt);
   setXray(G.xray > 0.35);
   $('xtag').style.opacity = G.xray > 0.35 ? 1 : 0;
-  G.flash = damp(G.flash, 0, 6, dt); G.shake = damp(G.shake, 0, 5, dt);
+  G.flash = damp(G.flash, 0, 6, dt); G.shake = damp(G.shake, 0, 5, dt); G.kickT = Math.max(0, (G.kickT || 0) - dt);
   const U = grade.uniforms;
   U.uTime.value = t; U.uXray.value = G.xray; U.uFlash.value = settings.motion ? 0 : G.flash; U.uAber.value = settings.motion ? 0 : clamp(G.shake * 0.8 + (1 - G.timeScale) * 0.12, 0, 0.6) * (1 - G.xray * 0.8);
   const rs = G.state === 'ragdoll' ? Math.hypot(...Object.values(RB.chest.linvel())) : 0;
@@ -1889,6 +1913,6 @@ window.__boot?.(1, 'Ready');
     G.splashDismiss = () => dismiss();
   }
 }
-window.FF = { THREE, Tutorial, UI, Career, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails };
+window.FF = { THREE, CalledShot, Scars, get texts() { return FX.texts; }, Tutorial, UI, Career, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails };
 FF.advance = (sec, fps = 60, render = true) => { for (let i = 0; i < sec * fps; i++) update(1 / fps); if (render) composer.render(1 / fps); };
 FF.key = (code, type = 'keydown') => dispatchEvent(new KeyboardEvent(type, { code }));
