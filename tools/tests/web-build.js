@@ -25,7 +25,9 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'applic
     const file = path.join(root, decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname));
     if (!file.startsWith(root) || !fs.existsSync(file)) { res.writeHead(404); res.end(); return; }
     served.push(path.relative(root, file));
-    res.writeHead(200, { 'content-type': types[path.extname(file)] ?? 'application/octet-stream' });
+    // the artifact host's connect rule: fetch may reach the page's own files and blob: URLs, never data: URLs
+    const csp = { 'content-security-policy': "connect-src 'self' blob: https://fonts.googleapis.com https://fonts.gstatic.com" };
+    res.writeHead(200, { 'content-type': types[path.extname(file)] ?? 'application/octet-stream', ...(file.endsWith('.html') ? csp : {}) });
     fs.createReadStream(file).pipe(res);
   });
   await new Promise(r => server.listen(0, '127.0.0.1', r));

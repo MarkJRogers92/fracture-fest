@@ -51,3 +51,11 @@
 ## Follow-ups
 
 - The outside review result only shows on the next publish's warnings. If people outside the organization still can't open the game, the next suspects are the size of `game.js` (5.4 MB) and the base64 buffer inside each glTF file.
+
+## 1.35.1 — characters were missing on the live site
+
+- **What went wrong.** On the published 1.35, the artifact host's security rule (`connect-src 'self' blob:`) blocked `fetch()` of `data:` URLs. GLTFLoader fetches each glTF buffer that way, so every Meshy character failed to load:
+  - the rider fell back to the Classic one
+  - the medic, guard, attendant and fans were missing
+- **Fix.** `loadModel()` now turns each embedded buffer into a `blob:` URL before parsing, which the rule allows, and frees it afterwards.
+- **Test.** `web-build.js` now serves the page with the host's connect rule. Before the fix it failed with no characters loaded. After the fix, all ten load. Web and offline title screens show the same Shaggy rider.

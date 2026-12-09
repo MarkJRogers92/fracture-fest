@@ -37,7 +37,17 @@ async function loadModel(loader, id) {
   if (!url) return null;
   const response = await fetch(url);
   if (!response.ok) throw new Error(`model ${url}: ${response.status}`);
-  return loader.parseAsync(await response.text(), url.slice(0, url.lastIndexOf('/') + 1));
+  // The artifact host blocks fetch() of data: URLs, so hand GLTFLoader each embedded buffer as a blob: URL instead.
+  const gltf = await response.json(), blobs = [];
+  for (const buffer of gltf.buffers ?? []) {
+    const match = buffer.uri?.match(/^data:[^;,]*;base64,/);
+    if (!match) continue;
+    const bytes = Uint8Array.from(atob(buffer.uri.slice(match[0].length)), c => c.charCodeAt(0));
+    buffer.uri = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }));
+    blobs.push(buffer.uri);
+  }
+  try { return await loader.parseAsync(JSON.stringify(gltf), url.slice(0, url.lastIndexOf('/') + 1)); }
+  finally { for (const blob of blobs) URL.revokeObjectURL(blob); }
 }
 // name -> ArrayBuffer for every sound effect, each delivered as it arrives
 function loadSounds(each) {
