@@ -512,8 +512,9 @@ function releaseRider(bail, cause = bail ? 'bail' : 'unknown') {
   setFace('scared'); AU.whoosh(); SFX.fall();
   G.landPhase = 'move';
   HUD.hint(isSafety() ? landHint('move') :
-    (coarsePointer.matches ? 'Hold Flail + an arrow to flip<small class="key-hint">arrows alone steer your landing</small>' :
-      'Hold Space + an arrow to flip<small class="key-hint">arrows alone steer &nbsp; · &nbsp; controller: hold A + left stick</small>'));
+    // the air card already lists the flip keys: the hint only adds what it leaves out
+    (coarsePointer.matches ? '<span class="air-sub">Arrows alone steer your landing</span>' :
+      '<span class="air-sub">Arrows alone steer your landing &nbsp;·&nbsp; controller: hold A + left stick</span>'));
   G.flightHint = true; G.groundT = 0;
   updateBailCue(); updateTouchControls();
 }
@@ -853,6 +854,20 @@ function sightClear(p, direction, reach) {
   _settleRay.set(_v.set(p.x, p.y, p.z).addScaledVector(_v3, -reach), _v3); _settleRay.far = reach - 0.1;
   return !_settleRay.intersectObjects(_settleScene, true).some(solidHit);
 }
+// How far the chase camera can sit from p along the unit direction before something solid is in the way: colliders
+// (not the rider's or the cart's, which is see-through wire) and the drawn course, checked from the far end back.
+function chaseReach(p, direction, reach) {
+  let free = reach;
+  const hit = world.castRay(new RAPIER.Ray(p, direction), reach, true, undefined, undefined, undefined, undefined,
+    collider => !riderByHandle.has(collider.handle) && collider.parent()?.handle !== cartBody.handle);
+  if (hit) free = Math.min(free, hit.timeOfImpact ?? hit.toi);
+  _settleRay.camera = camera; _settleScene.length = 0; _settleScene.push(courseGroup);
+  _v3.set(-direction.x, -direction.y, -direction.z);
+  _settleRay.set(_v.set(p.x, p.y, p.z).addScaledVector(_v3, -reach), _v3); _settleRay.far = reach - 0.1;
+  for (const h of _settleRay.intersectObjects(_settleScene, true)) if (solidHit(h)) free = Math.min(free, reach - h.distance);
+  return free;
+}
+const CHASE_MIN = 2.2, CHASE_GAP = 0.4, CHASE_EVERY = 0.08, CHASE_STEPS = [1, 0.8, 0.62, 0.46, 0.32], _v4 = new THREE.Vector3();
 const SETTLE_SWAY = 0.22;
 function settleView() {
   const portrait = camera.aspect < 0.85, pitch = portrait ? 0.72 : 0.42, dist = portrait ? 6.4 : 5.4;
@@ -970,6 +985,27 @@ function updateCamera(dt) {
   if (G.fovKick > 0.01 && !settings.motion) { fov -= G.fovKick; dist *= 1 - G.fovKick * 0.02; }
   G.fovKick = damp(G.fovKick || 0, 0, 7, dt);
   yaw += C.userYaw; pitch = clamp(pitch + C.userPitch, 0.05, 1.2); dist *= C.zoom;
+  // in the tumble, the camera comes in front of a pillar, a wall or a parked ambulance rather than film through it
+  let blocked = false;
+  if (G.state === 'ragdoll' && !cut) {
+    G.chaseT = (G.chaseT ?? 0) - dt;
+    if (G.chaseT <= 0) {
+      G.chaseT = CHASE_EVERY;
+      // step the camera in along its line until the rider's chest can see it; the look target can sit between the
+      // rider and the landing, so the check runs from the rider, not the target
+      const cp0 = Math.cos(pitch), dx = Math.sin(yaw) * cp0, dy = Math.sin(pitch), dz = Math.cos(yaw) * cp0;
+      const chest = RB.chest.translation();
+      G.chaseFree = Infinity;
+      for (const k of CHASE_STEPS) {
+        const d = Math.max(CHASE_MIN, dist * k);
+        _v4.set(C.tgt.x + dx * d - chest.x, C.tgt.y + dy * d - chest.y, C.tgt.z + dz * d - chest.z);
+        const len = _v4.length(); _v4.divideScalar(len);
+        if (chaseReach(chest, { x: _v4.x, y: _v4.y, z: _v4.z }, len + CHASE_GAP) >= len + CHASE_GAP - 0.05) { if (k < 1) G.chaseFree = d; break; }
+        if (d === CHASE_MIN) break; // blocked all the way in: coming closer would not help
+      }
+    }
+    if (G.chaseFree < dist) { dist = G.chaseFree; blocked = true; }
+  } else G.chaseFree = Infinity;
   // the chase camera trails a falling rider a little, so big tumbles have weight
   const k = cut ? 12 : G.state === 'title' ? 1.5 : G.state === 'ragdoll' ? 3.4 : 5;
   if (cut?.fresh) {
@@ -982,7 +1018,7 @@ function updateCamera(dt) {
   }
   C.tgt.x = damp(C.tgt.x, target.x, k, dt); C.tgt.y = damp(C.tgt.y, target.y, k, dt); C.tgt.z = damp(C.tgt.z, target.z, k, dt);
   const hold = cut ? 9 : 1;
-  C.yaw = damp(C.yaw, yaw, 2.5 * hold, dt); C.pitch = damp(C.pitch, pitch, 3 * hold, dt); C.dist = damp(C.dist, dist, (G.focusT > 0 ? 6 : 2.5) * hold, dt); C.fov = damp(C.fov, fov, G.fovKick > 0.5 ? 18 : 5, dt);
+  C.yaw = damp(C.yaw, yaw, 2.5 * hold, dt); C.pitch = damp(C.pitch, pitch, 3 * hold, dt); C.dist = damp(C.dist, dist, (blocked && dist < C.dist ? 12 : G.focusT > 0 ? 6 : 2.5) * hold, dt); C.fov = damp(C.fov, fov, G.fovKick > 0.5 ? 18 : 5, dt);
   const cp = Math.cos(C.pitch);
   camera.position.set(C.tgt.x + Math.sin(C.yaw) * cp * C.dist, C.tgt.y + Math.sin(C.pitch) * C.dist, C.tgt.z + Math.cos(C.yaw) * cp * C.dist);
   camera.position.y = Math.max(camera.position.y, groundAt(camera.position.x, camera.position.z) + 0.6);
@@ -1240,7 +1276,7 @@ function showReport() {
   const headlineScore = courseFirst ? baseTotal : total;
   const t = RUN.admitted;
   $('report').innerHTML = `<div class="board"><div class="clip"></div><div class="paper" tabindex="-1">
-    <header><div><div class="sub">CIVIC GENERAL HOSPITAL</div><h2>EMERGENCY DEPT. INTAKE</h2></div><div class="sub">FORM ER-206</div></header>
+    <header><div><div class="sub">CIVIC GENERAL HOSPITAL<span class="form-no"> &nbsp;·&nbsp; FORM ER-206</span></div><h2>EMERGENCY DEPT. INTAKE</h2></div></header>
     <div class="meta"><div><b>PATIENT</b>${RUN.name}</div><div><b>ADMITTED</b>${t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div><div><b>COURSE</b>${activeCourse.name}${Mutators.label() ? `<small class="mutator-tag">${Mutators.label()}</small>` : ''}${RUN.dress ? '<small class="mutator-tag">Dressed set</small>' : ''}</div></div>
     <div class="totals"><div><div class="lbl">${courseFirst ? 'COURSE SCORE' : 'TOTAL SCORE'}</div><div class="big">${fmt(headlineScore)}</div>${contract.bonus ? `<small class="base-score">${courseFirst ? `Stunt payout +${fmt(contract.bonus[2])} · Total ${fmt(total)}` : `Course score ${fmt(baseTotal)}`}</small>` : ''}</div>
     <div><div class="lbl">${newBest ? 'NEW COURSE BEST' : 'COURSE BEST'}</div><div class="big" style="font-size:24px">${fmt(best)}</div></div>
@@ -1555,7 +1591,10 @@ function updateCoursePicker() {
     const locked = isSafety() && !Safety.isUnlocked(button.dataset.course);
     button.disabled = locked;
     const label = button.querySelector('small');
-    label.textContent = locked ? `Medal at ${COURSES[Safety.stage(button.dataset.course).previous].name} to unlock` : label.dataset.detail;
+    // short enough for a phone's narrow card; the full condition is in the tooltip
+    const before = locked && Safety.stage(button.dataset.course);
+    label.textContent = locked ? `🔒 After ${COURSES[before.previous].name}` : label.dataset.detail;
+    button.title = locked ? `Earn a medal at ${COURSES[before.previous].name} to unlock this trial` : '';
     const selected = button.dataset.course === activeCourse.id;
     button.setAttribute('aria-pressed', selected);
   }
@@ -2050,6 +2089,6 @@ window.__boot?.(1, 'Ready');
     G.splashDismiss = () => dismiss();
   }
 }
-window.FF = { THREE, Rank, setFace, get face() { return currentFace; }, CalledShot, Dressing, SafetyMat, Medic, Guard, Attendant, Fans, Drill, Wind, Scars, get texts() { return FX.texts; }, Tutorial, UI, Career, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails };
+window.FF = { THREE, Rank, courseGroup, setFace, get face() { return currentFace; }, CalledShot, Dressing, SafetyMat, Medic, Guard, Attendant, Fans, Drill, Wind, Scars, get texts() { return FX.texts; }, Tutorial, UI, Career, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails };
 FF.advance = (sec, fps = 60, render = true) => { for (let i = 0; i < sec * fps; i++) { if (G.state === 'report' && !Replay.active) { if (Medic.busy) Medic.update(1 / fps); if (Attendant.busy) Attendant.update(1 / fps); } update(1 / fps); } if (render) composer.render(1 / fps); };
 FF.key = (code, type = 'keydown') => dispatchEvent(new KeyboardEvent(type, { code }));

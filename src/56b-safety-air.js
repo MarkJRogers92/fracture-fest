@@ -235,7 +235,7 @@ const SafetyAir = (() => {
     $('hud').append(el);
     return { el, outer: el.firstElementChild, label: el.lastElementChild, state: '', scale: -1, text: '', x: -1, y: -1 };
   })();
-  const _ringAt = new THREE.Vector3();
+  const _ringAt = new THREE.Vector3(), airCard = $('air-panel');
   function drawRing(xray) {
     if (isSafety() && RUN) tickJudges();
     const live = isSafety() && RUN && G.state === 'ragdoll' && Aerial.airborne() && !xray;
@@ -257,6 +257,9 @@ const SafetyAir = (() => {
       _ringAt.set(spot[0], spot[1], spot[2]).project(camera);
       if (Math.abs(_ringAt.x) < 0.92 && Math.abs(_ringAt.y) < 0.85 && _ringAt.z < 1) { x = (_ringAt.x + 1) / 2 * innerWidth; y = (1 - _ringAt.y) / 2 * innerHeight; }
     }
+    // keep the ring and its label clear of the air card under it
+    const card = airCard.hidden ? null : airCard.getBoundingClientRect();
+    if (card && x > card.left - 40 && x < card.right + 40) y = Math.min(y, card.top - 66);
     if (Math.abs(x - ring.x) > 0.5 || Math.abs(y - ring.y) > 0.5) { ring.x = x; ring.y = y; ring.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; }
     if (state !== ring.state) { ring.state = state; ring.el.dataset.state = state; }
     if (text !== ring.text) { ring.text = text; ring.label.textContent = text; }

@@ -88,8 +88,10 @@ const Guard = (() => {
     return clock < feedUntil && root.visible && !Replay.active && settings.quality !== 'performance' && ['rolling', 'ragdoll'].includes(G.state);
   }
   // after the main frame: draw the feed into the frame's box (in CSS pixels, from the bottom left)
+  // on a phone the feed shares its corner with the air card and the x-ray tag: it steps aside while you are in the air
+  const narrow = matchMedia('(max-width:620px)'), airPanel = $('air-panel');
   function drawFeed() {
-    const on = feeding();
+    const on = feeding() && !(narrow.matches && !airPanel.hidden);
     frame.classList.toggle('on', on);
     if (!on) return;
     const r = frame.getBoundingClientRect(), H = renderer.domElement.clientHeight;
