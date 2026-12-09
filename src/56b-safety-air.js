@@ -4,7 +4,8 @@
 // The brace is graded by how long it was held when the first big hit landed: in the last 0.3 s is perfect, up to
 // 0.7 s is good, and longer than that the arms tire and let more through. A ring on screen closes as the ground
 // comes up, so the timing can be read rather than guessed. Each landing gets one pop that sums it up: the crash mat,
-// the brace and the body part that hit first.
+// the brace and the body part that hit first. On a crash-mat stage three judges then score that first landing out of 10:
+// the mat (4 points), how the body was turned (3) and the brace (3), each judge leaning on one part of it.
 const SafetyAir = (() => {
   const PERFECT_WINDOW = 0.3, GOOD_WINDOW = 0.7, PERFECT_K = 0.4, GOOD_K = 0.5, TIRED_MAX = 0.74, OPEN_K = 0.9;
   const BRACES = {
@@ -37,10 +38,65 @@ const SafetyAir = (() => {
     return _fwd.set(0, 0, 1).applyQuaternion(_rq.set(r.x, r.y, r.z, r.w)).y < 0 ? 'front' : 'back';
   }
 
+  // Landing judges: one base score from the landing, each judge nudging it by what they care about.
+  const JUDGE_KEY = 'ff-safety-judges-v1';
+  const MAT_PTS = t => !t ? 0 : t.grade === 'bull' ? 4 : t.grade === 'mat' ? 3 : Math.max(0, 2 - t.miss);
+  const POSE_PTS = { upright: 3, back: 2.2, front: 0.8, headDown: 0 };
+  const BRACE_PTS = { perfect: 3, good: 2, early: 1, none: 0, soft: 3 };
+  const JUDGES = [
+    { name: 'Dr. Okafor', role: 'Bones', lean: j => (j.pose - 2) * 0.5 },
+    { name: 'Nurse Pat', role: 'Brace', lean: j => (j.brace - 2) * 0.5 },
+    { name: 'The Intern', role: 'Vibes', lean: j => ((j.seed * 7919) % 1) * 1.5 - 0.75 },
+  ];
+  const half = v => Math.round(clamp(v, 0, 10) * 2) / 2;
+  function judgeBests() { try { return JSON.parse(localStorage.getItem(JUDGE_KEY)) || {}; } catch { return {}; } }
+  const judgesBest = id => judgeBests()[id] ?? null;
+  function judge(target, bodyPose, brace) {
+    const parts = { mat: MAT_PTS(target), pose: POSE_PTS[bodyPose] ?? 1.5, brace: BRACE_PTS[brace] ?? 0, seed: G.simT };
+    const base = parts.mat + parts.pose + parts.brace;
+    const scores = JUDGES.map(j => base >= 9.9 ? 10 : half(base + j.lean(parts)));
+    const total = scores.reduce((a, b) => a + b, 0);
+    const bests = judgeBests(), id = activeCourse.id, previous = bests[id] ?? null;
+    const newBest = !Replay.active && (previous == null || total > previous);
+    if (newBest) { try { localStorage.setItem(JUDGE_KEY, JSON.stringify({ ...bests, [id]: total })); } catch {} }
+    return { scores, total, perfect: scores.every(v => v === 10), previous, newBest, parts };
+  }
+  // the judges' cards on the HUD, held up one at a time a moment after the landing call
+  const panel = (() => {
+    const el = document.createElement('div');
+    el.id = 'judges'; el.hidden = true; el.setAttribute('aria-live', 'polite');
+    $('hud').append(el);
+    return el;
+  })();
+  let judgesAt = Infinity, judgesShown = 0, judgesDue = Infinity;
+  function showJudges() {
+    const j = S().judges;
+    if (!j) return;
+    panel.innerHTML = JUDGES.map((judge, i) => `<div class="jc" data-i="${i}"><small>${judge.name}</small><b>${j.scores[i].toFixed(1).replace('.0', '')}</b></div>`).join('') +
+      `<p>${j.perfect ? 'PERFECT 10s' : `${j.total.toFixed(1).replace('.0', '')} / 30`}${j.newBest && j.previous != null ? ' · best yet' : ''}</p>`;
+    $('pop').classList.remove('show');   // the landing call has had its moment; the cards take its place
+    panel.hidden = false; panel.dataset.shown = '0';
+    judgesShown = 0; judgesAt = G.simT;
+  }
+  function tickJudges() {
+    if (G.simT >= judgesDue) { judgesDue = Infinity; showJudges(); }
+    if (panel.hidden || !Number.isFinite(judgesAt)) return;
+    const n = Math.min(4, Math.floor((G.simT - judgesAt) / 0.28) + 1);
+    if (n > judgesShown) {
+      judgesShown = n; panel.dataset.shown = String(n);
+      const j = S().judges;
+      if (AU.ctx && j) {
+        if (n <= 3) { const v = j.scores[n - 1]; AU.tone('triangle', 300 + v * 60, 320 + v * 70, 0.07, 0.12); }
+        else if (j.perfect) { AU.tone('triangle', 784, 1568, 0.12, 0.3); SFX.cheer?.(0.6, 0.05); }
+      }
+    }
+    if (G.simT - judgesAt > 4.2) { panel.hidden = true; judgesAt = Infinity; }
+  }
+
   function reset() {
     airT = 0; wasAir = sawHead = warned = braceWas = graded = false; braceStart = -9; poseK = 1; poseUntil = -1;
     pendingBrace = popInfo = null; popAt = Infinity;
-    ring.el.hidden = true;
+    ring.el.hidden = true; panel.hidden = true; judgesAt = judgesDue = Infinity;
   }
   const S = () => RUN.safe || (RUN.safe = { landing: null, perfect: 0, saves: 0, tipSec: 0, landings: 0, brace: null, target: null });
 
@@ -90,14 +146,15 @@ const SafetyAir = (() => {
     // the first touchdown is graded against the crash mat
     const target = first ? SafetyMat.landed(p.x, p.z) : null;
     if (target) s.target = target;
-    if (save || first) { popInfo = { type, save, target }; popAt = G.simT + 0.12; }
+    if (save || first) { popInfo = { type, save, target, pose: pose() }; popAt = G.simT + 0.12; }
     sawHead = warned = false;
   }
 
   // one pop per landing: what you landed on in big letters, the brace and the body part underneath
   function landingPop() {
-    const { type, save, target } = popInfo;
+    const { type, save, target, pose: bodyPose } = popInfo;
     popInfo = null; popAt = Infinity;
+    if (target && !S().judges) { S().judges = judge(target, bodyPose, pendingBrace?.grade ?? 'soft'); judgesDue = G.simT + 1.35; }
     const [call, sub] = CALLS[type] ?? CALLS.back;
     const brace = pendingBrace ? BRACES[pendingBrace.grade][0].toLowerCase() : 'soft landing';
     pendingBrace = null;
@@ -180,6 +237,7 @@ const SafetyAir = (() => {
   })();
   const _ringAt = new THREE.Vector3();
   function drawRing(xray) {
+    if (isSafety() && RUN) tickJudges();
     const live = isSafety() && RUN && G.state === 'ragdoll' && Aerial.airborne() && !xray;
     const t = live ? Aerial.landIn() : Infinity;
     const show = live && t < 1.15 && (G.braceTime > 0 || G.braced);
@@ -216,6 +274,7 @@ const SafetyAir = (() => {
     if (s.perfect) out.push([`Perfect brace${s.perfect > 1 ? ` ×${Math.min(3, s.perfect)}` : ''}`, 4 * Math.min(3, s.perfect)]);
     if (s.saves) out.push([`Mid-air save${s.saves > 1 ? ` ×${Math.min(2, s.saves)}` : ''}`, 8 * Math.min(2, s.saves)]);
     if (result.checkpointReached && !RUN.headHits) out.push(['Head protected', 5]);
+    if (s.judges?.perfect) out.push(['Perfect 10s', 15]);
     return out;
   }
 
@@ -230,13 +289,17 @@ const SafetyAir = (() => {
     out.push(['Brace', s.brace ? { perfect: 'Perfect', good: 'Good', early: 'Too early', none: 'None' }[s.brace] : 'Not needed', s.brace === 'perfect' ? 'great' : s.brace === 'good' || !s.brace ? 'good' : s.brace === 'early' ? 'meh' : 'poor']);
     const landed = s.landing ? FORECAST[s.landing]?.[0].replace('!', '') ?? 'Body' : 'No fall';
     out.push(['Landed', landed, s.landing === 'foot' || s.landing === 'back' ? 'great' : s.landing === 'head' ? 'poor' : s.landing ? 'meh' : 'good']);
+    if (s.judges) {
+      const t = s.judges.total;
+      out.push(['Judges', `${t.toFixed(1).replace('.0', '')} / 30${s.judges.newBest && s.judges.previous != null ? ' · best' : ''}`, t >= 27 ? 'great' : t >= 20 ? 'good' : t >= 12 ? 'meh' : 'poor']);
+    }
     return out;
   }
 
   // the ring's call while it shows ('wait', 'now', 'perfect', 'good', 'early'), or '' when it is hidden
   const ringState = () => ring.el.hidden ? '' : ring.state;
 
-  return { ringState, reset, forecast, classify, step, braceFactor, skills, grades, drawRing, PERFECT_WINDOW, GOOD_WINDOW };
+  return { ringState, judge, judgesBest, JUDGES, reset, forecast, classify, step, braceFactor, skills, grades, drawRing, PERFECT_WINDOW, GOOD_WINDOW };
 })();
 {
   const style = document.createElement('style');
@@ -265,7 +328,19 @@ const SafetyAir = (() => {
     #brace-ring[data-state=good] b { background: #2f7f5e; }
     #brace-ring[data-state=early] i { border-color: #ffc46b; }
     #brace-ring[data-state=early] b { background: #a8651a; }
-    @media (prefers-reduced-motion: reduce) { #brace-ring i, #brace-ring b { transition: none; } }
+    #judges { position: absolute; left: 50%; top: 21%; transform: translateX(-50%); display: grid; grid-template-columns: repeat(3, 78px); gap: 8px;
+      justify-items: center; pointer-events: none; z-index: 7; font-family: Inter, system-ui, sans-serif; }
+    #judges .jc { width: 78px; padding: 6px 0 7px; border-radius: 8px; background: #f7f3e8; color: #142135; text-align: center; box-shadow: 0 3px 10px #0007;
+      opacity: 0; transform: translateY(14px) rotateX(70deg); transition: opacity .18s, transform .28s cubic-bezier(.2,1.6,.4,1); }
+    #judges .jc small { display: block; font-size: 9.5px; font-weight: 700; letter-spacing: .04em; opacity: .65; white-space: nowrap; }
+    #judges .jc b { display: block; font: 900 30px/1 Inter, system-ui, sans-serif; margin-top: 2px; }
+    #judges p { grid-column: 1 / -1; margin: 2px 0 0; padding: 3px 12px; border-radius: 999px; background: #142135e8; color: #ffd23f;
+      font-weight: 900; font-size: 13px; letter-spacing: .06em; opacity: 0; transition: opacity .2s; }
+    #judges[data-shown="1"] .jc[data-i="0"], #judges[data-shown="2"] .jc[data-i="0"], #judges[data-shown="2"] .jc[data-i="1"],
+    #judges[data-shown="3"] .jc, #judges[data-shown="4"] .jc { opacity: 1; transform: none; }
+    #judges[data-shown="4"] p { opacity: 1; }
+    @media (max-width: 520px) { #judges { top: 16%; grid-template-columns: repeat(3, 66px); } #judges .jc { width: 66px; } #judges .jc b { font-size: 25px; } }
+    @media (prefers-reduced-motion: reduce) { #brace-ring i, #brace-ring b, #judges .jc, #judges p { transition: none; } }
   `;
   document.head.append(style);
 }

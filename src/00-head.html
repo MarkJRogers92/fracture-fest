@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fracture Fest</title>
-<meta name="application-version" content="1.30.0">
+<meta name="application-version" content="1.31.0">
 <meta name="claude:search" content="Fracture Fest is a 3D ragdoll physics crash game: launch a shopping cart or a hospital wheelchair down stairs, ramps, a parking garage and a car wash, bail at the edge and score points for every bruise and broken bone. It has a Crash Arcade with combos, air tricks, mutators and a daily challenge, and Safety Trials where you brake and brace to land softly. Cartoon city courses with an X-ray hit camera and an ER report card. Similar to stair-dismount and ragdoll stunt games.">
 <script>
   let reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -534,6 +534,8 @@ canvas#c{touch-action:none}
       'Keep <b>Space</b> held after the bail and add an arrow to <b>flip</b>.',
       'Landing on your <b>head</b> pays big in Crash Arcade. In Safety Trials it ends careers.',
       'In Safety Trials, the edge throws you into a forward tumble. Hold <b>↓</b> to tip back and land on your feet.',
+      'On a crash-mat stage, three judges score your landing. Bullseye, feet first and a perfect brace earn <b>straight 10s</b>.',
+      'Every run earns <b>Rider Rank</b> XP. New ranks pay Gear credits and unlock trail colours.',
       'In Safety Trials, brace when the ring turns <b>green</b> for a Perfect Brace. Too early and your arms tire.',
       'Safety Trials: land on the <b>crash mat</b>. The bullseye is the softest spot.',
       'The crowd gets louder the gnarlier you go. A full <b>Crowd</b> bar multiplies everything.',
@@ -582,6 +584,7 @@ canvas#c{touch-action:none}
   <div class="inner">
     <h1>FRACTURE<span>FEST</span></h1>
     <p class="tagline" id="tagline">Shopping cart. Questionable judgment.</p>
+    <div id="rank-badge"></div>
     <div id="mode-picker" role="group" aria-label="Game mode">
       <button type="button" data-mode="arcade" aria-pressed="true">Crash Arcade</button>
       <button type="button" data-mode="safety" aria-pressed="false">Safety Trials</button>

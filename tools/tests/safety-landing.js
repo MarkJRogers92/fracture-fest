@@ -104,10 +104,11 @@ const { chromium } = require('playwright');
       assert.ok(r.medicShown, `${how}: the medic is not standing by the mat`);
       assert.equal(r.brace, how, `${how}: graded ${r.brace}`);
       assert.ok(r.sawRing, `${how}: the brace ring never showed`);
-      assert.equal(r.grades.length, 3, `${how}: landing card has ${r.grades.length} grades`);
+      assert.equal(r.grades.length, 4, `${how}: landing card has ${r.grades.length} grades`);
       assert.match(r.grades[0], /^MAT /i);
       assert.match(r.grades[1], /^BRACE /i);
       assert.match(r.grades[2], /^LANDED /i);
+      assert.match(r.grades[3], /^JUDGES \d+(\.5)? \/ 30/i);
     }
     assert.ok(results.none.sawNow, 'the ring never read NOW! inside the perfect window');
     assert.match(results.perfect.grades[1], /Perfect/);

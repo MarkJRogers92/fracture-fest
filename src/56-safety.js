@@ -70,14 +70,14 @@ const Safety = (() => {
     const title = stage.bonus ? 'Wheelchair stage' : `Stage ${stage.number} of ${Object.values(stages).filter(s => !s.bonus).length}`;
     if (!isUnlocked(id)) return `<section class="safety-trial"><h3>${stage.bonus ? 'Wheelchair stage' : `Stage ${stage.number}`} · Locked</h3><p>Earn a medal at ${COURSES[stage.previous].name} to unlock this trial.</p></section>`;
     const record = best(id);
-    const mat = SafetyMat.has(id);
+    const mat = SafetyMat.has(id), judged = mat ? SafetyAir.judgesBest(id) : null;
     return `<section class="safety-trial"><h3>${title} · ${stage.label}</h3>
       <ul class="trial-rules"><li>${mat ? 'Reach the mat or the line' : 'Cross the green line'}</li><li>${stage.budget} damage max</li><li>No bad breaks</li></ul>
       <p class="trial-goal"><b>Goal</b>${stage.goal}${mat ? ': your rider, not the cart' : ''}</p>
       <ol class="trial-steps"><li><b>Launch</b>${mat ? 'Aim at the ✚ beacon over the mat' : 'Aim down the run'}</li>
         <li><b>Ride</b>${mat ? 'Just ride, press nothing: you fly out at the edge' : stage.tip}</li>
         <li><b>Land</b>${mat ? '← → line up over the mat, ↑ ↓ get your feet down, then hold brace as the ring turns green' : 'If you are thrown, brace as the ring turns green'}</li></ol>
-      ${record ? `<p class="trial-record">Best: <b>${record.medal}</b> · ${record.burden} damage</p>` : ''}
+      ${record || judged != null ? `<p class="trial-record">${record ? `Best: <b>${record.medal}</b> · ${record.burden} damage` : ''}${record && judged != null ? ' · ' : ''}${judged != null ? `Judges <b>${String(judged).replace('.0', '')}</b> / 30` : ''}</p>` : ''}
       ${medalBoard(campaign())}
     </section>`;
   }

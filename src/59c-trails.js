@@ -1,7 +1,8 @@
 // ================= AIR TRAILS =================
 // Short glowing ribbons off the hands and feet while the rider is airborne, so a flip draws its own arc in the
 // slow motion. Colour follows what the air controls are doing: gold when guiding, cyan for a flip, violet
-// for a roll; Safety Trials uses the mint of its HUD. Ribbons face the camera and taper to nothing.
+// for a roll; Safety Trials uses the mint of its HUD. A trail colour unlocked by Rider Rank replaces all of these.
+// Ribbons face the camera and taper to nothing.
 const Trails = (() => {
   const N = 30;
   const LIMBS = [['forearmL', -0.175], ['forearmR', -0.175], ['shinL', -0.195], ['shinR', -0.195]];
@@ -38,8 +39,12 @@ const Trails = (() => {
     // fade in with the slow motion, so a normal-speed hop leaves only a faint streak
     strength = damp(strength, live ? clamp(0.35 + (1 - G.timeScale) * 1.6, 0, 1) : 0, live ? 6 : 3, dt);
     if (Replay.active) { clear(); return; }
-    const want = isSafety() ? MINT : air.flail && Math.abs(air.lean) > 0.3 ? FLIP : air.flail && Math.abs(air.side) > 0.3 ? ROLL : GOLD;
-    target.copy(want); material.uniforms.uColor.value.lerp(target, 1 - Math.exp(-8 * dt));
+    const pick = Rank.trail();
+    if (pick.rainbow) target.setHSL((G.simT * 0.9) % 1, 1, 0.6);
+    else if (pick.colors) target.setHex(pick.colors[Math.floor(G.simT * 6) % 2]);
+    else if (pick.color) target.setHex(pick.color);
+    else target.copy(isSafety() ? MINT : air.flail && Math.abs(air.lean) > 0.3 ? FLIP : air.flail && Math.abs(air.side) > 0.3 ? ROLL : GOLD);
+    material.uniforms.uColor.value.lerp(target, 1 - Math.exp(-(pick.colors ? 30 : 8) * dt));
     material.uniforms.uOpacity.value = strength * 0.85;
     for (const r of ribbons) {
       if (live) {

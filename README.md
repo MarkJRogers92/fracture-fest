@@ -37,6 +37,12 @@ Pick **Shopping cart** or **Wheelchair** on the course menu. The wheelchair is l
 
 Your best run on each course, mode and ride is saved as a **ghost**. On your next attempt a thin blue tube shows the ghost's route, a blue ring marks its hardest hit, and a see-through rider races you. In Crash Arcade the line under your score races it live: **▲ ahead** in green, **▼ behind** in red, and **Ghost beaten** once you pass its final total. The report says how far you beat it or fell short, and **New ghost saved** when your run replaces it. Turn ghosts off in **Settings → Best-run ghost**.
 
+## Rider Rank
+
+Every run in every mode earns XP toward your **Rider Rank**, from *Intern* up to *Chief of Crash*. Crash Arcade pays for your score and new course bests. Safety Trials pays for your condition, your medal, the judges and your skills. Career contracts add XP for their stars. The report shows what you earned.
+
+Each new rank pays Gear credits. Ranks 3, 5, 7, 9 and 11 also unlock a colour for your air trails: Ember, Toxic, Ultraviolet, Siren and Rainbow. Your rank and the trail colours are under the title on the course menu.
+
 ## Safety Trials
 
 Each stage is one landing to get right. Reach the green line, or land on the crash mat, within the damage limit. Severe injuries block a medal.
@@ -57,6 +63,8 @@ The stage card in the menu lists the same three steps.
 In the air, each key has one job. **← →** slide you sideways over the mat (how far you fly comes from the launch charge). **↑ ↓** tip your body forward or back. **Space** braces. The throw off the edge starts a forward tumble, more of a turn for a harder launch, and it keeps going until you counter it. Once you have tipped, letting go of the arrow holds your pose. The air card calls the body part that will hit first, **Feet first** in green or **Head first!** in red with a warning beep. How you land changes how much of the hit gets through: landing upright (feet first) or flat on your back lets the least through, your front or hands more, and head down the most. Tip a head-first fall into a safe landing for a **Mid-Air Save**.
 
 Each landing gets one call that sums it up, such as *BULLSEYE · perfect brace · feet first*. The report's **Your landing** card grades the mat, the brace and the body part that landed first, lists the skills you earned (Bullseye, On the mat, Feet first, Back slap, Perfect brace, Mid-air save, Head protected) with the Gear Shop credits each pays, and gives one tip for next time.
+
+**Landing judges.** On the three crash-mat stages, three judges score your first landing out of 10, and their cards come up a moment after the landing call. The score counts the mat (a bullseye is best), how you came down (feet first beats your back, your front or your head) and the brace. Dr. Okafor cares most about your body, Nurse Pat about the brace, and The Intern goes by feel. Straight 10s pay the **Perfect 10s** skill. Your best total for each stage shows on its card.
 
 **Daily Drill** sits under the stage card. Each day picks one crash-mat stage, one mat lane and sometimes a crosswind, the same for everyone on that date, and the mat stays in the same spot every attempt. Your drill score is your rider condition, plus 25 for a bullseye or 10 for the mat, plus 15 for a perfect brace or 6 for a good one. A trial you don't pass scores 0. Meet the target to start or extend your streak; the first time you meet it each day pays Gear Shop credits (20, plus 5 for each day of streak, up to 50). Meeting a target for the first time ever unlocks **The Patient** rider. On a windy day, pale gusts drift across the view so you can see which way the wind blows, and the line under your condition shows the target and the wind. The landing ring allows for the wind, so it shows where the gust will carry you. Iron Patient's crosswind works the same way. The drill card also shows this week's drills, Monday to Sunday: green for a target met, amber for tried, with your best score on each day. If today's stage is still locked for you, the drill runs on Civic Center Steps with the same lane and wind.
 
