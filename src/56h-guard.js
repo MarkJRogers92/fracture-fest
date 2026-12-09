@@ -5,6 +5,34 @@
 // his feet. Purely visual: no collider, no effect on scoring. Not in Safety Trials, where the stage is sanctioned.
 import { GLTFLoader as GuardLoader } from 'three/addons/loaders/GLTFLoader.js';
 
+// Unpack a rigged Meshy character embedded in the page: stood on the ground at a person's height, whatever units the
+// export used, with an action per clip. Clips not listed in `loops` play once and hold their last frame.
+async function loadMeshyRig(id, height, loops) {
+  const encoded = document.getElementById(id)?.textContent.trim();
+  if (!encoded) return null;
+  try {
+    const bytes = Uint8Array.from(atob(encoded), char => char.charCodeAt(0));
+    const gltf = await new GuardLoader().parseAsync(bytes.buffer, '');
+    const model = gltf.scene;
+    model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+    const box = new THREE.Box3().setFromObject(model), size = box.getSize(V3());
+    model.scale.setScalar(height / Math.max(0.01, size.y));
+    box.setFromObject(model);
+    model.position.y -= box.min.y;
+    const mixer = new THREE.AnimationMixer(model), actions = {};
+    for (const clip of gltf.animations) {
+      const a = mixer.clipAction(clip);
+      if (!loops.includes(clip.name)) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
+      actions[clip.name] = a;
+    }
+    actions.idle?.play();
+    return { model, mixer, actions };
+  } catch (error) {
+    console.warn(`${id} unavailable.`, error);
+    return null;
+  }
+}
+
 const Guard = (() => {
   const HEIGHT = 1.78, RUN_SPEED = 4.6, CHASE_FOR = 2.6;
   // where he stands, from the course's start: [sideways, down the run]
@@ -15,36 +43,22 @@ const Guard = (() => {
   // task: 'post' (on watch), 'shout' (the whistle), 'chase' (after the cart), 'stomp' (gave up), 'glare' (watching)
   let task = 'post', taskAt = 0, placedFor = null, chasedRun = null, lastState = null;
   const home = V3();
+  // The chase happens behind the cart, so for a few seconds a security-camera feed in the corner shows it: a second
+  // view of the scene drawn straight to the screen after the main frame, with scanlines and a REC dot over it.
+  const cctv = new THREE.PerspectiveCamera(48, 16 / 10, 0.1, 120), cctvAt = V3(), cctvLook = V3();
+  let feedUntil = 0, feedFrom = 0;
+  const frame = document.createElement('div');
+  frame.id = 'cctv'; frame.setAttribute('aria-hidden', 'true');
+  frame.innerHTML = '<b><i></i>REC</b><span>CAM 2 \u00b7 SECURITY</span>';
+  document.body.appendChild(frame);
 
   function load() {
     if (loading) return loading;
-    loading = (async () => {
-      const encoded = document.getElementById('meshy-guard-glb')?.textContent.trim();
-      if (!encoded) return false;
-      try {
-        const bytes = Uint8Array.from(atob(encoded), char => char.charCodeAt(0));
-        const gltf = await new GuardLoader().parseAsync(bytes.buffer, '');
-        model = gltf.scene;
-        model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
-        const box = new THREE.Box3().setFromObject(model), size = box.getSize(V3());
-        model.scale.setScalar(HEIGHT / Math.max(0.01, size.y));
-        box.setFromObject(model);
-        model.position.y -= box.min.y;
-        root.add(model);
-        mixer = new THREE.AnimationMixer(model);
-        for (const clip of gltf.animations) {
-          const a = mixer.clipAction(clip);
-          if (clip.name !== 'idle' && clip.name !== 'run') { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
-          actions[clip.name] = a;
-        }
-        actions.idle?.play();
-        return true;
-      } catch (error) {
-        console.warn('Guard unavailable.', error);
-        model = null;
-        return false;
-      }
-    })();
+    loading = loadMeshyRig('meshy-guard-glb', HEIGHT, ['idle', 'run']).then(rig => {
+      if (!rig) return false;
+      ({ model, mixer, actions } = rig); root.add(model);
+      return true;
+    });
     return loading;
   }
 
@@ -70,6 +84,25 @@ const Guard = (() => {
       for (let t = 0; t < len; t += 0.034) AU.tone('sine', (t / 0.034) % 2 < 1 ? 2950 : 3350, 3150, 0.045, 0.05, start + t);
   }
 
+  function feeding() {
+    return clock < feedUntil && root.visible && !Replay.active && settings.quality !== 'performance' && ['rolling', 'ragdoll'].includes(G.state);
+  }
+  // after the main frame: draw the feed into the frame's box (in CSS pixels, from the bottom left)
+  function drawFeed() {
+    const on = feeding();
+    frame.classList.toggle('on', on);
+    if (!on) return;
+    const r = frame.getBoundingClientRect(), H = renderer.domElement.clientHeight;
+    if (r.width < 40) return;
+    cctv.aspect = r.width / r.height; cctv.updateProjectionMatrix();
+    const x = r.left, y = H - r.bottom, w = r.width, h = r.height;
+    renderer.setScissorTest(true); renderer.setScissor(x, y, w, h); renderer.setViewport(x, y, w, h);
+    const auto = renderer.autoClear; renderer.autoClear = true;
+    renderer.render(scene, cctv);
+    renderer.autoClear = auto; renderer.setScissorTest(false);
+    renderer.setViewport(0, 0, renderer.domElement.clientWidth, H);
+  }
+
   function post() {
     const spot = SPOTS[activeCourse.id], s = activeCourse.start;
     home.set(s.x + spot[0], 0, s.z + spot[1]); home.y = groundAt(home.x, home.z);
@@ -83,16 +116,17 @@ const Guard = (() => {
     if (!loading) load();
     if (!model) return;
     const here = SPOTS[activeCourse.id] && !isSafety();
-    if (!here) { root.visible = false; placedFor = null; lastState = G.state; return; }
+    if (!here) { root.visible = false; placedFor = null; lastState = G.state; feedUntil = 0; return; }
     if (placedFor !== activeCourse) { placedFor = activeCourse; post(); }
     const state = G.state, cart = cartBody.translation();
     // back on watch for every new attempt
-    if ((state === 'title' || state === 'aim') && task !== 'post') post();
+    if ((state === 'title' || state === 'aim') && task !== 'post') { post(); feedUntil = 0; }
     if (task === 'post') {
       if (state === 'title' || state === 'aim') face(cart.x, cart.z, dt, 3);
       // the cart is away: whistle, shout, and go after it
       if (state === 'rolling' && lastState === 'aim' && chasedRun !== RUN) {
         chasedRun = RUN; task = 'shout'; taskAt = clock; fade('shout'); whistle();
+        feedFrom = clock; feedUntil = clock + 3.6;
         spawnText(V3(root.position.x, root.position.y + 2.2, root.position.z), 'HEY!', 'no carts!', '#ffd166', true);
       }
     } else if (task === 'shout') {
@@ -113,10 +147,17 @@ const Guard = (() => {
     }
     lastState = state;
     root.visible = !Replay.active;
+    // the feed follows him from in front, a little above, so you see his face as he runs at the camera
+    if (feeding()) {
+      const p = root.position, side = Math.sign(p.x - activeCourse.start.x) || 1;
+      cctvAt.set(p.x - side * 0.7, p.y + 2.1, p.z + 3.5); cctvLook.set(p.x, p.y + 0.95, p.z);
+      if (clock - feedFrom < dt * 1.5) cctv.position.copy(cctvAt); else cctv.position.lerp(cctvAt, Math.min(1, dt * 5));
+      cctv.lookAt(cctvLook);
+    }
     mixer.update(dt * (G.timeScale ?? 1));
   }
 
   (window.requestIdleCallback || setTimeout)(() => load(), { timeout: 5000 });
 
-  return { load, update, get loaded() { return !!model; }, get task() { return task; }, get playing() { return playing; }, get visible() { return root.visible; }, root };
+  return { load, update, drawFeed, get feeding() { return feeding(); }, get loaded() { return !!model; }, get task() { return task; }, get playing() { return playing; }, get visible() { return root.visible; }, root };
 })();

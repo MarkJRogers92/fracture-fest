@@ -3,6 +3,7 @@
 //   on the deck's ground, and turns to face the cart while you aim.
 // - Launching sets him off: the shout (with a "HEY!"), then the chase. He never leaves the deck (never drops below
 //   it), gives up within a few seconds with a stomp, and then watches the rider.
+// - 1.26: the chase shows in a security-camera feed in the corner for a few seconds after the shout, then goes.
 // - A retry puts him back on watch. He is not there in Safety Trials, nor on a course without a spot.
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -37,15 +38,16 @@ const { chromium } = require('playwright');
         const c = FF.cart.translation(), yaw = FF.Guard.root.rotation.y;
         out.facing = Math.cos(yaw - Math.atan2(c.x - g.x, c.z - g.z));
         FF.key('Space'); FF.advance(1 / 60, 60, false); FF.G.charge = 0.7; FF.key('Space', 'keyup');
-        const tasks = [], clips = new Set(); let minY = Infinity, hey = false, stompAt = null;
+        const tasks = [], clips = new Set(); let minY = Infinity, hey = false, stompAt = null, feedFrom = null, feedTo = null, feedShown = true;
         for (let i = 0; i < 600; i++) {
           FF.advance(1 / 60, 60, false);
           if (tasks.at(-1) !== FF.Guard.task) tasks.push(FF.Guard.task);
           clips.add(FF.Guard.playing); minY = Math.min(minY, g.y);
           hey ||= FF.texts.some(t => t.life > 0 && t.s.visible && Math.hypot(t.s.position.x - g.x, t.s.position.z - g.z) < 1.2 && t.s.position.y > g.y + 1.6);   // the comic word over his head
           if (stompAt === null && FF.Guard.task === 'stomp') stompAt = i / 60;
+          if (FF.Guard.feeding) { feedFrom ??= i / 60; feedTo = i / 60; if (i % 15 === 0) { FF.Guard.drawFeed(); if (!document.getElementById('cctv')?.classList.contains('on')) feedShown = false; } }
         }
-        out.tasks = tasks; out.clips = [...clips]; out.drop = out.deckY - minY; out.hey = hey; out.stompAt = stompAt;
+        out.tasks = tasks; out.clips = [...clips]; out.drop = out.deckY - minY; out.hey = hey; out.stompAt = stompAt; FF.Guard.drawFeed(); out.feed = { from: feedFrom, to: feedTo, shown: feedShown, after: FF.Guard.feeding || document.getElementById('cctv').classList.contains('on') };
         FF.key('KeyR'); FF.advance(0.3, 60, false);
         out.back = { task: FF.Guard.task };
         return out;
@@ -61,6 +63,10 @@ const { chromium } = require('playwright');
       assert.ok(run.hey, `${course}: no "HEY!" on launch`);
       assert.ok(run.drop < 0.05, `${course}: the guard ran off the deck (dropped ${run.drop.toFixed(2)} m)`);
       assert.ok(run.stompAt !== null && run.stompAt < 4.5, `${course}: the guard never gave up the chase`);
+      assert.ok(run.feed.from !== null && run.feed.from < 0.5, `${course}: no security-camera feed at the shout`);
+      assert.ok(run.feed.to - run.feed.from > 2 && run.feed.to - run.feed.from < 4.5, `${course}: the camera feed ran ${(run.feed.to - run.feed.from).toFixed(1)} s`);
+      assert.ok(run.feed.shown, `${course}: the camera feed was not on screen while it ran`);
+      assert.equal(run.feed.after, false, `${course}: the camera feed stayed up`);
       assert.equal(run.back.task, 'post', `${course}: a retry did not put the guard back on watch`);
     }
 

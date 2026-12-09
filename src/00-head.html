@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fracture Fest</title>
-<meta name="application-version" content="1.25.0">
+<meta name="application-version" content="1.26.0">
 <meta name="claude:search" content="Fracture Fest is a 3D ragdoll physics crash game: launch a shopping cart or a hospital wheelchair down stairs, ramps, a parking garage and a car wash, bail at the edge and score points for every bruise and broken bone. It has a Crash Arcade with combos, air tricks, mutators and a daily challenge, and Safety Trials where you brake and brace to land softly. Cartoon city courses with an X-ray hit camera and an ER report card. Similar to stair-dismount and ragdoll stunt games.">
 <script>
   let reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -243,6 +243,14 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .key-hint{font-size:11px;display:block;margin-top:6px;color:#f0f3f8}
 @media(pointer:coarse){.key-hint{display:none}}
 #startbtn{font-size:17px;padding:12px 24px}
+/* the security camera feed during the guard's chase */
+#cctv{position:fixed;right:22px;bottom:96px;width:min(26vw,300px);aspect-ratio:16/10;z-index:5;pointer-events:none;border:3px solid #10151f;border-radius:6px;box-shadow:0 10px 28px rgba(0,0,0,.45);opacity:0;transform:translateY(6px) scale(.98);transition:opacity .18s,transform .18s;background:repeating-linear-gradient(0deg,rgba(0,0,0,.16) 0 1px,transparent 1px 3px);font:800 11px/1 Inter,Arial,sans-serif;color:#e8f0ff;letter-spacing:.06em}
+#cctv.on{opacity:1;transform:none}
+#cctv b{position:absolute;left:8px;top:8px;display:flex;align-items:center;gap:5px;text-shadow:0 1px 2px #000}
+#cctv b i{width:8px;height:8px;border-radius:50%;background:#ff3b30;animation:cctvrec 1s steps(2) infinite}
+#cctv span{position:absolute;left:8px;bottom:8px;text-shadow:0 1px 2px #000}
+@keyframes cctvrec{50%{opacity:0}}
+@media(max-width:620px){#cctv{top:auto;bottom:170px;right:10px;width:42vw}}
 /* keep the start button on screen while the course goals scroll under it */
 #title{padding-bottom:0!important}
 #title .inner{padding-bottom:clamp(18px,4vh,48px)}
