@@ -37,6 +37,7 @@ const { chromium } = require('playwright');
     }, [mode, course]);
 
     await toTitle('safety', 'loading-dock');
+    await page.locator('.rider-options summary').click();
     const fresh = await page.evaluate(() => ({
       badge: document.getElementById('rank-badge').innerText.replace(/\s+/g, ' '),
       open: [...document.querySelectorAll('[data-trail]')].filter(b => !b.disabled).map(b => b.dataset.trail),
@@ -47,6 +48,7 @@ const { chromium } = require('playwright');
     assert.match(fresh.badge, /120 XP to Orderly/);
     assert.deepEqual(fresh.open, ['classic']);
     assert.equal(fresh.xp, 0);
+    await page.locator('.rider-options summary').click();
 
     // a perfect-brace run onto the centre-lane mat
     const safety = await page.evaluate(() => {

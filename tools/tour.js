@@ -80,6 +80,14 @@ const which = process.argv[2] || 'desktop';
   await shot('s-3-land', 100);
   await page.evaluate(() => { FF.key('Space', 'keyup'); FF.advance(2.2, 60, true); });
   await shot('s-4-judges', 100);
+  if (which === 'phone') {
+    const clear = await page.evaluate(() => {
+      const cards = document.getElementById('judges');
+      const top = cards.getBoundingClientRect().top;
+      return !cards.hidden && ['safety-dashboard', 'feed'].every(id => document.getElementById(id).getBoundingClientRect().bottom <= top);
+    });
+    if (!clear) throw new Error('Judges must be visible below the Safety dashboard and injury feed');
+  }
   await page.evaluate(() => { for (let i = 0; i < 2400 && FF.G.state !== 'report'; i++) FF.advance(1 / 30, 30, false); FF.advance(0.1, 30, true); });
   await shot('s-5-report', 3500);
   await page.evaluate(() => document.querySelector('#report .paper')?.scrollTo(0, 99999));

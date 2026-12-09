@@ -24,7 +24,7 @@ The phone approach camera now looks down the course from 7.2 m at a pitch of 0.4
 
 If a tumble obstruction would pull the camera within 2 m of the rider, the camera checks alternate sides. It keeps a clear side until the original line has 2.8 m of room. Across 225 samples taken 100 ms apart on the Parkade, Mercy ramp and Car Wash, the chest stayed on screen throughout. Four samples had a blocked line, each for one sample. The nearest sampled camera distance was 2.15 m. Camera code now lives in `src/59h-camera.js`.
 
-On phones the combo and crowd multipliers share a row. The injury feed sits beneath the actual score panel, including ghost pace and trick messages, and moves up when those rows disappear.
+On phones the combo and crowd multipliers share a row. The injury feed sits beneath the actual score panel, including ghost pace and trick messages, and moves up when those rows disappear. In Safety, the judges now sit beneath both the brace dashboard and the injury feed. A 390 px phone screenshot exposed the first judge covering the brace reserve.
 
 ## Verification
 
@@ -32,4 +32,4 @@ Install browser test dependencies with `npm ci --prefix tools/tests`. Use `npx -
 
 `bail-at-lip.js` now scrubs both early and perfectly timed Plaza replays through all three input/release phases. Called Shot tests exercise real landing routes and the contact rules. Responsive-layout and camera checks cover the revised presentation. Desktop and phone screenshot tours are available through `node tools/tour.js desktop` and `node tools/tour.js phone`.
 
-The phone HUD test includes a 320 px viewport and a fully populated score panel. The screenshot tour advances the game explicitly between captures so a slow screenshot cannot miss the selected moment.
+The rank test opens Rider options before checking the visible badge and XP text. Postcard tests hold the chosen frame during PNG export, and the tutorial verifies its completion flag. The phone HUD test includes a 320 px viewport and a fully populated score panel. The screenshot tour advances the game explicitly between captures so a slow screenshot cannot miss the selected moment.

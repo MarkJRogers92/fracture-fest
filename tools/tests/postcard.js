@@ -18,6 +18,7 @@ const { chromium } = require('playwright');
     await page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForFunction(() => window.FF, null, { timeout: 120000 });
     const run = await page.evaluate(() => {
+      FF.manualFrames = true; // Hold the selected photo during the real button and keyboard downloads.
       document.querySelector('[data-mode=arcade]').click(); document.querySelector('[data-course="loading-dock"]').click();
       document.getElementById('startbtn').click(); FF.advance(0.3, 60, false);
       FF.key('Space'); FF.advance(1 / 60, 60, false); FF.G.charge = 0.8; FF.key('Space', 'keyup');

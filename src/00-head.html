@@ -507,6 +507,11 @@ canvas#c{touch-action:none}
   #hype b{grid-column:1 / -1;grid-row:2;width:100%;height:3px}
   #hype span{min-width:0;font-size:10px}
   #feed{position:static;grid-column:1;grid-row:2;justify-self:end;width:148px;margin:6px 10px 0 0;gap:4px}
+  #hud.safety-hud{grid-template-columns:1fr 1fr}
+  .safety-hud #scorebox{grid-column:1 / -1}
+  .safety-hud #feed{grid-column:2;max-width:calc(100% - 12px)}
+  .safety-hud #safety-dashboard{position:static;grid-area:2 / 1;align-self:start;max-width:calc(100% - 12px);margin:18px 0 0 10px}
+  .safety-hud #judges{position:static;grid-area:3 / 1 / 4 / -1;align-self:start;justify-self:center;transform:none;margin-top:6px}
   #feed .card{backdrop-filter:none;padding:4px 30px 5px 8px;border-left-width:4px;border-radius:9px}
   #feed .card b{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #feed .card em{display:block;font-size:9px;letter-spacing:.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

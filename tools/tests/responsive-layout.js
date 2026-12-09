@@ -20,6 +20,7 @@ const { chromium } = require('playwright');
         const file = process.env.FF_BUILD || path.join(__dirname, '../../index.html');
         await page.goto(pathToFileURL(path.resolve(file)).href + '?nointro', { waitUntil: 'domcontentloaded', timeout: 120000 });
         await page.waitForFunction(() => !!window.FF, null, { timeout: 120000 });
+        await page.evaluate(async () => { FF.manualFrames = true; await document.fonts.ready; });
         const titleFits = () => page.evaluate(() => {
           const actions = document.querySelector('.menu-actions').getBoundingClientRect();
           const scroller = document.querySelector('.menu-content').getBoundingClientRect();
@@ -45,11 +46,11 @@ const { chromium } = require('playwright');
         await page.locator('.menu-content').evaluate(el => { el.scrollTop = el.scrollHeight; });
         assert.equal(await titleFits(), true);
         await page.locator('#startbtn').click();
+        await page.evaluate(() => FF.advance(0.05, 60, false));
         await page.waitForFunction(() => FF.G.state === 'aim' && !document.querySelector('#dress-controls').hidden);
         const panel = page.locator('#dress-panel');
         if (touch) {
           const geometry = await page.evaluate(() => {
-            FF.manualFrames = true;
             FF.advance(0.6, 60, false);
             FF.camera.updateMatrixWorld();
             const head = new FF.THREE.Vector3().copy(FF.RB.head.translation()).project(FF.camera);
@@ -65,7 +66,6 @@ const { chromium } = require('playwright');
               sameRow: rect('combo').top < rect('hype').bottom && rect('hype').top < rect('combo').bottom };
             for (const id of ['ghostline', 'trickline']) document.getElementById(id).hidden = true;
             for (const id of ['combo', 'combobar', 'hype']) document.getElementById(id).classList.remove('on');
-            FF.manualFrames = false;
             return result;
           });
           assert.ok(Math.abs(geometry.headX) < 0.5, 'seated rider fits the central half of a phone view');
