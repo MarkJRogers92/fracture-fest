@@ -19,7 +19,8 @@ const which = process.argv[2] || 'desktop';
     localStorage.setItem('ff-settings-v1', JSON.stringify({ quality: 'balanced', rider: 'meshy', motion: false }));
     localStorage.setItem('ff-rank-v1', JSON.stringify({ xp: 980, trail: 'ember' }));
   });
-  await page.goto(require('node:url').pathToFileURL(path.resolve(__dirname, '../index.html')).href + '?nointro&balanceSeed=tour', { timeout: 180000 });
+  // FF_TOUR_URL tours a served copy instead, such as the web build in dist/
+  await page.goto((process.env.FF_TOUR_URL ?? require('node:url').pathToFileURL(path.resolve(__dirname, '../index.html')).href) + '?nointro&balanceSeed=tour', { timeout: 180000 });
   await page.waitForFunction(() => window.FF, null, { timeout: 180000 });
   await page.evaluate(async () => { FF.manualFrames = true; await document.fonts.ready; });
   const P = which === 'phone' ? 'p-' : 'd-';

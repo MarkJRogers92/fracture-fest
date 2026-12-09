@@ -25,8 +25,14 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'applic
     const file = path.join(root, decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname));
     if (!file.startsWith(root) || !fs.existsSync(file)) { res.writeHead(404); res.end(); return; }
     served.push(path.relative(root, file));
-    // the artifact host's connect rule: fetch may reach the page's own files and blob: URLs, never data: URLs
-    const csp = { 'content-security-policy': "connect-src 'self' blob: https://fonts.googleapis.com https://fonts.gstatic.com" };
+    // the artifact host's content rules, copied from the live viewer (frame-ancestors left out: the test page is not framed).
+    // Note connect-src: fetch may reach the page's own files and blob: URLs, never data: URLs.
+    const csp = { 'content-security-policy': [
+      "default-src 'self'", "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:", "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+      "img-src 'self' data: blob:", "font-src 'self' data: blob: https://fonts.gstatic.com", "media-src 'self' data: blob:",
+      "connect-src 'self' blob: https://fonts.googleapis.com https://fonts.gstatic.com", "worker-src 'self' blob:", "form-action 'self'",
+      "frame-src 'self' blob: data:", "object-src 'none'", "base-uri 'self'",
+      'sandbox allow-scripts allow-same-origin allow-forms allow-pointer-lock allow-popups'].join('; ') };
     res.writeHead(200, { 'content-type': types[path.extname(file)] ?? 'application/octet-stream', ...(file.endsWith('.html') ? csp : {}) });
     fs.createReadStream(file).pipe(res);
   });

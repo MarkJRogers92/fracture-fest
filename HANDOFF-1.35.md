@@ -58,4 +58,5 @@
   - the rider fell back to the Classic one
   - the medic, guard, attendant and fans were missing
 - **Fix.** `loadModel()` now turns each embedded buffer into a `blob:` URL before parsing, which the rule allows, and frees it afterwards.
-- **Test.** `web-build.js` now serves the page with the host's connect rule. Before the fix it failed with no characters loaded. After the fix, all ten load. Web and offline title screens show the same Shaggy rider.
+- **Test.** `web-build.js` now serves the page with the host's full content rules, copied from the live viewer. Before the fix it failed with no characters loaded. After the fix, all ten load. Web and offline title screens show the same Shaggy rider.
+- **Tour on the web build.** `tools/tour.js` reads `FF_TOUR_URL` to tour a served copy. Served under the full rules, the desktop tour (74 screens) shows no errors, and the rider, guard, fans and medic all appear.
