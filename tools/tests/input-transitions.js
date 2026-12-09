@@ -87,8 +87,14 @@ const { chromium } = require('playwright');
       getComputedStyle(document.querySelector('.paper .reveal') || document.querySelector('.paper')).animationName,
     ]);
     assert.deepEqual(report, ['report', true, 'none']);
-    // a contract short of three stars offers Retry first, with Next as a secondary button
-    assert.deepEqual(await page.evaluate(() => [document.activeElement.id, document.activeElement.hasAttribute('data-pad-default'), !!document.querySelector('#career-next[data-pad-default]')]), ['againbtn', true, false]);
+    // a contract short of three stars offers Retry first, with Next as a secondary button; at three stars Next leads.
+    // The run is unseeded, so read the contract's best from the report rather than assume it fell short.
+    const focus = await page.evaluate(() => {
+      const best = Number(/Best: (\d)\/3/.exec(document.querySelector('#report .paper')?.innerText || '')?.[1] ?? 0);
+      return { best, active: document.activeElement.id, isDefault: document.activeElement.hasAttribute('data-pad-default'), nextDefault: !!document.querySelector('#career-next[data-pad-default]') };
+    });
+    const retryFirst = focus.best < 3;
+    assert.deepEqual([focus.active, focus.isDefault, focus.nextDefault], [retryFirst ? 'againbtn' : 'career-next', true, !retryFirst], `best ${focus.best}/3`);
     await click('#replaybtn');
     assert.equal(await page.evaluate(() => FF.UI.container().id), 'ff-replay');
     await edge(15, true); await edge(15, false);

@@ -4,8 +4,33 @@
 // real touchdown (after at least 0.35 s of air) is the shot: land the requested part for a flat 1,500 (with the
 // crowd's hype), and everything scored in the next 0.8 s (the trick and the injuries of that impact) pays ×1.5.
 // One shot per run.
+// The odds differ by course. Out of ten tries with simple strategies (hold one move after the perfect bail, let go
+// on ✓), measured at 0.85 charge:
+//                 feet hands tailbone knees
+//   plaza           4    4      4       1
+//   loading-dock    3    4      2       2
+//   skatepark       6    4      1       5
+//   garage          2    4      1       4
+//   carwash         3    8      0       1
+//   ramp           10    3      1       1
+// 2 in 10 or fewer is a LONG SHOT (×2, flat 3,000); 8 in 10 or more is a SAFE BET (×1.25, flat 750); a part that
+// never came down first is not asked for on that course.
 const CalledShot = (() => {
   const MULT = 1.5, WINDOW = 0.8, MIN_AIR = 0.35, FLAT = 1500;
+  const TIERS = {
+    long: { mult: 2, flat: 3000, tag: 'LONG SHOT' },
+    even: { mult: MULT, flat: FLAT, tag: '' },
+    sure: { mult: 1.25, flat: 750, tag: 'SAFE BET' },
+  };
+  const ODDS = {
+    plaza: { knees: 'long' },
+    'loading-dock': { tailbone: 'long', knees: 'long' },
+    skatepark: { tailbone: 'long' },
+    garage: { feet: 'long', tailbone: 'long' },
+    carwash: { hands: 'sure', knees: 'long', tailbone: 'never' },
+    ramp: { feet: 'sure', tailbone: 'long', knees: 'long' },
+  };
+  const oddsFor = (course, part) => ODDS[course]?.[part] ?? 'even';
   // Head and back were left out: from a seated launch they almost never land first (1 in 60 tries of ten
   // strategies across three courses), so a request for them would be a coin with no heads.
   const TARGETS = {
@@ -17,15 +42,18 @@ const CalledShot = (() => {
   const LANDED = { head: 'head', back: 'back', belly: 'front', pelvis: 'tailbone', foot: 'feet', upperArm: 'hands', forearm: 'hands', thigh: 'knees', shin: 'knees' };
   const KEYS = Object.keys(TARGETS);
   const chip = $('called-chip');
-  let want = null, state = 'off', until = -1, shown = '';
+  let want = null, tier = TIERS.even, state = 'off', until = -1, shown = '';
 
   // rng: a seeded generator in balance runs, so the same seed asks for the same part
   function start(rng = Math.random) {
-    want = null; state = 'off'; until = -1;
+    want = null; tier = TIERS.even; state = 'off'; until = -1;
     if (isSafety() || !RUN || Tutorial.active) { draw(); return; }
-    want = KEYS[Math.floor(rng() * KEYS.length) % KEYS.length];
+    const course = activeCourse.id, pool = KEYS.filter(k => oddsFor(course, k) !== 'never');
+    want = pool[Math.floor(rng() * pool.length) % pool.length];
+    const odds = oddsFor(course, want);
+    tier = TIERS[odds];
     state = 'open';
-    RUN.called = { want, label: TARGETS[want].label, hit: false, landed: '', bonus: 0 };
+    RUN.called = { want, label: TARGETS[want].label, hit: false, landed: '', bonus: 0, odds, mult: tier.mult, flat: tier.flat };
     draw();
   }
   const matches = type => !!want && TARGETS[want].types.includes(type);
@@ -42,11 +70,11 @@ const CalledShot = (() => {
     RUN.called.landed = LANDED[type] ?? 'body';
     if (matches(type)) {
       state = 'hit'; until = G.simT + WINDOW; RUN.called.hit = true;
-      const flat = Math.round(FLAT * hypeMult());
+      const flat = Math.round(tier.flat * hypeMult());
       RUN.score += flat; RUN.called.bonus += flat;
-      const c = RB.chest.translation();
-      spawnText(V3(c.x, c.y + 0.9, c.z), 'CALLED IT!', `${TARGETS[want].label.toLowerCase()} first · ×${MULT}`, '#7dff9a', true);
-      HUD.pop(`CALLED IT · +${fmt(flat)}`, `${TARGETS[want].label.toLowerCase()} first · ×${MULT} on this impact`);
+      const c = RB.chest.translation(), long = tier === TIERS.long;
+      spawnText(V3(c.x, c.y + 0.9, c.z), long ? 'LONG SHOT!' : 'CALLED IT!', `${TARGETS[want].label.toLowerCase()} first · ×${tier.mult}`, long ? '#ffd23f' : '#7dff9a', true);
+      HUD.pop(`${long ? 'LONG SHOT' : 'CALLED IT'} · +${fmt(flat)}`, `${TARGETS[want].label.toLowerCase()} first · ×${tier.mult} on this impact`);
       if (AU.ctx) { AU.tone('triangle', 660, 1320, 0.1, 0.2); AU.tone('triangle', 990, 1980, 0.1, 0.22, 0.09); }
       Crowd.hype(0.12);
     } else state = 'miss';
@@ -54,25 +82,28 @@ const CalledShot = (() => {
   }
 
   // the multiplier for points scored right now; the extra is tallied for the report
-  function mult() { return state === 'hit' && G.simT <= until ? MULT : 1; }
-  function credit(pts) { if (state === 'hit' && G.simT <= until && RUN?.called) RUN.called.bonus += Math.round(pts - pts / MULT); }
+  function mult() { return state === 'hit' && G.simT <= until ? tier.mult : 1; }
+  function credit(pts) { if (state === 'hit' && G.simT <= until && RUN?.called) RUN.called.bonus += Math.round(pts - pts / tier.mult); }
 
   function draw() {
-    const text = !want ? '' : state === 'open' ? `ER requests · <b>${TARGETS[want].label}</b> first · ×${MULT}` :
+    const tag = tier.tag ? ` · <em>${tier.tag}</em>` : '';
+    const text = !want ? '' : state === 'open' ? `ER requests · <b>${TARGETS[want].label}</b> first · ×${tier.mult}${tag}` :
       state === 'hit' ? `Called it · <b>${TARGETS[want].label}</b> ✓` : `ER asked for ${TARGETS[want].label.toLowerCase()} · landed ${RUN?.called?.landed || 'elsewhere'}`;
     if (text === shown) return;
     shown = text;
     chip.innerHTML = text; chip.hidden = !text; chip.dataset.state = state;
+    chip.dataset.odds = want ? (tier === TIERS.long ? 'long' : tier === TIERS.sure ? 'sure' : 'even') : '';
   }
 
   // the report row: what was asked and how it went
   function reportRow() {
     const c = RUN?.called;
     if (!c) return '';
-    const what = c.hit ? `Called it · ${c.label.toLowerCase()} first` : `Asked for ${c.label.toLowerCase()}`;
-    const sub = c.hit ? `+${fmt(Math.round(FLAT))} and ×${MULT} on the trick and injuries of that impact` : c.landed ? `landed ${c.landed} first · steer or turn to bring the ${c.label.toLowerCase()} under you` : 'no clean touchdown after the bail';
+    const odds = c.odds === 'long' ? ' (long shot)' : c.odds === 'sure' ? ' (safe bet)' : '';
+    const what = c.hit ? `Called it · ${c.label.toLowerCase()} first${odds}` : `Asked for ${c.label.toLowerCase()}${odds}`;
+    const sub = c.hit ? `+${fmt(c.flat ?? FLAT)} and ×${c.mult ?? MULT} on the trick and injuries of that impact` : c.landed ? `landed ${c.landed} first · steer or turn to bring the ${c.label.toLowerCase()} under you` : 'no clean touchdown after the bail';
     return `<div class="row called${c.hit ? ' hit' : ''}"><div class="dot" style="background:${c.hit ? '#2fbf71' : '#9fb3cf'}"></div><div><span>${what}</span><small>${sub}</small></div><div class="p">+${fmt(c.bonus)}</div></div>`;
   }
 
-  return { TARGETS: KEYS, start, forecast, touchdown, mult, credit, draw, reportRow, get want() { return want; }, get state() { return state; }, MULT };
+  return { TARGETS: KEYS, ODDS, TIERS, oddsFor, get tier() { return tier; }, start, forecast, touchdown, mult, credit, draw, reportRow, get want() { return want; }, get state() { return state; }, MULT };
 })();

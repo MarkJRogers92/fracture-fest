@@ -72,7 +72,7 @@ const Ghost = (() => {
   let rec = null;           // current recording
   let launchT = 0, savedThisRun = false;
   // Shopping cart keeps the original key; other rides get their own ghost per course and mode.
-  const key = () => `${activeCourse.id}:${isSafety() ? 'safety' : 'arcade'}${Vehicles.current.id === 'cart' ? '' : ':' + Vehicles.current.id}${Mutators.suffix()}`;
+  const key = () => `${activeCourse.id}:${isSafety() ? 'safety' : 'arcade'}${Vehicles.current.id === 'cart' ? '' : ':' + Vehicles.current.id}${Mutators.suffix()}${Dressing.suffix()}`;
   const enabled = () => typeof settings === 'undefined' || settings.ghost !== false;
 
   function buildTrail() {

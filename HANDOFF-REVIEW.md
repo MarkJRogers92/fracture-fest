@@ -1,10 +1,10 @@
 # Fracture Fest 1.12 — handoff for an outside review
 
-> **Update for 1.15:** the top three changes from the 1.12.1 review (bail warning, held flips finishing, landing visible in flight) shipped in 1.13 (`HANDOFF-1.13.md`). The review's remaining fixes (flight hint, settle camera, phone impact view, Career Retry default, title layout, charge prompt, black trees) shipped in 1.14 (`HANDOFF-1.14.md`). Called Shot, the readable X-ray (navy film, red broken bone, label on the bone, contact flash and crack mark), Bullet Time doubles and the report and splash polish shipped in 1.15 (`HANDOFF-1.15.md`). The notes below describe 1.12.
+> **Update for 1.16:** the top three changes from the 1.12.1 review (bail warning, held flips finishing, landing visible in flight) shipped in 1.13 (`HANDOFF-1.13.md`). The review's remaining fixes (flight hint, settle camera, phone impact view, Career Retry default, title layout, charge prompt, black trees) shipped in 1.14 (`HANDOFF-1.14.md`). Called Shot, the readable X-ray (navy film, red broken bone, label on the bone, contact flash and crack mark), Bullet Time doubles and the report and splash polish shipped in 1.15 (`HANDOFF-1.15.md`). The review's medium feature, Set Dressing, shipped in its smallest form in 1.16, together with Called Shot long shots and the X-ray ring and rail-scar fixes (`HANDOFF-1.16.md`). The notes below describe 1.12.
 
 This document is for a reviewer who has not seen the project. It explains what the game is, how the code is organised, what the latest release added, and where the known weak spots are. It ends with the review being asked for and the format the answer should take.
 
-The code is in this repository on branch `claude/brave-babbage-ivkq4f`. Each release also has its own changelog, from `HANDOFF-1.3.md` to `HANDOFF-1.15.md`, and `README.md` is the player guide. Where this document and the code disagree, the code is right.
+The code is in this repository on branch `claude/brave-babbage-ivkq4f`. Each release also has its own changelog, from `HANDOFF-1.3.md` to `HANDOFF-1.16.md`, and `README.md` is the player guide. Where this document and the code disagree, the code is right.
 
 ---
 

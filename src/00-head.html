@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fracture Fest</title>
-<meta name="application-version" content="1.15.0">
+<meta name="application-version" content="1.16.0">
 <meta name="claude:search" content="Fracture Fest is a 3D ragdoll physics crash game: launch a shopping cart or a hospital wheelchair down stairs, ramps, a parking garage and a car wash, bail at the edge and score points for every bruise and broken bone. It has a Crash Arcade with combos, air tricks, mutators and a daily challenge, and Safety Trials where you brake and brace to land softly. Cartoon city courses with an X-ray hit camera and an ER report card. Similar to stair-dismount and ragdoll stunt games.">
 <script>
   let reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -44,6 +44,18 @@ canvas#c:active{cursor:grabbing}
 #ghostline.ahead{color:#7dff9a}
 #called-chip{display:inline-block;margin-top:5px;padding:3px 9px;border-radius:999px;background:#13203599;border:1px solid #9fb3cf88;font:800 11px/1.3 Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#e8eef7;text-shadow:0 1px 3px rgba(0,0,0,.6)}
 #called-chip b{color:#ffd23f}
+#called-chip em{font-style:normal;color:#9fb3cf}
+#dress-panel{position:absolute;right:18px;top:16px;width:236px;padding:9px 10px 10px;border-radius:12px;background:#0f1a2ccc;border:1px solid #9fb3cf55;box-shadow:0 8px 24px rgba(0,0,0,.35);pointer-events:auto;font-family:Inter,sans-serif;color:#e8eef7}
+#dress-panel .dp-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;white-space:nowrap;font:900 12px/1 Inter,sans-serif;letter-spacing:.14em;color:#ffd23f;margin:0 2px 7px}
+#dress-panel .dp-h small{font:700 10px/1 Inter,sans-serif;letter-spacing:.04em;color:#9fb3cf}
+#dress-panel .dp-slot{display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px;margin-top:4px;padding:7px 9px;border-radius:8px;border:1px solid transparent;background:#ffffff10;color:#cdd8e8;font:700 12px/1.2 Inter,sans-serif;text-align:left;cursor:pointer}
+#dress-panel .dp-slot b{font-weight:900;color:#fff;white-space:nowrap}
+#dress-panel .dp-slot[data-prop=none] b{color:#7f8ea6;font-weight:700}
+#dress-panel .dp-slot[aria-pressed=true]{border-color:#ffd23f;background:#ffd23f22;color:#fff}
+#dress-panel .dp-slot[aria-pressed=true] b::before{content:'▲▼ ';font-size:9px;color:#ffd23f;letter-spacing:-.1em}
+@media (max-width:620px){#dress-panel{top:auto;bottom:178px;right:8px;width:200px;padding:7px 8px 8px}#dress-panel .dp-slot{padding:6px 7px;font-size:11px}#dress-panel .dp-h{font-size:11px;letter-spacing:.1em}#dress-panel .dp-h small{font-size:9px}}
+#called-chip[data-odds=long]{border-color:#ffd23f}
+#called-chip[data-odds=long] em{color:#ffd23f}
 #called-chip[data-state=hit]{background:#1f7a4ccc;border-color:#7dff9a}
 #called-chip[data-state=hit] b{color:#fff}
 #called-chip[data-state=miss]{opacity:.7;text-transform:none;letter-spacing:.02em}
@@ -512,7 +524,8 @@ canvas#c{touch-action:none}
       'The sun keeps setting while you play. Stay for the city lights.',
       'Medical bills are not covered. <b>Neither is the cart.</b>',
       'Gear from the shop protects the parts you hit most.',
-      'The ER sometimes asks for a body part. Land on it <b>first</b> for a Called Shot bonus.',
+      'The ER sometimes asks for a body part. Land on it <b>first</b> for a Called Shot bonus. A <b>long shot</b> pays double.',
+      'Civic Center Steps in Arcade: press <b>Tab</b> while aiming to dress the set with a mattress or a row of carts.',
       'With <b>Bullet Time</b> on, a flip held all the way through the air goes round <b>twice</b>.',
     ];
     let tip = Math.floor(Math.random() * tips.length);
@@ -531,6 +544,7 @@ canvas#c{touch-action:none}
   <div id="logo">FRACTURE<span>FEST</span><small id="hud-course">Civic Center Steps</small></div>
   <div id="scorebox"><div id="score">0</div><div id="scorelbl">POINTS</div><div id="ghostline" hidden></div><div id="iron-hud" hidden></div><div id="trickline" hidden></div><div id="called-chip" hidden></div><div id="combo">×1.0 <span style="font-family:Inter;font-weight:800;font-size:11px;letter-spacing:2px">COMBO</span></div><div id="combobar"><i></i></div><div id="hype" aria-hidden="true">CROWD <b><i></i></b><span>×1</span></div></div>
   <div id="feed"></div>
+  <div id="dress-panel" hidden aria-label="Set dressing"></div>
   <div id="bodymap"><div class="ttl">DAMAGE</div><svg id="bodysvg" viewBox="0 0 100 180" width="98"></svg></div>
   <div id="hint"></div>
   <div id="safety-dashboard" hidden>

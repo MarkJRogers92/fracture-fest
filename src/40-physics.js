@@ -77,15 +77,19 @@ function buildPhysics() {
   }
   // ---- props ----
   for (const pr of PROPS) {
+    if (pr.dress && !Dressing.wants(pr.dress)) continue;   // set-dressing props get a body only when placed
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, pr.rotY, 0));
     // kinematic props (the parkade's moving car) are driven by their course each physics step
     const b = world.createRigidBody((pr.kinematic ? RAPIER.RigidBodyDesc.kinematicPositionBased() : RAPIER.RigidBodyDesc.dynamic()).setTranslation(pr.pos.x, pr.pos.y, pr.pos.z).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }).setLinearDamping(0.05).setAngularDamping(0.3));
     for (const c of pr.colliders) {
-      const col = world.createCollider(c.d().setMass(c.m).setFriction(0.7).setRestitution(0.2).setCollisionGroups(groups(GRP.PROPS, 0xffff)), b);
+      const desc = c.d().setMass(c.m).setFriction(c.friction ?? 0.7).setRestitution(c.rest ?? 0.2).setCollisionGroups(groups(GRP.PROPS, 0xffff));
+      if (c.restMax) desc.setRestitutionCombineRule(RAPIER.CoefficientCombineRule.Max);   // a mattress stays springy against the rider's dead limbs
+      const col = world.createCollider(desc, b);
       surfByHandle.set(col.handle, pr.surf);
     }
-    propBodies.push({ b, mesh: pr.mesh, kinematic: pr.kinematic });
+    propBodies.push({ b, mesh: pr.mesh, kinematic: pr.kinematic, dress: pr.dress, pr });
   }
+  Dressing.attach();   // ties the placed set-dressing props to their bodies
 }
 
 function setRiderGroups(g) { for (const c of riderColliders) c.setCollisionGroups(g); }

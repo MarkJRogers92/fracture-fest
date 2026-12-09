@@ -1,7 +1,8 @@
 // Acceptance test for Called Shot. With a fixed seed, the player strategy "hold a move after the perfect bail, let
 // go of everything once the air card shows ✓" must land the requested body part first in four known cases (one per
 // target, spread over three courses) and pay at least the flat 1,500 bonus. The chip, the air card and the report row
-// must say so. One run that ignores the request must miss, say what it landed on instead, and pay nothing.
+// must say so. One run that ignores the request must miss, say what it landed on instead, and pay nothing. Rare
+// requests are marked LONG SHOT and pay ×2; a part that never comes down first on a course is never requested.
 // Safety runs must not show a request.
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -68,6 +69,9 @@ const CASES = [
       assert.equal(r.aimChip.hidden, false, `${c.course}/${c.want}: chip shows while aiming`);
       assert.equal(r.aimChip.state, 'open');
       assert.match(r.aimChip.text, new RegExp(`${label} first`));
+      // knees on the plaza came down first once in ten tries: a long shot that pays ×2
+      if (c.course === 'plaza' && c.want === 'knees') assert.match(r.aimChip.text, /×2 · LONG SHOT/);
+      else assert.match(r.aimChip.text, /×1\.5/);
       assert.equal(r.called.want, c.want);
       assert.equal(r.called.hit, c.hit, `${c.course}/${c.want} with ${c.move}: hit should be ${c.hit} (landed ${r.called.landed})`);
       assert.ok(r.row, 'report has a Called Shot row');
@@ -85,6 +89,17 @@ const CASES = [
         assert.ok(!r.row.hit);
       }
     }
+
+    // Car Wash: tailbone never landed first in testing, so the ER never asks for it there; hands is a safe bet
+    const wash = await page.evaluate(() => {
+      for (let i = 0; i < 4 && FF.G.state !== 'title'; i++) { document.getElementById('coursesbtn')?.click(); FF.advance(0.05, 60, false); }
+      document.querySelector('[data-mode=arcade]').click(); document.querySelector('[data-course="carwash"]').click();
+      document.getElementById('startbtn').click(); FF.advance(0.3, 60, false);
+      const asked = new Set();
+      for (let i = 0; i < 40; i++) { FF.CalledShot.start(() => (i + 0.5) / 40); asked.add(FF.CalledShot.want + ':' + FF.CalledShot.tier.mult); }
+      return [...asked].sort();
+    });
+    assert.deepEqual(wash, ['feet:1.5', 'hands:1.25', 'knees:2'], 'car wash requests and odds');
 
     // Safety: no request, no chip, no report row
     const safety = await page.evaluate(() => {
