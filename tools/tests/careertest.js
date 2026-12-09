@@ -8,7 +8,8 @@ const { chromium } = require('playwright');
   await p.addInitScript(() => localStorage.setItem('ff-settings-v1',
     JSON.stringify({ quality: 'performance', rider: 'classic', motion: true })));
   const errs = []; p.on('pageerror', e => errs.push(e.message));
-  await p.goto(pathToFileURL(resolve(__dirname, '../../index.html')).href); await p.waitForFunction(() => window.FF, null, { timeout: 120000 });
+  await p.goto(pathToFileURL(resolve(__dirname, '../../index.html')).href + '?nointro&balanceSeed=career-flow'); await p.waitForFunction(() => window.FF, null, { timeout: 120000 });
+  await p.evaluate(() => { FF.manualFrames = true; });
   await p.click('[data-mode="career"]'); await p.waitForTimeout(400);
   await p.screenshot({ timeout: 120000, path: 'ca-0-board.png' });
   const play = (charge, bail) => p.evaluate(([charge, bail]) => {
@@ -29,9 +30,16 @@ const { chromium } = require('playwright');
   await p.waitForTimeout(2500); await p.screenshot({ timeout: 120000, path: 'ca-2-safety.png' });
   await p.click('#career-back'); await p.waitForTimeout(400);
   console.log('back', await p.evaluate(() => [FF.G.state, FF.Career.viewing, FF.Career.active, !document.getElementById('career-board').hidden, JSON.parse(localStorage.getItem('ff-career-v1'))]));
-  // a mutator contract: moonlighting needs chapter 2; force-unlock for the test
-  await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('ff-career-v1')); for (const c of FF.Career.CONTRACTS.filter(c => c.ch === 1)) s.stars[c.id] = 3; localStorage.setItem('ff-career-v1', JSON.stringify(s)); });
+  // Preserve the earned first-run save, then boot a completed Chapter 1 fixture.
+  const chapterOne = await p.evaluate(() => FF.Career.CONTRACTS.filter(c => c.ch === 1).map(c => c.id));
+  await p.addInitScript(ids => {
+    const save = JSON.parse(localStorage.getItem('ff-career-v1'));
+    if (!save) throw new Error('Missing Career progress after reload');
+    for (const id of ids) { save.stars[id] = 3; save.goalMasks[id] = 7; }
+    localStorage.setItem('ff-career-v1', JSON.stringify(save));
+  }, chapterOne);
   await p.reload(); await p.waitForFunction(() => window.FF, null, { timeout: 120000 });
+  assert.equal(await p.evaluate(() => { FF.manualFrames = true; return FF.Career.stars(); }), 3 * chapterOne.length);
   await p.click('[data-mode="career"]'); await p.waitForTimeout(300);
   await p.click('[data-contract="moonlighting"]'); await p.waitForTimeout(300);
   await p.screenshot({ timeout: 120000, path: 'ca-3-ch2.png' });

@@ -8,6 +8,10 @@ After a manual Arcade bail, open **Watch replay → Bail timing**. The replay st
 
 The strongest-impact marker now appears only when its time falls inside the selected replay interval. Previously it could render beyond the slider on a best-trick replay.
 
+## First-run tutorial
+
+The bail prompt used to keep the tutorial at 4% speed after it accepted the button press. It now dismisses the prompt and resumes normal speed as soon as the bail is queued, so the rider reaches the lip promptly.
+
 ## Called Shot
 
 The verdict now uses supporting contact between a rider body part and a course surface after a qualifying flight. The previous implementation inferred the lowest body part when its airborne estimate ended. A departing cart or a scrape against a wall could give a misleading impression of what had happened. The new check runs before injury awards for that contact batch so a successful call can multiply the first impact. The ER report names the landed part, surface and airborne time.
@@ -32,4 +36,6 @@ Install browser test dependencies with `npm ci --prefix tools/tests`. Use `npx -
 
 `bail-at-lip.js` now scrubs both early and perfectly timed Plaza replays through all three input/release phases. Called Shot tests exercise real landing routes and the contact rules. Responsive-layout and camera checks cover the revised presentation. Desktop and phone screenshot tours are available through `node tools/tour.js desktop` and `node tools/tour.js phone`.
 
-The rank test opens Rider options before checking the visible badge and XP text. Postcard tests hold the chosen frame during PNG export, and the tutorial verifies its completion flag. The phone HUD test includes a 320 px viewport and a fully populated score panel. The screenshot tour advances the game explicitly between captures so a slow screenshot cannot miss the selected moment.
+The Career regression boots Chapter 2 using a consistent stars-and-goal-masks fixture after verifying that progress persisted. The rank test opens Rider options before checking the visible badge and XP text. Postcard tests hold the chosen frame during PNG export, and the tutorial verifies its completion flag. The phone HUD test includes a 320 px viewport and a fully populated score panel. The screenshot tour advances the game explicitly between captures so a slow screenshot cannot miss the selected moment.
+
+All 31 acceptance files passed across the suite and targeted reruns. The initial suite passed 28. The three reruns covered Career save fixtures, the queued-bail tutorial fix through the saved completion flag, and Set Dressing with a fresh browser page for Daily Shift. The full suite was not repeated after the tutorial-only runtime correction. Desktop and emulated phone screenshot tours completed without console warnings or errors. The settle camera kept the rider visible in 240 of 240 samples. A clean rebuild produced the identical offline HTML.

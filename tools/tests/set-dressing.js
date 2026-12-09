@@ -32,6 +32,7 @@ const { chromium } = require('playwright');
     const boot = async () => {
       await page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 120000 });
       await page.waitForFunction(() => window.FF, null, { timeout: 120000 });
+      await page.evaluate(() => { FF.manualFrames = true; });
     };
     await boot();
     await page.evaluate(() => localStorage.removeItem('ff-dressing-v1'));   // start from an empty layout, then boot clean
@@ -191,12 +192,14 @@ const { chromium } = require('playwright');
     });
     assert.ok(day, 'a dressed shift within 60 days');
     assert.ok(Object.values(day.set).filter(p => p !== 'none').length >= 2, 'a shift set has at least two props');
+    await page.close();
     const dailyPage = await browser.newPage({ viewport: { width: 1280, height: 720 } });
     dailyPage.on('pageerror', error => errors.push(error.message));
     await dailyPage.clock.setFixedTime(day.time);
     await dailyPage.addInitScript(() => localStorage.setItem('ff-settings-v1', JSON.stringify({ quality: 'performance', rider: 'classic', motion: false })));
     await dailyPage.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 120000 });
-    await dailyPage.waitForFunction(() => window.FF, null, { timeout: 120000 });
+    await dailyPage.waitForFunction(() => Boolean(window.FF), null, { timeout: 120000, polling: 100 });
+    await dailyPage.evaluate(() => { FF.manualFrames = true; });
     const shift = await dailyPage.evaluate(() => {
       for (let i = 0; i < 4 && FF.G.state !== 'title'; i++) { document.getElementById('coursesbtn')?.click(); FF.advance(0.05, 60, false); }
       document.querySelector('[data-mode=arcade]').click();

@@ -8,7 +8,7 @@ const { chromium } = require('playwright');
   await p.addInitScript(() => localStorage.setItem('ff-settings-v1',
     JSON.stringify({ quality: 'performance', rider: 'classic', motion: true })));
   const errs = []; p.on('pageerror', e => errs.push(e.message));
-  await p.goto(pathToFileURL(resolve(__dirname, '../../index.html')).href + '?tutorial'); await p.waitForFunction(() => window.FF, null, { timeout: 120000 });
+  await p.goto(pathToFileURL(resolve(__dirname, '../../index.html')).href + '?tutorial&balanceSeed=tutorial-flow'); await p.waitForFunction(() => window.FF, null, { timeout: 120000 });
   await p.evaluate(() => { FF.manualFrames = true; });
   const card = () => p.evaluate(() => { const c = document.getElementById('tutorial-card'); return c && !c.hidden ? c.querySelector('h3').textContent : '-'; });
   const st = () => p.evaluate(() => `${FF.G.state} ts=${FF.G.timeScale.toFixed(2)}`);
@@ -27,8 +27,11 @@ const { chromium } = require('playwright');
   await adv(0.4); console.log('3b', await card(), await st());
   await shot('tut-bail.png');
   await p.evaluate(() => FF.key('Space'));
-  for (let i = 0; i < 30 && (await card()) !== 'Flip it'; i++) await adv(0.05);
+  await adv(0.05);
+  assert.notEqual(await card(), 'Bail now!', 'an accepted bail must dismiss the slow-motion input prompt');
+  for (let i = 0; i < 60 && (await card()) !== 'Flip it'; i++) await adv(0.05);
   console.log('4', await card(), await st());
+  assert.equal(await card(), 'Flip it');
   await adv(0.4); await shot('tut-flip.png');
   await p.evaluate(() => FF.key('ArrowUp')); await adv(0.2);
   console.log('5', await card(), await st());
@@ -41,7 +44,7 @@ const { chromium } = require('playwright');
   console.log('7', await card(), await st(), await p.evaluate(() => FF.mode));
   await p.evaluate(() => FF.key('Space')); await adv(0.5); await p.evaluate(() => FF.key('Space', 'keyup'));
   let seen = '';
-  for (let i = 0; i < 150; i++) { await adv(0.05); const c = await card(); if (c !== '-' && c !== seen) { seen = c; console.log('  card', c, await st()); if (c === 'Brace!') { await shot('tut-brace.png'); await p.evaluate(() => FF.key('Space')); } } if (c === 'Certified reckless') break; }
+  for (let i = 0; i < 450; i++) { await adv(0.05); const c = await card(); if (c !== '-' && c !== seen) { seen = c; console.log('  card', c, await st()); if (c === 'Brace!') { await shot('tut-brace.png'); await p.evaluate(() => FF.key('Space')); } } if (c === 'Certified reckless') break; }
   await p.evaluate(() => FF.key('Space', 'keyup'));
   console.log('8', await card(), await st(), await p.evaluate(() => localStorage.getItem('ff-tutorial-v1')));
   assert.equal(await p.evaluate(() => FF.mode), 'safety');

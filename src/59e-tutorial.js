@@ -146,7 +146,7 @@ const Tutorial = (() => {
         break;
       case 'bail':
         want = CARDS.bail.slow;
-        if (!G.riderAttached) { hide('flipWait'); want = 1; }
+        if (G.bailQueued || !G.riderAttached) { hide('flipWait'); want = 1; }
         else if (G.state === 'settle' || G.state === 'report') { show('crash'); want = 1; }
         break;
       case 'flipWait':
