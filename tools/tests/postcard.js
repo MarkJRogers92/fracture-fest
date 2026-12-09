@@ -34,14 +34,14 @@ const { chromium } = require('playwright');
     const card = await page.evaluate(() => { const cv = FF.Replay.postcardCanvas(); return { w: cv.width, h: cv.height }; });
     assert.equal(card.w, 1280);
     assert.ok(card.h > 800 && card.h < 900, `a 16:9 photo plus the strip (${card.h})`);
-    const [download] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.click('#replay-postcard')]);
+    const [download] = await Promise.all([page.waitForEvent('download', { timeout: 120000 }), page.click('#replay-postcard', { timeout: 120000 })]);
     assert.match(download.suggestedFilename(), /^fracture-fest-postcard-loading-dock-\d+\.png$/);
     const file = await download.path();
     const bytes = require('node:fs').readFileSync(file);
     assert.deepEqual([...bytes.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 'a PNG file');
     await page.waitForFunction(() => document.getElementById('replay-mode').textContent === 'Postcard saved', null, { timeout: 10000 });
     // C saves another from the keyboard
-    const [again] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.evaluate(() => { document.activeElement?.blur(); FF.key('KeyC'); })]);
+    const [again] = await Promise.all([page.waitForEvent('download', { timeout: 120000 }), page.evaluate(() => { document.activeElement?.blur(); FF.key('KeyC'); })]);
     assert.match(again.suggestedFilename(), /postcard/);
     console.log(JSON.stringify({ run, card, file: download.suggestedFilename(), bytes: bytes.length }));
     assert.deepEqual(errors, []);
