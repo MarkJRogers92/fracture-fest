@@ -44,12 +44,16 @@ const MeshyRider = (() => {
       vV = normalize(-mv.xyz);
       gl_Position = projectionMatrix * mv;
     }`;
-  let model, mesh, shell, bindings, standard, ghost, loading;
+  // skins: the Meshy riders you can pick. Each binds to the same collision rig; one is shown at a time.
+  const SKINS = { meshy: { id: 'meshy-rider-glb', name: 'Shaggy rider' }, patient: { id: 'meshy-patient-glb', name: 'Patient rider' } };
+  const loaded = {}, loads = {};
+  let model, mesh, shell, bindings, standard, ghost, skin = 'meshy';
   let enabled = true, xray = false;
   const proxyLayers = new WeakMap();
 
-  function bindModel(root) {
+  function bindModel(root, name) {
     root.updateMatrixWorld(true);
+    mesh = undefined;
     const byName = new Map();
     root.traverse(node => {
       if (node.isBone) byName.set(node.name, node);
@@ -74,13 +78,13 @@ const MeshyRider = (() => {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     model = root;
-    model.name = 'Shaggy rider';
+    model.name = name;
 
     ghost = xrayMat.clone();
     ghost.uniforms.uWidth = { value: 0 };
     ghost.vertexShader = skinnedVertex;
     shell = mesh.clone(false);
-    shell.name = 'Shaggy rider outline';
+    shell.name = `${name} outline`;
     shell.material = outlineMat.clone();
     shell.material.uniforms.uWidth = { value: 0.003 };
     shell.material.vertexShader = skinnedVertex;
@@ -98,13 +102,15 @@ const MeshyRider = (() => {
   }
 
   function updateVisibility() {
-    if (!model) return;
-    model.visible = enabled;
-    mesh.material = xray ? ghost : standard;
-    mesh.castShadow = !xray;
-    shell.visible = !xray;
-    for (const part of ORDER) for (const node of RV[part].flesh) hideProxy(node, enabled);
-    for (const node of outlines) hideProxy(node, enabled);
+    const on = enabled && Boolean(model);
+    if (model) {
+      model.visible = enabled;
+      mesh.material = xray ? ghost : standard;
+      mesh.castShadow = !xray;
+      shell.visible = !xray;
+    }
+    for (const part of ORDER) for (const node of RV[part].flesh) hideProxy(node, on);
+    for (const node of outlines) hideProxy(node, on);
   }
 
   function sync() {
@@ -125,32 +131,42 @@ const MeshyRider = (() => {
     for (const decal of decals) hideProxy(decal, true);
   }
 
-  function load() {
-    if (loading) return loading;
-    loading = (async () => {
-      const encoded = document.getElementById('meshy-rider-glb')?.textContent.trim();
+  // show one loaded skin, hide the others
+  function show(id) {
+    for (const [key, entry] of Object.entries(loaded)) if (key !== id) entry.model.visible = false;
+    ({ model, mesh, shell, bindings, standard, ghost } = loaded[id] ?? { model: undefined });
+    skin = id;
+    updateVisibility(); sync();
+  }
+  function load(id = 'meshy') {
+    if (!SKINS[id]) id = 'meshy';
+    loads[id] ??= (async () => {
+      const encoded = document.getElementById(SKINS[id].id)?.textContent.trim();
       if (!encoded) return false;
       try {
         const bytes = Uint8Array.from(atob(encoded), char => char.charCodeAt(0));
         const gltf = await new GLTFLoader().parseAsync(bytes.buffer, '');
-        bindModel(gltf.scene);
+        bindModel(gltf.scene, SKINS[id].name);
+        loaded[id] = { model, mesh, shell, bindings, standard, ghost };
         _ray.layers.enable(1);
-        updateVisibility();
-        sync();
         return true;
       } catch (error) {
-        model?.removeFromParent();
-        model = undefined;
-        console.warn('Shaggy rider unavailable. Classic rider loaded.', error);
+        if (model && !Object.values(loaded).some(entry => entry.model === model)) model.removeFromParent();
+        console.warn(`${SKINS[id].name} unavailable.`, error);
         return false;
       }
     })();
-    return loading;
+    // a skin that finishes loading after you picked another must not take over
+    return loads[id].then(ok => { show(loaded[wanted] ? wanted : null); return ok; });
   }
+  let wanted = 'meshy';
 
   return {
     load, sync,
     get available() { return Boolean(model); },
+    get skin() { return model ? skin : null; },
+    has: id => Boolean(document.getElementById(SKINS[id]?.id)),
+    use(id) { wanted = id; return load(id); },
     get active() { return Boolean(model) && enabled; },
     enable(next) { enabled = next; updateVisibility(); sync(); },
     setXray(next) { xray = next; updateVisibility(); },

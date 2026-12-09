@@ -42,7 +42,9 @@ const { chromium } = require('playwright');
       const plan = FF.Drill.plan(), card = document.querySelector('.daily-shift.drill')?.innerText ?? '';
       document.getElementById('drillbtn').click(); FF.advance(0.3, 60, false);
       const mat = { ...FF.SafetyMat.current }, hud = document.getElementById('hud-course').textContent, course = FF.course.id;
-      const hint = document.getElementById('hint').innerText;
+      const hint = document.getElementById('hint').innerText, wallet0 = FF.Gear.balance();
+      FF.advance(1.0, 60, false);
+      const wind = { current: FF.Wind.current(), shown: FF.Wind.shown, hud: document.getElementById('iron-hud').hidden ? '' : document.getElementById('iron-hud').innerText };
       FF.key('Space'); FF.advance(1 / 60, 60, false); FF.G.charge = 0.4; FF.key('Space', 'keyup');
       let pressed = false;
       for (let i = 0; i < 2400 && ['rolling', 'ragdoll'].includes(FF.G.state); i++) {
@@ -51,12 +53,13 @@ const { chromium } = require('playwright');
       }
       FF.key('Space', 'keyup');
       for (let i = 0; i < 1200 && FF.G.state !== 'report'; i++) FF.advance(1 / 30, 30, false);
+      const wallet1 = FF.Gear.balance();
       const report = document.querySelector('#report .drill-card')?.innerText ?? '', nextTrial = !!document.getElementById('nextstage');
       const saved = JSON.parse(localStorage.getItem('ff-drill-v1') || '{}');
       FF.key('KeyR'); FF.advance(0.3, 60, false);
       const again = { ...FF.SafetyMat.current }, hudAgain = document.getElementById('hud-course').textContent;
       FF.advance(0.1, 60, false);
-      return { plan, card, mat, hud, course, hint, report, nextTrial, saved, again, hudAgain, best: FF.Drill.best() };
+      return { plan, card, mat, hud, course, hint, wind, wallet0, wallet1, report, nextTrial, saved, again, hudAgain, best: FF.Drill.best() };
     });
     console.log('run', JSON.stringify({ ...run, saved: run.saved.days }));
     const laneName = await page.evaluate(p => FF.SafetyMat.laneName(p.stage, p.lane), run.plan);
@@ -69,6 +72,12 @@ const { chromium } = require('playwright');
     assert.ok(run.hint.includes(laneName), 'the aim hint does not name the drill lane');
     if (run.plan.wind) assert.match(run.hint, /crosswind/);
     assert.match(run.report, /Daily drill · \d+/i);
+    assert.equal(run.wind.current, run.plan.wind, 'the visible wind is not the drill wind');
+    assert.match(run.wind.hud, new RegExp(`DAILY DRILL · TARGET ${run.plan.target}`, 'i'));
+    if (run.plan.wind) { assert.ok(run.wind.shown > 0.1, 'no wind streaks on a windy drill'); assert.match(run.wind.hud, /WIND/i); }
+    const paid = run.report.match(/Target met · \+(\d+) credits/i);
+    if (paid) assert.ok(run.wallet1 - run.wallet0 >= Number(paid[1]), 'the drill reward did not reach the Gear wallet');
+    else assert.doesNotMatch(run.report, /credits/i);
     assert.equal(run.nextTrial, false, 'the drill report offers the next trial');
     assert.equal(run.saved.days?.[run.plan.date]?.best, run.best);
     assert.match(run.report, new RegExp(`Today's best ${run.best}`, 'i'));
@@ -79,9 +88,19 @@ const { chromium } = require('playwright');
     const left = await page.evaluate(() => {
       FF.advance(0.1, 60, false);
       for (let i = 0; i < 1200 && FF.G.state !== 'report'; i++) FF.advance(1 / 30, 30, false);
+      // a sure pass pays the first-met reward once, then not again the same day
+      const w0 = FF.Gear.balance(), first = FF.Drill.finish({ passed: true }, 200), w1 = FF.Gear.balance(), second = FF.Drill.finish({ passed: true }, 200);
+      const reward = { first: first.credits, paid: w1 - w0, second: second.credits, html: first.html.replace(/<[^>]+>/g, ' ') };
       document.getElementById('coursesbtn').click(); FF.advance(0.1, 60, false);
-      return { active: FF.Drill.active, hud: document.getElementById('hud-course').textContent, card: !!document.getElementById('drillbtn') };
+      return { reward, active: FF.Drill.active, hud: document.getElementById('hud-course').textContent, card: !!document.getElementById('drillbtn') };
     });
+    console.log('reward', JSON.stringify(left.reward));
+    if (!paid) {
+      assert.equal(left.reward.first, 20, 'the first target met did not pay 20 credits');
+      assert.equal(left.reward.paid, 20, 'the reward did not reach the Gear wallet');
+      assert.match(left.reward.html, /Target met · \+20 credits/i);
+    }
+    assert.equal(left.reward.second, 0, 'the drill paid twice in one day');
     assert.equal(left.active, null, 'the course picker did not end the drill');
     assert.doesNotMatch(left.hud, /Daily drill/);
     assert.ok(left.card, 'the drill card is gone from the Safety title screen');

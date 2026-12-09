@@ -17,12 +17,13 @@ const Drill = (() => {
   }
   const courseFor = p => Safety.isUnlocked(p.stage) ? p.stage : 'plaza';
 
-  const store = { days: {}, streak: 0, lastMet: '' };
+  const store = { days: {}, streak: 0, lastMet: '', patient: false };
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
     if (s && typeof s === 'object') {
       store.streak = Number.isSafeInteger(s.streak) && s.streak > 0 ? s.streak : 0;
       store.lastMet = typeof s.lastMet === 'string' ? s.lastMet : '';
+      store.patient = s.patient === true || !!store.lastMet;
       for (const [date, day] of Object.entries(s.days || {})) if (/^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(day?.best)) store.days[date] = { best: day.best, met: !!day.met };
     }
   } catch {}
@@ -40,11 +41,16 @@ const Drill = (() => {
     return `<section class="daily-shift drill${met ? ' met' : ''}" aria-label="Daily drill">
       <div><span class="daily-kicker">Daily drill · ${p.name}</span>
       <strong>${Safety.stage(course).name} · mat ${SafetyMat.laneName(course, p.lane)}</strong>
-      <small>${p.wind ? `Wind ${p.wind > 0 ? '←' : '→'} ${Math.abs(p.wind).toFixed(1)} · ` : ''}Target ${p.target}${b ? ` · Best ${b}` : ''}${s ? ` · Streak ${s}` : ''}</small></div>
+      <small>${p.wind ? `Wind ${p.wind > 0 ? '←' : '→'} ${Math.abs(p.wind).toFixed(1)} · ` : ''}Target ${p.target}${met ? '' : ` for +${reward(store.lastMet === yesterday() ? store.streak + 1 : 1)} credits`}${b ? ` · Best ${b}` : ''}${s ? ` · Streak ${s}` : ''}</small></div>
       <button class="quiet" type="button" id="drillbtn">${met ? 'Play again' : 'Start drill'}</button>
     </section>`;
   }
 
+  function hudHTML() {
+    if (!active) return '';
+    const w = active.wind ? ` · <span class="wind">WIND ${active.wind > 0 ? '←' : '→'} ${Math.abs(active.wind).toFixed(1)}</span>` : '';
+    return `DAILY DRILL · TARGET ${active.target}${w}`;
+  }
   function begin() { const p = plan(); active = { ...p, course: courseFor(p) }; return active; }
   function end() { active = null; }
 
@@ -62,22 +68,27 @@ const Drill = (() => {
     return { total: result.passed ? parts.reduce((t, [, v]) => t + v, 0) : 0, parts };
   }
 
-  // Called from the Safety report. Returns HTML for the report.
+  // the first time a day's target is met pays Gear credits, more for a longer streak
+  const reward = s => 20 + 5 * Math.min(6, Math.max(0, s - 1));
+
+  // Called from the Safety report. Returns the report's HTML and the credits it paid.
   function finish(result, condition) {
-    if (!active || activeCourse.id !== active.course) return '';
+    if (!active || activeCourse.id !== active.course) return { html: '', credits: 0 };
     const p = active;
-    if (p.date !== Daily.dateKey()) return `<section class="safety-trial drill-card"><p>That drill ended at midnight. Head back to the menu for today's drill.</p></section>`;
+    if (p.date !== Daily.dateKey()) return { html: `<section class="safety-trial drill-card"><p>That drill ended at midnight. Head back to the menu for today's drill.</p></section>`, credits: 0 };
     const { total, parts } = score(result, condition);
     const cleared = store.days[p.date]?.met === true, met = total >= p.target, firstMet = met && !cleared;
     store.days[p.date] = { best: Math.max(best(p.date), total), met: cleared || met };
+    const unlock = firstMet && !store.patient;
+    if (firstMet) store.patient = true;
     if (firstMet) { store.streak = store.lastMet === yesterday() ? store.streak + 1 : store.lastMet === p.date ? store.streak : 1; store.lastMet = p.date; }
     const keys = Object.keys(store.days).sort();
     for (const k of keys.slice(0, Math.max(0, keys.length - 60))) delete store.days[k];
     save();
-    const s = streak();
+    const s = streak(), credits = firstMet ? Gear.grant(reward(s)) : 0;
     const how = result.passed ? parts.map(([name, v], i) => `${i ? '+ ' : ''}${name} ${v}`).join(' ') : 'trial not passed';
-    return `<section class="safety-trial drill-card${met ? ' met' : ''}"><h3>Daily drill · ${total} <span>${met ? (firstMet ? 'Target met' : 'Cleared') : `Target ${p.target}`}</span></h3>
-      <p>${how}</p><p>Today's best ${best(p.date)}${s ? ` · Streak ${s} day${s === 1 ? '' : 's'}` : ''}</p></section>`;
+    return { credits, html: `<section class="safety-trial drill-card${met ? ' met' : ''}"><h3>Daily drill · ${total} <span>${met ? (firstMet ? `Target met · +${credits} credits` : 'Cleared') : `Target ${p.target}`}</span></h3>
+      <p>${how}</p><p>Today's best ${best(p.date)}${s ? ` · Streak ${s} day${s === 1 ? '' : 's'}` : ''}</p>${unlock ? '<p class="drill-unlock"><strong>New rider: The Patient</strong> · Pick him in Settings.</p>' : ''}</section>`, unlock };
   }
 
   const style = document.createElement('style');
@@ -92,5 +103,5 @@ const Drill = (() => {
   `;
   document.head.append(style);
 
-  return { plan, previewHTML, begin, end, applyWind, finish, score, streak, best, get active() { return active; }, windText };
+  return { unlockedPatient: () => store.patient, plan, previewHTML, hudHTML, begin, end, applyWind, finish, score, reward, streak, best, get active() { return active; }, windText };
 })();

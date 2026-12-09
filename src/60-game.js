@@ -1050,11 +1050,12 @@ function showSafetyReport() {
   const skills = SafetyAir.skills(result);
   const skillCredits = Gear.grant(skills.reduce((sum, s) => sum + s[2], 0));
   const iron = Iron.finish(result);
-  const earned = Gear.reward(result, progress) + skillCredits + (iron?.credits ?? 0);
   const condition = safetyCondition();
+  const drill = drillOn() ? Drill.finish(result, condition) : { html: '', credits: 0 };
+  const earned = Gear.reward(result, progress) + skillCredits + (iron?.credits ?? 0) + drill.credits;
+  if (drill.unlock) applySettings();   // the new rider shows up in Settings at once
   const career = Career.finish({ safety: true, result, condition, run: RUN });
   const next = Career.active || drillOn() ? null : Safety.nextCourse(activeCourse.id);
-  const drillHTML = drillOn() ? Drill.finish(result, condition) : '';
   const landingHTML = `<section class="safety-trial landing-card"><h3>Your landing${skillCredits ? ` · +${skillCredits} credits` : ''}</h3>
     <ul class="landing-grades">${SafetyAir.grades().map(([name, value, tone]) => `<li data-tone="${tone}"><span>${name}</span><b>${value}</b></li>`).join('')}</ul>
     ${skills.length ? `<p class="landing-skills">${skills.map(([name, credits]) => `<span>${name} <em>+${credits}</em></span>`).join('')}</p>` : ''}</section>`;
@@ -1085,7 +1086,7 @@ function showSafetyReport() {
     </div></div>
     ${career?.html ?? ''}
     ${Iron.reportHTML(iron)}
-    ${drillHTML}
+    ${drill.html}
     ${result.objectivesHTML}
     ${landingHTML}
     ${result.claimedMilestones?.map(award => `<p class="trial-tip"><strong>${award.name}</strong> · +${fmt(award.credits)} credits</p>`).join('') ?? ''}
@@ -1271,7 +1272,7 @@ let savedSettings = {};
 try { savedSettings = JSON.parse(localStorage.getItem(settingsKey)) || {}; } catch {}
 const settings = {
   quality: ['performance', 'balanced', 'high'].includes(savedSettings.quality) ? savedSettings.quality : defaultQuality,
-  rider: savedSettings.rider === 'classic' ? 'classic' : 'meshy',
+  rider: ['classic', 'patient'].includes(savedSettings.rider) ? savedSettings.rider : 'meshy',
   tod: ['auto', 'day', 'golden', 'sunset', 'dusk'].includes(savedSettings.tod) ? savedSettings.tod : 'auto',
   volume: Number.isFinite(savedSettings.volume) ? clamp(savedSettings.volume, 0, 100) : 85,
   impactDetail: savedSettings.impactDetail === 'standard' ? 'standard' : 'graphic',
@@ -1293,12 +1294,16 @@ function applySettings() {
   $('tod').value = settings.tod;
   Lighting.setMode(settings.tod);
   Lighting.setQuality(settings.quality);
+  // The Patient is a reward: meet a Daily Drill target once to unlock him
+  const patient = $('rider-style').querySelector('[value=patient]');
+  patient.disabled = !Drill.unlockedPatient();
+  patient.textContent = patient.disabled ? 'The Patient (meet a Daily Drill target)' : 'The Patient';
+  if (settings.rider === 'patient' && patient.disabled) settings.rider = 'meshy';
   $('rider-style').value = settings.rider;
-  MeshyRider.enable(settings.rider === 'meshy');
-  if (settings.rider === 'meshy') MeshyRider.load().then(loaded => {
-    const option = $('rider-style').querySelector('[value=meshy]');
-    option.disabled = !loaded;
-    if (!loaded) { $('rider-style').value = 'classic'; settings.rider = 'classic'; }
+  MeshyRider.enable(settings.rider !== 'classic');
+  if (settings.rider !== 'classic') MeshyRider.use(settings.rider).then(loaded => {
+    const option = $('rider-style').querySelector(`[value=${settings.rider}]`);
+    if (!loaded && option) { option.disabled = true; $('rider-style').value = 'classic'; settings.rider = 'classic'; MeshyRider.enable(false); }
     sceneDirty = true;
   });
   $('volume').value = settings.volume;
@@ -1892,7 +1897,7 @@ function update(dt) {
   syncBodies(); updateCamera(dt); Trails.update(dt); Crowd.update(dt); Backdrop.update(dt); updateFX(dt, dt * G.timeScale, t);
   Feedback.update(dt, settings.motion, G.xrayOn);
   Aerial.draw(dt, settings.landingGuide, G.xrayOn);
-  SafetyAir.drawRing(G.xrayOn); SafetyMat.update(dt, t); Medic.update(dt);
+  SafetyAir.drawRing(G.xrayOn); SafetyMat.update(dt, t); Medic.update(dt); Wind.update(dt);
   Ghost.update();
   activeCourse.update?.(dt);
   if (['rolling', 'ragdoll', 'settle'].includes(G.state)) Replay.record(dt);
@@ -1954,6 +1959,6 @@ window.__boot?.(1, 'Ready');
     G.splashDismiss = () => dismiss();
   }
 }
-window.FF = { THREE, CalledShot, Dressing, SafetyMat, Medic, Fans, Drill, Scars, get texts() { return FX.texts; }, Tutorial, UI, Career, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails };
+window.FF = { THREE, CalledShot, Dressing, SafetyMat, Medic, Fans, Drill, Wind, Scars, get texts() { return FX.texts; }, Tutorial, UI, Career, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails };
 FF.advance = (sec, fps = 60, render = true) => { for (let i = 0; i < sec * fps; i++) { if (G.state === 'report' && !Replay.active && Medic.busy) Medic.update(1 / fps); update(1 / fps); } if (render) composer.render(1 / fps); };
 FF.key = (code, type = 'keydown') => dispatchEvent(new KeyboardEvent(type, { code }));
