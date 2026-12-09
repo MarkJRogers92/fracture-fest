@@ -1728,6 +1728,7 @@ function pollGamepad() {
     else if (just(2) && !$('replay-highlight').hidden) $('replay-highlight').click();
     else if (just(3)) $('replay-full').click();
     else if (just(5)) $('replay-clip').click();
+    else if (just(4)) $('replay-postcard').click();
   }
   previousPad = pressed;
 }

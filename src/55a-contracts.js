@@ -11,6 +11,8 @@ const Contracts = (() => {
   const surface = (name, text) => ({ text, met: run => run.surfaces.has(name) });
   const perfectBail = { text: 'Hit a perfect bail', met: run => run.huck };
   const trick = (kind, text) => ({ text, met: run => (run.tricks || []).some(t => !kind || t.kinds.includes(kind)) });
+  // prop contracts need Set Dressing: the goal text says which prop to place (Tab while aiming)
+  const prop = (text, met) => ({ text, met: run => Boolean(run.dress && met(run.dress)) });
 
   const courses = {
     plaza: [
@@ -23,6 +25,9 @@ const Contracts = (() => {
       { id: 'civic-gymnastics', name: 'Civic Gymnastics', payout: 1600, goals: [
         perfectBail, trick('flip', 'Land a front or back flip'),
       ] },
+      { id: 'soft-furnishings', name: 'Soft Furnishings', payout: 1800, goals: [
+        prop('Bounce off a mattress twice (place one with Tab)', d => d.bounces >= 2), flail(0.25),
+      ] },
     ],
     'loading-dock': [
       { id: 'fragile-freight', name: 'Fragile Freight', payout: 1300, goals: [
@@ -33,6 +38,9 @@ const Contracts = (() => {
       ] },
       { id: 'crate-roll', name: 'Crate Roll', payout: 1700, goals: [
         trick('roll', 'Land a barrel roll'), surface('Cardboard box', 'Hit a cardboard box'),
+      ] },
+      { id: 'stock-take', name: 'Stock Take', payout: 2000, goals: [
+        prop('Scatter a cart row for RE-STOCKED (place one with Tab)', d => d.restocked > 0), surface('Cardboard box', 'Hit a cardboard box'),
       ] },
     ],
     skatepark: [
@@ -83,6 +91,9 @@ const Contracts = (() => {
       ] },
       { id: 'pillar-pirouette', name: 'Pillar Pirouette', payout: 2000, goals: [
         trick('', 'Land any air trick'), surface('Concrete pillar', 'Hit a concrete pillar'),
+      ] },
+      { id: 'slippery-customer', name: 'Slippery Customer', payout: 2200, goals: [
+        prop('Slide 2 m on a wet floor (place one with Tab)', d => d.slidePts > 0 && d.slide >= 2), perfectBail,
       ] },
     ],
   };

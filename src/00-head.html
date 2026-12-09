@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fracture Fest</title>
-<meta name="application-version" content="1.17.0">
+<meta name="application-version" content="1.18.0">
 <meta name="claude:search" content="Fracture Fest is a 3D ragdoll physics crash game: launch a shopping cart or a hospital wheelchair down stairs, ramps, a parking garage and a car wash, bail at the edge and score points for every bruise and broken bone. It has a Crash Arcade with combos, air tricks, mutators and a daily challenge, and Safety Trials where you brake and brace to land softly. Cartoon city courses with an X-ray hit camera and an ER report card. Similar to stair-dismount and ragdoll stunt games.">
 <script>
   let reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -528,6 +528,8 @@ canvas#c{touch-action:none}
       'The ER sometimes asks for a body part. Land on it <b>first</b> for a Called Shot bonus. A <b>long shot</b> pays double.',
       'Civic Center Steps, Freight Yard or Skyline Parkade in Arcade: press <b>Tab</b> while aiming to dress the set with a mattress, a row of carts or a wet floor.',
       'With <b>Bullet Time</b> on, a flip held all the way through the air goes round <b>twice</b>.',
+      'Two different props paying in one run is a <b>Double Booking</b>. All three is a <b>Full House</b>.',
+      'In the replay, press <b>C</b> to save the moment on screen as a <b>postcard</b>.',
     ];
     let tip = Math.floor(Math.random() * tips.length);
     const showTip = () => { const el = document.getElementById('boot-tip'); if (!el) return; el.style.opacity = 0; setTimeout(() => { el.innerHTML = 'Tip · ' + tips[tip++ % tips.length]; el.style.opacity = .9; }, 250); };

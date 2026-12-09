@@ -46,6 +46,8 @@ const Dressing = (() => {
   const BOUNCE = 600, BOUNCE_MAX = 4, BOUNCE_PAID = 6, RESTOCK = 2500, CLEANUP = 1500;
   // wet floor: a slick spill that runs downhill from the slot (along +z, the fall line), with a caution sign
   // It reaches up to WET_BACK uphill and WET_AHEAD downhill of the slot, but only over flat ground.
+  // set-piece combos: two different props paying in one run, then all three
+  const DOUBLE = 1500, FULL_HOUSE = 4000;
   const WET_W = 1.9, WET_BACK = 0.7, WET_AHEAD = 2.5, SLIDE_PER_M = 900, SLIDE_MIN = 0.6, SLIDE_MAX = 4, SIGN_PTS = 750;
   const CART_GAP = 0.36, CART_COUNT = 4;
 
@@ -370,9 +372,25 @@ const Dressing = (() => {
     if (point && !Replay.active) spawnText(point, big, small, color, true);
     return pts;
   }
+  // a prop type paid for the first time this run: two different types pay DOUBLE BOOKING, all three FULL HOUSE
+  function paidBy(type, point) {
+    const d = RUN.dress;
+    if (d.paid.includes(type)) return;
+    d.paid.push(type);
+    const at = point.clone().setY(point.y + 0.9);
+    if (d.paid.length === 2) {
+      d.double = pay(DOUBLE, 'DOUBLE BOOKING', 'two props in one run', '#c9a8ff', at);
+    } else if (d.paid.length === 3) {
+      d.full = pay(FULL_HOUSE, 'FULL HOUSE!', 'every prop in one run', '#ff8ad8', at);
+      // the prop's own pop has just gone up this frame: the HUD has one pop line, so let it read first
+      const pts = d.full; setTimeout(() => { if (RUN?.dress === d) HUD.pop(`FULL HOUSE · +${fmt(pts)}`, 'mattress, carts and wet floor in one run'); }, 900);
+      if (AU.ctx) { AU.tone('triangle', 520, 1040, 0.08, 0.3); AU.tone('triangle', 660, 1320, 0.06, 0.3, 0.08); }
+      Crowd.hype(0.12);
+    }
+  }
   function start() {
     if (!RUN) return;
-    RUN.dress = dressed() ? { layout: { ...layout() }, bounces: 0, bouncePts: 0, restocked: 0, cleanup: 0, lastBounce: -1, slide: 0, slidePts: 0, sliding: false, last: null, sign: 0 } : null;
+    RUN.dress = dressed() ? { layout: { ...layout() }, bounces: 0, bouncePts: 0, restocked: 0, cleanup: 0, lastBounce: -1, slide: 0, slidePts: 0, sliding: false, last: null, sign: 0, paid: [], double: 0, full: 0 } : null;
   }
   // called for every rider impact: a mattress contact pops the rider back up and pays the next bounce
   function hit(surf, v, point) {
@@ -389,7 +407,7 @@ const Dressing = (() => {
     for (const k of ORDER) { const b = RB[k], lv = b.linvel(); if (lv.y < pop) b.setLinvel({ x: lv.x, y: pop, z: lv.z }, true); }
     if (AU.ctx) { AU.tone('sine', 180, 520, 0.12, 0.22); AU.tone('triangle', 260, 760, 0.05, 0.18, 0.03); }
     Crowd.hype(0.05);
-    if (d.bounces === 1) HUD.pop('BOUNCE HOUSE', 'the mattress throws you back up');
+    if (d.bounces === 1) { HUD.pop('BOUNCE HOUSE', 'the mattress throws you back up'); paidBy('mattress', point); }
   }
   // the cart row: how many carts have been shoved out of line (or tipped), checked each frame of the run
   const _q = new THREE.Quaternion(), _up = V3();
@@ -410,6 +428,7 @@ const Dressing = (() => {
       if (!d.restocked && row.moved >= 3) {
         d.restocked = pay(RESTOCK, 'RE-STOCKED!', 'cart row scattered', '#ffb23f', row.at.clone());
         HUD.pop(`RE-STOCKED · +${fmt(d.restocked)}`, 'cart row scattered');
+        paidBy('carts', row.at);
         if (AU.ctx) AU.clang(6);
         Crowd.hype(0.08);
       }
@@ -427,7 +446,7 @@ const Dressing = (() => {
       if (e.prop !== 'wet' || !e.body?.isEnabled()) continue;
       if (e.pr.sign && !d.sign) {
         const r = e.body.rotation(); _up.set(0, 1, 0).applyQuaternion(_q.set(r.x, r.y, r.z, r.w));
-        if (_up.y < 0.45) { const t = e.body.translation(); d.sign = pay(SIGN_PTS, 'IGNORED THE SIGN', 'caution sign down', '#ffd21f', V3(t.x, t.y + 1, t.z)); if (AU.ctx) AU.clang(2); }
+        if (_up.y < 0.45) { const t = e.body.translation(), at = V3(t.x, t.y + 1, t.z); d.sign = pay(SIGN_PTS, 'IGNORED THE SIGN', 'caution sign down', '#ffd21f', at); if (AU.ctx) AU.clang(2); paidBy('wet', at); }
       }
     }
     if (d.slidePts || G.state === 'rolling') return;   // only the thrown rider slides, never a seated one rolling through
@@ -446,6 +465,7 @@ const Dressing = (() => {
         const m = Math.min(d.slide, SLIDE_MAX);
         d.slidePts = pay(SLIDE_PER_M * m, "SLIP 'N' SLIDE", `${m.toFixed(1)} m on the wet floor`, '#8fd0ff', V3(p.x, p.y + 0.6, p.z));
         HUD.pop(`SLIP 'N' SLIDE · +${fmt(d.slidePts)}`, `${m.toFixed(1)} m on the wet floor`);
+        paidBy('wet', V3(p.x, p.y, p.z));
         if (AU.ctx) AU.tone('sine', 900, 260, 0.08, 0.35);
         Crowd.hype(0.06);
       } else d.slide = 0;
@@ -465,6 +485,9 @@ const Dressing = (() => {
     if (d.cleanup) html += row('Clean-up, aisle 4', 'all four carts on their sides', d.cleanup, '#ffd23f');
     if (Object.values(d.layout).includes('wet')) html += row(d.slidePts ? `Slip 'n' slide · ${Math.min(d.slide, SLIDE_MAX).toFixed(1)} m` : 'Wet floor dry', d.slidePts ? `${SLIDE_PER_M} a metre slid on the spill, up to ${SLIDE_MAX} m` : `slide ${SLIDE_MIN} m or more across the spill for ${SLIDE_PER_M} a metre`, d.slidePts, '#8fd0ff');
     if (d.sign) html += row('Ignored the sign', 'caution sign knocked over', d.sign, '#ffd21f');
+    if (d.double) html += row('Double booking', 'two different props paid in one run', d.double, '#c9a8ff');
+    if (d.full) html += row('Full house', 'mattress, cart row and wet floor all paid', d.full, '#ff8ad8');
+    else if (new Set(Object.values(d.layout).filter(p => p !== 'none')).size >= 2 && !d.double) html += row('Set piece missed', `two different props paying in one run add ${fmt(DOUBLE)}; all three add ${fmt(FULL_HOUSE)} more`, 0, '#c9a8ff');
     return html;
   }
 

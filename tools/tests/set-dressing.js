@@ -5,6 +5,7 @@
 // - A wet floor pays SLIP 'N' SLIDE for a slide across it.
 // - Daily Shift on a dressed course: the card names today's set, the panel is read-only, and the set is the one
 //   picked from the date.
+// - 1.18: two different props paying in one run add DOUBLE BOOKING; a prop stunt contract checks the props.
 // - Props not in the layout have no physics body and are hidden; props in it have a live body and are visible.
 // - The layout survives a retry and a reload, and a dressed layout gets its own record key ("+dressed").
 // - Playing: a mattress on the halfway landing bounces a rider who doesn't bail and pays at least one bounce;
@@ -60,7 +61,8 @@ const { chromium } = require('playwright');
         const dress = FF.run.dress ? { ...FF.run.dress } : null, surfaces = [...FF.run.surfaces];
         for (let i = 0; i < 1200 && FF.G.state !== 'report'; i++) FF.advance(1 / 30, 30, false);
         const section = [...document.querySelectorAll('#report h4')].find(h => h.textContent === 'SET DRESSING');
-        return { dress, surfaces, score: FF.run.score, section: !!section, rows: [...document.querySelectorAll('#report .row.dress')].map(r => r.textContent.replace(/\s+/g, ' ').trim()), tag: document.querySelector('#report .meta')?.textContent.includes('Dressed set') };
+        const contract = [...document.querySelectorAll('.stunt-contract-report li')].map(li => li.textContent.replace(/\s+/g, ' ').trim());
+        return { dress, surfaces, contract, score: FF.run.score, section: !!section, rows: [...document.querySelectorAll('#report .row.dress')].map(r => r.textContent.replace(/\s+/g, ' ').trim()), tag: document.querySelector('#report .meta')?.textContent.includes('Dressed set') };
       };
     };
     await page.evaluate(helpers);
@@ -126,12 +128,20 @@ const { chromium } = require('playwright');
     assert.equal(reloaded.on, 5);
 
     // ---- playing: the mattress bounces, the cart rows scatter ----
-    const bounce = await page.evaluate(() => { FF.Dressing.set('plaza', { landing: 'mattress', floor: 'mattress', bollards: 'mattress' }); startOn('arcade', 'plaza'); return playRun(0.8, 'nobail'); });
+    const bounce = await page.evaluate(() => {
+      FF.Dressing.set('plaza', { landing: 'mattress', floor: 'mattress', bollards: 'mattress' });
+      localStorage.setItem('ff-arcade-contracts-v1:plaza', JSON.stringify({ selected: 'soft-furnishings', cleared: [] }));
+      startOn('arcade', 'plaza');
+      const run = playRun(0.8, 'nobail');
+      localStorage.removeItem('ff-arcade-contracts-v1:plaza');
+      return run;
+    });
     log.push(['bounce', bounce.dress, bounce.rows]);
     assert.ok(bounce.surfaces.includes('Mattress'), 'rider hit the mattress');
     assert.ok(bounce.dress.bounces >= 1 && bounce.dress.bouncePts >= 600, `bounced and paid (${bounce.dress.bounces}, ${bounce.dress.bouncePts})`);
     assert.ok(bounce.section && bounce.tag, 'report has a SET DRESSING section and a Dressed set tag');
     assert.ok(bounce.rows.some(r => /Bounce house · \d+ bounce/.test(r)), 'report row names the bounces');
+    assert.ok(bounce.contract.includes('Met Bounce off a mattress twice (place one with Tab)'), `the Soft Furnishings contract counts the bounces (${bounce.contract})`);
 
     const carts = await page.evaluate(() => { FF.Dressing.set('plaza', { landing: 'carts', floor: 'carts', bollards: 'carts' }); startOn('arcade', 'plaza'); return playRun(1.0, 'front'); });
     log.push(['carts', carts.dress, carts.rows]);
@@ -143,6 +153,11 @@ const { chromium } = require('playwright');
     assert.ok(wet.surfaces.includes('Wet floor'), 'rider hit the wet floor');
     assert.ok(wet.dress.slide >= 0.6 && wet.dress.slidePts >= 540, `slid and paid (${wet.dress.slide.toFixed(2)} m, ${wet.dress.slidePts})`);
     assert.ok(wet.rows.some(r => /Slip 'n' slide · \d\.\d m/.test(r)), 'report row names the slide');
+
+    const combo = await page.evaluate(() => { FF.Dressing.set('plaza', { landing: 'mattress', floor: 'wet', bollards: 'carts' }); startOn('arcade', 'plaza'); return playRun(0.8, 'front'); });
+    log.push(['combo', combo.dress.paid, combo.dress.double, combo.rows]);
+    assert.ok(combo.dress.paid.length >= 2 && combo.dress.double >= 1500, `two props paid DOUBLE BOOKING (${combo.dress.paid}, ${combo.dress.double})`);
+    assert.ok(combo.rows.some(r => /Double booking/.test(r)), 'report row for the combo');
 
     const empty = await page.evaluate(() => { FF.Dressing.set('plaza', { landing: 'none', floor: 'none', bollards: 'none' }); startOn('arcade', 'plaza'); return playRun(0.55, 'nobail'); });
     log.push(['empty', empty.dress, empty.surfaces]);

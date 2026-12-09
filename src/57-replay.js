@@ -186,7 +186,7 @@ const Replay = (() => {
       </div>
       <div class="replay-actions"><button id="replay-play" data-pad-default type="button">Pause</button>
       <button id="replay-full" type="button">Full run</button><button id="replay-highlight" type="button">Biggest hit</button>
-      <button id="replay-best" type="button">Top run</button><button id="replay-trick" type="button">Best trick</button><button id="replay-clip" type="button" title="Record this replay to a video file">● Save clip</button></div>
+      <button id="replay-best" type="button">Top run</button><button id="replay-trick" type="button">Best trick</button><button id="replay-clip" type="button" title="Record this replay to a video file">● Save clip</button><button id="replay-postcard" type="button" title="Save this moment as a postcard image (C)">Postcard</button></div>
       <div class="replay-options">
       <label for="replay-camera">Camera</label><select id="replay-camera"><option value="director">Director</option><option value="wide">Wide</option></select>
       <label for="replay-speed">Speed</label><select id="replay-speed"><option value="1">1×</option><option value="0.5">½×</option><option value="0.25">¼×</option></select>
@@ -211,6 +211,7 @@ const Replay = (() => {
       #replay-peak i{display:inline-block;position:relative;top:-1px;width:8px;height:8px;transform:rotate(45deg);border-radius:1px;background:#ffbc79}
       #replay-peak:hover i,#replay-peak:focus-visible i{background:#fff1ce}
       #ff-replay #replay-clip{border-color:#ff6b6b;color:#ffd2d2}
+      #ff-replay #replay-postcard{border-color:#ffd9a0;color:#ffe9c8}
       #ff-replay #replay-clip.rec{background:#d62f2f;color:#fff;border-color:#ff8a8a;animation:clip-rec 1s ease-in-out infinite}
       @keyframes clip-rec{50%{opacity:.6}}
       #replay-clock{margin-left:auto;font-variant-numeric:tabular-nums;color:#dce7f1;font-weight:700}
@@ -228,6 +229,7 @@ const Replay = (() => {
     $('replay-best').onclick = () => select(bestRuns.get(latest.key), 'best');
     $('replay-trick').onclick = () => select(latest, 'trick');
     $('replay-clip').onclick = () => clip ? stopClip(clip.phase !== 'recording') : saveClip();
+    $('replay-postcard').onclick = () => savePostcard();
     $('replay-time').oninput = event => seek(+event.currentTarget.value);
     $('replay-peak').onclick = () => seek(playback.run.highlight);
     $('replay-camera').onchange = event => {
@@ -551,6 +553,55 @@ const Replay = (() => {
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
   }
+  // ---- postcard: the replay frame on screen, framed like a get-well card from the ER ----
+  function postcardCanvas() {
+    const run = playback.run, source = renderer.domElement;
+    seek(playback.time);
+    composer.render(1 / 30);
+    sceneDirty = false;
+    const W = 1280, M = 34, photoW = W - 2 * M, photoH = Math.round(photoW * source.height / source.width), strip = 132;
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = M + photoH + strip;
+    const ctx = cv.getContext('2d', { alpha: false });
+    const paper = ctx.createLinearGradient(0, 0, W, cv.height); paper.addColorStop(0, '#f6efdc'); paper.addColorStop(1, '#eadfc4');
+    ctx.fillStyle = paper; ctx.fillRect(0, 0, W, cv.height);
+    ctx.drawImage(source, M, M, photoW, photoH);
+    ctx.strokeStyle = 'rgba(40,30,20,.35)'; ctx.lineWidth = 2; ctx.strokeRect(M - 1, M - 1, photoW + 2, photoH + 2);
+    // the ER's stamp, slightly crooked over the photo's corner
+    ctx.save();
+    ctx.translate(W - M - 150, M + 74); ctx.rotate(-0.16);
+    ctx.globalAlpha = 0.82; ctx.strokeStyle = '#d2322d'; ctx.fillStyle = '#d2322d'; ctx.lineWidth = 5;
+    ctx.strokeRect(-128, -46, 256, 92); ctx.lineWidth = 2; ctx.strokeRect(-120, -38, 240, 76);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '30px Bungee, sans-serif'; ctx.fillText('GET WELL', 0, -11);
+    ctx.font = '800 15px Inter, sans-serif'; ctx.fillText(`SOON · ER ${Daily.dateKey()}`, 0, 22);
+    ctx.restore();
+    // the strip: logo and course on the left, the bill on the right
+    const y = M + photoH;
+    ctx.textBaseline = 'alphabetic';
+    ctx.font = '40px Bungee, sans-serif'; ctx.fillStyle = '#1d2433'; ctx.fillText('FRACTURE', M, y + 60);
+    ctx.fillStyle = '#e8452c'; ctx.fillText('FEST', M + ctx.measureText('FRACTURE ').width, y + 60);
+    ctx.font = 'italic 700 20px Inter, sans-serif'; ctx.fillStyle = '#4a4436';
+    ctx.fillText(`Greetings from ${COURSES[run.course].name}${run.key.includes('+dressed') ? ' (dressed set)' : ''}`, M, y + 96);
+    const worst = run.injuries.reduce((w, e) => !w || e.tier > w.tier || (e.tier === w.tier && e.pts > w.pts) ? e : w, null);
+    ctx.textAlign = 'right';
+    ctx.font = '38px Bungee, sans-serif'; ctx.fillStyle = '#1d2433';
+    ctx.fillText(run.safety ? `${run.frames.at(-1).score}% OK` : `${fmt(run.total)} PTS`, W - M, y + 60);
+    ctx.font = '700 18px Inter, sans-serif'; ctx.fillStyle = '#4a4436';
+    ctx.fillText(run.injuries.length ? `${run.injuries.length} diagnos${run.injuries.length === 1 ? 'is' : 'es'} · worst: ${worst.label} (${worst.detail.toLowerCase()})` : 'Walked it off', W - M, y + 96);
+    return cv;
+  }
+  function savePostcard() {
+    if (!playback || clip) return;
+    const run = playback.run, cv = postcardCanvas();
+    clipStatus('Saving postcard…');
+    cv.toBlob(async blob => {
+      if (!blob) { clipStatus('Could not make the postcard'); return; }
+      const name = `fracture-fest-postcard-${run.course}-${run.safety ? run.frames.at(-1).score + 'pct' : Math.round(run.total)}.png`;
+      try { await deliverClip(blob, name); clipStatus('Postcard saved'); }
+      catch (error) { clipStatus(error?.code === 'declined' ? 'Postcard not saved' : 'Saving postcards is not available here'); }
+    }, 'image/png');
+  }
+
   function close() {
     const saved = playback;
     if (!saved) return;
@@ -577,6 +628,7 @@ const Replay = (() => {
     if (!playback) return false;
     if (event.code === 'Escape') { event.preventDefault(); close(); }
     else if (clip) return true;
+    else if (event.code === 'KeyC') { event.preventDefault(); if (!event.repeat) savePostcard(); }
     else if (event.code === 'KeyP' || (event.code === 'Space' && !event.target.matches?.('input,button,select'))) {
       event.preventDefault();
       if (!event.repeat) togglePlay();
@@ -587,7 +639,7 @@ const Replay = (() => {
     return true;
   }
 
-  return { reset, record, impact, finish, key, update, saveClip, get recording() { return Boolean(clip); },
+  return { reset, record, impact, finish, key, update, saveClip, savePostcard, postcardCanvas: () => playback ? postcardCanvas() : null, get recording() { return Boolean(clip); },
     get active() { return Boolean(playback); },
     get playing() { return Boolean(playback?.playing); },
     reportButtons: () => latest ? '<button class="btn ff-replay-launch" id="replaybtn" type="button">Watch replay</button>'
