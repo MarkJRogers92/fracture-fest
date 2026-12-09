@@ -25,4 +25,11 @@
 ## Tests
 
 - `bail-at-lip.js` now also clicks **Watch your bail** on the report and checks that the replay opens on the bail segment.
-- The full suite was run again on 1.33.1; the results are recorded below.
+- The full suite (`tools/run-tests.sh`, four at a time) passed 31 of 31 on 1.33.1, `set-dressing.js` included.
+- Both screenshot tours ran on 1.33.1 with no console errors.
+
+## Follow-ups
+
+- In the phone Safety tour, the medic jogging to the mat can pass between the camera and the rider for a moment just after landing. A frame later the judges shot is clear. The medic is not part of the camera's occlusion check.
+- `set-dressing.js` reload flake under parallel load (see above).
+- Called Shot odds tiers predate contact judging; a balance study could recalibrate them.
