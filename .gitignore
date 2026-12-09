@@ -1,2 +1,4 @@
 node_modules/
 .DS_Store
+# screenshots careertest.js writes to the folder it runs in
+ca-*.png
