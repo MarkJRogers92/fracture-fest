@@ -53,7 +53,17 @@ const { chromium } = require('playwright');
           const geometry = await page.evaluate(() => {
             FF.advance(0.6, 60, false);
             FF.camera.updateMatrixWorld();
-            const head = new FF.THREE.Vector3().copy(FF.RB.head.translation()).project(FF.camera);
+            const head = new FF.THREE.Vector3().copy(FF.RB.head.translation());
+            const towardHead = head.clone().sub(FF.camera.position);
+            const ray = new FF.THREE.Raycaster(FF.camera.position, towardHead.clone().normalize(), 0, towardHead.length() - 0.12);
+            ray.camera = FF.camera;
+            FF.courseGroup.updateWorldMatrix(true, true);
+            const obstructed = ray.intersectObject(FF.courseGroup, true).some(({ object }) => {
+              for (let node = object; node; node = node.parent) if (!node.visible) return false;
+              const m = object.material;
+              return object.isMesh && m.depthWrite !== false && !(m.transparent && m.opacity < 0.6);
+            });
+            head.project(FF.camera);
             // Exercise the tall HUD state with a ghost, trick, call, combo and crowd at once.
             for (const id of ['ghostline', 'trickline']) {
               const el = document.getElementById(id);
@@ -62,12 +72,13 @@ const { chromium } = require('playwright');
             }
             for (const id of ['combo', 'combobar', 'hype']) document.getElementById(id).classList.add('on');
             const rect = id => document.getElementById(id).getBoundingClientRect();
-            const result = { headX: head.x, feedGap: rect('feed').top - rect('scorebox').bottom,
+            const result = { headX: head.x, obstructed, feedGap: rect('feed').top - rect('scorebox').bottom,
               sameRow: rect('combo').top < rect('hype').bottom && rect('hype').top < rect('combo').bottom };
             for (const id of ['ghostline', 'trickline']) document.getElementById(id).hidden = true;
             for (const id of ['combo', 'combobar', 'hype']) document.getElementById(id).classList.remove('on');
             return result;
           });
+          assert.equal(geometry.obstructed, false, 'the start deck must not hide the seated rider');
           assert.ok(Math.abs(geometry.headX) < 0.5, 'seated rider fits the central half of a phone view');
           assert.ok(geometry.sameRow && geometry.feedGap >= 4, 'multipliers share a row and the injury feed clears all score badges');
           const toggle = page.locator('#dress-toggle');

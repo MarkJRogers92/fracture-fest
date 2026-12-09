@@ -29,6 +29,7 @@ const { chromium } = require('playwright');
     await page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForFunction(() => window.FF, null, { timeout: 120000 });
 
+    await page.evaluate(() => { FF.manualFrames = true; });
     const toTitle = (mode, course) => page.evaluate(([mode, course]) => {
       for (let i = 0; i < 4 && FF.G.state !== 'title'; i++) { document.getElementById('coursesbtn')?.click(); FF.advance(0.05, 60, false); }
       document.querySelector(`[data-mode=${mode}]`).click();
@@ -37,7 +38,7 @@ const { chromium } = require('playwright');
     }, [mode, course]);
 
     await toTitle('safety', 'loading-dock');
-    await page.locator('.rider-options summary').click();
+    await page.evaluate(() => document.querySelector('.rider-options summary').click());
     const fresh = await page.evaluate(() => ({
       badge: document.getElementById('rank-badge').innerText.replace(/\s+/g, ' '),
       open: [...document.querySelectorAll('[data-trail]')].filter(b => !b.disabled).map(b => b.dataset.trail),
@@ -48,7 +49,6 @@ const { chromium } = require('playwright');
     assert.match(fresh.badge, /120 XP to Orderly/);
     assert.deepEqual(fresh.open, ['classic']);
     assert.equal(fresh.xp, 0);
-    await page.locator('.rider-options summary').click();
 
     // a perfect-brace run onto the centre-lane mat
     const safety = await page.evaluate(() => {
@@ -58,7 +58,7 @@ const { chromium } = require('playwright');
       let pressed = false, maxShown = 0, cards = null;
       const panel = document.getElementById('judges');
       for (let i = 0; i < 2400 && FF.G.state !== 'report'; i++) {
-        FF.advance(1 / 60, 60, true);
+        FF.advance(1 / 60, 60, false);
         const air = FF.G.state === 'ragdoll' && FF.Aerial.airborne();
         if (!pressed && air && FF.Aerial.landIn() < 0.2) { FF.key('Space'); pressed = true; }
         if (!panel.hidden) {

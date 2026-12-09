@@ -122,12 +122,6 @@ function updateCamera(dt) {
     const t = cartBody.translation(); target.set(t.x + 0.3, t.y + 1.0, t.z + 1.6);
     yaw = 2.72; pitch = 0.38; dist = 6.2;
     if (activeCourse.id !== 'plaza') { target.z += 1.15; yaw = 2.84; pitch = 0.42; dist = 7.1; }
-    // A narrow viewport needs the approach to run up the screen. Keep the seated
-    // rider in frame at the default zoom while retaining the view over the lip.
-    if (camera.aspect < 0.85) {
-      target.set(t.x, t.y + 1.0, t.z + 1.25);
-      yaw = Math.PI - 0.12; pitch = 0.44; dist = 7.2;
-    }
     // dressing the set: look down at the slot being changed, then drift back to the cart
     const slot = Dressing.view();
     if (slot) { target.set(slot.x, slot.y + 0.3, slot.z); yaw = 2.62; pitch = 0.72; dist = 7.4; }
@@ -218,7 +212,13 @@ function updateCamera(dt) {
   // Test the actual, damped eye position after ground clearance. During a turn or an impact
   // recovery it can be on the opposite side of an obstacle from the desired camera position.
   chaseLook.copy(C.tgt);
-  if (G.state === 'ragdoll' && !cut) {
+  // Keep the original deck-side eye position. Moving it straight behind the cart
+  // puts the Plaza start wall in front of the lens on a portrait display.
+  const portraitApproach = camera.aspect < 0.85 && (G.state === 'aim' || G.state === 'rolling') && !Dressing.view();
+  if (portraitApproach) {
+    chaseLook.lerp(RB.chest.translation(), 0.78);
+  }
+  if ((portraitApproach || G.state === 'ragdoll') && !cut) {
     const chest = RB.chest.translation();
     chaseDirection.copy(camera.position).sub(chest);
     const length = chaseDirection.length();

@@ -20,7 +20,7 @@ The verdict now uses supporting contact between a rider body part and a course s
 
 ## Camera and phone HUD
 
-The phone approach camera now looks down the course from 7.2 m at a pitch of 0.44 radians. At 390 × 844, the seated rider’s head was beyond the right edge on the Steps, Parkade and Mercy ramp. After the change, the same three runs placed it at 56–58% of screen width. Desktop framing and the set-dressing preview keep their own composition.
+The phone approach camera keeps the deck-side viewpoint and biases the look direction 78% toward the rider’s chest. It checks the actual sightline for obstructions during aim and roll. At 390 × 844 the old composition placed the seated rider’s head past the right edge on the Steps, Parkade and Mercy ramp. A first centering pass could put the Plaza wall in front of the cart. The regression now checks both projection and an unobstructed sightline. Desktop framing and the set-dressing preview keep their own composition.
 
 If a tumble obstruction would pull the camera within 2 m of the rider, the camera checks alternate sides. It keeps a clear side until the original line has 2.8 m of room. Across 225 samples taken 100 ms apart on the Parkade, Mercy ramp and Car Wash, the chest stayed on screen throughout. Four samples had a blocked line, each for one sample. The nearest sampled camera distance was 2.15 m. Camera code now lives in `src/59h-camera.js`.
 
