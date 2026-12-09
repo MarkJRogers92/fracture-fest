@@ -44,7 +44,8 @@ const { chromium } = require('playwright');
     }));
     assert.ok(title.mat, 'no crash mat on the plaza title screen');
     assert.match(title.card, /Reach the mat or the line/);
-    assert.match(title.card, /Brace as the ring closes/);
+    assert.match(title.card, /Hold brace as the ring turns green/);
+    assert.match(title.card, /Stay seated: no bailing in Safety/);
     const lanes = await page.evaluate(() => {
       document.getElementById('startbtn').click(); FF.advance(0.2, 60, false);
       const first = { ...FF.SafetyMat.current }, hint = document.getElementById('hint').innerText;
@@ -57,7 +58,7 @@ const { chromium } = require('playwright');
     });
     assert.equal(lanes.first.lane, title.mat.lane, 'the run did not use the previewed mat');
     assert.notEqual(lanes.second.lane, lanes.first.lane, 'the next attempt reused the lane');
-    assert.match(lanes.hint, /Crash mat (close in|mid-way|further down)/);
+    assert.match(lanes.hint, /crash mat (close in|mid-way|further down)/i);
     log.push(['plaza lanes', lanes.first.lane, lanes.second.lane, lanes.hint.split('\n')[0]]);
 
     await toTitle('skatepark');

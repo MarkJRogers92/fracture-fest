@@ -1,0 +1,102 @@
+// Acceptance test for 1.27: the Safety Trials step guide.
+// - The stage card in the menu lists the three steps: Launch, Ride (stay seated, no bailing), Land.
+// - In a run the hint lights one step at a time: Launch while aiming, Ride once the cart rolls (with the stage's own
+//   line), Land once the rider is thrown (hold brace as the ring turns green).
+// - On a stage that throws you (the crash-mat stages), Space on the approach does not start a brace: it shows a
+//   STAY SEATED nudge instead, once. Space in the air still braces. On a stage you ride down (the parkade), Space on
+//   the approach braces as before.
+// - In Safety the air card drops its key row, since the guide says what the keys do.
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+const { chromium } = require('playwright');
+
+(async () => {
+  const browser = await chromium.launch({ executablePath: process.env.FF_CHROMIUM_PATH || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
+    await page.addInitScript(() => {
+      localStorage.setItem('ff-settings-v1', JSON.stringify({ quality: 'balanced', rider: 'classic', motion: false }));
+      localStorage.setItem('ff-safety-records-v1', JSON.stringify({ plaza: { medal: 'Gold', burden: 0 }, 'loading-dock': { medal: 'Gold', burden: 0 }, skatepark: { medal: 'Gold', burden: 0 } }));
+    });
+    const url = pathToFileURL(path.resolve(__dirname, '../../index.html'));
+    url.search = '?nointro&balanceSeed=safety-guide';
+    await page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 120000 });
+    await page.waitForFunction(() => window.FF, null, { timeout: 120000 });
+
+    const plaza = await page.evaluate(() => {
+      const step = () => { const on = document.querySelector('#hint .sg-steps span.on'); return on ? on.textContent : null; };
+      const line = () => document.getElementById('hint').textContent;
+      document.querySelector('[data-course="plaza"]').click(); document.querySelector('[data-mode=safety]').click(); FF.advance(0.1, 60, false);
+      const card = [...document.querySelectorAll('#course-goals .trial-steps li')].map(li => li.textContent);
+      document.getElementById('startbtn').click(); FF.advance(0.5, 60, false);
+      const aim = { step: step(), line: line() };
+      FF.key('Space'); FF.advance(0.45, 60, false); FF.key('Space', 'keyup'); FF.advance(0.4, 60, false);
+      const ride = { step: step(), line: line(), state: FF.G.state };
+      // Arcade habit: press Space on the approach
+      FF.key('Space'); FF.advance(0.2, 60, false);
+      const nudge = { pop: document.getElementById('pop').textContent, braced: FF.G.braced, wants: FF.G.wantsBrace, state: FF.G.state };
+      FF.key('Space', 'keyup'); FF.advance(1 / 60, 60, false);
+      for (let i = 0; i < 600 && !(FF.G.state === 'ragdoll' && FF.Aerial.airborne()); i++) FF.advance(1 / 60, 60, false);
+      const land = { step: step(), line: line(), state: FF.G.state, keys: getComputedStyle(document.getElementById('air-keys')).display };
+      FF.key('Space'); FF.advance(1 / 60, 60, false);
+      land.wants = FF.G.wantsBrace;
+      FF.key('Space', 'keyup');
+      return { card, aim, ride, nudge, land };
+    });
+    console.log('plaza', JSON.stringify(plaza));
+    assert.equal(plaza.card.length, 3, 'the stage card does not list three steps');
+    assert.match(plaza.card[0], /Launch/); assert.match(plaza.card[1], /Ride.*Stay seated: no bailing/); assert.match(plaza.card[2], /Land.*brace as the ring turns green/);
+    assert.equal(plaza.aim.step, '1 Launch');
+    assert.match(plaza.aim.line, /Aim at the ✚ beacon/);
+    assert.equal(plaza.ride.state, 'rolling');
+    assert.equal(plaza.ride.step, '2 Ride');
+    assert.match(plaza.ride.line, /Stay seated/);
+    assert.match(plaza.ride.line, /no bailing in Safety/);
+    assert.equal(plaza.nudge.state, 'rolling', 'Space on the approach bailed the rider out');
+    assert.match(plaza.nudge.pop, /STAY SEATED/);
+    assert.equal(plaza.nudge.braced, false, 'Space on the approach started a brace');
+    assert.equal(plaza.nudge.wants, false);
+    assert.equal(plaza.land.state, 'ragdoll');
+    assert.equal(plaza.land.step, '3 Land');
+    assert.match(plaza.land.line, /as the ring turns green/);
+    assert.equal(plaza.land.keys, 'none', 'the air card still shows its key row in Safety');
+    assert.equal(plaza.land.wants, true, 'Space in the air did not brace');
+
+    // a stage you ride down: Space on the approach still braces
+    const garage = await page.evaluate(() => {
+      for (let i = 0; i < 4 && FF.G.state !== 'title'; i++) { document.getElementById('coursesbtn')?.click(); FF.advance(0.05, 60, false); }
+      document.querySelector('[data-course="garage"]').click(); document.querySelector('[data-mode=safety]').click(); FF.advance(0.1, 60, false);
+      document.getElementById('startbtn').click(); FF.advance(0.5, 60, false);
+      FF.key('Space'); FF.advance(0.3, 60, false); FF.key('Space', 'keyup'); FF.advance(0.4, 60, false);
+      FF.key('Space'); FF.advance(1 / 60, 60, false);
+      const out = { state: FF.G.state, wants: FF.G.wantsBrace, line: document.getElementById('hint').textContent };
+      FF.key('Space', 'keyup');
+      return out;
+    });
+    console.log('garage', JSON.stringify(garage));
+    assert.equal(garage.state, 'rolling');
+    assert.equal(garage.wants, true, 'Space on the parkade approach no longer braces');
+    assert.match(garage.line, /EXIT/);
+
+    // Arcade is untouched: Space on the approach still bails
+    const arcade = await page.evaluate(() => {
+      for (let i = 0; i < 4 && FF.G.state !== 'title'; i++) { document.getElementById('coursesbtn')?.click(); FF.advance(0.05, 60, false); }
+      document.querySelector('[data-mode=arcade]').click(); document.querySelector('[data-course="plaza"]').click(); FF.advance(0.1, 60, false);
+      document.getElementById('startbtn').click(); FF.advance(0.5, 60, false);
+      FF.key('Space'); FF.advance(0.3, 60, false); FF.key('Space', 'keyup'); FF.advance(0.4, 60, false);
+      FF.key('Space'); FF.advance(1 / 60, 60, false); FF.key('Space', 'keyup');
+      return { state: FF.G.state, steps: !!document.querySelector('#hint .sg-steps') };
+    });
+    console.log('arcade', JSON.stringify(arcade));
+    assert.equal(arcade.state, 'ragdoll', 'Space no longer bails in Arcade');
+    assert.equal(arcade.steps, false, 'the Safety guide shows in Arcade');
+    assert.deepEqual(errors, []);
+    console.log('safety-guide: PASS');
+  } finally {
+    await browser.close();
+  }
+})().catch(error => { console.error(error); process.exit(1); });

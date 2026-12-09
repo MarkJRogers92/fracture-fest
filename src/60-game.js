@@ -254,6 +254,15 @@ const bailCue = $('huckCue'), bailLabel = $('huckLabel'), bailPrompt = $('huckPr
 function setHudText(node, text) {
   if (node.textContent !== text) node.textContent = text;
 }
+// Safety Trials walk you through each run in three steps, shown over the hint: launch, ride (stay seated: there is no
+// bail in Safety), land (brace as the ring turns green). One step is lit at a time, with one line on what to do.
+function flightStage() { return SafetyMat.has(activeCourse.id); }
+function safetyGuide(step, body) {
+  const names = ['Launch', 'Ride', 'Land'];
+  const pills = names.map((name, i) => `<span class="${i < step ? 'done' : i === step ? 'on' : ''}">${i + 1} ${name}</span>`).join('<i></i>');
+  return `<div class="sg-steps" data-step="${step}">${pills}</div>${body}`;
+}
+function braceKey() { return coarsePointer.matches ? 'Brace' : 'Space'; }
 function updateBailCue() {
   const rolling = G.state === 'rolling';
   const position = rolling ? cartBody.translation() : null;
@@ -356,7 +365,7 @@ function startRun() {
   G.cut = null; G.fovKick = 0; G.react = null;
   G.reportPending = false; G.slowCool = 0;
   pendingRumble = null; nextRumble = 0;
-  Object.assign(G, { settleView: null, flightHint: false, groundT: 0, huckFrom: null, bailTicks: 0, bailOpenCue: false, parkT: 0, state: 'aim', aimYaw: 0, xrayCool: 0, charge: 0, charging: false, slowT: 0, slowScale: 1, timeScale: 1, hitStop: 0, xrayT: 0, xray: 0, flash: 0, shake: 0, cartIgnoreT: 0, lastClang: -1, stillT: 0, endT: 0, focusT: 0, shownScore: 0, painT: 0 });
+  Object.assign(G, { seatNudged: false, settleView: null, flightHint: false, groundT: 0, huckFrom: null, bailTicks: 0, bailOpenCue: false, parkT: 0, state: 'aim', aimYaw: 0, xrayCool: 0, charge: 0, charging: false, slowT: 0, slowScale: 1, timeScale: 1, hitStop: 0, xrayT: 0, xray: 0, flash: 0, shake: 0, cartIgnoreT: 0, lastClang: -1, stillT: 0, endT: 0, focusT: 0, shownScore: 0, painT: 0 });
   Object.assign(G.cam, { userYaw: 0, userPitch: 0, zoom: 1 });
   showLayer('report', false); $('hud').classList.remove('hidden');
   $('settingsbtn').hidden = false; $('pop').classList.remove('show');
@@ -373,7 +382,7 @@ function startRun() {
   if (dayNote) HUD.pop(dayNote.toUpperCase(), 'the sun is back up');
   Iron.hud();
   HUD.hint(isSafety()
-    ? `${SafetyMat.current ? `Crash mat ${SafetyMat.side()}` : 'Aim for the landing'}${drillOn() && Drill.active.wind ? ` · ${Drill.windText(Drill.active.wind)}` : ''} · Release in the green<div id="meter" aria-hidden="true"><i></i><b></b></div><small class="key-hint">← / → aim &nbsp; · &nbsp; hold Space</small>`
+    ? safetyGuide(0, `${SafetyMat.current ? `Aim at the ✚ beacon · crash mat ${SafetyMat.side()}` : 'Aim down the run'}${drillOn() && Drill.active.wind ? ` · ${Drill.windText(Drill.active.wind)}` : ''}<div id="meter" aria-hidden="true"><i></i><b></b></div><small class="key-hint">← / → aim &nbsp; · &nbsp; hold ${braceKey()}, let go in the green</small>`)
     : `Aim the ${Vehicles.current.id === 'wheelchair' ? 'chair' : 'cart'} · Release when the meter is full<div id="meter" aria-hidden="true"><i></i><b></b></div><small class="key-hint">The meter swings while you hold &nbsp; · &nbsp; ← / → aim &nbsp; · &nbsp; Space or A</small>`);
 }
 
@@ -381,7 +390,7 @@ function launch() {
   const speed = (4.5 + G.charge * 9) * (Vehicles.current.speed ?? 1) * Mutators.launch();
   cartBody.setLinvel({ x: Math.sin(G.aimYaw) * speed, y: 0, z: Math.cos(G.aimYaw) * speed }, true);
   G.state = 'rolling'; G.releaseT = 0; G.huckFrom = null; G.bailTicks = 0; G.bailOpenCue = false; G.approachAccel = 0; G.approachT = null; AU.whoosh(); setFace('happy'); aimArrow.visible = false; aimPips.visible = false;
-  if (isSafety()) HUD.hint(`${SafetyMat.current ? 'Steer for the mat' : 'Guide the cart'}<small class="key-hint">← / → steer &nbsp; · &nbsp; Shift brake</small>`);
+  if (isSafety()) HUD.hint(safetyGuide(1, `${Safety.stage(activeCourse.id)?.seat ?? 'Stay seated.'}<small class="key-hint">← / → steer &nbsp; · &nbsp; ${coarsePointer.matches ? 'Brake' : 'Shift'} brake &nbsp; · &nbsp; no bailing in Safety</small>`));
   else HUD.hint(`Lean the ${Vehicles.current.id === 'wheelchair' ? 'chair' : 'cart'} · Bail when the ${activeCourse.lipName} turns orange<div id="bail-meter" aria-hidden="true"><i></i></div><small class="key-hint">Space to bail &nbsp; · &nbsp; Hold ← / → to kick sideways</small>`);
   updateTouchControls();
   Replay.record(0);
@@ -436,7 +445,7 @@ function releaseRider(bail, cause = bail ? 'bail' : 'unknown') {
   if (G.actionHeld && !isSafety()) G.wantsFlail = true;
   Aerial.begin(G.aimYaw);
   setFace('scared'); AU.whoosh(); SFX.fall();
-  HUD.hint(isSafety() ? (SafetyMat.current ? 'Steer onto the mat · Brace as the ring closes' : 'Steer your landing · Brace as the ring closes') :
+  HUD.hint(isSafety() ? safetyGuide(2, `Hold <kbd>${braceKey()}</kbd> as the ring turns green <span class="sg-also">· arrows steer</span>`) :
     (coarsePointer.matches ? 'Hold Flail + an arrow to flip<small class="key-hint">arrows alone steer your landing</small>' :
       'Hold Space + an arrow to flip<small class="key-hint">arrows alone steer &nbsp; · &nbsp; controller: hold A + left stick</small>'));
   G.flightHint = true; G.groundT = 0;
@@ -1593,6 +1602,10 @@ function actionDown() {
   G.actionHeld = true;
   if (G.state === 'title') begin();
   else if (G.state === 'aim' && !G.charging) { G.charging = true; G.charge = 0; G.chargeDir = 1; }
+  else if (isSafety() && G.state === 'rolling' && flightStage() && G.riderAttached) {
+    // Arcade habit: Space bails. Safety has no bail, and a brace held from here would tire before the landing
+    if (!G.seatNudged) { G.seatNudged = true; HUD.pop('STAY SEATED', 'no bailing in Safety · brace when the ring turns green'); }
+  }
   else if (isSafety() && (G.state === 'rolling' || G.state === 'ragdoll')) G.wantsBrace = true;
   else if (G.state === 'rolling') releaseRider(true);
   else if (G.state === 'ragdoll') G.wantsFlail = true;
@@ -1674,10 +1687,10 @@ function updateTouchControls() {
   $('touch-forward').hidden = !falling;
   $('touch-back').hidden = !falling;
   $('touch-brake').hidden = !isSafety() || G.state !== 'rolling';
-  $('touch-action').textContent = G.state === 'aim' ? 'Hold to charge' : isSafety() ? 'Hold to brace' : G.state === 'rolling' ? 'Bail' : 'Hold to flail';
+  $('touch-action').textContent = G.state === 'aim' ? 'Hold to charge' : isSafety() ? (G.state === 'rolling' && flightStage() ? 'Brace in the air' : 'Hold to brace') : G.state === 'rolling' ? 'Bail' : 'Hold to flail';
   if (isSafety()) {
-    $('title-controls').innerHTML = coarsePointer.matches ? 'Launch at the landing. Steer onto the mat, and hold <kbd>Brace</kbd> when the ring turns green.' :
-      'Launch at the landing. Arrows steer you onto the mat; hold <kbd>Space</kbd> when the ring turns green.';
+    $('title-controls').innerHTML = coarsePointer.matches ? 'No bailing here. Launch at the beacon and stay seated; when you are thrown, steer onto the mat and hold <kbd>Brace</kbd> as the ring turns green.' :
+      'No bailing here. Launch at the beacon and stay seated; when you are thrown, arrows steer you onto the mat. Hold <kbd>Space</kbd> as the ring turns green.';
     return;
   }
   $('title-controls').innerHTML = coarsePointer.matches ? 'Hold <kbd>Charge</kbd> and release to launch. Press <kbd>Bail</kbd> and keep holding it, plus an arrow, to flip.' :

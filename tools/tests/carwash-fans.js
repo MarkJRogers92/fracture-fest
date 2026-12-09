@@ -95,7 +95,7 @@ const { chromium } = require('playwright');
     console.log('wash', JSON.stringify({ ...wash, lanes: wash.lanes.map(l => l.z.toFixed(1) + ' ' + l.side) }));
     for (const l of wash.lanes) assert.ok(l.z > 9.4 && l.z < 15.3, `a Car Wash mat lane lies outside the pit (z ${l.z.toFixed(1)})`);
     assert.deepEqual(wash.lanes.map(l => l.side), ['at the front of the pit', 'mid-pit', 'at the back of the pit']);
-    assert.match(wash.hint, /Crash mat (at the front of the pit|mid-pit|at the back of the pit)/);
+    assert.match(wash.hint, /crash mat (at the front of the pit|mid-pit|at the back of the pit)/i);
     assert.ok(wash.airborne, 'the rider never flew clear of the cart at the Car Wash');
     assert.ok(wash.brace && wash.brace !== 'none', `a late brace was not graded (${wash.brace})`);
     assert.ok(['bull', 'mat', 'miss'].includes(wash.target), 'the Car Wash landing was not graded against the mat');
