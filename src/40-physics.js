@@ -79,6 +79,7 @@ function buildPhysics() {
   Dressing.ensure();   // a course's set-dressing props are added to its prop list the first time its world is built
   for (const pr of PROPS) {
     if (pr.dress && !Dressing.wants(pr.dress)) continue;   // set-dressing props get a body only when placed
+    if (pr.matClear) { pr.mesh.visible = !SafetyMat.covers(pr.pos); if (!pr.mesh.visible) continue; }
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, pr.rotY, 0));
     // kinematic props (the parkade's moving car) are driven by their course each physics step
     const b = world.createRigidBody((pr.kinematic ? RAPIER.RigidBodyDesc.kinematicPositionBased() : pr.fixed ? RAPIER.RigidBodyDesc.fixed() : RAPIER.RigidBodyDesc.dynamic()).setTranslation(pr.pos.x, pr.pos.y, pr.pos.z).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }).setLinearDamping(0.05).setAngularDamping(0.3));

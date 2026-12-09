@@ -350,6 +350,7 @@ function startRun() {
   Dressing.start();
   const dayNote = Lighting.nextRun();
   RUN.contractId = isSafety() ? '' : Contracts.selected(activeCourse.id);
+  placeCheckpointMarker(); SafetyMat.next();   // before the world is built: the Car Wash's foam cubes clear out of the mat
   buildPhysics(); resetVisuals(); positionIdleRider(); Ghost.reset(); activeCourse.reset?.(); updateHudCourse();
   RV.head.g.scale.setScalar(Mutators.headScale());
   G.cut = null; G.fovKick = 0; G.react = null;
@@ -361,7 +362,6 @@ function startRun() {
   $('settingsbtn').hidden = false; $('pop').classList.remove('show');
   Object.assign(G, { braceTime: BRACE_LIMIT, braced: false, braking: false, furthestZ: activeCourse.start.z });
   $('scorelbl').textContent = isSafety() ? 'RIDER CONDITION' : 'POINTS';
-  placeCheckpointMarker(); SafetyMat.next();
   updateSafetyGear();
   updateSafetyDashboard();
   updateBailCue(); updateTouchControls();
@@ -404,6 +404,9 @@ function releaseRider(bail, cause = bail ? 'bail' : 'unknown') {
   const kick = sideBail * (huck ? 3.7 : 2.8);
   if (Math.abs(sideBail) > 0.2) RUN.sideBail = true;
   const dockSpill = !bail && activeCourse.id === "loading-dock";
+  // the Car Wash kicker tips the rider out at the lip; in Safety they pop clear of the cart and keep clear of it,
+  // so the flight is their own (brace ring, air steering) instead of riding the cart down onto the apron
+  const kickerPop = !bail && isSafety() && activeCourse.safetyLaunch;
   if (huck) {
     RUN.huck = true; AU.whoosh();
     const c = RB.chest.translation(); spawnText(V3(c.x, c.y + 0.6, c.z), 'HUCK IT!', 'perfect bail', '#7cf0ff', true);
@@ -418,7 +421,7 @@ function releaseRider(bail, cause = bail ? 'bail' : 'unknown') {
     const v = { x: cv.x + cw.y * rz - cw.z * ry, y: cv.y + cw.z * rx - cw.x * rz, z: cv.z + cw.x * ry - cw.y * rx };
     v.x -= Math.cos(G.aimYaw) * kick;
     v.z += Math.sin(G.aimYaw) * kick;
-    if (huck) { v.y += 5.2; v.z += 2.6; } else if (bail) { v.y += 3.2; v.z += 0.8; } else if (dockSpill) { v.y += 0.6; v.z += 1.9; }
+    if (huck) { v.y += 5.2; v.z += 2.6; } else if (bail) { v.y += 3.2; v.z += 0.8; } else if (dockSpill) { v.y += 0.6; v.z += 1.9; } else if (kickerPop) { v.y += 1.6; v.z += 0.8; }
     const w = { x: cw.x * 0.5, y: cw.y * 0.5, z: cw.z * 0.5 };
     if (spin) {
       const qx = p.x - pc.x, qy = p.y - pc.y, qz = p.z - pc.z;
@@ -427,7 +430,7 @@ function releaseRider(bail, cause = bail ? 'bail' : 'unknown') {
     }
     b.setLinvel(v, true); b.setAngvel(w, true);
   }
-  setRiderGroups(RIDER_NOCART); G.cartIgnoreT = dockSpill ? 0.92 : 0.45;
+  setRiderGroups(RIDER_NOCART); G.cartIgnoreT = kickerPop ? 1.6 : dockSpill ? 0.92 : 0.45;
   G.state = 'ragdoll'; G.releaseT = 0; G.braking = false; RUN.lastContact = G.simT;
   // the press that bails (or one already held when the rider flies off) carries straight into the flip/flail hold
   if (G.actionHeld && !isSafety()) G.wantsFlail = true;
@@ -1396,7 +1399,6 @@ function chooseMode(value, fromCareer = false) {
     chooseCourse(latest.dataset.course);
   }
   else updateCoursePicker();
-  placeCheckpointMarker();
   updateSafetyGear();
   updateTouchControls();
 }
@@ -1935,6 +1937,6 @@ window.__boot?.(1, 'Ready');
     G.splashDismiss = () => dismiss();
   }
 }
-window.FF = { THREE, CalledShot, Dressing, SafetyMat, Medic, Scars, get texts() { return FX.texts; }, Tutorial, UI, Career, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails };
+window.FF = { THREE, CalledShot, Dressing, SafetyMat, Medic, Fans, Scars, get texts() { return FX.texts; }, Tutorial, UI, Career, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails };
 FF.advance = (sec, fps = 60, render = true) => { for (let i = 0; i < sec * fps; i++) update(1 / fps); if (render) composer.render(1 / fps); };
 FF.key = (code, type = 'keydown') => dispatchEvent(new KeyboardEvent(type, { code }));

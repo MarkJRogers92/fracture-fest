@@ -15,7 +15,7 @@ const Crowd = (() => {
     arm: new THREE.CapsuleGeometry(0.05, 0.46, 3, 6).translate(0, -0.26, 0),   // pivots at the shoulder
   };
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.75, metalness: 0 });
-  let current = null, mood = 'idle', moodT = 0, moodDelay = 0;
+  let current = null, mood = 'idle', moodT = 0, moodDelay = 0, moodId = 0;
   const m4 = new THREE.Matrix4(), base = new THREE.Matrix4(), part = new THREE.Matrix4(), qv = new THREE.Quaternion(), e = new THREE.Euler(), one = V3(1, 1, 1), p3 = V3();
 
   function place(group) {
@@ -41,7 +41,7 @@ const Crowd = (() => {
         from.copy(hit.point).addScaledVector(upDir, 0.15); ray.set(from, upDir); ray.far = 2.4;
         if (ray.intersectObjects(meshes, false).length) continue;   // under an awning, a deck or a tunnel roof
         if (out.some(s => Math.hypot(s.x - x, s.z - zz) < 0.62)) continue;
-        out.push({ x, y: hit.point.y, z: zz, phase: rand(0, 6.28), excite: 0, delay: 0, yaw: Math.atan2(-x, 0), scale: rand(0.9, 1.08), dx: 0, dz: 0 });
+        out.push({ x, y: hit.point.y, z: zz, row, phase: rand(0, 6.28), excite: 0, delay: 0, yaw: Math.atan2(-x, 0), scale: rand(0.9, 1.08), dx: 0, dz: 0 });
       }
     }
     const n = out.length;
@@ -58,10 +58,26 @@ const Crowd = (() => {
     return { people: out, legs, torso, head, arms };
   }
 
+  // The front-row spots nearest where riders come down get a Meshy fan in place of the block figure,
+  // spaced out along the run so every course shows a few
+  const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+  function addFans(crowd, group) {
+    const course = activeCourse, focus = course.lip + (course.fanFocus ?? 7);
+    const cap = settings.quality === 'performance' ? 4 : 9, picked = [];
+    const front = crowd.people.filter(s => s.row === 0).sort((a, b) => Math.abs(a.z - focus) - Math.abs(b.z - focus));
+    for (const s of front) {
+      if (picked.length >= cap) break;
+      if (picked.some(o => Math.hypot(o.x - s.x, o.z - s.z) < 2.2)) continue;
+      picked.push(s);
+    }
+    picked.forEach((s, n) => { s.fan = Fans.make(n); group.add(s.fan.root); s.fan.root.scale.setScalar(s.scale * 0.97); });
+    return picked.length;
+  }
+
   // mood: 'cheer' or 'ooh', spreading out from the rider over a fraction of a second
   function react(kind, delay = 0) {
     if (!current?.people.length) return;
-    mood = kind; moodT = 0; moodDelay = delay;
+    mood = kind; moodT = 0; moodDelay = delay; moodId++;
     const t = RB.chest.translation();
     for (const s of current.people) { s.delay = delay + Math.hypot(s.x - t.x, s.z - t.z) * 0.018 + rand(0, 0.15); s.excite = 0; }
   }
@@ -70,6 +86,7 @@ const Crowd = (() => {
     if (!courseGroup) return;
     if (courseGroup.userData.crowd === undefined) courseGroup.userData.crowd = place(courseGroup);
     current = courseGroup.userData.crowd;
+    if (current.fans === undefined && Fans.ready && current.people.length) current.fans = addFans(current, courseGroup);
     if (!current.people.length || Replay.active && !Replay.playing) return;
     moodT += dt;
     const time = performance.now() / 1000, still = settings.motion;
@@ -92,6 +109,19 @@ const Crowd = (() => {
       if (near < 2.4 && G.state === 'ragdoll') { const push = (2.4 - near) * dt * 9 / Math.max(near, 0.3); s.dx += rx * push; s.dz += rz * push; }
       else { s.dx = damp(s.dx, 0, 0.8, dt); s.dz = damp(s.dz, 0, 0.8, dt); }
       const dodge = Math.min(1, Math.hypot(s.dx, s.dz));
+      if (s.fan) {
+        // a Meshy fan: the block figure is hidden and the fan plays the mood's clip once, then goes back to idle
+        const f = s.fan, now = (f.clock = (f.clock || 0) + dt);   // its own clock: the sim clock stands still on the title screen
+        f.root.position.set(s.x + s.dx, s.y + (still ? 0 : dodge * 0.12), s.z + s.dz);
+        f.root.rotation.y = s.yaw;
+        if (!still && active && f.mood !== moodId && moodT < s.delay + 1.2) { f.mood = moodId; Fans.play(f, mood === 'ooh' ? 'ooh' : 'cheer', now); }
+        else if (!still && f.playing === 'idle' && fan > 0 && Math.random() < dt * 0.3) Fans.play(f, 'cheer', now);
+        else if (f.playing !== 'idle' && now > f.backAt) Fans.play(f, 'idle', now);
+        f.mixer.update(dt * (G.timeScale ?? 1));
+        current.legs.setMatrixAt(i, ZERO); current.torso.setMatrixAt(i, ZERO); current.head.setMatrixAt(i, ZERO);
+        current.arms.setMatrixAt(i * 2, ZERO); current.arms.setMatrixAt(i * 2 + 1, ZERO);
+        return;
+      }
       base.compose(p3.set(s.x + s.dx, s.y + hop + bob + (still ? 0 : dodge * 0.12), s.z + s.dz), qv.setFromEuler(e.set(0, s.yaw, 0)), one.set(s.scale, s.scale, s.scale));
       current.legs.setMatrixAt(i, base);
       // an "ooh" leans the body back from the crash
@@ -118,5 +148,5 @@ const Crowd = (() => {
     G.hypeFlash = 0.5;
     if (before < 1 && RUN.hype >= 1) { HUD.pop('CROWD GOES WILD', 'Hype maxed'); SFX.cheer(0.9, 0.1); }
   }
-  return { update, react, hype };
+  return { update, react, hype, get fans() { return current?.people.filter(s => s.fan).map(s => s.fan) ?? []; } };
 })();

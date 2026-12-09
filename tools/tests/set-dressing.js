@@ -121,7 +121,7 @@ const { chromium } = require('playwright');
     // Chromium hands localStorage writes to the browser process asynchronously, so an instant reload can read a stale
     // copy: confirm the saved layout and give the write a moment before reloading
     assert.match(await page.evaluate(() => localStorage.getItem('ff-dressing-v1')), /"landing":"mattress","floor":"carts"/);
-    await page.waitForTimeout(500);
+    await page.waitForTimeout(1500);   // longer under a loaded machine (parallel suite runs)
     await boot(); await page.evaluate(helpers);
     const reloaded = await page.evaluate(() => { startOn('arcade', 'plaza'); return { layout: { ...FF.Dressing.layout() }, on: propState().filter(p => p.on).length }; });
     assert.deepEqual(reloaded.layout, { landing: 'mattress', floor: 'carts', bollards: 'none' }, 'layout survives a reload');

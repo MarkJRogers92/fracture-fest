@@ -16,9 +16,9 @@ const WASH_SURF = {
   inrun: { name: 'In-run', hard: 0.95, jolt: 3.4 },
   rail: { name: 'Chute rail', hard: 1.1, metal: true, jolt: 1.2 },
   apron: { name: 'Wash apron', hard: 1.02, dust: true },
-  foam: { name: 'Foam pit', hard: 0.28 },
-  cube: { name: 'Foam cube', hard: 0.18 },
-  pitEdge: { name: 'Pit padding', hard: 0.45 },
+  foam: { name: 'Foam pit', hard: 0.28, safetyHard: 0.8 },
+  cube: { name: 'Foam cube', hard: 0.18, safetyHard: 0.6 },
+  pitEdge: { name: 'Pit padding', hard: 0.45, safetyHard: 0.85 },
   brush: { name: 'Wash brush', hard: 0.42, brush: true },
   tunnel: { name: 'Tunnel wall', hard: 1.05, metal: true },
   wet: { name: 'Wet floor', hard: 0.96 },
@@ -257,6 +257,7 @@ function buildCarWash() {
     const mat = cubeMats[n % cubeMats.length], s = layoutRange(0.5, 0.62);
     const m = propMesh(g => { g.add(new THREE.Mesh(new RoundedBoxGeometry(s, s, s, 2, 0.08), mat)); });
     addProp(m, V3(x + layoutRange(-0.2, 0.2), WASH_PIT.top + s / 2 + 0.01, z + layoutRange(-0.3, 0.3)), layoutRange(0, 6), [{ d: () => RAPIER.ColliderDesc.cuboid(s / 2, s / 2, s / 2), m: 1.2 }], WASH_SURF.cube);
+    PROPS[PROPS.length - 1].matClear = true; m.userData.washCube = true;   // in Safety the cubes clear out of the crash mat's footprint
   }
   sign('FOAM PIT', 0, 1.25, WASH_PIT.z0 - 0.52, 3.4, 0.6, '#ffffff', '#ff5fa8', 0, 'bold 80px sans-serif');
 
@@ -426,7 +427,7 @@ function buildCarWash() {
 
 COURSES.carwash = {
   id: 'carwash', name: 'Suds City Car Wash', start: V3(0, WASH_TOP, -29),
-  lip: WASH_LIP, lipName: 'kicker', huckBack: 3.2, huckForward: 0.4, huckWidth: WASH_HALF * 2, previewTarget: V3(0, 2.4, 10),
+  lip: WASH_LIP, lipName: 'kicker', safetyLaunch: true, huckBack: 3.2, huckForward: 0.4, huckWidth: WASH_HALF * 2, previewTarget: V3(0, 2.4, 10),
   previewYaw: 0.9, previewPitch: 0.38, previewDist: 40, rideRamps: true,
   // inside the tunnel the walls would hide the rider, so look down into it from above and behind
   camera: t => Math.abs(t.x) < WASH_TUNNEL.half + 0.6 && t.z > WASH_TUNNEL.z0 - 1 && t.z < WASH_TUNNEL.z1 + 0.5 && t.y < 2.6 ? { yaw: 2.95, pitch: 1.02, dist: 9 } : null,

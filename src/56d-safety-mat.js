@@ -11,7 +11,9 @@ const SafetyMat = (() => {
   const STAGES = {
     plaza: { x: -1.65, z: 1.0, jz: 0.2, lane: 1.2, axis: 'z' },
     'loading-dock': { x: 0, z: 6.0, jz: 0.7, lane: 2.8 },
-    carwash: { x: 0, z: 4.6, jz: 0.35, lane: 2.0 },
+    // the Car Wash is the final exam: the mat lies in the foam pit, at its front, middle or back, so charge (and
+    // the brake) set the distance. The pit's foam is firmer in Safety, so the mat is still the soft spot.
+    carwash: { x: 0, zs: [10.4, 12.6, 14.8], jz: 0.25, jx: 1.2, axis: 'z', names: ['at the front of the pit', 'mid-pit', 'at the back of the pit'] },
   };
   const W = 2.3, L = 3.0, BULL = 0.62, LIFT = 0.05;
   const SURF_MAT = { name: 'Crash mat', hard: 0.55, foam: true };
@@ -88,7 +90,8 @@ const SafetyMat = (() => {
     }
     lastLane = lane;
     const along = stage.axis === 'z';
-    const x = stage.x + (along ? 0 : lane * stage.lane), z = stage.z + (along ? lane * stage.lane : 0) + (r() * 2 - 1) * stage.jz;
+    const x = stage.x + (along ? 0 : lane * stage.lane) + (r() * 2 - 1) * (stage.jx ?? 0);
+    const z = (stage.zs ? stage.zs[lane + 1] : stage.z + (along ? lane * stage.lane : 0)) + (r() * 2 - 1) * stage.jz;
     const pos = geometry.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const vx = base[i * 3] + x, vz = base[i * 3 + 2] + z;
@@ -103,6 +106,11 @@ const SafetyMat = (() => {
     return current;
   }
 
+  // props flagged matClear (the Car Wash's foam cubes) stay out of the mat's footprint, so you can see it
+  function covers(pos) {
+    if (!current || !isSafety()) return false;
+    return Math.abs(pos.x - current.x) < W / 2 + 0.35 && Math.abs(pos.z - current.z) < L / 2 + 0.35;
+  }
   function hide() { current = null; mesh.visible = false; beacon.g.visible = false; }
   // the title screen shows the mat the next attempt will use; starting a run commits to it, and the run after gets a new lane
   function preview() {
@@ -125,8 +133,11 @@ const SafetyMat = (() => {
     return { grade: 'miss', miss: Math.hypot(ox, oz) };
   }
 
-  // a ground hit inside the footprint lands on foam instead
+  // a ground hit inside the footprint lands on foam instead. Surfaces with a Safety hardness (the Car Wash pit)
+  // use it in Safety Trials, so the mat stays the softest place to land.
+  const firm = surf => surf.safetyHard ? (surf.firm ||= { ...surf, hard: surf.safetyHard, safetyHard: 0 }) : surf;
   function surface(point, surf) {
+    surf = firm(surf);
     if (!current || surf.metal || surf.foam) return surf;
     if (point.y - groundAt(point.x, point.z) > 0.55) return surf;
     const r = rate(point.x, point.z);
@@ -173,7 +184,7 @@ const SafetyMat = (() => {
   function side() {
     if (!current) return '';
     const stage = STAGES[current.course];
-    if (stage.axis === 'z') return ['close in', 'mid-way', 'further down'][current.lane + 1];
+    if (stage.axis === 'z') return (stage.names ?? ['close in', 'mid-way', 'further down'])[current.lane + 1];
     return current.lane === 0 ? 'straight ahead' : (current.x > stage.x) ? 'on the left' : 'on the right';
   }
 
@@ -185,7 +196,7 @@ const SafetyMat = (() => {
   }
 
   return {
-    place, hide, preview, next, rate, step, update, side, surface, landed, skill,
+    place, hide, preview, next, covers, rate, step, update, side, surface, landed, skill,
     has: id => !!STAGES[id],
     get current() { return current; },
     GRADES, BULL, W, L,

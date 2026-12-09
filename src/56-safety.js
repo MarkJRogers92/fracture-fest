@@ -5,7 +5,7 @@ const Safety = (() => {
     'loading-dock': { checkpoint: 3, width: 17, name: 'Freight Yard', label: 'Yard landing', budget: 11, number: 2, previous: 'plaza', next: 'skatepark' },
     skatepark: { checkpoint: 7, width: 13, name: 'Skatepark', label: 'Bowl exit', budget: 11, number: 3, previous: 'loading-dock', next: 'garage', tip: 'Carry speed through the bowl. Brake only if you must.' },
     garage: { checkpoint: 13, x: -5.7, width: 5.2, name: 'Parkade', label: 'Exit lane', budget: 11, number: 4, previous: 'skatepark', next: 'carwash', tip: 'Steer right into the EXIT lane and ride the brake down. The foam wall at the bottom is soft.' },
-    carwash: { checkpoint: 9.4, width: 9, name: 'Car Wash', label: 'Foam pit', budget: 11, number: 5, previous: 'garage', next: null, tip: 'Brake on the in-run, then brace for the foam pit.' },
+    carwash: { checkpoint: 9.4, width: 9, name: 'Car Wash', label: 'Foam pit', budget: 11, number: 5, previous: 'garage', next: null, tip: 'Charge sets how far into the pit you fly. The foam is firm today: land on the mat.' },
     // bonus stage for the wheelchair only: outside the main circuit, unlocked from a Freight Yard medal
     ramp: { checkpoint: RAMP_BAY.z0, width: 5, name: 'Mercy Ramp', label: 'Drop-off bay', budget: 8, number: 'W', bonus: true, ride: 'wheelchair', previous: 'loading-dock', next: null, tip: 'Wheelchair only. Brake down both flights and stop in the green drop-off box.' },
   };
