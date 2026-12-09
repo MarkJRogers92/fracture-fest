@@ -195,7 +195,7 @@ function tree(x, y, z, s = 1) {
 const LEAF_COLS = [0x5f9e3a, 0x4c8a35, 0x7aa83f, 0x6a9a34, 0x548f3e].map(c => new THREE.Color(c));
 function leafBlob(r, s) {
   const g = blob(r, 2, 0.16), p = g.attributes.position, col = new Float32Array(p.count * 3);
-  const base = pick(LEAF_COLS).clone().offsetHSL(rand(-0.02, 0.02), 0, rand(-0.04, 0.04)), c = new THREE.Color();
+  const base = pick(LEAF_COLS).clone().offsetHSL(rand(-0.02, 0.02), 0, 0).multiplyScalar(rand(0.85, 1.15)), c = new THREE.Color();
   for (let i = 0; i < p.count; i++) {
     const t = clamp(p.getY(i) / r * 0.5 + 0.5, 0, 1); // 0 = underside, 1 = top
     c.copy(base).multiplyScalar(0.55 + 0.6 * t + rand(-0.05, 0.05));

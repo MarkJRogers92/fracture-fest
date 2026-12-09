@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fracture Fest</title>
-<meta name="application-version" content="1.13.0">
+<meta name="application-version" content="1.14.0">
 <meta name="claude:search" content="Fracture Fest is a 3D ragdoll physics crash game: launch a shopping cart or a hospital wheelchair down stairs, ramps, a parking garage and a car wash, bail at the edge and score points for every bruise and broken bone. It has a Crash Arcade with combos, air tricks, mutators and a daily challenge, and Safety Trials where you brake and brace to land softly. Cartoon city courses with an X-ray hit camera and an ER report card. Similar to stair-dismount and ragdoll stunt games.">
 <script>
   let reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -68,6 +68,7 @@ canvas#c:active{cursor:grabbing}
 #bodymap .ttl{font-size:9px;font-weight:800;letter-spacing:2.5px;opacity:.7;text-align:center;margin-bottom:4px}
 #bodymap svg *{transition:fill .3s}
 #hint{position:absolute;bottom:26px;left:50%;transform:translateX(-50%);text-align:center;font-weight:800;font-size:15px;letter-spacing:.5px;text-shadow:0 2px 6px rgba(0,0,0,.7)}
+#hint{transition:opacity .35s}#hint.fade-out{opacity:0;pointer-events:none}
 #hint kbd{display:inline-block;padding:2px 9px;margin:0 3px;border-radius:6px;background:#fff;color:#111;font-family:Inter;font-weight:800;font-size:13px;box-shadow:0 3px 0 #9aa}
 #meter{width:340px;height:18px;margin:10px auto 0;border-radius:10px;background:rgba(0,0,0,.45);border:2px solid rgba(255,255,255,.7);overflow:hidden;position:relative}
 #meter i{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#3ddc84,#ffd23f 55%,#ff4757)}
@@ -163,8 +164,6 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #safety-dashboard>div:first-child{display:flex;justify-content:space-between;gap:16px}
 #safety-condition{color:#a7f2cd}
 #safety-condition.over-limit{color:#ffb19e}
-.safety-power{display:none}
-.safety-hud .safety-power{display:block;font-size:11px;color:#aff3d1;margin-top:6px}
 .safety-hud #meter:after{content:"";position:absolute;inset-block:0;left:55%;width:10%;border-inline:2px solid #a9f4bd;background:#a9f4bd52}
 .safety-hud .card .pts{display:none}
 .trial-tip{font-size:13px;line-height:1.45;margin:9px 0 15px}
@@ -226,6 +225,13 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 @media(max-height:820px) and (min-width:621px){
   #title h1{font-size:clamp(44px,6vw,74px)}
   #title .tagline{margin:13px 0 12px}
+}
+/* a laptop-height screen: tighten the menu so the Daily Shift card clears the start row */
+@media(max-height:780px) and (min-width:621px){
+  #title h1{font-size:clamp(40px,4.8vw,62px)}
+  .course{padding:8px 8px}
+  .course small{line-height:1.25}
+  #title .tagline{margin:10px 0 10px}
 }
 #title .ctrls{display:block;text-align:left;margin:18px 0 6px;font-size:12px;line-height:1.6}
 #title .ctrls kbd{margin-right:0}
@@ -416,11 +422,14 @@ canvas#c{touch-action:none}
   #settingsbtn{left:10px;top:46px}
   #score{font-size:35px}
   #bodymap{display:none}
-  #feed{width:178px;top:124px}
-  #feed .card{backdrop-filter:none;padding-right:35px}
-  #feed .card .pts{right:5px;font-size:10px}
+  #feed{width:148px;top:124px;gap:4px}
+  #feed .card{backdrop-filter:none;padding:4px 30px 5px 8px;border-left-width:4px;border-radius:9px}
+  #feed .card b{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #feed .card em{display:block;font-size:9px;letter-spacing:.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #feed .card .pts{right:5px;top:5px;font-size:10px}
+  #feed .card .pts small{display:none}
   #hint{font-size:12px}
-  #pop{max-width:90%;white-space:normal;width:max-content}
+  #pop{max-width:90%;white-space:normal;width:max-content;top:37%}
   #xtag{font-size:14px}
   .board{padding:21px 8px 8px;max-height:91dvh}
   .clip{height:27px;width:120px;top:-10px}

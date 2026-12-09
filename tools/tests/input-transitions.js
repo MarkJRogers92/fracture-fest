@@ -87,6 +87,8 @@ const { chromium } = require('playwright');
       getComputedStyle(document.querySelector('.paper .reveal') || document.querySelector('.paper')).animationName,
     ]);
     assert.deepEqual(report, ['report', true, 'none']);
+    // a contract short of three stars offers Retry first, with Next as a secondary button
+    assert.deepEqual(await page.evaluate(() => [document.activeElement.id, document.activeElement.hasAttribute('data-pad-default'), !!document.querySelector('#career-next[data-pad-default]')]), ['againbtn', true, false]);
     await click('#replaybtn');
     assert.equal(await page.evaluate(() => FF.UI.container().id), 'ff-replay');
     await edge(15, true); await edge(15, false);
@@ -99,6 +101,6 @@ const { chromium } = require('playwright');
     await click('#career-back');
     assert.deepEqual(await page.evaluate(() => [document.activeElement.dataset.contract, !!document.activeElement.closest('[inert]')]), ['first-day', false]);
     assert.deepEqual(errors, []);
-    console.log('PASS Daily/Iron/Career tutorial ownership, controller disconnect and bail release, retry race, motion, replay navigation and Career focus');
+    console.log('PASS Daily/Iron/Career tutorial ownership, controller disconnect and bail release, retry race, motion, replay navigation, Career Retry default and Career focus');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

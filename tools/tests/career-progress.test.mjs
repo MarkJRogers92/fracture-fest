@@ -116,6 +116,7 @@ test('the Career report shows how close each missed goal came', () => {
   assert.match(result.html, /Land 2 full turns <small>1 of 2 · best flip 89%<\/small>/);
   assert.match(result.html, /hold ↑ or ↓ and ← or → together/);
   assert.doesNotMatch(result.html, /1 full turns/);
+  assert.equal(result.best, 1, 'the report knows the contract is short of three stars, so Retry is the default');
   const first = boot(new Map());
   first.Career.start();
   assert.match(first.Career.finish(arcade(4200, {})).html, /Score 5,000 <small>4,200 of 5,000<\/small>/);

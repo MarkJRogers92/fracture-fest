@@ -16,7 +16,7 @@ const HUD = {
     el.className = 'card'; el.style.setProperty('--c', color);
     el.innerHTML = `<b>${label}</b><em>${detail}</em><div class="pts">+${fmt(pts)}${mult > 1.01 ? `<small>×${mult.toFixed(2).replace(/0$/, '')}</small>` : ''}</div>`;
     feed.prepend(el);
-    while (feed.children.length > (innerWidth < 1000 ? 4 : 5)) feed.lastChild.remove();
+    while (feed.children.length > (innerWidth < 620 ? 3 : innerWidth < 1000 ? 4 : 5)) feed.lastChild.remove();
     setTimeout(() => el.classList.add('out'), 3800); setTimeout(() => el.remove(), 4500);
     const s = $('score'); s.classList.add('bump'); setTimeout(() => s.classList.remove('bump'), 120);
   },
@@ -29,6 +29,7 @@ const HUD = {
   hint(html) {
     const hint = $('hint');
     hint.innerHTML = html;
+    hint.classList.remove('fade-out');
     const meter = hint.querySelector('#meter');
     this.chargeFill = meter?.firstElementChild;
     this.chargeMarker = meter?.lastElementChild;
@@ -351,7 +352,7 @@ function startRun() {
   G.cut = null; G.fovKick = 0; G.react = null;
   G.reportPending = false; G.slowCool = 0;
   pendingRumble = null; nextRumble = 0;
-  Object.assign(G, { huckFrom: null, bailTicks: 0, bailOpenCue: false, parkT: 0, state: 'aim', aimYaw: 0, xrayCool: 0, charge: 0, charging: false, slowT: 0, slowScale: 1, timeScale: 1, hitStop: 0, xrayT: 0, xray: 0, flash: 0, shake: 0, cartIgnoreT: 0, lastClang: -1, stillT: 0, endT: 0, focusT: 0, shownScore: 0, painT: 0 });
+  Object.assign(G, { settleView: null, flightHint: false, groundT: 0, huckFrom: null, bailTicks: 0, bailOpenCue: false, parkT: 0, state: 'aim', aimYaw: 0, xrayCool: 0, charge: 0, charging: false, slowT: 0, slowScale: 1, timeScale: 1, hitStop: 0, xrayT: 0, xray: 0, flash: 0, shake: 0, cartIgnoreT: 0, lastClang: -1, stillT: 0, endT: 0, focusT: 0, shownScore: 0, painT: 0 });
   Object.assign(G.cam, { userYaw: 0, userPitch: 0, zoom: 1 });
   showLayer('report', false); $('hud').classList.remove('hidden');
   $('settingsbtn').hidden = false; $('pop').classList.remove('show');
@@ -368,7 +369,7 @@ function startRun() {
   canvas.focus({ preventScroll: true });
   if (dayNote) HUD.pop(dayNote.toUpperCase(), 'the sun is back up');
   Iron.hud();
-  HUD.hint((isSafety() ? 'Aim for the landing · ' : `Aim the ${Vehicles.current.id === 'wheelchair' ? 'chair' : 'cart'} · `) + 'Hold to charge, release to launch<div id="meter" aria-hidden="true"><i></i><b></b></div><span class="safety-power">Start near the green power mark.</span><small class="key-hint">← / → aim &nbsp; · &nbsp; Space or A on a controller</small>');
+  HUD.hint((isSafety() ? 'Aim for the landing · ' : `Aim the ${Vehicles.current.id === 'wheelchair' ? 'chair' : 'cart'} · `) + (isSafety() ? 'Hold to charge, release at the green mark' : 'Hold to charge, release when the meter is full') + '<div id="meter" aria-hidden="true"><i></i><b></b></div><small class="key-hint">The meter swings up and down while you hold &nbsp; · &nbsp; ← / → aim &nbsp; · &nbsp; Space or A on a controller</small>');
 }
 
 function launch() {
@@ -430,6 +431,7 @@ function releaseRider(bail, cause = bail ? 'bail' : 'unknown') {
   HUD.hint(isSafety() ? 'Steer your landing · Space + arrow turns your body · Brace before impact<small class="key-hint">Arrows steer &nbsp; · &nbsp; hold Space + arrow to turn &nbsp; · &nbsp; hold Space alone to brace</small>' :
     (coarsePointer.matches ? 'Hold Flail + an arrow to flip<small class="key-hint">arrows alone steer your landing</small>' :
       'Hold Space + an arrow to flip<small class="key-hint">arrows alone steer &nbsp; · &nbsp; controller: hold A + left stick</small>'));
+  G.flightHint = true; G.groundT = 0;
   updateBailCue(); updateTouchControls();
 }
 
@@ -463,12 +465,13 @@ function crashCut(part, dur) {
   const chest = RB.chest.translation(), hit = RB[part].translation();
   const target = { x: (chest.x + hit.x) / 2, y: (chest.y + hit.y) / 2 + 0.1, z: (chest.z + hit.z) / 2 };
   // Keep the camera on its current side unless that view cuts through scenery.
+  // a portrait screen is narrow, so the close-up stands further back and a little higher to keep the body in frame
+  const portrait = camera.aspect < 0.85, dist = portrait ? 4.2 : 2.6, pitch = portrait ? 0.3 : 0.16;
   const angles = [heading + 1.35, heading - 1.35].sort((a, b) => Math.cos(b - G.cam.yaw) - Math.cos(a - G.cam.yaw));
   for (const yaw of angles) {
-    const direction = { x: Math.cos(0.16) * Math.sin(yaw), y: Math.sin(0.16), z: Math.cos(0.16) * Math.cos(yaw) };
-    const ray = new RAPIER.Ray(target, direction);
-    if (world.castRay(ray, 2.6, true, undefined, undefined, undefined, undefined, collider => !riderByHandle.has(collider.handle))) continue;
-    G.cut = { part, t: dur + 0.12, yaw, fresh: true };
+    const direction = { x: Math.cos(pitch) * Math.sin(yaw), y: Math.sin(pitch), z: Math.cos(pitch) * Math.cos(yaw) };
+    if (!sightClear(target, direction, dist + 0.3)) continue;
+    G.cut = { part, t: dur + 0.12, yaw, pitch, dist, fov: portrait ? 44 : 34, fresh: true };
     break;
   }
 }
@@ -477,7 +480,7 @@ function slowmo(scale, dur, xray, focusPart) {
   G.slowT = Math.max(G.slowT, dur); G.slowScale = Math.min(G.slowScale, scale); G.slowCool = dur + 0.9;
   G.hitStop = xray ? 0.08 : 0.05;
   if (xray) { G.xrayT = dur; G.flash = 0.2; }
-  if (focusPart) { G.focus = focusPart; G.focusT = dur + 0.2; }
+  if (focusPart) { G.focus = focusPart; G.focusT = dur + 0.2; G.focusClear = null; }
   AU.slowmo();
 }
 
@@ -730,6 +733,58 @@ function physicsStep(simDt) {
 
 // ---------- camera ----------
 function riderCenter(out) { const t = RB.chest.translation(); return out.set(t.x, t.y, t.z); }
+// The settle camera picks a side with a clear view of the rider: rays from the head, chest and pelvis toward
+// each candidate camera spot, blocked by anything but the rider (props, the cart, walls). It prefers the
+// current side, and on a portrait screen it looks down from higher up so the cart cannot sit in front.
+const SETTLE_PARTS = ['head', 'chest', 'pelvis'];
+const _settleRay = new THREE.Raycaster(), _v3 = new THREE.Vector3(), _settleScene = [];
+function solidHit(h) {
+  for (let o = h.object; o; o = o.parent) if (!o.visible) return false;
+  const m = h.object.material;
+  return h.object.isMesh && !(m && (m.transparent && m.opacity < 0.6 || m.depthWrite === false));
+}
+const _textNdc = new THREE.Vector3();
+// Is there a clear line from p along the unit direction for reach metres? Colliders other than the rider's
+// block it, and so do the drawn course and cart: buildings, walls and trim are drawn without colliders. The drawn
+// check runs from the far end back to p, since a wall is only solid from the side it is drawn on.
+function sightClear(p, direction, reach) {
+  if (world.castRay(new RAPIER.Ray(p, direction), reach, true, undefined, undefined, undefined, undefined, collider => !riderByHandle.has(collider.handle))) return false;
+  _settleRay.camera = camera; _settleScene.length = 0; _settleScene.push(courseGroup, cartGroup);
+  _v3.set(-direction.x, -direction.y, -direction.z);
+  _settleRay.set(_v.set(p.x, p.y, p.z).addScaledVector(_v3, -reach), _v3); _settleRay.far = reach - 0.1;
+  return !_settleRay.intersectObjects(_settleScene, true).some(solidHit);
+}
+const SETTLE_SWAY = 0.22;
+function settleView() {
+  const portrait = camera.aspect < 0.85, pitch = portrait ? 0.72 : 0.42, dist = portrait ? 6.4 : 5.4;
+  const from = RB.chest.translation(), start = Math.atan2(camera.position.x - from.x, camera.position.z - from.z);
+  // checks reach a little past the camera, which can sit a touch further out than asked (zoom, damping)
+  const reach = dist * 1.1 + 0.3;
+  const clearAt = yaw => {
+    const direction = { x: Math.cos(pitch) * Math.sin(yaw), y: Math.sin(pitch), z: Math.cos(pitch) * Math.cos(yaw) };
+    let clear = 0;
+    for (const k of SETTLE_PARTS) {
+      const p = RB[k].translation();
+      if (sightClear({ x: p.x, y: p.y + 0.05, z: p.z }, direction, reach)) clear++;
+    }
+    // the camera spot itself must be above the ground there
+    const cx = from.x + direction.x * dist, cz = from.z + direction.z * dist;
+    if (from.y + direction.y * dist < groundAt(cx, cz) + 0.5) clear = Math.min(clear, 1);
+    return clear;
+  };
+  let best = null;
+  for (let i = 0; i < 16; i++) {
+    const yaw = start + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (Math.PI / 8), clear = clearAt(yaw);
+    const score = clear * 10 - i * 0.1;
+    if (!best || score > best.score) best = { yaw, score, clear };
+    if (clear === SETTLE_PARTS.length) break;
+  }
+  // the camera sways slowly to keep the shot alive, but only if both ends of the sway are clear too
+  const full = SETTLE_PARTS.length;
+  const sway = best.clear === full && clearAt(best.yaw - SETTLE_SWAY) === full && clearAt(best.yaw + SETTLE_SWAY) === full ? SETTLE_SWAY : 0;
+  // when the current side is blocked, cut to the clear one: a swing round would pass through whatever is in the way
+  return { yaw: best.yaw, pitch, dist, clear: best.clear, sway, snap: best.yaw !== start };
+}
 function updateCamera(dt) {
   const C = G.cam; let target = _v2, yaw, pitch, dist, fov = 50;
   if (G.state === 'title') {
@@ -780,21 +835,35 @@ function updateCamera(dt) {
         dist = clamp(Math.max(dist, gap * (portrait ? 1.05 : 0.85) + 2.5), dist, 19);
       } else if (settings.motion) { pitch += 0.1; dist += 0.8; }
     }
-    if (G.state === 'settle' || G.state === 'report') { G.titleT += dt; yaw = 1.2 + G.titleT * 0.12; dist = 5.2; pitch = 0.35; }
+    if (G.state === 'settle' || G.state === 'report') {
+      G.titleT += dt;
+      if (!G.settleView) { const t0 = performance.now(); G.settleView = settleView(); G.settleView.ms = performance.now() - t0; }
+      const view = G.settleView;
+      // a slow sway around the clear side instead of a full orbit, which would swing behind whatever was in the way
+      yaw = view.yaw + (settings.motion ? 0 : Math.sin(G.titleT * 0.35) * view.sway); dist = view.dist; pitch = view.pitch;
+      yaw = C.yaw + Math.atan2(Math.sin(yaw - C.yaw), Math.cos(yaw - C.yaw));
+    }
     // a course can lift the camera where walls would hide the rider (the car wash tunnel is open-topped)
     const o = activeCourse.camera?.(target);
     if (o) { pitch = o.pitch; dist = o.dist; if (o.yaw != null && G.state === 'ragdoll') yaw = o.yaw; }
   }
   if (!settings.motion && G.focusT > 0 && G.focus) {
-    const t = RB[G.focus].translation(); target.lerp(_v.set(t.x, t.y, t.z), 0.7); dist *= 0.5; fov = 40;
-  }
+    // the punch-in only happens if the camera's line to the hit is clear (not through the cart or a wall)
+    const t = RB[G.focus].translation();
+    if (G.focusClear == null) {
+      _v.set(camera.position.x - t.x, camera.position.y - t.y, camera.position.z - t.z);
+      const reach = _v.length(); _v.normalize();
+      G.focusClear = sightClear({ x: t.x, y: t.y, z: t.z }, { x: _v.x, y: _v.y, z: _v.z }, reach);
+    }
+    if (G.focusClear) { target.lerp(_v.set(t.x, t.y, t.z), 0.7); dist *= camera.aspect < 0.85 ? 0.78 : 0.5; fov = camera.aspect < 0.85 ? 46 : 40; }
+  } else G.focusClear = null;
   if (settings.motion) G.cut = null;
   const cut = G.cut && G.cut.t > 0 && G.state !== 'title' ? G.cut : null;
   if (cut) {
     cut.t -= dt;
     const t = RB[cut.part].translation(), c = RB.chest.translation();
     target.set((t.x + c.x) / 2, (t.y + c.y) / 2 + 0.1, (t.z + c.z) / 2);
-    yaw = cut.yaw; pitch = 0.16; dist = 2.6; fov = 34;
+    yaw = cut.yaw; pitch = cut.pitch; dist = cut.dist; fov = cut.fov;
   }
   if (G.fovKick > 0.01 && !settings.motion) { fov -= G.fovKick; dist *= 1 - G.fovKick * 0.02; }
   G.fovKick = damp(G.fovKick || 0, 0, 7, dt);
@@ -803,6 +872,10 @@ function updateCamera(dt) {
   const k = cut ? 12 : G.state === 'title' ? 1.5 : G.state === 'ragdoll' ? 3.4 : 5;
   if (cut?.fresh) {
     cut.fresh = false;
+    C.tgt.copy(target); C.yaw = yaw; C.pitch = pitch; C.dist = dist; C.fov = fov;
+  }
+  if (G.settleView?.snap && !cut && G.state === 'settle') {
+    G.settleView.snap = false;
     C.tgt.copy(target); C.yaw = yaw; C.pitch = pitch; C.dist = dist; C.fov = fov;
   }
   C.tgt.x = damp(C.tgt.x, target.x, k, dt); C.tgt.y = damp(C.tgt.y, target.y, k, dt); C.tgt.z = damp(C.tgt.z, target.z, k, dt);
@@ -857,8 +930,15 @@ function updateFX(dt, sdt, t) {
   for (const T of FX.texts) if (T.life > 0) {
     T.life -= dt; T.s.position.addScaledVector(T.v, dt * 0.6);
     const age = 1.4 - T.life, pop = age < 0.12 ? age / 0.12 * 1.25 : age < 0.22 ? 1.25 - (age - 0.12) * 2.5 : 1;
-    const d = camera.position.distanceTo(T.s.position), sc = d * 0.075 * pop;
+    // sized against the screen height, so a tall phone screen shrinks the word to fit its narrow width,
+    // and nudged sideways so the whole starburst stays on screen
+    const d = camera.position.distanceTo(T.s.position), sc = d * 0.075 * pop * clamp(camera.aspect * 1.15, 0.55, 1);
     T.s.scale.set(sc * 2, sc, 1); T.s.material.opacity = Math.min(1, T.life * 2.5);
+    _textNdc.copy(T.s.position).project(camera);
+    if (_textNdc.z < 1) {
+      const half = sc / (d * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camera.aspect), edge = Math.max(0, 0.97 - half);
+      if (Math.abs(_textNdc.x) > edge) { _textNdc.x = Math.sign(_textNdc.x) * edge; T.s.position.copy(_textNdc.unproject(camera)); }
+    }
     if (T.life <= 0) T.s.visible = false;
   }
   for (const d of decals) if (d.material.opacity < d.userData.target) d.material.opacity = Math.min(d.userData.target, d.material.opacity + dt * 0.8);
@@ -1105,12 +1185,22 @@ function reportFlourish({ value, format, stamp, tone, record }) {
 }
 function bindCareerReport(career) {
   if (!career) return;
-  const next = $('career-next');
+  const next = $('career-next'), again = $('againbtn');
+  // until the contract has all three stars, Retry is the default; after that, Next is
+  const retryFirst = (career.best ?? 3) < 3;
+  again.toggleAttribute('data-pad-default', retryFirst);
   if (next) {
     $('report').querySelector('.report-actions').prepend(next);
-    next.dataset.padDefault = '';
+    next.toggleAttribute('data-pad-default', !retryFirst);
+    next.classList.toggle('quiet', retryFirst); next.classList.toggle('btn', !retryFirst);
     next.onclick = () => { Career.goNext(career.next); Career.start(); startRun(); };
-    next.focus({ preventScroll: true });
+    if (!retryFirst) next.focus({ preventScroll: true });
+  }
+  if (retryFirst) {
+    // Retry sits first in the row so the default is also the first button
+    again.parentElement.prepend(again);
+    again.classList.add('btn'); again.classList.remove('quiet');
+    again.focus({ preventScroll: true });
   }
   if ($('career-back')) $('career-back').onclick = () => openCoursePicker(true);
 }
@@ -1686,7 +1776,12 @@ function update(dt) {
       RUN.maxAir = Math.max(RUN.maxAir, G.simT - RUN.lastContact);
       let sp = 0; for (const k of ORDER) { const v = RB[k].linvel(); sp += Math.hypot(v.x, v.y, v.z); } sp /= ORDER.length;
       G.stillT = sp < 0.35 ? G.stillT + dt * G.timeScale : 0;
-      if (G.stillT > 1.3 || G.releaseT > 16 || RB.chest.translation().y < -5) { G.state = 'settle'; updateTouchControls(); G.endT = 0; G.titleT = 0; if (currentFace !== 'ko') setFace(RUN.injuries.length ? 'pain' : 'happy'); SFX.settle(RUN, currentFace === 'ko'); if (RB.chest.translation().y > -5) startReaction(); }
+      // the flight hint has done its job once the rider has been down for a moment; a bounce does not bring it back
+      if (G.flightHint) {
+        G.groundT = Aerial.airborne() || G.releaseT < 0.3 ? 0 : (G.groundT || 0) + dt * G.timeScale;
+        if (G.groundT > 0.4) { G.flightHint = false; $('hint').classList.add('fade-out'); }
+      }
+      if (G.stillT > 1.3 || G.releaseT > 16 || RB.chest.translation().y < -5) { G.state = 'settle'; G.flightHint = false; $('hint').classList.add('fade-out'); updateTouchControls(); G.endT = 0; G.titleT = 0; if (currentFace !== 'ko') setFace(RUN.injuries.length ? 'pain' : 'happy'); SFX.settle(RUN, currentFace === 'ko'); if (RB.chest.translation().y > -5) startReaction(); }
       if (G.state === 'ragdoll' && G.painT <= 0 && currentFace === 'pain') setFace('scared');
     }
     if (G.state === 'settle') settleReaction(dt * G.timeScale);

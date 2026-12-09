@@ -125,7 +125,9 @@ const Backdrop = (() => {
         const h = H(x, z, r, u); if (h > 60) continue;
         const k = 0.9 + rnd() * 0.9;
         m.compose(p.set(x, baseY + h - 0.3, z), q.setFromAxisAngle(_v.set(0, 1, 0), rnd() * 6.28), s.set(k, k * (0.85 + rnd() * 0.4), k));
-        im.setMatrixAt(n, m); im.setColorAt(n, c.setHex(pal.forest).offsetHSL((rnd() - 0.5) * 0.04, 0, (rnd() - 0.5) * 0.1)); n++;
+        im.setMatrixAt(n, m); // brightness varies by a factor: an HSL lightness offset works in linear colour, where a dark green is so close to
+        // zero that a small negative offset turned some trees black
+        im.setColorAt(n, c.setHex(pal.forest).offsetHSL((rnd() - 0.5) * 0.04, 0, 0).multiplyScalar(0.8 + rnd() * 0.4)); n++;
       }
       im.count = n; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
       im.frustumCulled = false; out.push(im);
