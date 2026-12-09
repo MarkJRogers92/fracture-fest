@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fracture Fest</title>
-<meta name="application-version" content="1.33.0">
+<meta name="application-version" content="1.33.1">
 <meta name="claude:search" content="Fracture Fest is a 3D ragdoll physics crash game: launch a shopping cart or a hospital wheelchair down stairs, ramps, a parking garage and a car wash, bail at the edge and score points for every bruise and broken bone. It has a Crash Arcade with combos, air tricks, mutators and a daily challenge, and Safety Trials where you brake and brace to land softly. Cartoon city courses with an X-ray hit camera and an ER report card. Similar to stair-dismount and ragdoll stunt games.">
 <script>
   let reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -203,6 +203,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .safety-hud #meter:after{content:"";position:absolute;inset-block:0;left:55%;width:10%;border-inline:2px solid #a9f4bd;background:#a9f4bd52}
 .safety-hud .card .pts{display:none}
 .trial-tip{font-size:13px;line-height:1.45;margin:9px 0 15px}
+.tip-link{display:inline;margin:0 0 0 4px;padding:2px 0;border:0;background:none;color:#1f5fbf;font:800 13px/1.45 Inter,system-ui,sans-serif;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.tip-link:hover{color:#0d3f8c}
 .brace-meter{height:5px;margin:7px 0 4px;background:#263f4a;border-radius:6px;overflow:hidden}
 .brace-meter i{display:block;height:100%;background:#82e9bb;transform:scaleX(var(--reserve,1));transform-origin:left}
 #safety-dashboard.bracing .brace-meter i{background:#fffbb0}
@@ -274,6 +276,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .rider-options[open]{padding-bottom:10px}
 .rider-options:not([open])>:not(summary){display:none!important}
 .rider-options #rank-badge{margin-top:3px}
+#rider-rank-chip{float:right;font-weight:700;font-size:12px;color:#aab4c3}
+#rider-rank-chip b{color:#ffd23f}
 #dress-toggle{display:none}
 @media(max-height:820px) and (min-width:621px){
   #title h1{font-size:clamp(44px,6vw,74px)}
@@ -655,7 +659,7 @@ canvas#c{touch-action:none}
         <button class="course ride-only" type="button" data-course="ramp" aria-pressed="false" hidden><strong>Mercy General Ramp</strong><small>Wheelchair only · Two flights · Ambulance bay</small></button>
       </div>
       <details class="rider-options">
-        <summary>Rider options</summary>
+        <summary>Rider options<span id="rider-rank-chip"></span></summary>
         <div id="rank-badge"></div>
         <div id="mutator-picker" role="group" aria-labelledby="mutator-label"><span id="mutator-label">Mutators</span></div>
         <div id="paint-picker" role="group" aria-labelledby="paint-label"></div>

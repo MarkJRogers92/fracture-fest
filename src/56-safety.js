@@ -62,7 +62,7 @@ const Safety = (() => {
 
   function medalBoard(courses) {
     return `<ul class="trial-medals" aria-label="Safety circuit medals">${courses.map(({ name, medal }) =>
-      `<li data-medal="${medal ?? ''}"><span>${name}</span><strong>${medal ?? 'Unmedaled'}</strong></li>`).join('')}</ul>`;
+      `<li data-medal="${medal ?? ''}"><span>${name}</span><strong>${medal ?? 'No medal'}</strong></li>`).join('')}</ul>`;
   }
 
   function previewHTML(id) {
@@ -135,7 +135,9 @@ const Safety = (() => {
     .safety-trial dd { margin: 2px 0 0; font-weight: 800; }
     .trial-medals { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin: 9px 0 0; padding: 0; list-style: none; }
     .trial-medals li { padding: 5px; border: 1px solid currentColor; border-radius: 5px; color: #b2cccf; font-size: 11px; line-height: 1.25; }
-    .trial-medals span, .trial-medals strong { display: block; overflow-wrap: anywhere; }
+    .trial-medals span, .trial-medals strong { display: block; overflow-wrap: break-word; }
+    /* five columns are too narrow for a stage name on a phone: three and two, without splitting words */
+    @media (max-width: 520px) { .trial-medals { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
     .trial-medals [data-medal="Bronze"] { color: #ffd3a9; }
     .trial-medals [data-medal="Silver"] { color: #e2f1ff; }
     .trial-medals [data-medal="Gold"] { color: #ffdf80; }

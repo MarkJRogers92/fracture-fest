@@ -1087,7 +1087,7 @@ function showReport() {
     <div class="report-actions"><button class="btn" id="againbtn">Retry (R)</button>${Replay.reportButtons()}<button class="quiet" id="coursesbtn">Courses</button></div></div>
     ${career?.html ?? ''}
     ${ghostSaved ? `<p class="trial-tip ghost-note"><strong>New ghost saved</strong> · ${ghostNote ? ghostNote + '. ' : ''}Your next attempt here races this run.</p>` : ghostNote ? `<p class="trial-tip ghost-note">${ghostNote}.</p>` : ''}
-    <p class="trial-tip">${runTip}</p>
+    <p class="trial-tip">${runTip}${Replay.bailLink()}</p>
     ${rank.html}
     ${unlockHTML}${dailyHTML}
     ${objectivesHTML}
@@ -1364,6 +1364,7 @@ function updateMutatorPicker() {
   }
   const badge = $('rank-badge');
   badge.innerHTML = Rank.badgeHTML();
+  $('rider-rank-chip').innerHTML = `<b>Rank ${Rank.index() + 1}</b> · ${Rank.title(Rank.index())}`;
   for (const button of badge.querySelectorAll('[data-trail]')) button.onclick = () => { if (Rank.chooseTrail(button.dataset.trail)) updateMutatorPicker(); };
   const paint = $('paint-picker');
   paint.innerHTML = Unlocks.pickerHTML();

@@ -1,6 +1,6 @@
-# Fracture Fest — handoff for an outside review (1.33)
+# Fracture Fest — handoff for an outside review (1.33.1)
 
-This is a briefing for another AI model or developer who will review Fracture Fest and make improvements. It covers what the game is, how it is built and tested, the rules the project follows, and where the open problems are. For player-facing detail, read `README.md`. Each release since 1.3 has its own changelog: `HANDOFF-1.3.md` to `HANDOFF-1.33.md`. Where any document disagrees with the code, the code is right.
+This is a briefing for another AI model or developer who will review Fracture Fest and make improvements. It covers what the game is, how it is built and tested, the rules the project follows, and where the open problems are. For player-facing detail, read `README.md`. Each release since 1.3 has its own changelog: `HANDOFF-1.3.md` to `HANDOFF-1.33.1.md`. Where any document disagrees with the code, the code is right.
 
 ## What it is
 
@@ -87,9 +87,10 @@ Open the offline build, set `FF.manualFrames = true` to stop the live loop, and 
 
 ## Follow-up items
 
-The camera, Called Shot, phone HUD, dusk and title-screen findings from 1.32 are covered in [the 1.33 release notes](HANDOFF-1.33.md). Two questions remain.
+The camera, Called Shot, phone HUD, dusk and title-screen findings from 1.32 are covered in [the 1.33 release notes](HANDOFF-1.33.md); the 1.33.1 review is in [HANDOFF-1.33.1.md](HANDOFF-1.33.1.md). Three questions remain.
 
 - An earlier artifact host reported a review warning for the single embedded HTML. The original handoff did not establish the cause. Verify public access from a signed-out session when deploying this build.
+- `set-dressing.js` can lose its saved layout on an instant reload when the suite runs four tests at once (Chromium hands localStorage writes to the browser process late). It passes alone. A sturdier reload check would make the parallel suite reliable.
 - The fixed course-by-course Called Shot payout tiers predate contact-based judging. A broader balance study would be needed to recalibrate their odds. The current tests exercise each requested body part, the miss path and the score multiplier.
 
 ## How to judge a change

@@ -272,7 +272,7 @@ const Replay = (() => {
     $('replay-best').hidden = bestRuns.get(latest.key) === latest;
     $('replay-highlight').hidden = !latest.peak && !latest.injuries.length;
     controls.hidden = false;
-    select(latest, mode === 'trick' && latest.bestTrick ? 'trick' : 'full');
+    select(latest, mode === 'trick' && latest.bestTrick ? 'trick' : mode === 'bail' && latest.bail?.release != null ? 'bail' : 'full');
     $('replay-play').focus({ preventScroll: true });
   }
 
@@ -659,8 +659,11 @@ const Replay = (() => {
     get playing() { return Boolean(playback?.playing); },
     reportButtons: () => latest ? '<button class="btn ff-replay-launch" id="replaybtn" type="button">Watch replay</button>'
       + (latest.bestTrick ? '<button class="btn ff-replay-launch" id="trickbtn" type="button">Best trick</button>' : '') : '',
+    // a small link beside the bail tip on the report, straight into the bail-timing replay
+    bailLink: () => latest?.bail?.release != null ? ' <button class="tip-link" id="bailreplay" type="button">Watch your bail ▸</button>' : '',
     bindReport() {
       const button = $('replaybtn'); if (button) button.onclick = () => open();
+      const bail = $('bailreplay'); if (bail) bail.onclick = () => open('bail');
       const t = $('trickbtn'); if (t) t.onclick = () => open('trick');
     },
     trick,

@@ -67,6 +67,14 @@ const { chromium } = require('playwright');
           document.getElementById('replay-full').click();
           if (Number(slider.max) <= span || button.getAttribute('aria-pressed') !== 'false') throw new Error('Full replay not restored');
           document.getElementById('replay-back').click();
+          // the report's bail tip links straight into the same segment
+          const link = document.getElementById('bailreplay');
+          if (!link) throw new Error('Report bail tip has no Watch your bail link');
+          link.click();
+          if (document.getElementById('replay-bail').getAttribute('aria-pressed') !== 'true' || !document.getElementById('replay-mode').textContent.startsWith('Bail timing')) {
+            throw new Error('Watch your bail did not open the bail segment');
+          }
+          document.getElementById('replay-back').click();
         }
         return { ride, course, charge, when, lip: FF.course.lip, pressZ, releaseZ, locked, huck: !!FF.run.huck, cause: FF.run.releaseCause, early: !!FF.run.bailTiming?.early, landZ, peakY };
       }, [ride, course, charge, when]);
