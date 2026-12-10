@@ -121,21 +121,16 @@ const { chromium } = require('playwright');
     assert.deepEqual(kept.park, { panel: true, markers: false, suffix: '' }, 'a course without slots: no panel');
     assert.deepEqual(kept.courses['loading-dock'], { slots: ['Below the dock', 'Yard floor', 'Far yard'], markers: [true, true, true] });
     assert.deepEqual(kept.courses.garage, { slots: ['Under the kicker', 'Pit floor', 'Pit exit'], markers: [true, true, true] });
-    // Chromium hands localStorage writes to the browser process asynchronously, so an instant reload can read a stale
-    // copy: confirm the saved layout and give the write a moment before reloading
+    // Assert the actual write, then boot from those bytes to test the layout's reload separately.
     const savedLayout = await page.evaluate(() => localStorage.getItem('ff-dressing-v1'));
     assert.match(savedLayout, /"landing":"mattress","floor":"carts"/);
-    // carry the saved value across the reload, so the test checks that the game reads it, not Chromium's write timing
-    await page.addInitScript(v => localStorage.setItem('ff-dressing-v1', v), savedLayout);
-    // under a loaded machine (parallel suite runs) the write can lag more: reload again, up to three times
-    let reloaded;
-    for (let tries = 0; tries < 3; tries++) {
-      await page.waitForTimeout(1500);
-      await boot(); await page.evaluate(helpers);
-      reloaded = await page.evaluate(() => { startOn('arcade', 'plaza'); return { layout: { ...FF.Dressing.layout() }, on: propState().filter(p => p.on).length }; });
-      if (reloaded.layout.landing === 'mattress') break;
-      console.log('stale localStorage on reload, retrying');
-    }
+    await page.addInitScript(value => localStorage.setItem('ff-dressing-v1', value), savedLayout);
+    await boot();
+    await page.evaluate(helpers);
+    const reloaded = await page.evaluate(() => {
+      startOn('arcade', 'plaza');
+      return { layout: { ...FF.Dressing.layout() }, on: propState().filter(p => p.on).length };
+    });
     assert.deepEqual(reloaded.layout, { landing: 'mattress', floor: 'carts', bollards: 'none' }, 'layout survives a reload');
     assert.equal(reloaded.on, 5);
 

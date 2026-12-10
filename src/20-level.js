@@ -103,7 +103,25 @@ function flushStatic() {
 }
 
 // ---------- static physics definitions (rebuilt each run) ----------
-let STATIC, PROPS, flags, activeCourse, courseGroup;
+let STATIC, PROPS, activeCourse, courseGroup;
+const flagTime = { value: 0 }, flagWave = { value: 0 };
+function waveFlag(shader, phase) {
+  shader.uniforms.flagTime = flagTime;
+  shader.uniforms.flagWave = flagWave;
+  shader.uniforms.flagPhase = phase;
+  shader.vertexShader = `
+    uniform float flagTime, flagWave, flagPhase;
+    float flagDisplacement(float x) {
+      return flagWave * x * (sin(x * 3.2 - flagTime * 5. + flagPhase) * (0.13 / 1.9)
+        + sin(x * 6. - flagTime * 7.) * 0.02);
+    }
+  ` + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    transformed.z += flagDisplacement(position.x);`);
+  // Match the slope of the cloth for lighting. The depth material uses the same displacement for its shadow.
+  shader.vertexShader = shader.vertexShader.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+    float flagSlope = (flagDisplacement(position.x + 0.01) - flagDisplacement(position.x - 0.01)) / 0.02;
+    objectNormal = normalize(vec3(-flagSlope, 0., 1.));`);
+}
 function staticBox(cx, cy, cz, hx, hy, hz, surf, rot) {
   const d = RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(cx, cy, cz).setFriction(0.8);
   if (rot) d.setRotation(rot);
@@ -258,7 +276,10 @@ function buildPlaza() {
   const flights = [{ z: Z0, y: TOP_Y, n: N1 }, { z: Z2, y: MID_Y, n: N2 }];
   for (const f of flights) for (let i = 0; i < f.n; i++) {
     const top = f.y - (i + 1) * RISE, za = f.z + i * STEP_RUN, zb = za + STEP_RUN, zm = (za + zb) / 2;
-    addStatic(xf(new THREE.BoxGeometry(HALF_W * 2, top, STEP_RUN), 0, top / 2, zm), MAT.conc, { uv: 0.5 });
+    // The second flight ends flush with the pavers. A plane avoids coincident faces on a zero-height box.
+    const flat = top <= 1e-6;
+    const tread = flat ? new THREE.PlaneGeometry(HALF_W * 2, STEP_RUN) : new THREE.BoxGeometry(HALF_W * 2, top, STEP_RUN);
+    addStatic(xf(tread, 0, flat ? 0 : top / 2, zm, flat ? -Math.PI / 2 : 0), MAT.conc, { uv: 0.5 });
     addStatic(xf(new THREE.BoxGeometry(HALF_W * 2 - 0.04, 0.008, 0.05), 0, top + 0.004, zb - 0.03), MAT.paint, { cast: false });
     staticBox(0, top / 2, zm, HALF_W, top / 2, STEP_RUN / 2, SURF.step);
     addStatic(xf(new THREE.PlaneGeometry(HALF_W * 2, 0.07), 0, top + 0.002, za + 0.035, -Math.PI / 2), MAT.aoStrip, { cast: false, receive: false });
@@ -268,7 +289,9 @@ function buildPlaza() {
   staticBox(0, MID_Y / 2, (Z1 + Z2) / 2, HALF_W, MID_Y / 2, LAND / 2, SURF.step);
 
   // --- upper terrace (platform) ---
-  addStatic(xf(new THREE.BoxGeometry(80, TOP_Y, 34), 0, TOP_Y / 2, Z0 - 17), MAT.conc, { uv: 0.5 });
+  // Sink the visual base below the pavers and grass. The deck collision and the painted cues stay at course height.
+  const deckBase = TOP_Y - 0.025;
+  addStatic(xf(new THREE.BoxGeometry(80, deckBase, 34), 0, deckBase / 2, Z0 - 17), MAT.conc, { uv: 0.5 });
   staticBox(0, TOP_Y / 2, Z0 - 17, 40, TOP_Y / 2, 17, SURF.deck);
   addStatic(xf(new THREE.PlaneGeometry(36, 18), 0, TOP_Y + 0.003, Z0 - 9, -Math.PI / 2), MAT.pavers, { cast: false, uv: 0.5 });
   for (const s of [-1, 1]) addStatic(xf(new THREE.PlaneGeometry(22, 34), s * 29, TOP_Y + 0.003, Z0 - 17, -Math.PI / 2), MAT.grass, { cast: false, uv: 0.33 });
@@ -403,7 +426,10 @@ function buildPlaza() {
     const fg = new THREE.PlaneGeometry(1.9, 1.15, 18, 8); fg.translate(0.95, 0, 0);
     const fm = new THREE.Mesh(fg, std(0xffffff, 0.85, 0, { map: TX.flag, side: THREE.DoubleSide }));
     fm.position.set(x + 0.05, TOP_Y + 8.3, BZ + 3.5); fm.castShadow = true; courseGroup.add(fm);
-    flags.push({ mesh: fm, base: fg.attributes.position.array.slice(), phase: rand(0, 6) });
+    const phase = { value: rand(0, 6) };
+    fm.material.onBeforeCompile = shader => waveFlag(shader, phase);
+    fm.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
+    fm.customDepthMaterial.onBeforeCompile = fm.material.onBeforeCompile;
   }
 
   // --- rooftop plant ---
@@ -713,15 +739,15 @@ function selectCourse(id) {
   let cached = courseCache.get(id);
   if (!cached) {
     courseGroup = new THREE.Group(); courseGroup.name = id; scene.add(courseGroup);
-    STATIC = []; PROPS = []; flags = []; FOOT = [];
+    STATIC = []; PROPS = []; FOOT = [];
     if (balanceSeed !== null) layoutRandom = seededRandom(balanceSeed + ':layout:' + id);
     activeCourse.build(); flushStatic();
     Backdrop.build(activeCourse, FOOT); FOOT = null;
-    cached = { group: courseGroup, static: STATIC, props: PROPS, flags };
+    cached = { group: courseGroup, static: STATIC, props: PROPS };
     courseCache.set(id, cached);
   }
   courseGroup = cached.group;
-  STATIC = cached.static; PROPS = cached.props; flags = cached.flags;
+  STATIC = cached.static; PROPS = cached.props;
   courseGroup.visible = true;
 }
 function groundAt(x, z) { return activeCourse.groundAt(x, z); }

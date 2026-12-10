@@ -142,7 +142,8 @@ function buildGarage() {
 
   // ---- roof deck (the top level of the structure) ----
   const deckLen = GAR_LIP - GAR_BACK, deckMid = GAR_BACK + deckLen / 2;
-  box(0, GAR_TOP / 2, deckMid, GAR_DECK_HALF * 2, GAR_TOP, deckLen, conc, { uv: 0.4 });
+  const roofBase = GAR_TOP - 0.025;
+  box(0, roofBase / 2, deckMid, GAR_DECK_HALF * 2, roofBase, deckLen, conc, { uv: 0.4 });
   staticBox(0, GAR_TOP / 2, deckMid, GAR_DECK_HALF, GAR_TOP / 2, deckLen / 2, GAR_SURF.deck);
   paint(0, GAR_TOP + 0.004, deckMid, GAR_DECK_HALF * 2 - 0.1, deckLen - 0.1, deckMat);
   // level bands and dark openings on the structure's flanks suggest the floors underneath

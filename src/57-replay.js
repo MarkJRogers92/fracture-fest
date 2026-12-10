@@ -5,7 +5,7 @@ const Replay = (() => {
   const motionKeys = new Set(['uFlash', 'uAber', 'uRadial']);
   const bestRuns = new Map();
   const nextRotation = new THREE.Quaternion();
-  const scratchTarget = V3(), nextTarget = V3();
+  const scratchTarget = V3(), nextTarget = V3(), clipRider = V3();
   const wideOffset = V3(6.7, 3.6, 4.5);
   let recording = null, latest = null, playback = null, controls = null;
 
@@ -126,7 +126,7 @@ const Replay = (() => {
     playback.marks = marks;
   }
 
-  function showFrame(a, b, blend, wide = false) {
+  function showFrame(a, b, blend, wide = false, closeup = playback.closeup) {
     const mix = (first, second) => lerp(first, second, blend);
     playback.nodes.forEach((node, index) => {
       const start = index * 7, p = a.transforms, q = b.transforms;
@@ -136,7 +136,7 @@ const Replay = (() => {
     propBodies.forEach((prop, index) => { prop.mesh.visible = a.visibleProps[index]; });
     if (Number.isFinite(a.wheelPhase) && Number.isFinite(b.wheelPhase)) setCartWheelPhase(mix(a.wheelPhase, b.wheelPhase));
     scratchTarget.fromArray(a.target).lerp(nextTarget.fromArray(b.target), blend);
-    if (playback.closeup) {
+    if (closeup) {
       // slow orbit around the rider, slightly below chest height so the trick reads against the sky
       const rider = RV.chest.g.position, k = (playback.time - playback.low) / Math.max(0.5, playback.high - playback.low);
       const ang = playback.orbit + k * 1.9, r = 3.1 - k * 0.5;
@@ -156,11 +156,10 @@ const Replay = (() => {
       if (Number.isFinite(floor)) camera.position.y = Math.max(camera.position.y, floor + 1.1);
       camera.lookAt(scratchTarget);
     }
-    camera.fov = playback.closeup ? 46 : wide ? 54 : mix(a.fov, b.fov);
-    camera.updateProjectionMatrix();
+    const fov = closeup ? 46 : wide ? 54 : mix(a.fov, b.fov);
+    if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
     sky.position.copy(camera.position);
-    sun.target.position.copy(scratchTarget);
-    sun.position.copy(scratchTarget).addScaledVector(SUN_DIR, 40);
+    placeSunShadows(scratchTarget);
     setFace(a.face);
     if (playback.marks !== a.marks) applyFractures(a.marks);
     gradeKeys.forEach((key, index) => {
@@ -189,26 +188,43 @@ const Replay = (() => {
       <div class="replay-status">
       <div id="replay-impact"></div>
       <div id="replay-air" hidden><span></span><meter min="0" max="1" value="0" aria-label="Air control reserve" title="Air control reserve"></meter></div>
-      </div>
+      <span id="replay-clock"></span></div>
       <div class="replay-timeline">
       <input id="replay-time" type="range" min="0" step="0.01" aria-label="Replay position">
-      <div id="replay-cues"><button id="replay-peak" type="button" aria-label="Seek to strongest impact" title="Strongest impact" hidden><i aria-hidden="true"></i></button></div>
+      <div id="replay-cues">
+      <span id="replay-bail-ticks" aria-hidden="true" hidden><i></i><i></i></span>
+      <button id="replay-peak" type="button" aria-label="Seek to strongest impact" title="Strongest impact" hidden><i aria-hidden="true"></i></button></div>
       </div>
-      <div class="replay-actions"><button id="replay-play" data-pad-default type="button">Pause</button>
-      <button id="replay-full" type="button">Full run</button><button id="replay-bail" type="button" hidden>Bail timing</button><button id="replay-highlight" type="button">Biggest hit</button>
-      <button id="replay-best" type="button">Top run</button><button id="replay-trick" type="button">Best trick</button><button id="replay-clip" type="button" title="Record this replay to a video file">● Save clip</button><button id="replay-postcard" type="button" title="Save this moment as a postcard image (C)">Postcard</button></div>
+      <div class="replay-transport">
+      <button id="replay-play" data-pad-default type="button">Pause</button>
+      <div id="replay-bail-jumps" hidden>
+      <button id="replay-press" type="button" aria-label="Jump to bail press">Press</button>
+      <button id="replay-release" type="button" aria-label="Jump to rider release">Release</button></div></div>
+      <div class="replay-actions"><button id="replay-full" type="button">Full run</button><button id="replay-bail" type="button" hidden>Bail timing</button><button id="replay-highlight" type="button">Biggest hit</button>
+      <button id="replay-best" type="button">Top run</button><button id="replay-trick" type="button">Best trick</button><button id="replay-clip" type="button" title="Record this replay to a video file">● Save clip</button>
+      <select class="replay-export-format" id="replay-format" aria-label="Clip format"><option value="view">Original</option><option value="portrait">Portrait 9:16</option></select>
+      <button id="replay-postcard" type="button" title="Save this moment as a postcard image (C)">Postcard</button></div>
       <div class="replay-options">
       <label for="replay-camera">Camera</label><select id="replay-camera"><option value="director">Director</option><option value="wide">Wide</option></select>
-      <label for="replay-speed">Speed</label><select id="replay-speed"><option value="1">1×</option><option value="0.5">½×</option><option value="0.25">¼×</option></select>
-      <span id="replay-clock"></span></div></div>`;
+      <label for="replay-speed">Speed</label><select id="replay-speed"><option value="1">1×</option><option value="0.5">½×</option><option value="0.25">¼×</option></select></div></div>`;
     const style = document.createElement('style');
     style.textContent = `#ff-replay{position:fixed;inset:0;z-index:25;pointer-events:none;font-size:13px;color:#fff}
-      #ff-replay .replay-header,#ff-replay .replay-console{background:rgba(9,16,27,.91);border:1px solid rgba(255,255,255,.25);border-radius:12px;box-shadow:0 8px 30px #0007}
-      #ff-replay .replay-header{position:absolute;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(560px,calc(100% - 24px));padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+      #ff-replay .replay-header,#ff-replay .replay-console{background:linear-gradient(150deg,#132037f5,#09121ef5);border:1px solid #42536b;border-radius:12px;box-shadow:0 8px 30px #0007}
+      #ff-replay .replay-header{position:absolute;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(640px,calc(100% - 24px));padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px}
       #ff-replay b{font-family:Bungee,system-ui,sans-serif;font-weight:900;color:var(--yel);font-size:clamp(14px,4vw,19px);display:block}
       #replay-mode{font-weight:700;color:#dce7f1}
-      #ff-replay .replay-console{position:absolute;bottom:max(14px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(560px,calc(100% - 24px));padding:10px 12px;pointer-events:auto}
-      #ff-replay .replay-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+      #ff-replay .replay-console{position:absolute;bottom:max(14px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(640px,calc(100% - 24px));max-height:calc(100dvh - 88px);overflow:auto;padding:10px 12px;pointer-events:auto}
+      body:has(#ff-replay:not([hidden])) :is(#hud,#cctv){visibility:hidden}
+      #ff-replay .replay-transport,#ff-replay .replay-actions,#replay-bail-jumps:not([hidden]){display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+      #ff-replay .replay-transport{margin:2px 0 8px}
+      #ff-replay .replay-actions{border-top:1px solid #ffffff22;padding-top:8px}
+      #ff-replay #replay-play{min-width:66px;background:var(--yel);border-color:var(--yel);color:#171b20}
+      #ff-replay #replay-press{border-color:#ffd57c;color:#ffe5a8}
+      #ff-replay #replay-release{border-color:#7fe4ff;color:#c4f5ff}
+      #ff-replay :is(#replay-press,#replay-release):hover{color:#171b20}
+      #replay-bail-ticks i{position:absolute;top:2px;height:10px;width:3px;border-radius:1px;transform:translateX(-50%)}
+      #replay-bail-ticks i:first-child{left:var(--press);background:#ffd57c}
+      #replay-bail-ticks i:last-child{left:var(--release);background:#7fe4ff}
       #ff-replay .replay-options{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:7px;color:#dce7f1;font-weight:700}
       #ff-replay select{min-height:32px;padding:3px 6px;background:#243348;color:white;border:1px solid rgba(255,255,255,.24);border-radius:7px;font:700 13px Inter,system-ui,sans-serif}
       #ff-replay button{min-height:40px;padding:5px 10px;border:1px solid rgba(255,255,255,.24);border-radius:7px;background:#243348;color:white;font:700 13px Inter,system-ui,sans-serif;cursor:pointer;pointer-events:auto}
@@ -221,16 +237,21 @@ const Replay = (() => {
       #replay-peak i{display:inline-block;position:relative;top:-1px;width:8px;height:8px;transform:rotate(45deg);border-radius:1px;background:#ffbc79}
       #replay-peak:hover i,#replay-peak:focus-visible i{background:#fff1ce}
       #ff-replay #replay-clip{border-color:#ff6b6b;color:#ffd2d2}
-      .ff-no-save #ff-replay #replay-clip,.ff-no-save #ff-replay #replay-postcard{display:none}
+      .ff-no-save #ff-replay #replay-clip,.ff-no-save #ff-replay #replay-postcard,.ff-no-save #ff-replay .replay-export-format{display:none}
       #ff-replay #replay-postcard{border-color:#ffd9a0;color:#ffe9c8}
       #ff-replay #replay-clip.rec{background:#d62f2f;color:#fff;border-color:#ff8a8a;animation:clip-rec 1s ease-in-out infinite}
       @keyframes clip-rec{50%{opacity:.6}}
-      #replay-clock{margin-left:auto;font-variant-numeric:tabular-nums;color:#dce7f1;font-weight:700}
+      #replay-clock{margin-left:auto;font-variant-numeric:tabular-nums;white-space:nowrap;color:#dce7f1;font-weight:700}
       #ff-replay .replay-status{display:flex;align-items:center;gap:8px;min-height:1.3em}
       #replay-impact{flex:1;min-width:0;color:#f7dfc8;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
       #replay-air{display:flex;align-items:center;gap:6px;flex:none;color:#9be8f0;font-weight:700;white-space:nowrap}
       #replay-air meter{width:42px;height:12px;accent-color:#9be8f0}
-      @media(max-width:420px){#ff-replay button{padding:5px 7px;font-size:12px}#replay-clock,#replay-air,#ff-replay .replay-options,#ff-replay select{font-size:11px}#replay-air meter{width:32px}}`;
+      @media(max-width:420px){
+        #ff-replay button{padding:5px 7px;font-size:12px}
+        #replay-clock,#replay-air,#ff-replay .replay-options,#ff-replay select{font-size:11px}
+        #ff-replay #replay-play{min-width:52px}
+        #replay-air meter{width:32px}
+      }`;
     document.head.append(style);
     document.body.append(overlay);
     $('replay-back').onclick = close;
@@ -244,6 +265,8 @@ const Replay = (() => {
     $('replay-postcard').onclick = () => savePostcard();
     $('replay-time').oninput = event => seek(+event.currentTarget.value);
     $('replay-peak').onclick = () => seek(playback.run.highlight);
+    $('replay-press').onclick = () => seek(playback.bail.press);
+    $('replay-release').onclick = () => seek(playback.bail.release);
     $('replay-camera').onchange = event => {
       playback.wide = event.currentTarget.value === 'wide';
       draw();
@@ -252,13 +275,13 @@ const Replay = (() => {
     return overlay;
   }
 
-  function open(mode = 'full') {
+  function open(mode = 'full', trigger) {
     if (!latest || playback) return;
     const nodes = objects(), ribMeshes = ribs();
     const decorations = [...decals, ...ORDER.flatMap(key => RV[key].limb?.extras || []), FX.stars,
       ...FX.dust.map(fx => fx.s), ...FX.rings.map(fx => fx.m), ...FX.texts.map(fx => fx.s), FX.flash.s, ...Scars.meshes];
     playback = {
-      nodes, ribs: ribMeshes, ribMaterials: ribMeshes.map(mesh => mesh.material),
+      nodes, trigger, ribs: ribMeshes, ribMaterials: ribMeshes.map(mesh => mesh.material),
       saved: snapshot(nodes, 0, fractures()),
       shirt: CM.shirt.color.getHex(), cap: CM.cap.color.getHex(),
       decorations: decorations.map(mesh => ({ mesh, visible: mesh.visible })),
@@ -307,7 +330,14 @@ const Replay = (() => {
     slider.max = playback.high;
     const peak = $('replay-peak');
     peak.hidden = $('replay-highlight').hidden || playback.high <= playback.low || run.highlight < playback.low || run.highlight > playback.high;
-    if (!peak.hidden) peak.style.setProperty('--peak', `${100 * (run.highlight - playback.low) / (playback.high - playback.low)}%`);
+    const percent = time => `${100 * (time - playback.low) / (playback.high - playback.low)}%`;
+    if (!peak.hidden) peak.style.setProperty('--peak', percent(run.highlight));
+    const bailTicks = $('replay-bail-ticks');
+    bailTicks.hidden = $('replay-bail-jumps').hidden = !bail;
+    if (bail) {
+      bailTicks.style.setProperty('--press', percent(bail.press));
+      bailTicks.style.setProperty('--release', percent(bail.release));
+    }
     seek(playback.low, false);
   }
 
@@ -349,11 +379,11 @@ const Replay = (() => {
     bloom.threshold = 0.95 + grade.uniforms.uXray.value * 3;
     const injury = run.injuries[a.diagnoses - 1];
     const bail = playback.bail;
-    $('replay-impact').textContent = bail ? (time < bail.press ? 'Approaching' : time < bail.release ? 'Bail pressed' : 'Rider released') : injury ? `${xray ? 'X-RAY · ' : ''}${injury.label} · ${injury.detail}` : '';
+    setHudText($('replay-impact'), bail ? (time < bail.press ? 'Approaching' : time < bail.release ? 'Bail pressed' : 'Rider released') : injury ? `${xray ? 'X-RAY · ' : ''}${injury.label} · ${injury.detail}` : '');
     showAirControl(a.air);
     $('replay-time').value = time;
-    $('replay-clock').textContent = `${(time - low).toFixed(1)} / ${(high - low).toFixed(1)}s · ${run.safety ? a.score + '% condition' : fmt(a.score) + ' pts'}`;
-    $('replay-play').textContent = playing ? 'Pause' : time >= high ? 'Replay' : 'Play';
+    setHudText($('replay-clock'), `${(time - low).toFixed(1)} / ${(high - low).toFixed(1)} s · ${run.safety ? a.score + '% condition' : fmt(a.score) + ' pts'}`);
+    setHudText($('replay-play'), playing ? 'Pause' : time >= high ? 'Replay' : 'Play');
     sceneDirty = true;
   }
 
@@ -406,6 +436,20 @@ const Replay = (() => {
     ctx.restore();
   }
 
+  function paintClipFrame(job, source) {
+    const { cv, ctx, portrait } = job;
+    if (!portrait) {
+      ctx.drawImage(source, 0, 0, cv.width, cv.height);
+      return;
+    }
+    clipRider.copy(RV.chest.g.position).project(camera);
+    const ratio = cv.width / cv.height;
+    const width = Math.min(source.width, source.height * ratio), height = width / ratio;
+    const x = clamp((clipRider.x * 0.5 + 0.5) * source.width - width / 2, 0, source.width - width);
+    const y = clamp((0.5 - clipRider.y * 0.5) * source.height - height / 2, 0, Math.max(0, source.height - height));
+    ctx.drawImage(source, x, y, width, height, 0, 0, cv.width, cv.height);
+  }
+
   async function prepareClip(job) {
     const source = renderer.domElement;
     const { cv, ctx, duration, low, speed, label } = job;
@@ -414,7 +458,7 @@ const Replay = (() => {
       const before = performance.now();
       seek(low + t * speed);
       composer.render(1 / 30);
-      ctx.drawImage(source, 0, 0, cv.width, cv.height);
+      paintClipFrame(job, source);
       paintLabel(ctx, cv, label);
       sceneDirty = false;
       const blob = await new Promise(resolve => cv.toBlob(resolve, 'image/webp', 0.9));
@@ -469,7 +513,7 @@ const Replay = (() => {
     };
     // Display the encoding canvas while WebGL is idle. MediaRecorder and the game audio mix both
     // use elapsed wall time. Keep feeding frames even if a decoder temporarily falls behind.
-    cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0';
+    cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#08111d;pointer-events:none;z-index:0';
     renderer.domElement.after(cv);
     ctx.drawImage(current, 0, 0);
     rec.start(200);
@@ -541,13 +585,14 @@ const Replay = (() => {
     const types = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
     const type = types.find(t => window.MediaRecorder?.isTypeSupported?.(t));
     if (!type || !HTMLCanvasElement.prototype.captureStream) { clipStatus('Clip saving is not supported in this browser'); return; }
+    const portrait = $('replay-format').value === 'portrait';
     const cv = document.createElement('canvas'), scale = Math.min(1, 1280 / source.width);
-    cv.width = Math.max(2, Math.round(source.width * scale / 2) * 2);
-    cv.height = Math.max(2, Math.round(source.height * scale / 2) * 2);
+    cv.width = portrait ? 720 : Math.max(2, Math.round(source.width * scale / 2) * 2);
+    cv.height = portrait ? 1280 : Math.max(2, Math.round(source.height * scale / 2) * 2);
     const { run, low, high, speed } = playback;
     if (high <= low) return;
     const label = `${COURSES[run.course].name} · ${run.safety ? run.frames.at(-1).score + '% condition' : fmt(run.total) + ' pts'}`;
-    const job = clip = { owner: playback, run, low, speed, type, cv, ctx: cv.getContext('2d', { alpha: false }), frames: [],
+    const job = clip = { owner: playback, run, low, speed, type, cv, portrait, ctx: cv.getContext('2d', { alpha: false }), frames: [],
       phase: 'preparing', duration: (high - low) / speed, label };
     playback.playing = false;
     setClipControls(true);
@@ -634,7 +679,7 @@ const Replay = (() => {
     const saved = playback;
     if (!saved) return;
     stopClip(true);
-    showFrame(saved.saved, saved.saved, 0);
+    showFrame(saved.saved, saved.saved, 0, false, false);
     saved.ribs.forEach((mesh, index) => {
       mesh.material.dispose();
       mesh.material = saved.ribMaterials[index];
@@ -648,7 +693,7 @@ const Replay = (() => {
     showAirControl(null);
     controls.hidden = true;
     showLayer('report', true);
-    $('replaybtn')?.focus({ preventScroll: true });
+    (saved.trigger?.isConnected ? saved.trigger : $('replaybtn'))?.focus({ preventScroll: true });
     sceneDirty = true;
   }
 
@@ -675,9 +720,9 @@ const Replay = (() => {
     // a small link beside the bail tip on the report, straight into the bail-timing replay
     bailLink: () => latest?.bail?.release != null ? ' <button class="tip-link" id="bailreplay" type="button">Watch your bail ▸</button>' : '',
     bindReport() {
-      const button = $('replaybtn'); if (button) button.onclick = () => open();
-      const bail = $('bailreplay'); if (bail) bail.onclick = () => open('bail');
-      const t = $('trickbtn'); if (t) t.onclick = () => open('trick');
+      const button = $('replaybtn'); if (button) button.onclick = () => open('full', button);
+      const bail = $('bailreplay'); if (bail) bail.onclick = () => open('bail', bail);
+      const t = $('trickbtn'); if (t) t.onclick = () => open('trick', t);
     },
     trick,
   };

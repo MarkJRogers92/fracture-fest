@@ -90,6 +90,7 @@ function streamTimings(file) {
     assert.equal(downloads.length, 1);
 
     await page.selectOption('#replay-speed', '1');
+    await page.selectOption('#replay-format', 'portrait');
     await page.locator('#replay-clip').evaluate(el => el.click());
     await page.waitForFunction(() => document.getElementById('replay-clip').textContent === 'Stop & save', null, { timeout: 180000 });
     const partialDownload = page.waitForEvent('download');
@@ -99,7 +100,13 @@ function streamTimings(file) {
       resolve();
     }, 1000)));
     const partial = await partialDownload;
-    const partialStreams = streamTimings(await partial.path());
+    const portraitFile = 'portrait.' + partial.suggestedFilename().split('.').pop();
+    await partial.saveAs(portraitFile);
+    const partialStreams = streamTimings(portraitFile);
+    const portrait = partialStreams.find(s => s.codec_type === 'video');
+    assert.ok(partialStreams.some(s => s.codec_type === 'audio'), 'portrait clip contains game audio');
+    assert.deepEqual([portrait.width, portrait.height], [720, 1280]);
+    await page.selectOption('#replay-format', 'view');
     assert.ok(partialStreams.every(s => s.end > 0.5 && s.end < range - 0.1), 'Stop & save produces a playable partial clip');
     assert.ok(await tracksReleased());
 
@@ -123,7 +130,7 @@ function streamTimings(file) {
     assert.equal(await page.evaluate(() => captureTracks.length), 3);
     assert.equal(downloads.length, 2);
     assert.deepEqual(errors, []);
-    console.log(JSON.stringify({ file, expected, videoEnd: video.end, audioEnd: audio.end, codecs: [video.codec_name, audio.codec_name], partialEnds: partialStreams.map(s => s.end) }));
+    console.log(JSON.stringify({ file, expected, videoEnd: video.end, audioEnd: audio.end, codecs: [video.codec_name, audio.codec_name], portraitFile, portraitSize: [portrait.width, portrait.height], partialEnds: partialStreams.map(s => s.end) }));
   } finally {
     await browser.close();
   }

@@ -52,7 +52,7 @@ const run = (page, { charge = 0.95, side = '' } = {}) => page.evaluate(([charge,
 const pick = (page, id) => page.evaluate(id => { const s = document.getElementById('stunt-contract-picker'); s.value = id; s.onchange(); }, id);
 
 (async () => {
-  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const browser = await chromium.launch({ executablePath: process.env.FF_CHROMIUM_PATH, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   try {
     // ---- fresh save: the ride contract shows its lock and does not switch ride ----
     {

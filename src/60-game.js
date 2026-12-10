@@ -98,22 +98,22 @@ const IDLE_POSE = Object.fromEntries(Object.keys(SEAT_POSE).map(k => [k, new THR
 const IDLE_ARMS = {
   upperArmL: qE(-0.62, 0, 0.32), forearmL: qE(-1.25, 0, 0.18), upperArmR: qE(-0.62, 0, -0.32), forearmR: qE(-1.25, 0, -0.18),
 };
-const _idleQ = new THREE.Quaternion();
+const _idleQ = new THREE.Quaternion(), _idleE = new THREE.Euler();
 function idlePose(t) {
   for (const k in SEAT_POSE) IDLE_POSE[k].copy(IDLE_ARMS[k] || SEAT_POSE[k]);
   const breathe = Math.sin(t * 1.7);
-  IDLE_POSE.chest.multiply(_idleQ.setFromEuler(new THREE.Euler(breathe * 0.035, Math.sin(t * 0.23) * 0.08, 0)));
+  IDLE_POSE.chest.multiply(_idleQ.setFromEuler(_idleE.set(breathe * 0.035, Math.sin(t * 0.23) * 0.08, 0)));
   // the head drifts between looks, with a quick glance every few seconds
   const glance = Math.sin(t * 0.37) * 0.45 + Math.sin(t * 0.91 + 1.3) * 0.18 + (Math.sin(t * 0.13) > 0.82 ? 0.5 : 0);
-  IDLE_POSE.head.copy(qE(-0.1 + Math.sin(t * 0.53) * 0.12 + breathe * 0.02, glance, Math.sin(t * 0.29) * 0.08));
+  IDLE_POSE.head.setFromEuler(_idleE.set(-0.1 + Math.sin(t * 0.53) * 0.12 + breathe * 0.02, glance, Math.sin(t * 0.29) * 0.08));
   // a wave every nine seconds, eased in and out
   const w = (t % 9) / 1.9, wave = w < 1 ? Math.sin(Math.PI * w) ** 0.6 : 0;
   if (wave > 0.001) {
-    IDLE_POSE.upperArmR.slerp(_idleQ.copy(qE(-0.35, 0, -2.55)), wave);
-    IDLE_POSE.forearmR.slerp(_idleQ.copy(qE(-0.35, 0, -2.35 + Math.sin(t * 13) * 0.42)), wave);
+    IDLE_POSE.upperArmR.slerp(_idleQ.setFromEuler(_idleE.set(-0.35, 0, -2.55)), wave);
+    IDLE_POSE.forearmR.slerp(_idleQ.setFromEuler(_idleE.set(-0.35, 0, -2.35 + Math.sin(t * 13) * 0.42)), wave);
   }
   // hands drum on the cart rim between waves
-  IDLE_POSE.forearmL.multiply(_idleQ.setFromEuler(new THREE.Euler(Math.max(0, Math.sin(t * 9)) * 0.06, 0, 0)));
+  IDLE_POSE.forearmL.multiply(_idleQ.setFromEuler(_idleE.set(Math.max(0, Math.sin(t * 9)) * 0.06, 0, 0)));
   return IDLE_POSE;
 }
 const checkpointMarker = new THREE.Group();
@@ -938,11 +938,8 @@ function updateFX(dt, sdt, t) {
   Dressing.update(t);
   for (const d of decals) if (d.material.opacity < d.userData.target) d.material.opacity = Math.min(d.userData.target, d.material.opacity + dt * 0.8);
   for (const k of ORDER) { const L = RV[k].limb; if (L && L.kinked) { L.cur = damp(L.cur, L.target, 14, sdt * 8 + dt * 0.5); L.up.quaternion.setFromAxisAngle(L.axis, L.cur); L.lo.quaternion.setFromAxisAngle(L.axis, -L.cur); } }
-  for (const f of flags) {
-    const p = f.mesh.geometry.attributes.position;
-    for (let i = 0; i < p.count; i++) { const x = f.base[i * 3]; p.setZ(i, Math.sin(x * 3.2 - t * 5 + f.phase) * 0.13 * (x / 1.9) + Math.sin(x * 6 - t * 7) * 0.02 * x); }
-    p.needsUpdate = true; f.mesh.geometry.computeVertexNormals();
-  }
+  flagTime.value = t;
+  flagWave.value = settings.motion ? 0 : 1;
   if (RUN && RUN.concussion > 0 && G.state !== 'aim' && G.state !== 'title') {
     FX.stars.visible = true; const ht = RB.head.translation(); FX.stars.position.set(ht.x, ht.y + 0.24, ht.z);
     FX.stars.children.forEach((s, i) => { const a = t * 3 + i / 5 * Math.PI * 2; s.position.set(Math.cos(a) * 0.17, Math.sin(t * 6 + i) * 0.02, Math.sin(a) * 0.17); s.rotation.set(0, -a, t * 4); });
@@ -1038,11 +1035,11 @@ function showSafetyReport() {
     <div><div class="lbl">CREDITS EARNED</div><div class="big">${earned}</div></div>
     <div><div class="lbl">GEAR WALLET</div><div class="big"><span data-gear-balance>${Gear.balance()}</span></div></div>
     <div class="report-actions">
-      ${iron && !iron.over ? `<button class="btn nextstage" id="ironnext">${iron.cleared ? 'Next stage' : 'Go again'}</button>` :
-        iron ? '<button class="btn nextstage" id="ironagain">New gauntlet</button>' :
+      ${iron && !iron.over ? `<button class="btn nextstage" id="ironnext" data-pad-default>${iron.cleared ? 'Next stage' : 'Go again'}</button>` :
+        iron ? '<button class="btn nextstage" id="ironagain" data-pad-default>New gauntlet</button>' :
         next && result.passed ? '<button class="btn nextstage" id="nextstage">Next trial</button>' : ''}
       ${Replay.reportButtons()}
-      <button class="quiet" id="againbtn">${Iron.active ? 'Restart gauntlet' : 'Retry (R)'}</button>
+      ${iron?.over ? '' : `<button class="quiet" id="againbtn">${Iron.active ? 'Restart gauntlet' : 'Retry (R)'}</button>`}
       <button class="quiet" id="reportgear">Gear Shop</button>
       <button class="quiet" id="coursesbtn">Courses</button>
     </div></div>
@@ -1218,7 +1215,8 @@ function bindCareerReport(career) {
 }
 function showReportLayer() {
   showLayer('report', true);
-  $('againbtn').onclick = startRun;
+  const again = $('againbtn');
+  if (again) again.onclick = startRun;
   $('coursesbtn').onclick = () => openCoursePicker(true);
   Replay.bindReport();
   $('report').querySelector('.paper').focus({ preventScroll: true });
@@ -1579,6 +1577,11 @@ function startDailyShift() {
   chooseCourse(plan.course);
   begin();
 }
+function retryFromReport() {
+  const ironAction = $('ironagain') || $('ironnext');
+  if (ironAction) ironAction.click();
+  else startRun();
+}
 function actionDown() {
   G.actionHeld = true;
   if (G.state === 'title') begin();
@@ -1591,7 +1594,7 @@ function actionDown() {
   else if (G.state === 'rolling') bailPress();
   else if (G.state === 'ragdoll') G.wantsFlail = true;
   else if (G.state === 'settle' && G.endT > 0.35) G.reportPending = true;
-  else if (G.state === 'report') startRun();
+  else if (G.state === 'report') retryFromReport();
 }
 function actionUp() {
   G.actionHeld = false;
@@ -1623,7 +1626,10 @@ addEventListener('keydown', e => {
   G.keys[e.code] = true;
   if (e.repeat) return;
   if (e.code === 'Space') { e.preventDefault(); actionDown(); }
-  if (e.code === 'KeyR' && G.state !== 'title') startRun();
+  if (e.code === 'KeyR') {
+    if (G.state === 'report') retryFromReport();
+    else if (G.state !== 'title') startRun();
+  }
 });
 addEventListener('keyup', e => {
   const wasPressed = G.keys[e.code];
@@ -1727,7 +1733,7 @@ function pollGamepad() {
     if (G.state === 'report') {
       if (just(1) || just(9)) openCoursePicker(true);
       else if (just(2)) $('replaybtn')?.click();
-      else if (just(3) || just(0)) startRun();
+      else if (just(3) || just(0)) retryFromReport();
       previousPad = pressed; return;
     }
   }
@@ -1788,6 +1794,10 @@ function frame(now) {
   if (pauseDialog.open || Gear.isOpen() || (G.state === 'report' && !Replay.playing && !sceneDirty && !medicTail)) return;
   if (medicTail) { if (Medic.busy) Medic.update(dt); Attendant.update(dt); }
   update(dt); composer.render(dt); Guard.drawFeed(); sceneDirty = false;
+}
+function bodySpeed(body) {
+  const v = body.linvel();
+  return Math.hypot(v.x, v.y, v.z);
 }
 function update(dt) {
   if (pauseDialog.open || Gear.isOpen()) return;
@@ -1872,7 +1882,7 @@ function update(dt) {
   }
   // audio beds
   if (AU.ctx) {
-    const sp = G.state === 'ragdoll' || G.state === 'settle' ? Math.hypot(...Object.values(RB.chest.linvel())) : 0;
+    const sp = G.state === 'ragdoll' || G.state === 'settle' ? bodySpeed(RB.chest) : 0;
     const cv = cartBody.linvel(), cs = Math.hypot(cv.x, cv.z);
     AU.wind.g.gain.value = damp(AU.wind.g.gain.value, clamp((sp - 2) / 12, 0, 0.5) * G.timeScale, 6, dt);
     Feedback.rolling(dt, G.state === 'rolling' ? cs : 0, G.braking);
@@ -1889,7 +1899,7 @@ function update(dt) {
   G.flash = damp(G.flash, 0, 6, dt); G.shake = damp(G.shake, 0, 5, dt); G.kickT = Math.max(0, (G.kickT || 0) - dt);
   const U = grade.uniforms;
   U.uTime.value = t; U.uXray.value = G.xray; U.uFlash.value = settings.motion ? 0 : G.flash; U.uAber.value = settings.motion ? 0 : clamp(G.shake * 0.8 + (1 - G.timeScale) * 0.12, 0, 0.6) * (1 - G.xray * 0.8);
-  const rs = G.state === 'ragdoll' ? Math.hypot(...Object.values(RB.chest.linvel())) : 0;
+  const rs = G.state === 'ragdoll' ? bodySpeed(RB.chest) : 0;
   U.uRadial.value = settings.motion ? 0 : damp(U.uRadial.value, clamp((rs - 8) / 10, 0, 1) * 0.35 + (G.timeScale < 0.5 ? 0.2 : 0), 4, dt) * (1 - G.xray);
   U.uSat.value = 1.06 - (1 - G.timeScale) * 0.1; U.uSlow.value = 1 - G.timeScale;
   bloom.strength = 0.32 + G.xray * 0.15; bloom.threshold = 0.95 + G.xray * 3.0;
@@ -1958,6 +1968,6 @@ window.__boot?.(1, 'Ready');
     G.splashDismiss = () => dismiss();
   }
 }
-window.FF = { THREE, Rank, surfOf: handle => surfByHandle.get(handle), get courseGroup() { return courseGroup; }, setFace, get face() { return currentFace; }, CalledShot, Dressing, SafetyMat, Medic, Guard, Attendant, Fans, Drill, Wind, Scars, get texts() { return FX.texts; }, Tutorial, UI, Career, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails };
+window.FF = { THREE, Rank, get courseGroup() { return courseGroup; }, setFace, get face() { return currentFace; }, CalledShot, Dressing, SafetyMat, Medic, Guard, Attendant, Fans, Drill, Wind, Scars, get texts() { return FX.texts; }, Tutorial, UI, Career, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails };
 FF.advance = (sec, fps = 60, render = true) => { for (let i = 0; i < sec * fps; i++) { if (G.state === 'report' && !Replay.active) { if (Medic.busy) Medic.update(1 / fps); if (Attendant.busy) Attendant.update(1 / fps); } update(1 / fps); } if (render) { composer.render(1 / fps); Guard.drawFeed(); } };
 FF.key = (code, type = 'keydown') => dispatchEvent(new KeyboardEvent(type, { code }));

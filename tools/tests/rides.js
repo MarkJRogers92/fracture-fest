@@ -56,7 +56,7 @@ const run = (page, { charge = 0.9, bail = false } = {}) => page.evaluate(([charg
 }, [charge, bail]);
 
 (async () => {
-  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const browser = await chromium.launch({ executablePath: process.env.FF_CHROMIUM_PATH, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   try {
     // ---- fresh save: locked buttons ----
     {

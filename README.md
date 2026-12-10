@@ -1,5 +1,7 @@
 # Fracture Fest
 
+[Version 1.41.1 release notes](HANDOFF-1.41.1.md)
+
 Open **index.html** in a current desktop Chrome browser. After the splash screen, press any key (or tap, or press a controller button) to start. Choose **Crash Arcade**, **Safety Trials** or **Career**, select a course or contract and start your run. The built game runs offline with no installation or local server.
 
 Choose **Crash now** to play your selected course immediately, or **Learn the controls** for a guided tutorial in two parts. Part one is Crash Arcade: charge and launch, bail, flip, and see how damage scores. Part two is Safety Trials: launch at the landing, tip your feet down in the air and brace as the ring closes. At each step the game slows almost to a stop and a card shows what to press. **Skip tutorial** ends it. After the Arcade lesson, **Finish later** saves the Safety lesson for your next visit. To play it again later, open the pause menu during a run and choose **Play the tutorial**.

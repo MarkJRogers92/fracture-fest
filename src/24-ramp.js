@@ -49,7 +49,11 @@ const MercyRamp = (() => {
 
 function buildRamp() {
   const conc = std(0xd8d4cb, 0.9, 0, { map: TX.concrete, bumpMap: TX.concreteBump, bumpScale: 0.8 });
-  const rampMat = std(0xb9c2c8, 0.85, 0, { map: TX.concrete, bumpMap: TX.concreteBump, bumpScale: 0.5 });
+  // Bias the painted ramp surface toward the camera where it meets the platform's top.
+  const rampMat = std(0xb9c2c8, 0.85, 0, {
+    map: TX.concrete, bumpMap: TX.concreteBump, bumpScale: 0.5,
+    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4,
+  });
   const steel = std(0xc8ced6, 0.35, 0.9), blue = std(0x2f6fd0, 0.5, 0.1), white = std(0xf4f5f2, 0.55), red = std(0xd8262e, 0.45, 0.1);
   const green = std(0x3fbf6a, 0.7), yellow = std(0xffd23f, 0.5), brick = MAT.brick;
   const box = (x, y, z, w, h, d, mat, options) => addStatic(xf(new THREE.BoxGeometry(w, h, d), x, y, z), mat, options);
