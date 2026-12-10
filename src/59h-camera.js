@@ -193,6 +193,13 @@ function updateCamera(dt) {
         dist = clamp(Math.max(dist, gap * (portrait ? 1.05 : 0.85) + 2.5), dist, 19);
       } else if (settings.motion) { pitch += 0.1; dist += 0.8; }
     }
+    // keep-in-frame safety net (measured after the camera moves, below): a fast flight can outrun the camera's
+    // swing out to the side view, so while the rider sits near an edge the aim leans back toward them and the
+    // camera pulls back a little. It eases off once they are comfortably inside the shot.
+    if (G.state === 'ragdoll' && G.frameFix > 0.001) {
+      target.lerp(riderCenter(_v), Math.min(0.6, G.frameFix * 1.5));
+      dist *= 1 + G.frameFix;
+    }
     if (G.state === 'settle' || G.state === 'report') {
       G.titleT += dt;
       if (!G.settleView) { const t0 = performance.now(); G.settleView = settleView(); G.settleView.ms = performance.now() - t0; }
@@ -283,6 +290,15 @@ function updateCamera(dt) {
   }
   camera.lookAt(chaseLook);
   if (Math.abs(camera.fov - C.fov) > 0.01) { camera.fov = C.fov; camera.updateProjectionMatrix(); }
+  if (G.state === 'ragdoll' && Aerial.airborne() && !cut) {
+    // how far past a comfortable edge the rider sits (the bottom edge leaves room for the air panel)
+    camera.updateMatrixWorld();
+    const p = riderCenter(_v).project(camera);
+    const over = Math.max(Math.abs(p.x) - 0.62, p.y - 0.62, -0.4 - p.y, 0);
+    G.frameFix = over > 0 ? Math.min(0.6, (G.frameFix ?? 0) + over * 8 * dt) : Math.max(0, (G.frameFix ?? 0) - 0.25 * dt);
+    // and nudge the smoothed camera itself, in proportion, so the correction starts this frame rather than after the lag
+    if (over > 0) { C.tgt.lerp(_v.copy(riderCenter(_v)), Math.min(0.5, over * 6 * dt)); C.dist *= 1 + Math.min(0.05, over * 2 * dt); }
+  } else if (G.frameFix) G.frameFix = G.state === 'ragdoll' ? Math.max(0, G.frameFix - 0.5 * dt) : 0;
   sky.position.copy(camera.position);
   sun.position.copy(C.tgt).addScaledVector(SUN_DIR, 40); sun.target.position.copy(C.tgt);
 }

@@ -29,15 +29,17 @@ const { chromium } = require('playwright');
   console.log('run2', JSON.stringify(await play(0.45, false)));
   await p.waitForTimeout(2500); await p.screenshot({ timeout: 120000, path: 'ca-2-safety.png' });
   await p.click('#career-back'); await p.waitForTimeout(400);
-  console.log('back', await p.evaluate(() => [FF.G.state, FF.Career.viewing, FF.Career.active, !document.getElementById('career-board').hidden, JSON.parse(localStorage.getItem('ff-career-v1'))]));
+  const back = await p.evaluate(() => [FF.G.state, FF.Career.viewing, FF.Career.active, !document.getElementById('career-board').hidden, JSON.parse(localStorage.getItem('ff-career-v1'))]);
+  console.log('back', back);
   // Preserve the earned first-run save, then boot a completed Chapter 1 fixture.
   const chapterOne = await p.evaluate(() => FF.Career.CONTRACTS.filter(c => c.ch === 1).map(c => c.id));
-  await p.addInitScript(ids => {
-    const save = JSON.parse(localStorage.getItem('ff-career-v1'));
-    if (!save) throw new Error('Missing Career progress after reload');
+  // Build the fixture from the save read above: a reload straight after the
+  // write can start before the old page's storage commit lands.
+  assert.ok(back[4]?.stars, 'Missing Career progress before reload');
+  await p.addInitScript(([save, ids]) => {
     for (const id of ids) { save.stars[id] = 3; save.goalMasks[id] = 7; }
     localStorage.setItem('ff-career-v1', JSON.stringify(save));
-  }, chapterOne);
+  }, [back[4], chapterOne]);
   await p.reload(); await p.waitForFunction(() => window.FF, null, { timeout: 120000 });
   assert.equal(await p.evaluate(() => { FF.manualFrames = true; return FF.Career.stars(); }), 3 * chapterOne.length);
   await p.click('[data-mode="career"]'); await p.waitForTimeout(300);
