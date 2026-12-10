@@ -4,15 +4,18 @@
 // real touchdown (after at least 0.35 s of air) is the shot: land the requested part for a flat 1,500 (with the
 // crowd's hype), and everything scored in the next 0.8 s (the trick and the injuries of that impact) pays ×1.5.
 // One shot per run.
-// The odds differ by course. Out of ten tries with simple strategies (hold one move after the perfect bail, let go
-// on ✓), measured at 0.85 charge:
+// The odds differ by course. Measured in 1.43 under contact judging (the strongest supporting contact decides),
+// perfect bail at 0.85 charge, ten simple strategies (nothing, one arrow, Space + arrow, Space) with the player rule
+// "steer while the air card does not show the part, let go while it does". Out of ten:
 //                 feet hands tailbone knees
-//   plaza           4    4      4       1
-//   loading-dock    3    4      2       2
-//   skatepark       6    4      1       5
-//   garage          2    4      1       4
-//   carwash         3    8      0       1
-//   ramp           10    3      1       1
+//   plaza           9    2      1       0
+//   loading-dock   10    2      1       0
+//   skatepark      10    3      1       0
+//   garage          4    5      0       0
+//   carwash         3    3      7       0
+//   ramp            6    3      3       1
+// Rare parts were tried again with diagonals and full charge (26 more tries each): knees landed first on the
+// Steps, Freight Yard, Parkade and Ramp, tailbone on every course, but knees never on the Skatepark or Car Wash.
 // 2 in 10 or fewer is a LONG SHOT (×2, flat 3,000); 8 in 10 or more is a SAFE BET (×1.25, flat 750); a part that
 // never came down first is not asked for on that course.
 const CalledShot = (() => {
@@ -23,12 +26,12 @@ const CalledShot = (() => {
     sure: { mult: 1.25, flat: 750, tag: 'SAFE BET' },
   };
   const ODDS = {
-    plaza: { knees: 'long' },
-    'loading-dock': { tailbone: 'long', knees: 'long' },
-    skatepark: { tailbone: 'long' },
-    garage: { feet: 'long', tailbone: 'long' },
-    carwash: { hands: 'sure', knees: 'long', tailbone: 'never' },
-    ramp: { feet: 'sure', tailbone: 'long', knees: 'long' },
+    plaza: { feet: 'sure', hands: 'long', tailbone: 'long', knees: 'long' },
+    'loading-dock': { feet: 'sure', hands: 'long', tailbone: 'long', knees: 'long' },
+    skatepark: { feet: 'sure', tailbone: 'long', knees: 'never' },
+    garage: { tailbone: 'long', knees: 'long' },
+    carwash: { knees: 'never' },
+    ramp: { knees: 'long' },
   };
   const oddsFor = (course, part) => ODDS[course]?.[part] ?? 'even';
   // Head and back were left out: from a seated launch they almost never land first (1 in 60 tries of ten

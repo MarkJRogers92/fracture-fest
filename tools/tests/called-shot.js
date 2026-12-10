@@ -13,6 +13,11 @@ const MOVES = {
   none: [[], false], backflip: [['ArrowDown'], true], frontflip: [['ArrowUp'], true],
   diagonal: [['ArrowDown', 'ArrowRight'], true],
 };
+const LONG = /×2 · LONG SHOT/;
+const ODDS_TEXT = {
+  plaza: { hands: LONG, tailbone: LONG, knees: LONG },
+  'loading-dock': { feet: /×1\.25 · SAFE BET/, knees: LONG },
+};
 const CASES = [
   { course: 'plaza', want: 'hands', move: 'backflip', hit: true },
   { course: 'plaza', want: 'tailbone', move: 'backflip', hit: true },
@@ -74,9 +79,8 @@ const CASES = [
       assert.equal(r.aimChip.hidden, false, `${c.course}/${c.want}: chip shows while aiming`);
       assert.equal(r.aimChip.state, 'open');
       assert.match(r.aimChip.text, new RegExp(`${label} first`));
-      // Both courses offer a double multiplier for knees.
-      if (c.want === 'knees') assert.match(r.aimChip.text, /×2 · LONG SHOT/);
-      else assert.match(r.aimChip.text, /×1\.5/);
+      // the advertised odds (1.43 measurements): rare parts pay ×2, the Freight Yard's natural feet-first landing ×1.25
+      assert.match(r.aimChip.text, ODDS_TEXT[c.course][c.want], `${c.course}/${c.want}: advertised odds`);
       assert.equal(r.called.want, c.want);
       assert.equal(r.called.hit, c.hit, `${c.course}/${c.want} with ${c.move}: hit should be ${c.hit} (landed ${r.called.landed})`);
       assert.ok(r.row, 'report has a Called Shot row');
@@ -97,7 +101,7 @@ const CASES = [
       }
     }
 
-    // Car Wash: tailbone never landed first in testing, so the ER never asks for it there; hands is a safe bet
+    // Car Wash: knees never landed first in testing, so the ER never asks for them there; the rest pay the standard ×1.5
     const wash = await page.evaluate(() => {
       for (let i = 0; i < 4 && FF.G.state !== 'title'; i++) { document.getElementById('coursesbtn')?.click(); FF.advance(0.05, 60, false); }
       document.querySelector('[data-mode=arcade]').click(); document.querySelector('[data-course="carwash"]').click();
@@ -106,7 +110,7 @@ const CASES = [
       for (let i = 0; i < 40; i++) { FF.CalledShot.start(() => (i + 0.5) / 40); asked.add(FF.CalledShot.want + ':' + FF.CalledShot.tier.mult); }
       return [...asked].sort();
     });
-    assert.deepEqual(wash, ['feet:1.5', 'hands:1.25', 'knees:2'], 'car wash requests and odds');
+    assert.deepEqual(wash, ['feet:1.5', 'hands:1.5', 'tailbone:1.5'], 'car wash requests and odds');
 
     // Safety: no request, no chip, no report row
     const safety = await page.evaluate(() => {
