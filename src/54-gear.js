@@ -23,6 +23,7 @@ const Gear = (() => {
   };
   let credits = 0, equipped = {}, kit = 'balanced', milestoneClaims = new Set(), careerPaid = {};
   let shop, announce, shopBalance, shopKit, kitButtons, cards, afterPurchase, sessionOnly = false;
+  let tabs, panels, tab = null, wardrobePaint = null;   // tab: the last tab used, kept for this session
 
   function readWallet() {
     if (sessionOnly) return;
@@ -57,6 +58,7 @@ const Gear = (() => {
     for (const badge of document.querySelectorAll('[data-gear-balance]')) badge.textContent = String(credits);
     if (!shop) return;
     shopBalance.textContent = `${credits} ${credits === 1 ? 'credit' : 'credits'}`;
+    if (tab === 'wardrobe') wardrobePaint?.();
     for (const button of kitButtons) button.setAttribute('aria-pressed', String(button.dataset.gearKit === kit));
     shopKit.textContent = `${effectLabel(kits[kit].air, 'air control')} · ${effectLabel(kits[kit].impact, 'impact before gear')}`;
     for (const [id, item] of itemList) {
@@ -125,6 +127,11 @@ const Gear = (() => {
     shop.className = 'gear-shop';
     shop.setAttribute('aria-labelledby', 'gear-title');
     shop.innerHTML = `<header><h2 id="gear-title">Gear Shop</h2><strong class="gear-wallet"></strong></header>
+      <div class="gear-tabs" role="tablist" aria-label="Shop sections">
+        <button type="button" role="tab" id="gear-tab-safety" data-gear-tab="safety" aria-controls="gear-panel-safety">Safety Gear</button>
+        <button type="button" role="tab" id="gear-tab-wardrobe" data-gear-tab="wardrobe" aria-controls="gear-panel-wardrobe">Wardrobe</button>
+      </div>
+      <section role="tabpanel" id="gear-panel-safety" data-gear-panel="safety" aria-labelledby="gear-tab-safety">
       <fieldset class="gear-kit"><legend>Safety loadout</legend>
         <div>${Object.entries(kits).map(([id, profile]) => `<button type="button" class="quiet" data-gear-kit="${id}">${profile.name}</button>`).join('')}</div>
         <p id="gear-kit-effect"></p>
@@ -134,6 +141,8 @@ const Gear = (() => {
         <div><h3>${item.name}</h3><p>${item.coverage}</p><p class="gear-effect"></p></div>
         <button type="button" class="quiet"></button>
       </article>`).join('')}</div>
+      </section>
+      <section role="tabpanel" id="gear-panel-wardrobe" data-gear-panel="wardrobe" aria-labelledby="gear-tab-wardrobe" hidden></section>
       <footer><p class="gear-receipt" role="status"></p><button type="button" class="quiet gear-close" autofocus>Done</button></footer>`;
     shopBalance = shop.querySelector('.gear-wallet');
     announce = shop.querySelector('.gear-receipt');
@@ -145,9 +154,27 @@ const Gear = (() => {
       action.addEventListener('click', () => buy(id));
       return [id, { effect: card.querySelector('.gear-effect'), action }];
     }));
+    tabs = [...shop.querySelectorAll('[data-gear-tab]')];
+    panels = Object.fromEntries([...shop.querySelectorAll('[data-gear-panel]')].map(panel => [panel.dataset.gearPanel, panel]));
+    for (const button of tabs) {
+      button.addEventListener('click', () => showTab(button.dataset.gearTab));
+      button.addEventListener('keydown', event => {
+        const step = { ArrowLeft: -1, ArrowRight: 1, Home: -tabs.length, End: tabs.length }[event.key];
+        if (!step) return;
+        event.preventDefault();
+        const at = Math.max(0, Math.min(tabs.length - 1, tabs.indexOf(button) + step));
+        showTab(tabs[at].dataset.gearTab); tabs[at].focus();
+      });
+    }
     shop.querySelector('.gear-close').addEventListener('click', () => shop.close());
     shop.addEventListener('keydown', event => event.stopPropagation());
-    shop.addEventListener('close', () => { afterPurchase = undefined; });
+    // anything tried on goes back to the saved outfit, however the shop closes
+    shop.addEventListener('close', () => {
+      afterPurchase = undefined;
+      shop.classList.remove('peek');
+      if (typeof Wardrobe !== 'undefined') Wardrobe.endTryOn();
+      if (typeof Outfits !== 'undefined') Outfits.apply();
+    });
 
     const style = document.createElement('style');
     style.textContent = `
@@ -172,19 +199,61 @@ const Gear = (() => {
       .gear-shop .gear-card button:not(:disabled):hover { background: #d3f9f1; }
       .gear-shop .gear-card button:disabled { color: #a5afbd; background: #27343f; border-color: #415362; cursor: default; }
       .gear-shop .gear-close { min-height: 40px; }
+      .gear-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 12px 0 0; padding: 3px; border-radius: 9px; background: #0d1820; }
+      .gear-tabs button { min-height: 36px; border: 0; border-radius: 7px; color: #c2d0d9; background: transparent; font-weight: 800; font-size: 13px; }
+      .gear-tabs button[aria-selected="true"] { color: #162822; background: #a5f3e2; }
+      .gear-tabs button:focus-visible { outline: 2px solid #ffd45d; outline-offset: 1px; }
+      .gear-shop.wardrobe::backdrop { background: #070f1940; backdrop-filter: none; }
+      @media (min-width: 641px) { .gear-shop.wardrobe { margin-right: 24px; } }
+      .ward-intro { margin-top: 10px !important; }
+      #ward-preview { display: none; width: 100%; min-height: 38px; margin-top: 8px; font-size: 12px; }
+      @media (max-width: 640px) { #ward-preview { display: block; } }
+      .gear-shop .ward-head { margin: 14px 0 2px; color: #a5f3e2; font: 400 13px/1.2 Bungee, system-ui, sans-serif; letter-spacing: .02em; }
+      .ward-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; border-top: 1px solid #2d4350; padding: 5px 0; }
+      .ward-row:first-child { border-top: 0; }
+      .ward-try { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; align-items: center; min-height: 44px; padding: 5px 8px; border: 1px solid transparent; border-radius: 8px; color: #eef7fa; background: none; text-align: left; cursor: pointer; }
+      .ward-try b { grid-column: 2; font-size: 14px; }
+      .ward-try span { grid-column: 2; color: #9fb3bf; font-size: 12px; line-height: 1.35; }
+      .ward-try:hover { background: #1c3140; }
+      .ward-try[aria-pressed="true"] { border-color: #3f6a74; background: #1a3038; }
+      .ward-row.trying .ward-try { border-color: #ffd45d; background: #2c2a1c; }
+      .ward-swatch { grid-row: 1 / span 2; width: 16px; height: 16px; border-radius: 50%; background: var(--swatch); box-shadow: 0 0 8px var(--swatch); }
+      .ward-act { min-width: 92px; min-height: 40px; padding: 6px 10px; border-color: #72beab; color: #162822; background: #a5f3e2; font-size: 12px; }
+      .ward-act:not(:disabled):hover { background: #d3f9f1; }
+      .ward-act.wearing { color: #a5f3e2; background: #1d3a36; border-color: #3e7a6e; }
+      .ward-act:disabled { color: #a5afbd; background: #27343f; border-color: #415362; cursor: default; max-width: 132px; white-space: normal; line-height: 1.2; }
+      .gear-shop.peek { opacity: 0; pointer-events: none; transition: opacity .15s; }
+      .gear-shop.peek::backdrop { background: transparent; }
     `;
     document.head.append(style);
     document.body.append(shop);
   }
 
-  function open(onChange) {
+  function showTab(which) {
+    tab = which === 'wardrobe' && typeof Wardrobe !== 'undefined' ? 'wardrobe' : 'safety';
+    for (const button of tabs) {
+      const on = button.dataset.gearTab === tab;
+      button.setAttribute('aria-selected', String(on)); button.tabIndex = on ? 0 : -1;
+    }
+    for (const [id, panel] of Object.entries(panels)) panel.hidden = id !== tab;
+    shop.classList.toggle('wardrobe', tab === 'wardrobe');
+    if (tab === 'wardrobe' && !wardrobePaint) wardrobePaint = Wardrobe.bindPanel(panels.wardrobe, announce, () => shop);
+    announce.textContent = '';
+    refresh();
+  }
+
+  // tab: 'safety' or 'wardrobe'; without one, the last tab used, or the Wardrobe outside Safety and Career
+  function open(onChange, which) {
     if (!shop) buildShop();
     if (shop.open) return;
     readWallet();
     afterPurchase = typeof onChange === 'function' ? onChange : undefined;
-    announce.textContent = '';
-    refresh();
+    const inSafety = typeof isSafety === 'function' && isSafety(), inCareer = typeof Career !== 'undefined' && Career.active;
+    showTab(which ?? tab ?? (!inSafety && !inCareer ? 'wardrobe' : 'safety'));
     shop.showModal();
+    // start at the top, on the open tab: Done's autofocus would scroll a phone to the bottom of the list
+    shop.scrollTop = 0;
+    tabs.find(button => button.dataset.gearTab === tab)?.focus({ preventScroll: true });
     UI.sound('open'); UI.arrive(shop);
   }
 
@@ -224,5 +293,5 @@ const Gear = (() => {
   // extra credits for skills and gauntlet progress, on top of reward()
   function grant(n) { if (!(n > 0)) return 0; readWallet(); credits += Math.round(n); saveWallet(); return Math.round(n); }
   return { level, mitigation, reward, grant, spend, settleCareer, open, balance: () => credits, airControl: () => kits[kit].air, airSlow: () => items.focus.factors[level('focus')], windResist: () => items.windbreaker.factors[level('windbreaker')],
-    kitName: () => kits[kit].name, isOpen: () => Boolean(shop?.open), close: () => shop?.open && shop.close() };
+    kitName: () => kits[kit].name, isOpen: () => Boolean(shop?.open), close: () => shop?.open && shop.close(), tab: () => shop?.open ? tab : null };
 })();

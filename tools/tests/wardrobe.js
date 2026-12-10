@@ -137,6 +137,113 @@ async function fallbackCheck(browser, errors) {
   await page.context().close();
 }
 
+// the Gear Shop's Wardrobe tab: it opens in Arcade, buys and keeps, try-on reverts on close, locks, films, keys
+const stored = page => page.evaluate(() => localStorage.getItem('ff-wardrobe-v1'));
+const wallet = page => page.evaluate(() => Number(document.querySelector('.gear-shop .gear-wallet').textContent.match(/\d+/)[0]));
+async function openShop(page) {
+  await page.click('#gearbtn');
+  await page.waitForFunction(() => FF.Gear.isOpen());
+}
+async function shopChecks(browser, errors) {
+  const page = await open(browser, seed({ xp: 0, credits: 500 }), errors);
+
+  // arcade title shows the shop, on the Wardrobe tab
+  assert.equal(await page.evaluate(() => FF.mode), 'arcade');
+  assert.equal(await page.isVisible('#gearbtn'), true, 'the Gear Shop button shows in Arcade');
+  await openShop(page);
+  assert.equal(await page.getAttribute('[data-gear-tab="wardrobe"]', 'aria-selected'), 'true');
+  assert.equal(await page.isVisible('[role=tabpanel][data-gear-panel="wardrobe"]'), true);
+  assert.equal(await page.evaluate(() => document.querySelector('.gear-shop').classList.contains('wardrobe')), true);
+  // arrow keys move between the tabs
+  await page.focus('[data-gear-tab="wardrobe"]');
+  await page.keyboard.press('ArrowLeft');
+  assert.equal(await page.getAttribute('[data-gear-tab="safety"]', 'aria-selected'), 'true');
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await page.getAttribute('[data-gear-tab="wardrobe"]', 'aria-selected'), 'true');
+  // the fitting room: the camera frames the rider, clear of the shop on the right
+  await page.waitForFunction(() => document.body.classList.contains('fitting'));
+  const seen = await page.evaluate(() => {
+    const at = FF.RV.chest.g.getWorldPosition(new FF.THREE.Vector3()).project(FF.camera);
+    const shop = document.querySelector('.gear-shop').getBoundingClientRect();
+    return { x: (at.x + 1) / 2 * innerWidth, y: (1 - at.y) / 2 * innerHeight, shopLeft: shop.left };
+  });
+  assert.ok(seen.x > 40 && seen.x < seen.shopLeft - 40 && seen.y > 80 && seen.y < 640, `rider framed left of the shop: ${JSON.stringify(seen)}`);
+  await shot(page, 'shop-wardrobe-desktop');
+
+  // buy and keep
+  const before = await wallet(page);
+  await page.click('[data-ward="cap"] .ward-act');
+  assert.equal((await page.textContent('[data-ward="cap"] .ward-act')).trim(), 'Wearing');
+  assert.equal(await wallet(page), before - 60, 'the balance drops by the price');
+
+  // locked crown at rank 1
+  assert.equal(await page.isDisabled('[data-ward="crown"] .ward-act'), true);
+  assert.equal((await page.textContent('[data-ward="crown"] .ward-act')).trim(), 'Reach Chief of Crash');
+
+  // film tab: wear a bought film
+  await page.click('[data-ward="amber"] .ward-act');   // Buy · 180
+  assert.equal(await page.evaluate(() => FF.Wardrobe.worn().film), 'amber');
+  await page.click('[data-ward="navy"] .ward-act');    // Wear
+  assert.equal(await page.evaluate(() => FF.Wardrobe.worn().film), 'navy');
+  await page.click('[data-ward="amber"] .ward-act');   // Wear
+  assert.equal(await page.evaluate(() => FF.Wardrobe.worn().film), 'amber');
+
+  // keys stay in the shop
+  await page.keyboard.press('KeyR'); await page.keyboard.press('KeyP');
+  assert.equal(await page.evaluate(() => FF.G.state), 'title');
+  assert.equal(await page.evaluate(() => FF.Gear.isOpen()), true);
+  assert.equal(await page.evaluate(() => Boolean(document.querySelector('dialog.pause-menu[open], #pause[open]'))), false, 'the pause menu stays shut');
+
+  // closing reverts try-on: Escape, then Done
+  for (const how of ['Escape', 'Done']) {
+    if (!(await page.evaluate(() => FF.Gear.isOpen()))) await openShop(page);
+    const kept = await stored(page);
+    await page.click('[data-ward="visor"] .ward-try');
+    assert.equal(await page.evaluate(() => FF.Wardrobe.worn().hat), 'visor');
+    assert.match(await page.textContent('.gear-shop .gear-receipt'), /Trying on Stunt Visor\. Buy to keep it\./);
+    if (how === 'Escape') await page.keyboard.press('Escape'); else await page.click('.gear-shop .gear-close');
+    await page.waitForFunction(() => !FF.Gear.isOpen());
+    assert.equal(await page.evaluate(() => FF.Wardrobe.worn().hat), 'cap', `${how} puts the cap back`);
+    assert.equal(await page.evaluate(() => FF.Outfits.debug().hat.id), 'cap');
+    assert.equal(await stored(page), kept, `${how} leaves the save alone`);
+    await page.waitForFunction(() => !document.body.classList.contains('fitting'));
+  }
+
+  // the purchase survives a reload
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.FF && FF.G.state === 'title' && FF.Outfits, null, { timeout: 180000 });
+  assert.equal(await page.evaluate(() => FF.Wardrobe.worn().hat), 'cap');
+  assert.equal(await page.evaluate(() => FF.Wardrobe.worn().film), 'amber');
+
+  // the save export carries the wardrobe
+  const round = await page.evaluate(() => { const r = FF.SaveFile.decode(FF.SaveFile.encode(FF.SaveFile.collect())); return r.ok && r.save.keys['ff-wardrobe-v1']; });
+  assert.equal(round, await stored(page));
+  await page.context().close();
+
+  // iPhone 13: the preview button hides the dialog until the next touch or key
+  const phone = await open(browser, seed({ credits: 500, wardrobe: { owned: ['cone'], equipped: { hat: 'cone', back: null, film: 'navy' } } }), errors, { width: 390, height: 664 });
+  await openShop(phone);
+  assert.equal(await phone.isVisible('#ward-preview'), true, 'the preview button shows on a phone');
+  await shot(phone, 'shop-wardrobe-phone');
+  await phone.click('#ward-preview');
+  assert.equal(await phone.evaluate(() => document.querySelector('.gear-shop').classList.contains('peek')), true);
+  await shot(phone, 'shop-wardrobe-phone-peek');
+  await phone.mouse.click(195, 300);
+  assert.equal(await phone.evaluate(() => document.querySelector('.gear-shop').classList.contains('peek')), false);
+  await phone.click('[data-gear-tab="safety"]');
+  await shot(phone, 'shop-safety-phone');
+  await phone.context().close();
+
+  // desktop: the preview button is not shown; the Safety tab keeps today's content
+  const desk = await open(browser, seed({ credits: 500 }), errors);
+  await openShop(desk);
+  assert.equal(await desk.isVisible('#ward-preview'), false);
+  await desk.click('[data-gear-tab="safety"]');
+  assert.equal(await desk.isVisible('[data-gear-card="helmet"]'), true);
+  await shot(desk, 'shop-safety-desktop');
+  await desk.context().close();
+}
+
 // every item and every film on two riders, for a person to look at
 async function gallery(browser, errors) {
   if (!shots) return;

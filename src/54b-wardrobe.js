@@ -107,6 +107,68 @@ const Wardrobe = (() => {
     return `Earn ${ACHIEVEMENT_NAMES[rule.achievement] ?? 'an achievement'}`;
   }
 
+  // ---------- the Gear Shop's Wardrobe tab ----------
+  const SECTIONS = [['hat', 'Hats'], ['back', 'On your back'], ['film', 'X-ray film']];
+  const FILM_SWATCH = { navy: '#4a86ff', phosphor: '#5be37a', amber: '#ff9e3d', noir: '#e8e8e8' };
+  const esc = text => String(text).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  function panelHTML() {
+    return `<p class="ward-intro">Looks only: nothing here changes a crash. Select an item to try it on.</p>
+      <button type="button" class="quiet" id="ward-preview">Preview on the rider</button>
+      ${SECTIONS.map(([slot, title]) => `<h3 class="ward-head">${title}</h3><div class="ward-list">${Object.entries(ITEMS).filter(([, item]) => item.slot === slot).map(([id, item]) => `
+        <article class="ward-row" data-ward="${id}">
+          <button type="button" class="ward-try">${slot === 'film' ? `<i class="ward-swatch" style="--swatch:${FILM_SWATCH[id]}"></i>` : ''}<b>${esc(item.name)}</b><span>${esc(item.blurb)}</span></button>
+          <button type="button" class="quiet ward-act"></button>
+        </article>`).join('')}</div>`).join('')}`;
+  }
+  // fills the panel and wires it; returns the function that repaints its buttons
+  function bindPanel(panel, announce, dialog = () => panel.closest('dialog')) {
+    panel.innerHTML = panelHTML();
+    const say = text => { if (announce) announce.textContent = text; };
+    const rows = Object.fromEntries([...panel.querySelectorAll('[data-ward]')].map(row => [row.dataset.ward, row]));
+    function paint() {
+      read();
+      const now = worn(), wallet = typeof Gear !== 'undefined' ? Gear.balance() : 0;
+      for (const [id, row] of Object.entries(rows)) {
+        const item = ITEMS[id], act = row.querySelector('.ward-act'), wearing = equipped[item.slot] === id;
+        let text, label, disabled = false;
+        if (wearing) { text = 'Wearing'; label = item.slot === 'film' ? `${item.name}: in use` : `Take off ${item.name}`; disabled = item.slot === 'film'; }
+        else if (has(id)) { text = 'Wear'; label = `Wear ${item.name}`; }
+        else if (lockText(id)) { text = lockText(id); label = `${item.name}: locked. ${text}`; disabled = true; }
+        else { text = `Buy · ${item.price}`; label = `Buy ${item.name} for ${item.price} credits`; disabled = wallet < item.price; }
+        act.textContent = text; act.setAttribute('aria-label', label); act.disabled = disabled;
+        act.classList.toggle('wearing', wearing);
+        row.classList.toggle('trying', now[item.slot] === id && !wearing);
+        row.querySelector('.ward-try').setAttribute('aria-pressed', String(now[item.slot] === id));
+      }
+    }
+    for (const [id, row] of Object.entries(rows)) {
+      const item = ITEMS[id];
+      row.querySelector('.ward-try').addEventListener('click', () => {
+        tryOn(id);
+        say(equipped[item.slot] === id ? `Wearing ${item.name}.` : has(id) ? `Trying on ${item.name}. Wear it to keep it on.` : `Trying on ${item.name}. Buy to keep it.`);
+      });
+      row.querySelector('.ward-act').addEventListener('click', () => {
+        if (equipped[item.slot] === id) { if (item.slot !== 'film' && wear(null, item.slot)) say(`${item.name} taken off.`); return; }
+        if (has(id)) { if (wear(id, item.slot)) say(`Wearing ${item.name}.`); return; }
+        const result = buy(id);
+        say(result === 'bought' ? `${item.name} bought. You're wearing it.` : result === 'short' ? 'Not enough credits yet.' : '');
+        if (result === 'bought' && typeof UI !== 'undefined') UI.sound('step');
+      });
+    }
+    // phones: hide the dialog to look at the rider, until the next touch or key
+    const preview = panel.querySelector('#ward-preview');
+    preview.addEventListener('click', event => {
+      const shop = dialog(); if (!shop) return;
+      event.stopPropagation();
+      shop.classList.add('peek');
+      const back = () => { shop.classList.remove('peek'); removeEventListener('pointerdown', back, true); removeEventListener('keydown', back, true); };
+      setTimeout(() => { addEventListener('pointerdown', back, true); addEventListener('keydown', back, true); });
+    });
+    listeners.push(paint);
+    paint();
+    return paint;
+  }
+
   addEventListener('storage', event => {
     if (sessionOnly || event.key !== KEY) return;
     read();
@@ -114,7 +176,7 @@ const Wardrobe = (() => {
   });
 
   return {
-    KEY, SLOTS, ITEMS, owned: has, unlocked, lockText, worn, saved, buy, wear, tryOn, endTryOn,
+    KEY, SLOTS, ITEMS, owned: has, unlocked, lockText, worn, saved, buy, wear, tryOn, endTryOn, panelHTML, bindPanel,
     onChange: fn => { if (typeof fn === 'function') listeners.push(fn); },
     trying: () => ({ ...trying }),
   };

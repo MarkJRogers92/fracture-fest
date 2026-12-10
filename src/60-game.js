@@ -1473,7 +1473,7 @@ function updateCoursePicker() {
   if (ironButton) ironButton.onclick = startIron;
   const drillButton = $('drillbtn');
   if (drillButton) drillButton.onclick = startDrill;
-  $('gearbtn').hidden = !isSafety() && !career;
+  $('gearbtn').hidden = false;
   $('gearbtn').querySelector('[data-gear-balance]').textContent = Gear.balance();
   const startLabel = career ? 'Start contract' : isSafety() ? 'Start trial' : 'Crash now';
   $('startbtn').textContent = startLabel;
@@ -1784,6 +1784,39 @@ let simClock = 0;
 let sceneDirty = true;
 addEventListener('resize', () => sceneDirty = true);
 
+// the Wardrobe's fitting room: while its tab is open on the title, the camera circles the seated rider (and holds
+// still with reduced motion). On a wide screen the view shifts left so the rider stands clear of the shop.
+const fitting = { on: false, a: 0, saved: null, at: new THREE.Vector3(), q: new THREE.Quaternion(), f: new THREE.Vector3() };
+function fittingRoom(dt) {
+  const { at } = fitting;
+  RV.chest.g.getWorldPosition(at);
+  if (!fitting.on) {
+    fitting.on = true;
+    fitting.saved = { p: camera.position.clone(), q: camera.quaternion.clone(), fov: camera.fov };
+    fitting.f.set(0, 0, 1).applyQuaternion(RV.chest.g.getWorldQuaternion(fitting.q));
+    fitting.a = Math.atan2(fitting.f.x, fitting.f.z) + 0.75;   // a three-quarter view from the front
+    document.body.classList.add('fitting');
+  } else if (!settings.motion) fitting.a += dt * 0.32;
+  const shop = document.querySelector('.gear-shop'), w = canvas.clientWidth, h = canvas.clientHeight;
+  const far = w > 640 ? 2.7 : 3.4;   // room above the head for a cone or an IV bag, more on a tall phone screen
+  camera.position.set(at.x + Math.sin(fitting.a) * far, at.y + 0.62, at.z + Math.cos(fitting.a) * far);
+  camera.lookAt(at.x, at.y + 0.3, at.z);
+  camera.fov = 42;
+  if (w > 640 && shop) camera.setViewOffset(w, h, (shop.getBoundingClientRect().width + 24) / 2, 0, w, h);
+  else camera.clearViewOffset();
+  camera.updateProjectionMatrix();
+  Outfits.update(dt);
+  composer.render(dt);
+}
+function leaveFitting() {
+  if (!fitting.on) return;
+  fitting.on = false;
+  camera.position.copy(fitting.saved.p); camera.quaternion.copy(fitting.saved.q); camera.fov = fitting.saved.fov;
+  camera.clearViewOffset(); camera.updateProjectionMatrix();
+  document.body.classList.remove('fitting');
+  sceneDirty = true;
+}
+
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
@@ -1793,6 +1826,12 @@ function frame(now) {
   // the report freezes the scene, except while the medic is still on her way over or checking on the rider
   // (and the car wash attendant, still jogging over to make his call)
   const medicTail = G.state === 'report' && !Replay.active && !pauseDialog.open && !Gear.isOpen() && (Medic.busy || Attendant.busy);
+  // the Wardrobe tab: a fitting room on the title, or one redraw of the frozen scene when an outfit changes
+  if (Gear.tab() === 'wardrobe' && !pauseDialog.open) {
+    if (G.state === 'title' && G.riderAttached) { fittingRoom(dt); return; }
+    if (sceneDirty) { composer.render(0); sceneDirty = false; return; }
+  }
+  leaveFitting();
   if (pauseDialog.open || Gear.isOpen() || (G.state === 'report' && !Replay.playing && !sceneDirty && !medicTail)) return;
   if (medicTail) { if (Medic.busy) Medic.update(dt); Attendant.update(dt); }
   update(dt); composer.render(dt); Guard.drawFeed(); sceneDirty = false;
