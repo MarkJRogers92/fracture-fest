@@ -3,6 +3,13 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { chromium } = require('playwright');
 
+// 1.47: the title's action buttons that wrap below Crash now (none should on a desktop screen)
+const oneRow = page => page.evaluate(() => {
+  const start = document.getElementById('startbtn').getBoundingClientRect(), bar = document.querySelector('#title .menu-actions').getBoundingClientRect();
+  return [...document.querySelectorAll('#title .menu-actions > button')].filter(b => !b.hidden && b.getClientRects().length)
+    .filter(b => { const r = b.getBoundingClientRect(); return r.top >= start.bottom || r.right > bar.right + 0.5; }).map(b => b.id);
+});
+
 (async () => {
   const browser = await chromium.launch({
     executablePath: process.env.FF_CHROMIUM_PATH || undefined,
@@ -29,6 +36,7 @@ const { chromium } = require('playwright');
           return scroller.bottom <= actions.top + 1 && r.bottom <= innerHeight && button.contains(document.elementFromPoint(r.x + r.width/2, r.y + r.height/2));
         });
         assert.equal(await titleFits(), true, 'The action row has its own unobstructed space.');
+        if (!touch) assert.deepEqual(await oneRow(page), [], 'Every title action shares one row on a desktop screen.');
         const daily = page.locator('#dailybtn');
         if (!touch) assert.equal(await daily.evaluate(el => {
           const r = el.getBoundingClientRect();
@@ -100,6 +108,22 @@ const { chromium } = require('playwright');
         assert.deepEqual(errors, []);
         console.log('PASS responsive title and aim controls at', width, '×', height);
       } finally { await page.close(); }
+    }
+    for (const [width, height] of [[1024, 768], [1440, 900], [1920, 1080]]) {
+      const page = await browser.newPage({ viewport: { width, height } });
+      try {
+        await page.addInitScript(() => {
+          localStorage.setItem('ff-settings-v1', JSON.stringify({ quality: 'performance', rider: 'classic', motion: true }));
+          localStorage.setItem('ff-safety-gear-v1', JSON.stringify({ credits: 1250 }));
+        });
+        const file = process.env.FF_BUILD || path.join(__dirname, '../../index.html');
+        await page.goto(pathToFileURL(path.resolve(file)).href + '?nointro', { waitUntil: 'domcontentloaded', timeout: 120000 });
+        await page.waitForFunction(() => window.FF && FF.G.state === 'title', null, { timeout: 120000 });
+        await page.evaluate(async () => { FF.manualFrames = true; await document.fonts.ready; });
+        assert.deepEqual(await oneRow(page), [], `Every title action shares one row at ${width}×${height}.`);
+      } finally {
+        await page.close();
+      }
     }
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
