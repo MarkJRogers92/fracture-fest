@@ -105,6 +105,61 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'applic
     assert.ok(served.includes('models/crown.json'), 'trying the crown on fetches crown.json');
     assert.ok(!served.includes('models/rocket-pack.json'), 'and not the rocket pack');
     assert.deepEqual(errors, []);
+
+    // 1.48: the medic, guard and attendant download only on the stages they stand on, and one that arrives mid-run
+    // stays hidden until the next title or aim (no pop-in)
+    const lazy = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    const requests = [];
+    lazy.on('request', req => requests.push(new URL(req.url()).pathname));
+    lazy.on('pageerror', error => errors.push(error.message));
+    lazy.on('requestfailed', req => errors.push('request failed: ' + req.url()));
+    let attendantAsked = 0;
+    await lazy.route('**/models/attendant.json', async route => { attendantAsked = Date.now(); await new Promise(r => setTimeout(r, 4000)); await route.continue(); });
+    await lazy.addInitScript(() => {
+      localStorage.setItem('ff-settings-v1', JSON.stringify({ quality: 'performance', rider: 'classic', motion: false }));
+      localStorage.setItem('ff-safety-records-v1', JSON.stringify({ plaza: { medal: 'Gold', burden: 0 }, 'loading-dock': { medal: 'Gold', burden: 0 }, skatepark: { medal: 'Gold', burden: 0 }, garage: { medal: 'Gold', burden: 0 } }));
+    });
+    await lazy.goto(`http://127.0.0.1:${port}/?nointro&balanceSeed=web-lazy`, { waitUntil: 'domcontentloaded', timeout: 120000 });
+    await lazy.waitForFunction(() => window.FF && FF.G.state === 'title', null, { timeout: 120000 });
+    await lazy.waitForTimeout(8000);
+    console.log('title models', requests.filter(u => u.includes('/models/')).join(' '));
+    assert.equal(await lazy.evaluate(() => FF.course.id), 'plaza');
+    assert.ok(requests.some(u => /models\/guard\.json/.test(u)), 'the guard loads on plaza');
+    assert.ok(!requests.some(u => /models\/(medic|attendant)/.test(u)), 'medic and attendant wait');
+    // plaza Safety has a crash mat: the medic comes
+    await lazy.evaluate(() => { document.querySelector('[data-mode=safety]').click(); document.querySelector('[data-course="plaza"]').click(); });
+    await lazy.waitForFunction(() => FF.Medic.loaded, null, { timeout: 60000 });
+    assert.ok(requests.some(u => /models\/medic\.json/.test(u)), 'Safety on plaza loads the medic');
+    assert.ok(!requests.some(u => /models\/attendant/.test(u)), 'the attendant still waits');
+    // the car wash: its attendant is asked for, held back 4 s, and the run is already under way when he arrives
+    await lazy.evaluate(() => {
+      FF.manualFrames = true;
+      document.querySelector('[data-mode=arcade]').click(); document.querySelector('[data-course="carwash"]').click(); FF.advance(0.1, 60, false);
+      document.getElementById('startbtn').click(); FF.advance(0.2, 60, false);
+      FF.key('Space'); FF.advance(1 / 60, 60, false); FF.G.charge = 0.7; FF.key('Space', 'keyup'); FF.advance(0.2, 60, false);
+    });
+    assert.ok(requests.some(u => /models\/attendant\.json/.test(u)), 'the car wash loads its attendant');
+    let mid = null;
+    for (let i = 0; i < 200; i++) {
+      const s = await lazy.evaluate(() => { FF.advance(1 / 60, 60, false); return { state: FF.G.state, loaded: FF.Attendant.loaded, visible: FF.Attendant.visible }; });
+      assert.ok(s.state === 'rolling' || s.state === 'ragdoll', `the run is still going while the attendant loads (${s.state})`);
+      assert.equal(s.visible, false, `the attendant does not pop in mid-run (${s.state}, loaded ${s.loaded})`);
+      if (s.loaded) { mid = mid ?? i; if (i - mid > 20) break; }
+      await lazy.waitForTimeout(100);
+    }
+    assert.ok(mid !== null && Date.now() - attendantAsked >= 4000, 'the attendant arrived during the run');
+    const back = await lazy.evaluate(() => {
+      for (let i = 0; i < 2400 && !['settle', 'report'].includes(FF.G.state); i++) FF.advance(1 / 30, 30, false);
+      const after = FF.Attendant.visible;
+      FF.key('KeyR'); FF.advance(1 / 60, 60, false); FF.key('KeyR', 'keyup');
+      for (let i = 0; i < 30 && FF.G.state !== 'aim'; i++) FF.advance(1 / 30, 30, false);
+      return { after, state: FF.G.state, visible: FF.Attendant.visible };
+    });
+    console.log('attendant', JSON.stringify(back));
+    assert.equal(back.after, false, 'he stays hidden for the rest of that run');
+    assert.equal(back.state, 'aim');
+    assert.equal(back.visible, true, 'back at aim, the attendant shows');
+    assert.deepEqual(errors, []);
     console.log('PASS web-build');
   } finally {
     await browser.close();

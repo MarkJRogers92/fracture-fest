@@ -10,9 +10,11 @@ const Attendant = (() => {
   root.visible = false; scene.add(root);
   let model = null, mixer = null, actions = {}, loading = null, playing = 'idle', yaw = 0, clock = 0;
   // task: 'post' (waving you in), 'send' (the wave off), 'watch', 'jog' (to the pit edge), 'call' (on the phone)
-  let task = 'post', taskAt = 0, placed = false, sentRun = null, calledRun = null, lastState = null, nextWave = 0, downAt = 0;
+  let shown = false, task = 'post', taskAt = 0, placed = false, sentRun = null, calledRun = null, lastState = null, nextWave = 0, downAt = 0;
   const target = V3();
 
+  // he only works the car wash: nothing downloads anywhere else
+  const wanted = () => activeCourse.id === 'carwash';
   function load() {
     if (loading) return loading;
     loading = loadMeshyRig('meshy-attendant-glb', HEIGHT, ['idle', 'run']).then(rig => {
@@ -46,8 +48,10 @@ const Attendant = (() => {
 
   function update(dt) {
     clock += dt;
-    if (!loading) load();
+    if (!loading && wanted()) load();
     if (!model) return;
+    // a model that arrives mid-run waits for the next title or aim, so it never pops into a crash
+    if (!shown) { if (G.state === 'title' || G.state === 'aim') shown = true; else { root.visible = false; lastState = G.state; return; } }
     if (activeCourse.id !== 'carwash') { root.visible = false; placed = false; lastState = G.state; return; }
     if (!placed) { placed = true; post(); }
     const state = G.state, cart = cartBody.translation();
@@ -92,9 +96,7 @@ const Attendant = (() => {
     ghostIfBlocking(root, HEIGHT, dt);
   }
 
-  (window.requestIdleCallback || setTimeout)(() => load(), { timeout: 5000 });
-
-  return { load, update, get loaded() { return !!model; }, get task() { return task; }, get playing() { return playing; }, get visible() { return root.visible; },
+  return { load, update, wanted, get loaded() { return !!model; }, get task() { return task; }, get playing() { return playing; }, get visible() { return root.visible; },
     // still to make his call, jogging over or the start of it: the report keeps drawing him for a few seconds
     get busy() { return !!model && root.visible && activeCourse.id === 'carwash' && (['send', 'watch'].includes(task) && calledRun !== RUN && !!RUN || task === 'jog' || task === 'call' && clock - taskAt < CALL_SHOWN); }, root };
 })();

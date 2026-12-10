@@ -13,7 +13,7 @@ const Medic = (() => {
   let model = null, mixer = null, actions = {}, loading = null, placedFor = null, playing = 'idle', yaw = 0, wantYaw = 0, backAt = 0;
   // task: 'post' (by the mat, or away), 'run' (to the rider), 'tend' (checking on them). clock: her own, as the sim
   // clock can stand still on the report
-  let task = 'post', clock = 0, tendUntil = 0, ranFor = null, ranAt = 0;
+  let shown = false, task = 'post', clock = 0, tendUntil = 0, ranFor = null, ranAt = 0;
   const RUN_SPEED = 4.3, STOP = 0.85;
 
   // After a knockout she brings a gurney: she pushes it in, parks it beside the rider, checks on them, lays them on it
@@ -67,6 +67,8 @@ const Medic = (() => {
     gurney.rotation.y = yaw;
   }
 
+  // she stands by a Safety crash mat, and runs to the rider after any crash: the title screen alone never downloads her
+  const wanted = () => isSafety() && !!SafetyMat.current || G.state !== 'title';
   function load() {
     if (loading) return loading;
     loading = (async () => {
@@ -146,15 +148,17 @@ const Medic = (() => {
 
   function update(dt) {
     clock += dt;
-    if (!loading) load();
+    if (!loading && wanted()) load();
     if (!model) return;
+    // a model that arrives mid-run never appears at her post by the mat until the next title or aim (her run in after a crash is fine)
+    if (!shown && (G.state === 'title' || G.state === 'aim')) shown = true;
     const mat = isSafety() ? SafetyMat.current : null;
     const after = G.state === 'settle' || G.state === 'report';
     // a new run (or the menus) sends her back to her post by the mat, or away if this stage has none
     if (!after && task !== 'post') { task = 'post'; placedFor = null; ranFor = null; fade('idle'); }
     if (!after && (carry || gurney.visible)) { carry = false; parked = false; gurney.visible = false; if (actions.run) actions.run.timeScale = 1; }
     if (task === 'post') {
-      if (!mat) root.visible = false;
+      if (!mat || !shown) root.visible = false;
       else {
         if (placedFor !== mat) { placedFor = mat; place(mat); }
         root.visible = true;
@@ -239,10 +243,7 @@ const Medic = (() => {
     ghostIfBlocking(root, HEIGHT, dt);
   }
 
-  // unpack her once the page has settled, so she is ready before the first Safety trial
-  (window.requestIdleCallback || setTimeout)(() => load(), { timeout: 4000 });
-
-  return { load, update, react, get loaded() { return !!model; }, get playing() { return playing; }, get task() { return task; },
+  return { load, update, wanted, react, get loaded() { return !!model; }, get playing() { return playing; }, get task() { return task; },
     // still on her way, or checking on the rider (never longer than 8 s), so the report keeps drawing her
     get busy() { return !!model && task !== 'post' && task !== 'gone' && clock - ranAt < (carry ? 16 : 8) && (task === 'run' || task === 'lift' || task === 'wheel' || carry || playing !== 'idle'); }, get carrying() { return carry; }, gurney, get visible() { return root.visible; }, root };
 })();

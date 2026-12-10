@@ -40,7 +40,9 @@ const Guard = (() => {
   root.visible = false; scene.add(root);
   let model = null, mixer = null, actions = {}, loading = null, playing = 'idle', yaw = 0, clock = 0;
   // task: 'post' (on watch), 'shout' (the whistle), 'chase' (after the cart), 'stomp' (gave up), 'glare' (watching)
-  let task = 'post', taskAt = 0, placedFor = null, chasedRun = null, lastState = null;
+  let shown = false, task = 'post', taskAt = 0, placedFor = null, chasedRun = null, lastState = null;
+  // he only guards courses with a spot for him, and never a Safety trial: nothing downloads anywhere else
+  const wanted = () => !!SPOTS[activeCourse.id] && !isSafety();
   const home = V3();
   // The chase happens behind the cart, so for a few seconds a security-camera feed in the corner shows it: a second
   // view of the scene captured on a low-rate security monitor, with scanlines and a REC dot over it.
@@ -148,8 +150,10 @@ const Guard = (() => {
 
   function update(dt) {
     clock += dt;
-    if (!loading) load();
+    if (!loading && wanted()) load();
     if (!model) return;
+    // a model that arrives mid-run waits for the next title or aim, so it never pops into a crash
+    if (!shown) { if (G.state === 'title' || G.state === 'aim') shown = true; else { root.visible = false; lastState = G.state; feedUntil = 0; return; } }
     const here = SPOTS[activeCourse.id] && !isSafety();
     if (!here) { root.visible = false; placedFor = null; lastState = G.state; feedUntil = 0; return; }
     if (placedFor !== activeCourse) { placedFor = activeCourse; post(); }
@@ -193,7 +197,5 @@ const Guard = (() => {
     ghostIfBlocking(root, HEIGHT, dt);
   }
 
-  (window.requestIdleCallback || setTimeout)(() => load(), { timeout: 5000 });
-
-  return { load, update, drawFeed, get feeding() { return feeding(); }, get loaded() { return !!model; }, get task() { return task; }, get playing() { return playing; }, get visible() { return root.visible; }, root };
+  return { load, update, wanted, drawFeed, get feeding() { return feeding(); }, get loaded() { return !!model; }, get task() { return task; }, get playing() { return playing; }, get visible() { return root.visible; }, root };
 })();

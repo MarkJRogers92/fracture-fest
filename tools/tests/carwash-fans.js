@@ -26,6 +26,9 @@ const { chromium } = require('playwright');
     await page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForFunction(() => window.FF, null, { timeout: 120000 });
     await page.waitForFunction(() => FF.Fans.ready, null, { timeout: 60000 });
+    // 1.48: the medic no longer downloads on the title screen; this test plays whole runs in one go, so fetch her first
+    await page.evaluate(() => FF.Medic.load());
+    await page.waitForFunction(() => FF.Medic.loaded, null, { timeout: 60000 });
 
     // ---- fans ----
     const fans = await page.evaluate(() => {
