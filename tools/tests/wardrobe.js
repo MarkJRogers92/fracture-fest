@@ -245,6 +245,45 @@ async function shopChecks(browser, errors) {
 }
 
 // every item and every film on two riders, for a person to look at
+// 1.46: the bandage, halo and cape are never sold. An achievement unlocks each, and from then on it counts as owned.
+async function achievementChecks(browser, errors) {
+  const stats = got => ({ 'ff-stats-v1': JSON.stringify({ v: 1, since: '2026-12-01', runs: { arcade: 1, safety: 0 }, got }) });
+  const row = (page, id) => page.evaluate(id => document.querySelector(`[data-ward="${id}"] .ward-act`).textContent, id);
+
+  // without the achievement the row says how to earn it
+  let page = await open(browser, seed(), errors);
+  await openShop(page);
+  assert.equal(await row(page, 'halo'), 'Earn Iron Patient');
+  assert.equal(await row(page, 'cape'), 'Earn Every Ride');
+  await page.context().close();
+
+  // with it, the halo can be worn straight away, and wearing it puts the halo on the rider
+  page = await open(browser, { ...seed(), ...stats({ 'first-admission': '2026-12-01', 'iron-patient': '2026-12-02' }) }, errors);
+  await openShop(page);
+  assert.equal(await row(page, 'halo'), 'Wear', 'an unlocked achievement item is owned');
+  await page.click('[data-ward="halo"] .ward-act');
+  assert.equal(await row(page, 'halo'), 'Wearing');
+  await settle(page);
+  let d = await debug(page);
+  assert.equal(d.hat.id, 'halo'); assert.equal(d.hat.visible, true);
+  await page.context().close();
+
+  // an equipped bandage is still worn after a reload: the Wardrobe reads its save before Stats exists
+  page = await open(browser, { ...seed({ wardrobe: { owned: [], equipped: { hat: 'bandage', back: 'cape' } } }), ...stats({ 'bone-collector': '2026-12-03', 'every-ride': '2026-12-04' }) }, errors);
+  await settle(page);
+  d = await debug(page);
+  assert.equal(d.hat?.id, 'bandage', 'the equipped bandage survives a reload');
+  assert.equal(d.back?.id, 'cape', 'the equipped cape survives a reload');
+  await page.context().close();
+
+  // an older save proves Iron Patient (lap 3 reached before 1.46): the shop grants it, so the halo is unlocked there
+  page = await open(browser, { ...seed(), 'ff-iron-v1': JSON.stringify({ best: 11 }) }, errors);
+  await openShop(page);
+  assert.equal(await row(page, 'halo'), 'Wear', 'the shop syncs achievements an older save already proves');
+  await page.context().close();
+  console.log('PASS achievement items unlock, wear, survive a reload and sync from an older save');
+}
+
 async function gallery(browser, errors) {
   if (!shots) return;
   fs.mkdirSync(shots, { recursive: true });
@@ -280,6 +319,7 @@ async function main() {
     await helmetCheck(browser, errors);
     await fallbackCheck(browser, errors);
     if (typeof shopChecks === 'function') await shopChecks(browser, errors);
+    await achievementChecks(browser, errors);
     await gallery(browser, errors);
     assert.deepEqual(errors, [], 'no page errors');
     console.log('wardrobe: PASS');

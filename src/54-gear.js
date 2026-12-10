@@ -248,6 +248,8 @@ const Gear = (() => {
     if (shop.open) return;
     readWallet();
     afterPurchase = typeof onChange === 'function' ? onChange : undefined;
+    // achievements an older save already proves (an Iron Patient best, the gold circuit) unlock their Wardrobe items here
+    if (typeof Stats !== 'undefined') Stats.sync();
     const inSafety = typeof isSafety === 'function' && isSafety(), inCareer = typeof Career !== 'undefined' && Career.active;
     showTab(which ?? tab ?? (!inSafety && !inCareer ? 'wardrobe' : 'safety'));
     shop.showModal();

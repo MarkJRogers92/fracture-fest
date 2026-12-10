@@ -245,8 +245,9 @@ const Stats = (() => {
     if (typeof UI !== 'undefined') { UI.sound('open'); UI.arrive(dialog); }
   }
 
-  // the Wardrobe read its save before this module existed: let it look again now achievement items can be checked
-  if (typeof Wardrobe !== 'undefined') Wardrobe.reload();
+  // the Wardrobe read its save before this module existed: let it look again once Stats is defined (a microtask,
+  // after this module's code has run), so an equipped achievement item is still worn after a reload
+  if (typeof Wardrobe !== 'undefined') Promise.resolve().then(() => Wardrobe.reload());
 
   return { KEY, SKELETON_KEYS, ACHIEVEMENTS, AIR_GOAL, record, sync, has: id => Boolean(store.got[id]), data: clone, runs,
     open, isOpen: () => Boolean(dialog?.open), close: () => { if (dialog?.open) dialog.close(); } };
