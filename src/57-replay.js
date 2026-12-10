@@ -712,7 +712,7 @@ const Replay = (() => {
     return true;
   }
 
-  return { reset, record, markBailPress, impact, finish, key, update, saveClip, savePostcard, postcardCanvas: () => playback ? postcardCanvas() : null, get recording() { return Boolean(clip); },
+  return { reset, record, markBailPress, impact, finish, key, update, saveClip, savePostcard, deliverFile: deliverClip, postcardCanvas: () => playback ? postcardCanvas() : null, get recording() { return Boolean(clip); },
     get active() { return Boolean(playback); },
     get playing() { return Boolean(playback?.playing); },
     reportButtons: () => latest ? '<button class="btn ff-replay-launch" id="replaybtn" type="button">Watch replay</button>'
