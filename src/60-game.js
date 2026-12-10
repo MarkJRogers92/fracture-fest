@@ -1138,7 +1138,8 @@ function reportFlourish({ value, format, stamp, tone, record }) {
     el.className = `rstamp ${tone || ''}`; el.innerHTML = stamp;
     // on a phone the stamp sits in the totals block, after the bill and before the buttons, not over the title
     const actions = matchMedia('(max-width: 620px)').matches && board.querySelector('.totals > .report-actions');
-    if (actions) actions.before(el); else board.append(el);
+    // on desktop it rides on the paper, so it scrolls away with the header instead of covering the rows below
+    if (actions) actions.before(el); else (board.querySelector('.paper') ?? board).append(el);
     if (audible) {
       if (!quick) { board.classList.remove('thud'); void board.offsetWidth; board.classList.add('thud'); }
       UI.sound('stamp'); rumble(0.5, 0.3, 120);
