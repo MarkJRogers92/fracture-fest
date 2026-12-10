@@ -13,6 +13,13 @@ const Contracts = (() => {
   const trick = (kind, text) => ({ text, met: run => (run.tricks || []).some(t => !kind || t.kinds.includes(kind)) });
   // prop contracts need Set Dressing: the goal text says which prop to place (Tab while aiming)
   const prop = (text, met) => ({ text, met: run => Boolean(run.dress && met(run.dress)) });
+  // ride contracts (1.38): written for one of the star-unlocked rides; picking one switches to that ride
+  const rideLabel = id => Vehicles.list().find(r => r.id === id)?.label ?? id;
+  const onRide = id => ({ text: `Ride the ${rideLabel(id).toLowerCase()}`, met: () => Vehicles.current.id === id });
+  const spinOnFeet = { text: 'Land a flat spin on your feet', met: run => (run.tricks || []).some(t => t.kinds.includes('spin') && t.landing === 'STUCK IT') };
+  const sideHuck = { text: 'Perfect sideways bail (steer as you bail)', met: run => Boolean(run.sideBail && run.huck) };
+  const thrown = m => ({ text: `Get thrown ${m} m before you touch down`, met: run => (run.throwDist ?? 0) >= m });
+  const rideContract = c => ({ ...c, goals: [onRide(c.ride), ...c.goals] });
 
   const courses = {
     plaza: [
@@ -28,6 +35,7 @@ const Contracts = (() => {
       { id: 'soft-furnishings', name: 'Soft Furnishings', payout: 1800, goals: [
         prop('Bounce off a mattress twice (place one with Tab)', d => d.bounces >= 2), flail(0.25),
       ] },
+      rideContract({ id: 'swivel-shift', name: 'Swivel Shift', ride: 'chair', payout: 1800, goals: [perfectBail, spinOnFeet] }),
     ],
     'loading-dock': [
       { id: 'fragile-freight', name: 'Fragile Freight', payout: 1300, goals: [
@@ -42,6 +50,7 @@ const Contracts = (() => {
       { id: 'stock-take', name: 'Stock Take', payout: 2000, goals: [
         prop('Scatter a cart row for RE-STOCKED (place one with Tab)', d => d.restocked > 0), surface('Cardboard box', 'Hit a cardboard box'),
       ] },
+      rideContract({ id: 'recall-notice', name: 'Recall Notice', ride: 'wagon', payout: 1700, goals: [sideHuck, surface('Cardboard box', 'Hit a cardboard box')] }),
     ],
     skatepark: [
       { id: 'turf-transit', name: 'Turf Transit', payout: 1400, goals: [
@@ -95,6 +104,7 @@ const Contracts = (() => {
       { id: 'slippery-customer', name: 'Slippery Customer', payout: 2200, goals: [
         prop('Slide 2 m on a wet floor (place one with Tab)', d => d.slidePts > 0 && d.slide >= 2), perfectBail,
       ] },
+      rideContract({ id: 'code-blue', name: 'Code Blue', ride: 'gurney', payout: 2200, goals: [perfectBail, thrown(25)] }),
     ],
   };
   const session = new Map();
@@ -134,12 +144,19 @@ const Contracts = (() => {
     return `<section class="stunt-contract" aria-label="Optional stunt contracts">
       <div class="stunt-contract-controls"><label for="stunt-contract-picker">Stunt contract</label>
       <select id="stunt-contract-picker" aria-describedby="stunt-contract-brief"><option value="">No contract</option>
-      ${options.map(c => `<option value="${c.id}"${selected === c.id ? ' selected' : ''}>${c.name}${cleared.includes(c.id) ? ' · Cleared' : ''}</option>`).join('')}
+      ${options.map(c => `<option value="${c.id}"${selected === c.id ? ' selected' : ''}>${c.name}${c.ride ? ` · ${rideLabel(c.ride)}${rideLock(c) ? ` 🔒 ★ ${rideLock(c)}` : ''}` : ''}${cleared.includes(c.id) ? ' · Cleared' : ''}</option>`).join('')}
       </select></div>
-      <p id="stunt-contract-brief" aria-live="polite">${contract ? `${contract.detail} · +${fmt(contract.payout)} pts` : `${cleared.length}/${options.length} cleared`}</p>
+      <p id="stunt-contract-brief" aria-live="polite">${contract ? briefText(courseId, selected) : `${cleared.length}/${options.length} cleared`}</p>
     </section>`;
   }
 
+  // stars still needed to ride a ride contract's vehicle (0 = open)
+  const rideLock = c => c.ride && Vehicles.locked(c.ride, Unlocks.stars(), false) === 'stars' ? Vehicles.list().find(r => r.id === c.ride).stars : 0;
+  function briefText(courseId, id) {
+    const c = find(courseId, id), contract = info(courseId, id);
+    const lock = c && rideLock(c);
+    return `${contract.detail} · +${fmt(contract.payout)} pts${lock ? ` · the ${rideLabel(c.ride).toLowerCase()} unlocks at ★ ${lock}` : ''}`;
+  }
   function bindPreview(root, courseId) {
     const picker = root.querySelector('#stunt-contract-picker');
     if (!picker) return;
@@ -148,7 +165,10 @@ const Contracts = (() => {
       const { cleared } = record(courseId);
       const contract = info(courseId, picker.value);
       save(courseId, { selected: contract ? picker.value : '', cleared });
-      brief.textContent = contract ? `${contract.detail} · +${fmt(contract.payout)} pts` : `${cleared.length}/${definitions(courseId).length} cleared`;
+      brief.textContent = contract ? briefText(courseId, picker.value) : `${cleared.length}/${definitions(courseId).length} cleared`;
+      // a ride contract hops onto its ride if it is open
+      const c = find(courseId, picker.value);
+      if (c?.ride && !rideLock(c) && Vehicles.current.id !== c.ride && typeof chooseRide === 'function') chooseRide(c.ride);
     };
   }
 

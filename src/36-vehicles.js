@@ -251,7 +251,7 @@ const Vehicles = (() => {
       speed: 0.96, steer: 1.35, yaw: 1.4, grip: 3, angularDamping: 0.06, huckSpin: 2.5, rider: V3(0, 0.31, -0.2), seat: wagonSeat, show: [wagon], colliders: wagonColliders,
       wheels: wagonWheels.map(obj => ({ obj, r: WAGON_R })) },
     chair: { id: 'chair', name: 'Office chair', label: 'Office chair', noun: 'chair', tagline: 'Office chair. Working from home.', stars: 8, arcadeOnly: true,
-      speed: 1.1, steer: 1.5, yaw: 1.6, angularDamping: 0.03, huckSpin: 3.5, huckYaw: 6, rider: officeRider, seat: officeSeatPose, show: [office], colliders: officeColliders,
+      speed: 1.1, steer: 1.5, yaw: 1.6, angularDamping: 0.03, huckSpin: 3.5, huckYaw: 8, rider: officeRider, seat: officeSeatPose, show: [office], colliders: officeColliders,
       wheels: officeWheels.map(obj => ({ obj, r: CHAIR_CASTER })) },
     gurney: { id: 'gurney', name: 'Hospital gurney', label: 'Gurney', noun: 'gurney', tagline: 'Hospital gurney. Discharged at speed.', stars: 12, arcadeOnly: true,
       speed: 0.92, steer: 0.7, yaw: 0.9, grip: 5, angularDamping: 0.25, huckSpin: 1.5, huckLiftScale: 1.25, rider: gurneyRider, seat: gurneySeat, show: [gurneyRide], colliders: gurneyColliders,

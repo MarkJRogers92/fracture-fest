@@ -40,11 +40,12 @@ const SFX = (() => {
   const any = (names, opts) => play(names[Math.floor(Math.random() * names.length)], opts);
 
   // One voice and one crowd reaction at a time: overlapping screams turn to mush.
-  let voiceUntil = 0, crowdUntil = 0, falling = null;
+  let voiceUntil = 0, crowdUntil = 0, falling = null, roll = null;
   const lines = {
     vo_head: 'Ohhh… my head…', vo_arm: 'Aaah! My arm!', vo_leg: 'My leg! My leeeeg!',
     vo_back: 'Ohhh… my back… my back!', vo_breathe: 'Can’t… breathe…',
     vo_okay: 'I’m okay! …I’m okay.', vo_meant: 'Totally… meant to do that.', vo_ow: 'Ow. Ow! Ow ow ow ow OW!',
+    vo_wagon: 'Are we there yet?!', vo_chair: 'This is NOT ergonomic!', vo_gurney: 'I said I was FINE!',
   };
   let captionTimer = 0;
   function clearCaption() {
@@ -118,9 +119,39 @@ const SFX = (() => {
         : /foam|cushion|padding/i.test(surfaceName) ? 'foam' : null;
       if (name && speed > 3) play(name, { gain: clamp(speed / 10, 0.35, 1), cool: 0.18, vary: 0.1 });
     },
-    cartCrash(force) { play('cart', { gain: clamp(force / 9, 0.3, 0.9), cool: 0.5, vary: 0.1 }); },
+    // each ride crashes with its own hit (tin wagon, plastic chair, steel gurney); the cart and the chair-on-wheels share 'cart'
+    cartCrash(force) { play(buffers['hit_' + Vehicles.current.id] ? 'hit_' + Vehicles.current.id : 'cart', { gain: clamp(force / 9, 0.3, 0.9), cool: 0.5, vary: 0.1 }); },
+    // the ride's own rolling sound, a seamless loop held at a level and pitch set each frame (rides without one stay on the synth rattle)
+    hasRoll: id => Boolean(buffers['roll_' + id]),
+    rideRoll(id, level, rate = 1) {
+      if (!AU.ctx) return;
+      const name = 'roll_' + id;
+      if (roll && (roll.name !== name || level <= 0.001)) {
+        const t = AU.ctx.currentTime, old = roll; roll = null;
+        old.g.gain.cancelScheduledValues(t); old.g.gain.setTargetAtTime(0, t, 0.06);
+        try { old.src.stop(t + 0.4); } catch {}
+      }
+      if (level <= 0.001) return;
+      load();
+      if (!buffers[name]) return;
+      const t = AU.ctx.currentTime;
+      if (!roll) {
+        const src = AU.ctx.createBufferSource(), g = AU.ctx.createGain();
+        src.buffer = buffers[name]; src.loop = true; g.gain.value = 0;
+        src.connect(g); g.connect(AU.out);
+        src.start(t, Math.random() * buffers[name].duration);
+        roll = { name, src, g };
+        recent.push(name); if (recent.length > 60) recent.shift();
+      }
+      roll.g.gain.setTargetAtTime(level, t, 0.05);
+      roll.src.playbackRate.setTargetAtTime(rate, t, 0.1);
+    },
+    rolling: () => roll?.name ?? '',
     fall() {
       stopFall(0.05);
+      // the wagon, office chair and gurney each have a complaint, yelled on the first fall of a run instead of the plain yell
+      const ride = 'vo_' + Vehicles.current.id;
+      if (buffers[ride] && !said.has(ride)) { said.add(ride); voice(ride, { gain: 0.95, vary: 0.03, force: true }); return; }
       if (Math.random() < 0.75) { falling = voice('fall', { gain: 0.7, rate: rand(0.92, 1.1) }); }
     },
     land(speed) { if (speed > 3) stopFall(0.08); },

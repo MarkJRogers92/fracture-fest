@@ -404,6 +404,8 @@ function startRun() {
   }
   if (Iron.active && isSafety()) { Iron.onStart(); if (activeCourse.id !== Iron.course()) chooseCourse(Iron.course(), true); }
   Replay.reset(); cancelInput(); quietBeds(); SFX.reset(); Trails.clear(); SafetyAir.reset();
+  // a ride lent by a Career contract goes back once the run is not a Career run
+  if (!Career.active && Vehicles.locked(Vehicles.current.id, Unlocks.stars(), isSafety())) chooseRide(Vehicles.current.id, false);
   newRun(); G.airSlowCue = false;
   Tutorial.onStart();
   CalledShot.start(balanceSeed !== null ? seededRandom(balanceSeed + ':called') : Math.random);
@@ -517,6 +519,8 @@ function releaseRider(bail, cause = bail ? 'bail' : 'unknown') {
   if ((edgeThrow || kickerPop) && RUN) { RUN.thrownClear = true; HUD.pop("YOU'RE FLYING!", 'get your feet under you'); }
   setRiderGroups(RIDER_NOCART); G.cartIgnoreT = kickerPop || edgeThrow ? 1.6 : dockSpill ? 0.92 : 0.45;
   G.state = 'ragdoll'; G.releaseT = 0; G.braking = false; RUN.lastContact = G.simT;
+  // the throw: how far the pelvis travels over the ground before the first touchdown (the Code Blue contract)
+  { const p = RB.pelvis.translation(); RUN.throwFrom = { x: p.x, z: p.z }; RUN.throwDist = 0; RUN.throwDone = false; }
   // the press that bails (or one already held when the rider flies off) carries straight into the flip/flail hold
   if (G.actionHeld && !isSafety()) G.wantsFlail = true;
   Aerial.begin(G.aimYaw);
@@ -807,6 +811,11 @@ function physicsStep(simDt) {
     if (activeCourse.rideRamps && G.state === 'rolling' && G.riderAttached && !st) alignOnRamp(h);
     activeCourse.step?.(h);
     Aerial.step(h, st, foreAftInput(), G.wantsFlail && !isSafety(), G.wantsFlail || G.braced || (isSafety() && G.wantsBrace));
+    if (RUN.throwFrom && !RUN.throwDone && G.state === 'ragdoll') {
+      const p = RB.pelvis.translation();
+      RUN.throwDist = Math.max(RUN.throwDist, Math.hypot(p.x - RUN.throwFrom.x, p.z - RUN.throwFrom.z));
+      if (!Aerial.airborne() && G.releaseT > 0.15) RUN.throwDone = true;
+    }
     Iron.applyWind(h); Drill.applyWind(h);
     world.step(eq);
     G.simT += h;
@@ -1274,7 +1283,7 @@ function cancelInput() {
   touchPresses.clear();
 }
 function quietBeds() {
-  if (AU.ctx) { AU.wind.g.gain.value = 0; AU.rattle.g.gain.value = 0; }
+  if (AU.ctx) { AU.wind.g.gain.value = 0; AU.rattle.g.gain.value = 0; SFX.rideRoll(Vehicles.current.id, 0); }
 }
 // The pause menu has three panes: the main list (in a run), settings and controls. From the title the dialog
 // opens straight onto settings, and Back closes it.
@@ -1347,9 +1356,9 @@ function chooseMode(value, fromCareer = false) {
 }
 for (const button of modeButtons) button.onclick = () => chooseMode(button.dataset.mode);
 const rideButtons = [...document.querySelectorAll('[data-ride]')];
-function chooseRide(id, persist = true) {
-  // a ride still locked (stars) or Arcade only in Safety Trials falls back to the cart
-  const blocked = Vehicles.locked(id, Unlocks.stars(), isSafety());
+function chooseRide(id, persist = true, loan = false) {
+  // a ride still locked (stars) or Arcade only in Safety Trials falls back to the cart; a Career contract lends its ride
+  const blocked = loan ? false : Vehicles.locked(id, Unlocks.stars(), isSafety());
   if (blocked) { id = 'cart'; if (blocked === 'safety') persist = false; }
   if (Vehicles.set(id, persist)) { Replay.reset(); buildPhysics(); positionIdleRider(); Ghost.reset(); Ghost.hide(); sceneDirty = true; }
   // a course built for one ride (the hospital ramp) hands back to the first course when the other ride is picked
@@ -1845,7 +1854,10 @@ function update(dt) {
     const cv = cartBody.linvel(), cs = Math.hypot(cv.x, cv.z);
     AU.wind.g.gain.value = damp(AU.wind.g.gain.value, clamp((sp - 2) / 12, 0, 0.5) * G.timeScale, 6, dt);
     Feedback.rolling(dt, G.state === 'rolling' ? cs : 0, G.braking);
-    AU.rattle.g.gain.value = damp(AU.rattle.g.gain.value, (G.state === 'rolling' || G.state === 'ragdoll') && cartBody.translation().y > -1 ? clamp(cs / 14, 0, 0.18) * (0.6 + Math.random() * 0.4) : 0, 10, dt);
+    const onWheels = (G.state === 'rolling' || G.state === 'ragdoll') && cartBody.translation().y > -1, ride = Vehicles.current.id, ownRoll = SFX.hasRoll(ride);
+    // a ride with its own rolling loop keeps a little synth rattle underneath for grit
+    AU.rattle.g.gain.value = damp(AU.rattle.g.gain.value, onWheels ? clamp(cs / 14, 0, 0.18) * (ownRoll ? 0.35 : 1) * (0.6 + Math.random() * 0.4) : 0, 10, dt);
+    SFX.rideRoll(ride, onWheels ? clamp((cs - 0.5) / 11, 0, 1) * 0.55 * G.timeScale : 0, clamp(0.8 + cs / 30, 0.8, 1.25) * (G.timeScale < 0.9 ? 0.7 : 1));
     AU.lp.frequency.value = damp(AU.lp.frequency.value, G.timeScale < 0.5 && G.slowT > 0 ? 900 : G.timeScale < 0.9 ? 2600 : 18000, 8, dt);
   }
   // x-ray + grading

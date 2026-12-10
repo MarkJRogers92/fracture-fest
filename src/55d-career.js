@@ -1,5 +1,5 @@
 // ================= CAREER =================
-// A season of 24 contracts in four chapters that strings Crash Arcade and Safety Trials together. Each contract
+// A season of 27 contracts in five chapters that strings Crash Arcade and Safety Trials together. Each contract
 // fixes the course, ride, mode and sometimes a mutator, and has three goals; each goal met is a star. Stars open
 // the next chapter, unlock career-only paint jobs and pay Gear Shop credits, so Arcade runs fund Safety gear.
 const Career = (() => {
@@ -28,6 +28,9 @@ const Career = (() => {
   const concussed = { label: 'Get a concussion', test: c => c.run.concussion > 0 };
   const feetFirst = { label: 'Land feet first', test: c => c.run.safe?.landing === 'foot' };
   const perfectBrace = { label: 'A perfect brace', test: c => (c.run.safe?.perfect ?? 0) > 0 };
+  const spin = { label: 'Land a flat spin', test: c => (c.run.tricks || []).some(t => t.kinds.includes('spin')), progress: c => c.run.huck ? '' : 'needs a perfect bail' };
+  const spinFeet = { label: 'Land a flat spin on your feet', test: c => (c.run.tricks || []).some(t => t.kinds.includes('spin') && t.landing === 'STUCK IT') };
+  const thrown = m => ({ label: `Thrown ${m} m`, test: c => (c.run.throwDist ?? 0) >= m, progress: c => `${(c.run.throwDist ?? 0).toFixed(1)} m` });
   const both = (a, b) => ({ label: `${a.label} + ${b.label.replace(/^./, ch => ch.toLowerCase())}`, test: c => a.test(c) && b.test(c),
     progress: c => [a, b].filter(g => !g.test(c) && g.progress).map(g => g.progress(c)).filter(Boolean).join(' · ') });
 
@@ -36,6 +39,7 @@ const Career = (() => {
     { n: 2, name: 'Night Shift', stars: 9, blurb: 'The skatepark and the parkade, with new tricks to learn.' },
     { n: 3, name: 'Discharged Early', stars: 22, blurb: 'Wheelchairs, foam and the hospital ramp.' },
     { n: 4, name: 'Hall of Pain', stars: 38, blurb: 'Only the toughest patients get a plaque.' },
+    { n: 5, name: 'Outpatients', stars: 45, blurb: 'Borrowed rides: a kids\' wagon, an office chair and a gurney. Career lends them even if they are still locked.' },
   ];
   const C = (ch, id, name, brief, mode, course, ride, goals, mutators) => ({ ch, id, name, brief, mode, course, ride, goals, mutators });
   const CONTRACTS = [
@@ -63,6 +67,9 @@ const Career = (() => {
     C(4, 'iron-lung', 'Iron Lung', 'Reach the checkpoint. For full marks, finish with zero damage.', 'safety', 'skatepark', 'cart', [condition(80), condition(92), condition(100)]),
     C(4, 'big-one', 'The Big One', 'Clip a brush, reach the foam and score 55,000 course points.', 'arcade', 'carwash', 'cart', [brush, both(brush, foam), both(both(brush, foam), score(55000))]),
     C(4, 'chief', 'Chief of Medicine', 'Back where it started. Set the record the residents talk about.', 'arcade', 'plaza', 'cart', [score(35000), score(55000), score(80000)]),
+    C(5, 'joyride', 'Joyride', 'A kids\' wagon off the loading dock. Steer as you bail to kick it over sideways.', 'arcade', 'loading-dock', 'wagon', [score(8000), sideHuck, both(sideHuck, box)]),
+    C(5, 'hot-desk', 'Hot Desk', 'Bail from the office chair at the lip and it sends you spinning flat. Ride it all the way round.', 'arcade', 'plaza', 'chair', [huck, spin, spinFeet]),
+    C(5, 'stat', 'Stat!', 'Full charge down the parkade on a gurney. Nobody stops a gurney.', 'arcade', 'garage', 'gurney', [thrown(20), thrown(25), both(thrown(25), score(30000))]),
   ];
   const byId = Object.fromEntries(CONTRACTS.map(c => [c.id, c]));
 
@@ -154,7 +161,7 @@ const Career = (() => {
   // show the contract's course and ride behind the menu
   function preview() {
     const c = byId[selected];
-    if (Vehicles.current.id !== c.ride) chooseRide(c.ride, false);
+    if (Vehicles.current.id !== c.ride) chooseRide(c.ride, false, true);
     if (activeCourse.id !== c.course) chooseCourse(c.course, true, false);
   }
 
@@ -163,7 +170,7 @@ const Career = (() => {
     const c = byId[selected]; if (!c || !open(c)) return false;
     active = c;
     if (mode !== c.mode) chooseMode(c.mode, true);
-    if (Vehicles.current.id !== c.ride) chooseRide(c.ride, false);
+    if (Vehicles.current.id !== c.ride) chooseRide(c.ride, false, true);
     chooseCourse(c.course, true, false);
     Mutators.force(c.mutators ?? []);
     return true;
