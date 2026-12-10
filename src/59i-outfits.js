@@ -162,8 +162,8 @@ const Outfits = (() => {
     band: std(0xffffff, 0.95, 0, { map: terry() }), brimUnder: std(0x23332b, 0.55),
     mirror: std(0xffffff, 0.12, 0.8, { map: oilSlick(), envMapIntensity: 1.7 }),
     gold: std(0xf2b63a, 0.28, 1), ruby: std(0xc0182e, 0.2, 0.1, { emissive: 0x3a0008 }), sapphire: std(0x2448c8, 0.2, 0.1, { emissive: 0x060c30 }),
-    chrome: std(0xd6dde3, 0.18, 1), bag: std(0xdff3ff, 0.15, 0, { transparent: true, opacity: 0.72 }), fluid: std(0xf6e27a, 0.3, 0, { transparent: true, opacity: 0.8 }),
-    tube: std(0xe8f4f8, 0.35, 0, { transparent: true, opacity: 0.85 }), strap: std(0x6a4a30, 0.8),
+    chrome: std(0xd6dde3, 0.18, 1), clear: std(0xeef8ff, 0.06, 0, { transparent: true, opacity: 0.42, envMapIntensity: 1.6, depthWrite: false }), fluid: std(0xf3dc6a, 0.25, 0, { transparent: true, opacity: 0.85 }),
+    strap: std(0x6a4a30, 0.8),
     card: std(0xffffff, 0.95, 0, { map: corrugated() }), cardEdge: std(0xa57a45, 0.95), tape: std(0xd9d0b0, 0.5),
     rocket: std(0xd8262b, 0.35, 0.1), nozzle: std(0x9aa3ab, 0.25, 1),
     gauze: std(0xffffff, 0.95, 0, { map: gauze(), side: THREE.DoubleSide }), seep: std(0xffffff, 0.6, 0, { map: seep(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
@@ -189,8 +189,15 @@ const Outfits = (() => {
       for (const name of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(name)) g.deleteAttribute(name);
       if (!g.attributes.normal) g.computeVertexNormals();
       if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
-      if (!byMat.has(node.material)) byMat.set(node.material, []);
-      byMat.get(node.material).push(g);
+      // a mesh with a material per group (an extrusion's faces and sides) splits into one geometry per group
+      const parts = Array.isArray(node.material)
+        ? g.groups.map(({ start, count, materialIndex }) => {
+          const piece = new THREE.BufferGeometry();
+          for (const [name, attr] of Object.entries(g.attributes)) piece.setAttribute(name, new THREE.BufferAttribute(attr.array.slice(start * attr.itemSize, (start + count) * attr.itemSize), attr.itemSize));
+          return [node.material[materialIndex], piece];
+        })
+        : [[node.material, g]];
+      for (const [material, piece] of parts) { if (!byMat.has(material)) byMat.set(material, []); byMat.get(material).push(piece); }
       old.push(node);
     });
     for (const node of old) { node.removeFromParent(); node.geometry.dispose(); }
@@ -374,29 +381,58 @@ const Outfits = (() => {
     },
   };
 
-  // ---------- back props: built against the back at z = 0, standing up the spine, facing -z ----------
+  // ---------- back props ----------
+  // Seated, each is built against the back at z = 0, standing up the spine (chest space: +y up the spine, -z out of
+  // the back). Lying on the gurney (pose 'supine') it is built in the ride's own frame about the chest (+y up, -z
+  // towards the head, +x to the rider's left) and the group is turned to match, so nothing ends up under the rider.
   const BACKS = {
-    iv(g) {  // an IV pole strapped to the back, bag swinging at the top
-      add(g, new THREE.CylinderGeometry(0.012, 0.012, 0.95, 12), mat.chrome, 0.07, 0.28, -0.045);
-      add(g, new THREE.CylinderGeometry(0.006, 0.006, 0.2, 8), mat.chrome, 0.07, 0.74, -0.045, 0, 0, Math.PI / 2);
-      for (const sx of [-1, 1]) add(g, new THREE.TorusGeometry(0.012, 0.003, 6, 12, Math.PI * 1.3), mat.chrome, 0.07 + sx * 0.095, 0.73, -0.045, 0, 0, Math.PI);
-      add(g, new RoundedBoxGeometry(0.09, 0.14, 0.032, 2, 0.014), mat.bag, 0.165, 0.63, -0.045);
-      add(g, new RoundedBoxGeometry(0.078, 0.07, 0.026, 2, 0.01), mat.fluid, 0.165, 0.6, -0.045);
-      const tube = new THREE.CatmullRomCurve3([V3(0.165, 0.555, -0.045), V3(0.2, 0.4, -0.06), V3(0.17, 0.2, -0.02), V3(0.12, 0.12, 0.02)]);
-      add(g, new THREE.TubeGeometry(tube, 24, 0.004, 6), mat.tube);
-      for (const y of [0.02, -0.12]) add(g, new RoundedBoxGeometry(0.3, 0.03, 0.03, 2, 0.01), mat.strap, 0, y, -0.01);
+    iv(g, fit, pose) {  // a brushed IV pole with a clear bag, a drip chamber and a line to the arm
+      const lying = pose === 'supine', x = lying ? 0.31 : 0.07, z = lying ? 0.04 : -0.05, y0 = lying ? -0.24 : -0.2, top = y0 + 0.98;
+      add(g, new THREE.CylinderGeometry(0.0105, 0.0105, top - y0, 12), mat.halo, x, (y0 + top) / 2, z);
+      add(g, new THREE.CylinderGeometry(0.005, 0.005, 0.21, 8), mat.halo, x, top - 0.012, z, 0, 0, Math.PI / 2);
+      add(g, new THREE.SphereGeometry(0.014, 12, 8), mat.halo, x, top + 0.004, z);
+      for (const sx of [-1, 1]) add(g, new THREE.TorusGeometry(0.011, 0.0028, 6, 12, Math.PI * 1.3), mat.halo, x + sx * 0.095, top - 0.024, z, 0, 0, Math.PI);
+      const bx = x + 0.095, by = top - 0.14;
+      add(g, new RoundedBoxGeometry(0.1, 0.15, 0.032, 2, 0.014), mat.clear, bx, by, z);
+      add(g, new RoundedBoxGeometry(0.086, 0.082, 0.024, 2, 0.01), mat.fluid, bx, by - 0.026, z);
+      add(g, new THREE.CylinderGeometry(0.0035, 0.0035, 0.03, 6), mat.clear, bx, by - 0.09, z);
+      add(g, new THREE.CylinderGeometry(0.012, 0.011, 0.05, 12), mat.clear, bx, by - 0.13, z);
+      add(g, new THREE.CylinderGeometry(0.0098, 0.009, 0.016, 12), mat.fluid, bx, by - 0.146, z);
+      const end = lying ? V3(0.22, 0.02, 0.1) : V3(0.14, 0.12, 0.03);
+      const line = new THREE.CatmullRomCurve3([V3(bx, by - 0.155, z), V3(bx + 0.04, by - 0.3, z - 0.01), V3((bx + end.x) / 2 + 0.05, (by + end.y) / 2 - 0.12, (z + end.z) / 2), end]);
+      add(g, new THREE.TubeGeometry(line, 32, 0.0035, 6), mat.clear);
+      add(g, new RoundedBoxGeometry(0.014, 0.03, 0.012, 1, 0.003), mat.fluid, bx + 0.035, by - 0.34, z - 0.01);
+      if (lying) add(g, new RoundedBoxGeometry(0.05, 0.05, 0.04, 2, 0.008), mat.strap, x, y0 + 0.12, z);   // clamped to the rail
+      else for (const y of [0.02, -0.12]) add(g, new RoundedBoxGeometry(0.3, 0.03, 0.03, 2, 0.01), mat.strap, 0, y, -0.01);
       return {};
     },
-    wings(g) {  // cardboard wings, taped to the back
+    wings(g, fit, pose) {  // cardboard wings half a metre long, swept up and out, marker feathers, taped on
       const shape = new THREE.Shape();
-      shape.moveTo(0, 0); shape.bezierCurveTo(0.12, 0.05, 0.3, 0.2, 0.42, 0.36); shape.lineTo(0.36, 0.2); shape.lineTo(0.38, 0.12);
-      shape.lineTo(0.3, 0.06); shape.lineTo(0.31, -0.02); shape.lineTo(0.2, -0.04); shape.bezierCurveTo(0.12, -0.06, 0.04, -0.05, 0, 0);
-      const wing = new THREE.ExtrudeGeometry(shape, { depth: 0.008, bevelEnabled: false });
+      shape.moveTo(0, 0);
+      shape.bezierCurveTo(0.12, 0.08, 0.3, 0.26, 0.5, 0.46);
+      shape.lineTo(0.42, 0.3); shape.lineTo(0.47, 0.24); shape.lineTo(0.38, 0.16); shape.lineTo(0.42, 0.08);
+      shape.lineTo(0.31, 0.04); shape.lineTo(0.33, -0.04); shape.lineTo(0.2, -0.05);
+      shape.bezierCurveTo(0.12, -0.07, 0.05, -0.06, 0, 0);
+      const wing = new THREE.ExtrudeGeometry(shape, { depth: 0.008, bevelEnabled: false, curveSegments: 10 });
+      const lying = pose === 'supine';
       for (const sx of [-1, 1]) {
-        add(g, wing, mat.card, sx * 0.03, 0.05, -0.03, 0, sx > 0 ? 0.35 : Math.PI - 0.35, 0);   // swept back, away from the rider
-        add(g, new THREE.BoxGeometry(0.07, 0.03, 0.004), mat.tape, sx * 0.05, 0.06, -0.038, 0, 0, sx * 0.3);
+        const side = new THREE.Group(); g.add(side);
+        if (lying) {   // out to each side from under the shoulders, rising towards the head end
+          const out = V3(sx, 0, 0), up = V3(sx * 0.15, 0.55, -0.82).normalize();
+          side.position.set(sx * 0.17, -0.06, -0.02);
+          side.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(out, up, out.clone().cross(up)));
+        }
+        else { side.position.set(sx * 0.05, 0.04, -0.03); side.rotation.set(0, sx > 0 ? 0.5 : Math.PI - 0.5, 0.12, 'YXZ'); }
+        add(side, wing, [mat.card, mat.cardEdge], 0, 0, -0.004);
       }
-      add(g, new RoundedBoxGeometry(0.1, 0.09, 0.02, 2, 0.006), mat.cardEdge, 0, 0.05, -0.022);
+      if (lying) for (const sx of [-1, 1]) add(g, new THREE.BoxGeometry(0.06, 0.004, 0.08), mat.tape, sx * 0.17, -0.055, -0.02);
+      else {
+        add(g, new RoundedBoxGeometry(0.12, 0.1, 0.02, 2, 0.006), mat.cardEdge, 0, 0.07, -0.022);
+        for (const sx of [-1, 1]) {
+          add(g, new THREE.BoxGeometry(0.09, 0.032, 0.004), mat.tape, sx * 0.05, 0.08, -0.034, 0, 0, sx * 0.5);
+          add(g, new THREE.BoxGeometry(0.028, 0.004, 0.17), mat.tape, sx * 0.13, 0.2, 0.03, 0.15, 0, 0);   // over each shoulder
+        }
+      }
       return {};
     },
     rocket(g) {  // stand-in for the Meshy rocket pack: twin red tanks with fins and chrome nozzles
@@ -407,23 +443,34 @@ const Outfits = (() => {
         add(g, new THREE.BoxGeometry(0.006, 0.09, 0.06), mat.rocket, sx * 0.122, -0.07, -0.06, 0, 0, sx * -0.3);
       }
       add(g, new RoundedBoxGeometry(0.09, 0.16, 0.04, 2, 0.01), mat.nozzle, 0, 0.02, -0.03);
-      return {};
+      return { lift: 0.1 };
     },
-    cape(g) {  // a hospital gown, worn as a cape and open at the back: printed cotton, flaring as it falls
-      const cloth = new THREE.PlaneGeometry(0.34, 0.6, 10, 12);
-      const pos = cloth.attributes.position;
+    cape(g, fit, pose) {  // a hospital gown worn as a cape: printed cotton streaming back and up from a bound collar
+      const lying = pose === 'supine', cloth = new THREE.PlaneGeometry(1, 1, 12, 16), pos = cloth.attributes.position;
       for (let i = 0; i < pos.count; i++) {
-        const x = pos.getX(i), y = pos.getY(i), fall = (0.3 - y) / 0.6;   // 0 at the collar, 1 at the hem
-        pos.setX(i, x * (0.85 + fall * 0.55));
-        pos.setZ(i, -(0.012 + fall * 0.03) * Math.cos(x * 30 + fall * 1.5) - 0.1 * fall * fall);
+        const u = pos.getX(i), v = 0.5 - pos.getY(i);   // u across -0.5..0.5, v 0 at the collar to 1 at the hem
+        if (lying) {   // laid over the rider like a blanket, falling over the sides
+          const x = u * 0.62, z = -0.13 + v * 0.72, over = Math.max(0, Math.abs(x) - 0.16);
+          pos.setXYZ(i, x, 0.14 - 0.16 * Math.max(0, z - 0.12) - 1.6 * over * over - 0.4 * over + 0.008 * Math.sin(x * 40 + v * 6), z);
+        } else {
+          const x = u * (0.3 + 0.36 * v) * (1 - 0.08 * (2 * u) ** 4 * v), fold = (0.012 + 0.03 * v) * Math.sin(u * 13 + v * 4);
+          pos.setXYZ(i, x, 0.21 - 0.26 * v + 0.24 * v * v + fold, -0.1 - 0.52 * v + 0.3 * fold);
+        }
       }
       cloth.computeVertexNormals();
-      add(g, cloth, mat.gown, 0, -0.13, -0.035, 0.1, 0, 0);
-      add(g, new THREE.TorusGeometry(0.09, 0.016, 8, 24, Math.PI), mat.gown, 0, 0.17, 0.03, -Math.PI / 2, 0, 0, 1.3, 1, 1);
-      for (const sx of [-1, 1]) add(g, new THREE.CylinderGeometry(0.004, 0.004, 0.1, 6), mat.tie, sx * 0.02, 0.13, -0.03, 0, 0, sx * 0.5);
-      return {};
+      add(g, cloth, mat.gown);
+      if (lying) add(g, new THREE.CylinderGeometry(0.012, 0.012, 0.6, 10), mat.tie, 0, 0.142, -0.13, 0, 0, Math.PI / 2);   // the folded hem
+      else {
+        add(g, new THREE.TorusGeometry(0.1, 0.014, 8, 28, Math.PI * 1.25), mat.tie, 0, 0.22, 0.02, Math.PI / 2, 0, Math.PI * 0.375 + Math.PI, 1, 1.15, 1);
+        for (const sx of [-1, 1]) add(g, new THREE.CylinderGeometry(0.005, 0.004, 0.11, 6), mat.tie, sx * 0.035, 0.17, 0.1, 0.25, 0, sx * 0.4);
+      }
+      return { cloth: true };
     },
   };
+  // where each upright ride puts the back props, in chest space, so they clear its handle or backrest; the gurney
+  // lays the rider down, and the props are rebuilt for that
+  const RIDE_BACK = { cart: { y: 0.05, z: 0 }, wheelchair: { y: 0.03, z: 0 }, wagon: { y: 0, z: 0 }, chair: { y: 0.08, z: -0.05 }, gurney: { supine: true } };
+  const SUPINE_TILT = 1.3;   // the gurney seat's chest pitch (36-vehicles.js gurneySeat): undone so props stand in the ride's frame
 
   // ---------- build ----------
   const box = new THREE.Box3();
@@ -441,21 +488,23 @@ const Outfits = (() => {
   function make(id, slot, builder) {
     const group = new THREE.Group(), inner = new THREE.Group();
     group.name = 'outfit-' + id; group.visible = false; group.add(inner);
-    const spec = builder(inner, FIT.classic) || {};
+    const spec = builder(inner, FIT.classic, 'seated') || {};
     merge(inner);
-    items[id] = { id, slot, group, inner, spec, builder, fitted: 'classic', glb: false, minY: bounds(group).min.y };
+    items[id] = { id, slot, group, inner, spec, builder, fitted: slot === 'hat' ? 'classic' : 'seated', glb: false, minY: bounds(group).min.y };
     (slot === 'hat' ? RV.head.g : RV.chest.g).add(group);
   }
-  // a fitted hat is rebuilt for the rider wearing it, the first time it is shown on them
-  function refit(item, rider) {
-    if (!item.spec.brow || item.glb || item.fitted === rider) return;
+  // a fitted hat is rebuilt for the rider wearing it, and a back prop for sitting or lying, the first time it is
+  // shown that way
+  function refit(item, rider, pose) {
+    const key = item.slot === 'hat' ? rider : pose;
+    if (item.glb || item.fitted === key || (item.slot === 'hat' && !item.spec.brow) || (item.slot === 'back' && item.id === 'rocket')) return;
     const inner = new THREE.Group();
-    item.builder(inner, FIT[rider]);
+    item.builder(inner, FIT[rider], pose);
     merge(inner);
     item.group.remove(item.inner);
     item.inner.traverse(node => { if (node.isMesh) node.geometry.dispose(); });
     item.group.add(inner);
-    item.inner = inner; item.fitted = rider;
+    item.inner = inner; item.fitted = key;
     item.minY = bounds(item.group).min.y;
   }
   for (const [id, build] of Object.entries(HATS)) make(id, 'hat', build);
@@ -501,7 +550,7 @@ const Outfits = (() => {
     root.position.set(-centre.x, -centre.y, -centre.z);
     holder.scale.setScalar(k);
     holder.rotation.y = Math.PI;
-    holder.position.set(0, 0.09, -(size.z * k) / 2 + 0.01);
+    holder.position.set(0, 0.09, -(size.z * k) / 2 + 0.04);
   });
 
   // ---------- sparks: one small instanced burst, only updated while alive ----------
@@ -516,6 +565,7 @@ const Outfits = (() => {
   // ---------- state ----------
   let xray = false, applied = '', currentRider = 'classic', film = 'navy';
   const riderKey = () => (typeof MeshyRider !== 'undefined' && MeshyRider.active && MeshyRider.skin) || 'classic';
+  const rideId = () => (typeof Vehicles !== 'undefined' && Vehicles.current?.id) || 'cart';
   const helmetShown = () => typeof safetyGear !== 'undefined' && safetyGear.helmet.some(m => m.visible);
 
   function setFilm(id) {
@@ -538,21 +588,25 @@ const Outfits = (() => {
       item.group.visible = on;
       if (!on) continue;
       if (item.slot === 'hat') {
-        refit(item, currentRider);
+        refit(item, currentRider, 'seated');
         const s = item.spec.brow ? 1 : fit.s;
         let y = item.spec.brow ? 0 : fit.headTop - (item.spec.sink ?? 0.04) * s;
         if (helmet) y = Math.max(y, HELMET_TOP - 0.012 - item.minY * s);
         item.group.position.set(0, y, 0);
         item.group.scale.setScalar(s);
       } else {
-        item.group.position.set(0, 0, fit.back);
+        const ride = RIDE_BACK[rideId()] ?? {}, pose = ride.supine ? 'supine' : 'seated';
+        refit(item, currentRider, pose);
+        if (!ride.supine) { item.group.position.set(0, (ride.y ?? 0) + (item.spec.lift ?? 0), fit.back + (ride.z ?? 0)); item.group.rotation.set(0, 0, 0); }
+        else if (item.id === 'rocket') { item.group.position.set(0, -0.08, 0.1); item.group.rotation.set(0, Math.PI, 0); }   // strapped to the chest
+        else { item.group.position.set(0, 0, 0); item.group.rotation.set(SUPINE_TILT, 0, 0); }
         item.group.scale.setScalar(currentRider === 'classic' ? 1 : 0.95);
       }
     }
     // the classic rider's own backwards cap gives way to a hat
     if (RV.head.cap) RV.head.cap.visible = !worn.hat || xray;
     setFilm(worn.film);
-    applied = currentRider + helmet;
+    applied = currentRider + helmet + rideId();
     if (typeof sceneDirty !== 'undefined') sceneDirty = true;
   }
   Wardrobe.onChange(() => apply());
@@ -577,7 +631,7 @@ const Outfits = (() => {
   }
 
   function update(dt) {
-    if (riderKey() + helmetShown() !== applied) apply();
+    if (riderKey() + helmetShown() + rideId() !== applied) apply();
     if (!sparksAlive) return;
     let alive = 0;
     for (let i = 0; i < SPARKS; i++) {
@@ -606,10 +660,11 @@ const Outfits = (() => {
       const minWorldY = box.min.y;
       const ws = new THREE.Vector3(); item.group.getWorldScale(ws);
       let meshes = 0; item.inner.traverse(n => { if (n.isMesh) meshes++; });
+      const world = { min: box.min.toArray(), max: box.max.toArray() };
       const own = bounds(item.group), at = item.group.position, k = item.group.scale.x;
       const head = v => [at.x + v.x * k, at.y + v.y * k, at.z + v.z * k];
       return { id: item.id, visible: item.group.visible, parent: item.group.parent === RV.head.g ? 'head' : item.group.parent === RV.chest.g ? 'chest' : '?',
-        glb: item.glb, localY: item.group.position.y, bottom: item.group.position.y + item.minY * item.group.scale.y, minWorldY, worldScale: ws.x / item.group.scale.x, meshes, box: { min: head(own.min), max: head(own.max) } };
+        glb: item.glb, localY: item.group.position.y, bottom: item.group.position.y + item.minY * item.group.scale.y, minWorldY, worldScale: ws.x / item.group.scale.x, meshes, box: { min: head(own.min), max: head(own.max) }, world };
     };
     const helmet = safetyGear.helmet[0];
     helmet.updateWorldMatrix(true, false);
