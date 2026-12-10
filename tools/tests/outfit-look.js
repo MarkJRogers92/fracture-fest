@@ -141,6 +141,58 @@ async function backs(browser, errors) {
   console.log('PASS every back item shows above every ride on every rider');
 }
 
+// the cape ripples with speed (and not at rest, nor in x-ray); the wings stay still on the ground and flap in the air
+async function motion(browser, errors) {
+  const page = await open(browser, seed({ wardrobe: { owned: ['cape', 'wings'], equipped: { back: 'cape' } } }), errors);
+  const out = await page.evaluate(() => {
+    FF.manualFrames = true;
+    const m = () => FF.Outfits.debug().motion;
+    FF.advance(1, 60, false);
+    const rest = m().cape;
+    document.querySelector('[data-mode=arcade]').click(); document.querySelector('[data-course="plaza"]').click(); FF.advance(0.1, 60, false);
+    document.getElementById('startbtn').click(); FF.advance(0.3, 60, false);
+    FF.key('Space'); FF.advance(1 / 60, 60, false); FF.G.charge = 0.9; FF.key('Space', 'keyup');
+    FF.advance(1, 60, false);
+    const v = FF.cart.linvel(), rolling = { state: FF.G.state, speed: Math.hypot(v.x, v.z), cape: m().cape };
+    // x-ray freezes the cloth: nothing is worked out for a hidden item
+    // (the game sets x-ray from its own timer every frame: keep the timer running)
+    const hold = n => { for (let i = 0; i < n; i++) { FF.G.xrayT = 1; FF.advance(1 / 60, 60, false); } };
+    hold(20); const on = FF.G.xrayOn, before = m().cape; hold(10); const xray = m().cape; FF.G.xrayT = 0;
+    return { rest, rolling, on, before, xray };
+  });
+  console.log('cape', JSON.stringify(out));
+  assert.ok(out.rest < 0.002, `the cape moves at rest (${out.rest})`);
+  assert.equal(out.rolling.state, 'rolling');
+  assert.ok(out.rolling.cape > 0.01, `the cape does not ripple at ${out.rolling.speed.toFixed(1)} m/s (${out.rolling.cape})`);
+  assert.equal(out.on, true, 'x-ray never came on');
+  assert.equal(out.xray, out.before, 'the cape moved while hidden in x-ray');
+
+  const page2 = await open(browser, seed({ wardrobe: { owned: ['cape', 'wings'], equipped: { back: 'wings' } } }), errors);
+  const wings = await page2.evaluate(() => {
+    FF.manualFrames = true;
+    const w = () => FF.Outfits.debug().motion.wings;
+    document.querySelector('[data-mode=arcade]').click(); document.querySelector('[data-course="plaza"]').click(); FF.advance(0.1, 60, false);
+    document.getElementById('startbtn').click(); FF.advance(0.3, 60, false);
+    FF.key('Space'); FF.advance(1 / 60, 60, false); FF.G.charge = 0.9; FF.key('Space', 'keyup');
+    let ground = 0;
+    for (let i = 0; i < 40; i++) { FF.advance(1 / 60, 60, false); ground = Math.max(ground, Math.abs(w())); }
+    const state = FF.G.state;
+    FF.key('Space'); FF.advance(1 / 60, 60, false); FF.key('Space', 'keyup');   // bail
+    let air = false;
+    for (let i = 0; i < 600 && !air; i++) { FF.advance(1 / 60, 60, false); air = FF.Aerial.read().airborne; }
+    const seen = [];
+    for (let i = 0; i < 30 && FF.Aerial.read().airborne; i++) { FF.advance(1 / 60, 60, false); seen.push(w()); }
+    return { state, ground, air, frames: seen.length, range: seen.length ? Math.max(...seen) - Math.min(...seen) : 0 };
+  });
+  console.log('wings', JSON.stringify(wings));
+  assert.equal(wings.state, 'rolling');
+  assert.ok(wings.ground < 0.02, `the wings flap on the ground (${wings.ground})`);
+  assert.ok(wings.air && wings.frames >= 20, `the rider was never in the air long enough (${wings.frames} frames)`);
+  assert.ok(wings.range > 0.15, `the wings barely flap in the air (${wings.range})`);
+  await page.context().close(); await page2.context().close();
+  console.log('PASS the cape ripples and the wings flap');
+}
+
 (async () => {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   url = `http://127.0.0.1:${server.address().port}/index.html`;
@@ -150,6 +202,7 @@ async function backs(browser, errors) {
   try {
     await hats(browser, errors);
     await backs(browser, errors);
+    await motion(browser, errors);
     assert.deepEqual(errors, [], 'no page errors');
     console.log('outfit-look: PASS');
   } finally {

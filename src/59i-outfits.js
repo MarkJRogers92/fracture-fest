@@ -414,7 +414,7 @@ const Outfits = (() => {
       shape.lineTo(0.31, 0.04); shape.lineTo(0.33, -0.04); shape.lineTo(0.2, -0.05);
       shape.bezierCurveTo(0.12, -0.07, 0.05, -0.06, 0, 0);
       const wing = new THREE.ExtrudeGeometry(shape, { depth: 0.008, bevelEnabled: false, curveSegments: 10 });
-      const lying = pose === 'supine';
+      const lying = pose === 'supine', hinges = [];
       for (const sx of [-1, 1]) {
         const side = new THREE.Group(); g.add(side);
         if (lying) {   // out to each side from under the shoulders, rising towards the head end
@@ -424,6 +424,7 @@ const Outfits = (() => {
         }
         else { side.position.set(sx * 0.05, 0.04, -0.03); side.rotation.set(0, sx > 0 ? 0.5 : Math.PI - 0.5, 0.12, 'YXZ'); }
         add(side, wing, [mat.card, mat.cardEdge], 0, 0, -0.004);
+        side.updateMatrix(); hinges.push({ sx, m: side.matrix.clone() });
       }
       if (lying) for (const sx of [-1, 1]) add(g, new THREE.BoxGeometry(0.06, 0.004, 0.08), mat.tape, sx * 0.17, -0.055, -0.02);
       else {
@@ -433,7 +434,7 @@ const Outfits = (() => {
           add(g, new THREE.BoxGeometry(0.028, 0.004, 0.17), mat.tape, sx * 0.13, 0.2, 0.03, 0.15, 0, 0);   // over each shoulder
         }
       }
-      return {};
+      return { hinges };
     },
     rocket(g) {  // stand-in for the Meshy rocket pack: twin red tanks with fins and chrome nozzles
       for (const sx of [-1, 1]) {
@@ -491,6 +492,7 @@ const Outfits = (() => {
     const spec = builder(inner, FIT.classic, 'seated') || {};
     merge(inner);
     items[id] = { id, slot, group, inner, spec, builder, fitted: slot === 'hat' ? 'classic' : 'seated', glb: false, minY: bounds(group).min.y };
+    rig(items[id]);
     (slot === 'hat' ? RV.head.g : RV.chest.g).add(group);
   }
   // a fitted hat is rebuilt for the rider wearing it, and a back prop for sitting or lying, the first time it is
@@ -499,13 +501,47 @@ const Outfits = (() => {
     const key = item.slot === 'hat' ? rider : pose;
     if (item.glb || item.fitted === key || (item.slot === 'hat' && !item.spec.brow) || (item.slot === 'back' && item.id === 'rocket')) return;
     const inner = new THREE.Group();
-    item.builder(inner, FIT[rider], pose);
+    item.spec = { ...item.spec, ...item.builder(inner, FIT[rider], pose) };
     merge(inner);
     item.group.remove(item.inner);
     item.inner.traverse(node => { if (node.isMesh) node.geometry.dispose(); });
     item.group.add(inner);
     item.inner = inner; item.fitted = key;
     item.minY = bounds(item.group).min.y;
+    rig(item);
+  }
+  // ---------- moving parts ----------
+  // the cape's cloth keeps its rest shape and how free each point is (0 at the collar, 1 at the hem); each wing keeps
+  // the triangles that belong to it and its hinge, so it can swing about the hinge's own up axis
+  function rig(item) {
+    item.anim = null;
+    if (item.spec.cloth) {
+      const mesh = item.inner.children.find(m => m.material === mat.gown), attr = mesh.geometry.attributes.position;
+      attr.setUsage(THREE.DynamicDrawUsage);
+      const rest = attr.array.slice(), n = attr.count, free = new Float32Array(n);
+      let lo = Infinity, hi = -Infinity;
+      for (let i = 0; i < n; i++) { lo = Math.min(lo, rest[i * 3 + 2]); hi = Math.max(hi, rest[i * 3 + 2]); }
+      const lying = item.fitted === 'supine';
+      for (let i = 0; i < n; i++) free[i] = Math.max(0, Math.min(1, lying ? (rest[i * 3 + 2] - lo) / (hi - lo) : (hi - rest[i * 3 + 2]) / (hi - lo)));
+      item.anim = { cloth: { attr, rest, free, lying, moved: false } };
+    }
+    if (item.spec.hinges) {
+      const sides = item.spec.hinges.map(({ sx, m }) => ({ sx, m, inv: m.clone().invert() })), parts = [], q = new THREE.Vector3();
+      for (const mesh of item.inner.children) {
+        if (mesh.material !== mat.card && mesh.material !== mat.cardEdge) continue;
+        const attr = mesh.geometry.attributes.position, norm = mesh.geometry.attributes.normal;
+        attr.setUsage(THREE.DynamicDrawUsage); norm.setUsage(THREE.DynamicDrawUsage);
+        const rest = attr.array.slice(), restN = norm.array.slice();
+        const onWing = (side, i) => { q.fromArray(rest, i * 3).applyMatrix4(side.inv); return Math.abs(q.z) < 0.0046 && q.x > -0.002 && q.x < 0.506 && q.y > -0.08 && q.y < 0.47; };
+        const bySide = sides.map(side => {
+          const idx = [];
+          for (let t = 0; t < attr.count; t += 3) if (onWing(side, t) && onWing(side, t + 1) && onWing(side, t + 2)) idx.push(t, t + 1, t + 2);
+          return { side, idx: Int32Array.from(idx) };
+        });
+        parts.push({ attr, norm, rest, restN, bySide });
+      }
+      item.anim = { wings: parts };
+    }
   }
   for (const [id, build] of Object.entries(HATS)) make(id, 'hat', build);
   for (const [id, build] of Object.entries(BACKS)) make(id, 'back', build);
@@ -630,8 +666,65 @@ const Outfits = (() => {
     sparkMesh.count = SPARKS;
   }
 
+  // the worn back item moves with the rider: the cape ripples with speed and any crosswind, the wings beat in the air
+  const motion = { cape: 0, wings: 0 }, chestAt = new THREE.Vector3(), chestWas = new THREE.Vector3(), _r = new THREE.Matrix4(), _w = new THREE.Matrix4(), _n = new THREE.Matrix3();
+  let tracking = false, speed = 0, capeAmp = 0, capePhase = 0, flapAmp = 0, flapPhase = 0;
+  function animate(dt) {
+    const item = items[Wardrobe.worn().back];
+    if (!item?.anim || !item.group.visible || !(dt > 0)) { tracking = false; return; }
+    // speed from how far the chest moved: the cart while seated, the body after a bail, and a replay too
+    RV.chest.g.getWorldPosition(chestAt);
+    let v = tracking ? chestAt.distanceTo(chestWas) / dt : 0;
+    if (v > 40 || v < 0.5) v = 0;   // a retry's jump back to the start, or the idle sway on the title screen
+    chestWas.copy(chestAt); tracking = true;
+    speed += (v - speed) * (1 - Math.exp(-5 * dt));
+    const { cloth, wings } = item.anim;
+    if (cloth) {
+      const wind = typeof Wind !== 'undefined' ? Math.abs(Wind.current() || 0) : 0;
+      const want = Math.min(0.045, speed * 0.0045 + wind * 0.004) * (cloth.lying ? 0.4 : 1);
+      capeAmp += (want - capeAmp) * (1 - Math.exp(-4 * dt));
+      capePhase += dt * (6 + Math.min(speed, 12) * 0.8);
+      if (capeAmp < 1e-4) { if (cloth.moved) { cloth.attr.array.set(cloth.rest); cloth.attr.needsUpdate = true; cloth.moved = false; } capeAmp = 0; motion.cape = 0; }
+      else {
+        const a = cloth.attr.array, r = cloth.rest, f = cloth.free;
+        let most = 0;
+        for (let i = 0, n = f.length; i < n; i++) {
+          const k = f[i], wave = capeAmp * k ** 1.4 * Math.sin(r[i * 3] * 14 + k * 9 - capePhase);
+          const dy = cloth.lying ? wave * 0.6 : wave + capeAmp * 0.6 * k * k, dz = cloth.lying ? 0 : wave * 0.35;
+          a[i * 3 + 1] = r[i * 3 + 1] + dy; a[i * 3 + 2] = r[i * 3 + 2] + dz;
+          most = Math.max(most, Math.hypot(dy, dz));
+        }
+        cloth.attr.needsUpdate = true; cloth.moved = true; motion.cape = most;
+      }
+    }
+    if (wings) {
+      const air = typeof Aerial !== 'undefined' && !!Aerial.read()?.airborne;
+      flapAmp += ((air ? 1 : 0) - flapAmp) * (1 - Math.exp(-(air ? 6 : 8) * dt));
+      flapPhase = flapAmp < 1e-3 ? 0 : flapPhase + dt * Math.PI * 2 * 1.7;
+      const angle = flapAmp < 1e-3 ? 0 : flapAmp * 0.42 * Math.sin(flapPhase);
+      if (angle === motion.wings) return;
+      motion.wings = angle;
+      for (const part of wings) {
+        const a = part.attr.array, nn = part.norm.array;
+        for (const { side, idx } of part.bySide) {
+          _w.multiplyMatrices(side.m, _r.makeRotationY(side.sx * angle)).multiply(side.inv);
+          _n.setFromMatrix4(_w);
+          const e = _w.elements, m = _n.elements;
+          for (let j = 0; j < idx.length; j++) {
+            const o = idx[j] * 3, x = part.rest[o], y = part.rest[o + 1], z = part.rest[o + 2];
+            a[o] = e[0] * x + e[4] * y + e[8] * z + e[12]; a[o + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; a[o + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+            const u = part.restN[o], v = part.restN[o + 1], w = part.restN[o + 2];
+            nn[o] = m[0] * u + m[3] * v + m[6] * w; nn[o + 1] = m[1] * u + m[4] * v + m[7] * w; nn[o + 2] = m[2] * u + m[5] * v + m[8] * w;
+          }
+        }
+        part.attr.needsUpdate = true; part.norm.needsUpdate = true;
+      }
+    }
+  }
+
   function update(dt) {
     if (riderKey() + helmetShown() + rideId() !== applied) apply();
+    animate(dt);
     if (!sparksAlive) return;
     let alive = 0;
     for (let i = 0; i < SPARKS; i++) {
@@ -672,7 +765,7 @@ const Outfits = (() => {
     const hs = new THREE.Vector3(); RV.head.g.getWorldScale(hs);
     return { rider: currentRider, hat: slot('hat'), back: slot('back'), film, headTop: fit.headTop,
       tint: grade.uniforms.uXrayTint.value.toArray(), rim: xrayMat.uniforms.uColor.value.toArray(),
-      helmetVisible: helmet.visible, helmetMaxWorldY: helmetBox.max.y, helmetTop, headWorldScale: hs.x, classicCap: RV.head.cap?.visible ?? null, sparks: sparksAlive };
+      helmetVisible: helmet.visible, helmetMaxWorldY: helmetBox.max.y, helmetTop, headWorldScale: hs.x, classicCap: RV.head.cap?.visible ?? null, sparks: sparksAlive, motion: { ...motion } };
   }
   // one rendered frame looking at the hat or the back, returned as a PNG data URL; the camera is put back after
   function closeUp(which) {
