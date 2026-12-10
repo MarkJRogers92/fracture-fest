@@ -85,7 +85,7 @@
 - **Screenshots** on a 1280 × 720 desktop and an iPhone 13, listed below: every hat on every rider and every back item on every ride, compared with 1.47; the cape at speed; the wings in the air; replay frames of the hat leaving and landing; and the Medical File portrait.
 - **Final review:** a self-review by the author; no separate reviewer was available.
 - **Suite:** `DONE: 47 tests, 0 failed`.
-- Version 1.48.0. PUBLISH_RESULT
+- Version 1.48.0. Published to the public artifact as version `1796944319-1775` (patch: `game.js` and `index.html`, the only `dist/` files that changed; the sha256 of both matches the build).
 
 ## Open
 
