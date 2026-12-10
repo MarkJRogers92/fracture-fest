@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { seededRandom } from '../../src/modules/seeded-random.mjs';
 
-const modules = ['54-gear.js', '55b-daily.js', '55d-career.js']
+// Daily draws its friends board from 55b2-friends.js, so the two load together
+const modules = ['54-gear.js', '55b-daily.js', '55b2-friends.js', '55d-career.js']
   .map(name => readFileSync(new URL('../../src/' + name, import.meta.url), 'utf8')).join('\n');
 const care = 'ff-career-v1', wallet = 'ff-safety-gear-v1', daily = 'ff-daily-v1';
 function boot(data = new Map(), failedKey) {
@@ -16,7 +17,7 @@ function boot(data = new Map(), failedKey) {
     },
   };
   return runInNewContext(modules + '\n;({ Career, Gear, Daily })', {
-    localStorage, document: { createElement: () => ({}), head: { append() {} }, querySelectorAll: () => [] },
+    localStorage, document: { createElement: () => ({}), head: { append() {}, appendChild() {} }, querySelectorAll: () => [], addEventListener() {} },
     addEventListener() {}, seededRandom, fmt: n => n.toLocaleString('en-US'),
     Vehicles: { current: { id: 'cart' }, list: () => [{ id: 'cart', name: 'Shopping Cart' }] },
     Mutators: { ORDER: ['glass', 'moon'], LIST: { glass: { name: 'Glass' }, moon: { name: 'Moon' }, bighead: { name: 'Big Head' } }, force() {} },
