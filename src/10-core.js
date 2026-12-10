@@ -196,9 +196,11 @@ const GradeShader = {
     tDiffuse: { value: null }, uRes: { value: new THREE.Vector2(innerWidth, innerHeight) }, uTime: { value: 0 },
     uXray: { value: 0 }, uAber: { value: 0 }, uRadial: { value: 0 }, uFlash: { value: 0 }, uVig: { value: 0.32 }, uSat: { value: 1.06 }, uSlow: { value: 0 },
     uSunUV: { value: new THREE.Vector2(0.5, 0.5) }, uFlare: { value: 0 }, uFlareTint: { value: new THREE.Color(1, 0.8, 0.6) },
+    // the x-ray film: Classic Navy unless the Wardrobe picks another (59i-outfits.js)
+    uXrayTint: { value: new THREE.Color(0.26, 0.5, 1.0) }, uXrayGlow: { value: new THREE.Color(0.8, 0.92, 1.0) }, uXrayFloor: { value: new THREE.Color(0.006, 0.016, 0.05) },
   },
   vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-  fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uRes; uniform float uTime,uXray,uAber,uRadial,uFlash,uVig,uSat,uSlow,uFlare; uniform vec2 uSunUV; uniform vec3 uFlareTint; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uRes; uniform float uTime,uXray,uAber,uRadial,uFlash,uVig,uSat,uSlow,uFlare; uniform vec2 uSunUV; uniform vec3 uFlareTint, uXrayTint, uXrayGlow, uXrayFloor; varying vec2 vUv;
   float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }
   void main(){
     vec2 c = vUv-0.5; float r = length(c);
@@ -228,8 +230,8 @@ const GradeShader = {
     float hot = smoothstep(0.8, 1.6, col.r) * (1. - smoothstep(0.03, 0.07, max(col.g,col.b)/max(col.r,1e-3)));
     float lt = l/(1.+l);                                          // scene is HDR: compress before the x-ray ramp
     // a dark navy film: the lit scene falls to a dim blue so the glowing skeleton reads against it
-    vec3 xr = pow(vec3(lt),vec3(2.4))*0.3*vec3(0.26,0.5,1.0) + vec3(0.006,0.016,0.05);
-    xr += smoothstep(2.6,8.0,l)*vec3(0.8,0.92,1.0)*1.05;          // only glowing bones get this bright
+    vec3 xr = pow(vec3(lt),vec3(2.4))*0.3*uXrayTint + uXrayFloor;
+    xr += smoothstep(2.6,8.0,l)*uXrayGlow*1.05;          // only glowing bones get this bright
     xr *= 1.0 - 0.025 * sin(vUv.y * uRes.y * 0.85);
     col = mix(col, xr, uXray*0.96*(1.-hot));
     // a glowing bone is so bright that tone mapping would bleach it to cream: paint it a fixed, pulsing red

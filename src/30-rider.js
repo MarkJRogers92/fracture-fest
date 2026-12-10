@@ -214,6 +214,7 @@ function buildRider() {
     M(new THREE.SphereGeometry(0.1575, 32, 10, 0, Math.PI * 2, 0, Math.PI * 0.33), CM.hair, g, 0, 0.01, -0.006, -0.05, 0, 0, 1.0, 1.06, 1.04);
     for (const sx of [-1, 1]) M(new RoundedBoxGeometry(0.02, 0.055, 0.04, 2, 0.008), CM.hair, g, sx * 0.146, 0.035, 0.03);
     const cap = new THREE.Group(); cap.position.set(0, 0.022, -0.005); cap.rotation.x = 0.12; g.add(cap);
+    RV.head.cap = cap;   // a Wardrobe hat replaces it (59i-outfits.js)
     const capRadius = 0.163;
     M(new THREE.SphereGeometry(capRadius, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.42), CM.cap, cap, 0, 0, 0, 0, 0, 0, 1, 1.02, 1.04);
     M(new THREE.TorusGeometry(0.158, 0.005, 6, 32), CM.capUnder, cap, 0, 0.04, 0, Math.PI / 2, 0, 0, 1, 1.04, 1);

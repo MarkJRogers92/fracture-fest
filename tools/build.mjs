@@ -57,12 +57,14 @@ const optional = (file, id) => readFile(file).then(b => `\n<script type="applica
 const guard = await optional('assets/guard.glb', 'meshy-guard-glb');
 // so is the car wash attendant
 const attendant = await optional('assets/attendant.glb', 'meshy-attendant-glb');
+// and the Wardrobe's two showpieces: without them the game uses their code-built stand-ins
+const showpieces = (await optional('assets/crown.glb', 'meshy-crown-glb')) + (await optional('assets/rocket-pack.glb', 'meshy-rocket-glb'));
 // fans whose asset is missing are left out; the game loads the ones that are there
 const fans = (await Promise.all(['a', 'b', 'c', 'd', 'e'].map(async k => { try { return `<script type="application/octet-stream" id="meshy-fan-${k}-glb">${(await readFile(`assets/fan-${k}.glb`)).toString('base64')}</script>`; } catch { return ''; } }))).filter(Boolean);
 // sound effect samples (assets/sfx/*.mp3) ride along as one JSON block of base64 strings
 const sfxFiles = (await readdir('assets/sfx')).filter(file => file.endsWith('.mp3')).sort();
 const sfx = Object.fromEntries(await Promise.all(sfxFiles.map(async file => [file.slice(0, -4), (await readFile('assets/sfx/' + file)).toString('base64')])));
-const html = head.replace('<!-- RIDER_ASSET -->', `<script type="application/octet-stream" id="meshy-rider-glb">${rider}</script>\n<script type="application/octet-stream" id="meshy-medic-glb">${medic}</script>\n<script type="application/octet-stream" id="meshy-patient-glb">${patient}</script>${guard}${attendant}\n${fans.join('\n')}\n<script type="application/json" id="sfx-data">${JSON.stringify(sfx)}</script>`) + script + '\n</script>\n<!--\n' + notices.join('\n\n') + '\n-->\n</body>\n</html>\n';
+const html = head.replace('<!-- RIDER_ASSET -->', `<script type="application/octet-stream" id="meshy-rider-glb">${rider}</script>\n<script type="application/octet-stream" id="meshy-medic-glb">${medic}</script>\n<script type="application/octet-stream" id="meshy-patient-glb">${patient}</script>${guard}${attendant}${showpieces}\n${fans.join('\n')}\n<script type="application/json" id="sfx-data">${JSON.stringify(sfx)}</script>`) + script + '\n</script>\n<!--\n' + notices.join('\n\n') + '\n-->\n</body>\n</html>\n';
 await writeFile('index.html.tmp', html);
 await rename('index.html.tmp', 'index.html');
 console.log(`Built offline index.html (${(Buffer.byteLength(html) / 1024 / 1024).toFixed(1)} MB)`);
@@ -101,6 +103,8 @@ function quantize(gltf, bin) {
     done.set(index, true);
     const accessor = gltf.accessors[index];
     if (accessor.sparse || accessor.bufferView == null) return;
+    // an attribute that is already quantized (a model shrunk with gltf-transform) is left as it is
+    if (name !== 'indices' && accessor.componentType !== 5126) return;
     const { size, values } = read(index), n = accessor.count;
     if (name === 'indices') {
       if (accessor.componentType !== 5125 || values.some(v => v > 65535)) return;
@@ -175,7 +179,7 @@ function splitGLB(glb, name) {
   gltf.buffers = [{ byteLength: packed.length, uri: 'data:application/octet-stream;base64,' + packed.toString('base64') }];
   return [[`${name}.json`, Buffer.from(JSON.stringify(gltf))], ...files];
 }
-const models = [['meshy-rider-glb', 'rider'], ['meshy-medic-glb', 'medic'], ['meshy-patient-glb', 'patient'], ['meshy-guard-glb', 'guard'], ['meshy-attendant-glb', 'attendant'],
+const models = [['meshy-rider-glb', 'rider'], ['meshy-medic-glb', 'medic'], ['meshy-patient-glb', 'patient'], ['meshy-guard-glb', 'guard'], ['meshy-attendant-glb', 'attendant'], ['meshy-crown-glb', 'crown'], ['meshy-rocket-glb', 'rocket-pack'],
   ...['a', 'b', 'c', 'd', 'e'].map(k => [`meshy-fan-${k}-glb`, `fan-${k}`])];
 await rm('dist', { recursive: true, force: true });
 await mkdir('dist/models', { recursive: true });

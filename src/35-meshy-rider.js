@@ -168,5 +168,7 @@ const MeshyRider = (() => {
     get active() { return Boolean(model) && enabled; },
     enable(next) { enabled = next; updateVisibility(); sync(); },
     setXray(next) { xray = next; updateVisibility(); },
+    // the Wardrobe's x-ray film: every loaded figure's x-ray shell takes the rim colour
+    setXrayColor(color) { for (const entry of Object.values(loaded)) entry.ghost?.uniforms.uColor.value.copy(color); },
   };
 })();
