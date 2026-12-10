@@ -116,6 +116,32 @@ function chaseReach(p, direction, reach) {
   return free;
 }
 const CHASE_GAP = 0.3, CHASE_EVERY = 0.08;
+// Room around the shot. A clear line to the rider is not enough: at the parkade a rider landing in front of the shuttle
+// bus left the camera a hand's width off the bus's face, looking along it, so the bus filled the left 43% of the
+// screen, and a low tumble could put the lens inside a parked car. Rays from the lens toward points beside the rider,
+// a third and two thirds of the way to the frame's edges, find anything solid in the near part of the shot (the floor
+// never counts); a crowded view hands over to a clear shoulder, as a blocked one does. Coming back from a shoulder
+// needs more room than leaving for one, so the camera does not flick between them.
+const CHASE_CROWD = 0.5, CHASE_CROWD_BACK = 0.65;
+const _crowdLens = new THREE.Vector3(), _crowdSide = new THREE.Vector3(), _crowdTo = new THREE.Vector3();
+function chaseCrowded(chest, direction, distance, near) {
+  _crowdLens.set(chest.x, chest.y, chest.z).addScaledVector(direction, distance);
+  _crowdSide.set(direction.z, 0, -direction.x);
+  if (_crowdSide.lengthSq() < 1e-6) return false;   // looking straight down: nothing stands beside the shot
+  _crowdSide.normalize();
+  const halfWidth = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect * distance;
+  for (const k of [0.33, 0.67]) for (const s of [1, -1]) {
+    _crowdTo.set(chest.x, chest.y, chest.z).addScaledVector(_crowdSide, s * k * halfWidth).sub(_crowdLens);
+    const length = _crowdTo.length();
+    if (length < 0.01) continue;
+    _crowdTo.divideScalar(length);
+    const hit = world.castRayAndGetNormal(new RAPIER.Ray(_crowdLens, _crowdTo), length * near, true,
+      undefined, undefined, undefined, undefined,
+      collider => !riderByHandle.has(collider.handle) && collider.parent()?.handle !== cartBody.handle && !surfByHandle.get(collider.handle)?.cameraPass);
+    if (hit && ((hit.timeOfImpact ?? hit.toi) < 0.01 || hit.normal.y < 0.7)) return true;
+  }
+  return false;
+}
 const chaseDirection = new THREE.Vector3(), chaseLook = new THREE.Vector3();
 const chaseSide = new THREE.Vector3(), candidateSide = new THREE.Vector3();
 const chaseTurns = [Math.PI / 3, -Math.PI / 3, Math.PI / 2, -Math.PI / 2, Math.PI];
@@ -129,14 +155,18 @@ function chooseChaseView(chest, direction, length) {
   const sideReach = Math.min(length, 4.5);
   // tumbling on the ground, a view pulled in to less than about half its length leaves the camera hugging whatever
   // is in the way (the parkade's shuttle bus), so a clear shoulder is preferred sooner than in the air
-  const grounded = G.state === 'ragdoll' && !Aerial.airborne() ? length * (G.chaseSide ? 0.65 : 0.55) : 0;
-  if (direct >= Math.max(G.chaseSide ? 2.8 : 2.0, grounded) || sideReach < 2) {
+  const onGround = G.state === 'ragdoll' && !Aerial.airborne();
+  const grounded = onGround ? length * (G.chaseSide ? 0.65 : 0.55) : 0;
+  const roomy = !onGround || !chaseCrowded(chest, direction, Math.min(direct, length), G.chaseSide ? CHASE_CROWD_BACK : CHASE_CROWD);
+  G.chaseStuck = false;
+  if ((direct >= Math.max(G.chaseSide ? 2.8 : 2.0, grounded) && roomy) || sideReach < 2) {
     G.chaseSide = false;
     return direct;
   }
   function roomAlong(side) {
     const room = Math.min(sideReach, chaseReach(chest, side, sideReach + CHASE_GAP) - CHASE_GAP);
     if (room < 2 || chest.y + side.y * room < groundAt(chest.x + side.x * room, chest.z + side.z * room) + 0.45) return 0;
+    if (onGround && chaseCrowded(chest, side, room, CHASE_CROWD)) return 0;
     return room;
   }
   if (G.chaseSide) {
@@ -154,10 +184,11 @@ function chooseChaseView(chest, direction, length) {
     }
   }
   G.chaseSide = false;
+  G.chaseStuck = !roomy;
   return direct;
 }
 
-const SETTLE_SWAY = 0.22;
+const SETTLE_SWAY = 0.22, _settleDir = new THREE.Vector3();
 function settleView() {
   const portrait = camera.aspect < 0.85, pitch = portrait ? 0.72 : 0.42, dist = portrait ? 6.4 : 5.4;
   const from = RB.chest.translation(), start = Math.atan2(camera.position.x - from.x, camera.position.z - from.z);
@@ -175,18 +206,26 @@ function settleView() {
     if (from.y + direction.y * dist < groundAt(cx, cz) + 0.5) clear = Math.min(clear, 1);
     return clear;
   };
+  // a wall or vehicle filling the near part of the shot (the parkade's shuttle bus seen end-on) spoils it even with
+  // the rider in clear view
+  const crowdedAt = yaw => chaseCrowded(from, _settleDir.set(Math.cos(pitch) * Math.sin(yaw), Math.sin(pitch), Math.cos(pitch) * Math.cos(yaw)), dist, CHASE_CROWD);
+  const full = SETTLE_PARTS.length;
   let best = null;
   for (let i = 0; i < 16; i++) {
     const yaw = start + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (Math.PI / 8), clear = clearAt(yaw);
-    const score = clear * 10 - i * 0.1;
-    if (!best || score > best.score) best = { yaw, score, clear };
-    if (clear === SETTLE_PARTS.length) break;
+    const roomy = clear === full && !crowdedAt(yaw);
+    const score = clear * 10 + (roomy ? 5 : 0) - i * 0.1;
+    if (!best || score > best.score) best = { yaw, score, clear, roomy };
+    if (roomy) break;
   }
-  // the camera sways slowly to keep the shot alive, but only if both ends of the sway are clear too
-  const full = SETTLE_PARTS.length;
-  const sway = best.clear === full && clearAt(best.yaw - SETTLE_SWAY) === full && clearAt(best.yaw + SETTLE_SWAY) === full ? SETTLE_SWAY : 0;
-  // when the current side is blocked, cut to the clear one: a swing round would pass through whatever is in the way
-  return { yaw: best.yaw, pitch, dist, clear: best.clear, sway, snap: best.yaw !== start };
+  // the camera sways slowly to keep the shot alive, but only if both ends of the sway are clear and roomy too
+  const swayOk = yaw => clearAt(yaw) === full && !crowdedAt(yaw);
+  const sway = best.roomy && swayOk(best.yaw - SETTLE_SWAY) && swayOk(best.yaw + SETTLE_SWAY) ? SETTLE_SWAY : 0;
+  // when the current side is blocked, cut to the clear one: a swing round would pass through whatever is in the way.
+  // Cut too when the crash camera was holding the lens off its orbit (pulled in or round to a shoulder): letting go
+  // would jump back to the orbit's own spot, never checked, and swing from there (beside the parkade's bus).
+  const held = G.chaseSide || G.chaseDist != null;
+  return { yaw: best.yaw, pitch, dist, clear: best.clear, sway, snap: best.yaw !== start || held };
 }
 function updateCamera(dt) {
   const C = G.cam; let target = _v2, yaw, pitch, dist, fov = 50;
@@ -316,6 +355,10 @@ function updateCamera(dt) {
     if (length > 0.001) {
       chaseDirection.divideScalar(length);
       G.chaseT = (G.chaseT ?? 0) - dt;
+      // on the ground the lens can slide into a parked car between checks, so its own spot is tested every frame (four
+      // short rays) and a crowded one is looked at again at once, unless the last look found nowhere better
+      if (G.chaseT > 0 && !G.chaseSide && !G.chaseStuck && G.state === 'ragdoll' && !Aerial.airborne()
+        && chaseCrowded(chest, chaseDirection, Math.min(length, G.chaseDist ?? length), CHASE_CROWD)) G.chaseT = 0;
       if (G.chaseT <= 0) {
         G.chaseT = CHASE_EVERY;
         const wasSide = G.chaseSide;
@@ -334,7 +377,7 @@ function updateCamera(dt) {
       }
     }
   } else {
-    G.chaseT = 0; G.chaseFree = Infinity; G.chaseDist = null; G.chaseSide = false;
+    G.chaseT = 0; G.chaseFree = Infinity; G.chaseDist = null; G.chaseSide = false; G.chaseStuck = false;
   }
   camera.lookAt(chaseLook);
   if (Math.abs(camera.fov - C.fov) > 0.01) { camera.fov = C.fov; camera.updateProjectionMatrix(); }
