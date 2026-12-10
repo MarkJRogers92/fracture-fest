@@ -5,3 +5,5 @@ ca-*.png
 tools/test-results/
 tools/tour-shots/
 rides-*.png
+/clip.mp4
+/portrait.mp4
