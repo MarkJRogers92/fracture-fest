@@ -6,7 +6,7 @@ See [the 1.33 handoff](HANDOFF-1.33.md), [the 1.33.1 review](HANDOFF-1.33.1.md),
 
 This document is for a reviewer who has not seen the project. It explains what the game is, how the code is organised, what the latest release added, and where the known weak spots are. It ends with the review being asked for and the format the answer should take.
 
-The code is in this repository on branch `claude/brave-babbage-ivkq4f`. Each release also has its own changelog, from `HANDOFF-1.3.md` to `HANDOFF-1.42.md`, and `README.md` is the player guide. Where this document and the code disagree, the code is right.
+The code is in this repository on branch `claude/brave-babbage-ivkq4f`. Each release also has its own changelog, from `HANDOFF-1.3.md` to `HANDOFF-1.43.md`, and `README.md` is the player guide. Where this document and the code disagree, the code is right.
 
 ---
 

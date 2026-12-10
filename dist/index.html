@@ -7,7 +7,7 @@
 <link rel="preload" href="models/rider.json" as="fetch" crossorigin>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fracture Fest</title>
-<meta name="application-version" content="1.42.0">
+<meta name="application-version" content="1.43.0">
 <meta name="claude:search" content="Fracture Fest is a 3D ragdoll physics crash game: launch a shopping cart or a hospital wheelchair down stairs, ramps, a parking garage and a car wash, bail at the edge and score points for every bruise and broken bone. It has a Crash Arcade with combos, air tricks, mutators and a daily challenge, and Safety Trials where you brake and brace to land softly. Cartoon city courses with an X-ray hit camera and an ER report card. Similar to stair-dismount and ragdoll stunt games.">
 <script>
   let reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -316,6 +316,18 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #pause label{display:flex;gap:12px;justify-content:space-between;align-items:center;padding:13px 0;border-top:1px solid #344254;font-size:14px}
 #pause select{color:#fff;background:#28384b;border:1px solid #667689;border-radius:5px;padding:5px}
 #pause input{accent-color:#ffd23f}
+.save-row{display:flex;gap:10px;justify-content:space-between;align-items:center;padding:13px 0 4px;border-top:1px solid #344254;font-size:14px}
+.save-row>span{white-space:nowrap}
+.save-row>div,.save-load-row{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.save-row .btn,#save-panel .btn{font-size:12px;padding:7px 10px;border-radius:7px}
+#save-panel{display:flex;flex-direction:column;gap:7px;padding:6px 0 4px}
+#save-panel [hidden]{display:none}
+#save-panel textarea{width:100%;box-sizing:border-box;resize:vertical;font:11px/1.35 ui-monospace,Menlo,Consolas,monospace;color:#e8eef7;background:#0d1522;border:1px solid #4a5a70;border-radius:7px;padding:7px;word-break:break-all}
+.save-load-row{justify-content:flex-start;align-items:center}
+#save-summary{font-size:12px;color:var(--yel)}
+#save-msg{margin:0;font-size:12px;line-height:1.4;color:#c9d4e3}
+#save-replace:disabled{opacity:.45;cursor:default}
+@media (max-width:420px){.save-row{flex-direction:column;align-items:stretch}.save-row>div{justify-content:flex-start}}
 #pause[open]{animation:ui-pop .24s cubic-bezier(.2,1.3,.4,1)}
 #pause[open]::backdrop{animation:ui-fade .24s ease}
 .pause-pane:not([hidden]){animation:ui-slide .22s ease both}
@@ -725,6 +737,16 @@ canvas#c{touch-action:none}
     <label>Best-run ghost <input id="ghost" type="checkbox"></label>
     <label>Controller rumble <input id="rumble" type="checkbox"></label>
     <label>Reduce motion and flashes <input id="motion" type="checkbox"></label>
+    <div class="save-row"><span>Your save</span><div><button class="btn" id="save-file" type="button">Save to file</button><button class="btn" id="save-copy" type="button">Copy save code</button><button class="btn" id="save-load" type="button">Load save</button></div></div>
+    <div id="save-panel" hidden>
+      <textarea id="save-code" data-view="code" readonly rows="3" aria-label="Your save code" spellcheck="false"></textarea>
+      <div data-view="load">
+        <textarea id="save-paste" rows="3" aria-label="Paste a save code" placeholder="Paste a save code here" spellcheck="false"></textarea>
+        <div class="save-load-row"><button class="btn" id="save-pick" type="button">Choose file…</button><input id="save-pick-input" type="file" accept=".json,application/json,text/plain" hidden><b id="save-summary"></b></div>
+      </div>
+      <p id="save-msg" role="status" hidden></p>
+      <div class="save-load-row" data-view="load"><button class="btn" id="save-replace" type="button" disabled>Replace this device's save</button><button class="btn back" id="save-cancel" type="button">Cancel</button></div>
+    </div>
     <div class="pause-controls"><button class="btn back" id="settings-back" type="button" data-pad-default>Back</button></div>
   </div>
   <div class="pause-pane" id="pause-help" hidden>
