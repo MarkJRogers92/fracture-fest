@@ -6,9 +6,9 @@ function riderCenter(out) { const t = RB.chest.translation(); return out.set(t.x
 const SETTLE_PARTS = ['head', 'chest', 'pelvis'];
 const _settleRay = new THREE.Raycaster(), _v3 = new THREE.Vector3(), _settleScene = [];
 function solidHit(h) {
-  for (let o = h.object; o; o = o.parent) if (!o.visible) return false;
+  for (let o = h.object; o; o = o.parent) if (!o.visible || o.userData.seeThrough) return false;
   const m = h.object.material;
-  return h.object.isMesh && !(m && (m.transparent && m.opacity < 0.6 || m.depthWrite === false));
+  return h.object.isMesh && !(m && (m.userData?.cameraPass || m.transparent && m.opacity < 0.6 || m.depthWrite === false));
 }
 // A character (medic, attendant, guard) standing between the camera and the rider fades to a see-through
 // ghost until they move clear, so the landing and the reaction stay in view. Their body is checked as a
@@ -46,12 +46,57 @@ function ghostIfBlocking(root, height, dt) {
     e.m.depthWrite = ghost ? false : e.depthWrite;
   }
 }
+// Big soft props (the car wash brushes) fade to see-through when the crash camera would sit inside one or look
+// through it at the rider, instead of the camera pulling in among them. Each gets its own copy of its materials
+// so the brushes it is not near stay solid. The camera's sight checks pass through them (their surface's cameraPass).
+const _stC = new THREE.Vector3(), _stD = new THREE.Vector3(), _stE = new THREE.Vector3();
+function updateSeeThrough(dt) {
+  const live = G.state === 'ragdoll' || G.state === 'settle' || G.state === 'report';
+  if (live) riderCenter(_stE);
+  for (const p of propBodies) {
+    const r = p.pr.seeThrough;
+    if (!r || !p.mesh) continue;
+    if (!p.mesh.userData.seeThrough) {
+      p.mesh.userData.seeThrough = true;
+      p.mesh.traverse(o => { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone(); });
+    }
+    let block = false;
+    if (live) {
+      const t = p.b.translation(); _stC.set(t.x, t.y, t.z);
+      if (_stC.distanceTo(camera.position) < r + 1.1) block = true;
+      else {
+        _stD.copy(_stE).sub(camera.position); const len = _stD.length();
+        if (len > 0.5) {
+          _stD.divideScalar(len);
+          const along = _v.copy(_stC).sub(camera.position).dot(_stD);
+          if (along > 0 && along < len - 0.3 && _stC.distanceTo(_v.copy(camera.position).addScaledVector(_stD, along)) < r * 0.95) block = true;
+        }
+      }
+    }
+    // the same fade the characters use, keyed off a pretend height so blocksRider is not re-run
+    const root = p.mesh, mats = root.userData.ghostMats ??= (() => {
+      const list = [];
+      root.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (!list.includes(m)) list.push(m); });
+      return list.map(m => ({ m, opacity: m.opacity, transparent: m.transparent, depthWrite: m.depthWrite }));
+    })();
+    // a brush is a thick tangle of strips: even a faint ghost of one stacks up into a wall, so it fades right out
+    const target = block ? 0 : 1, now = root.userData.ghost ?? 1, next = damp(now, target, 10, dt);
+    root.userData.ghost = Math.abs(next - target) < 0.01 ? target : next;
+    root.visible = root.userData.ghost > 0;
+    const ghost = root.userData.ghost < 0.99;
+    for (const e of mats) {
+      if (e.m.transparent !== (ghost || e.transparent)) { e.m.transparent = ghost || e.transparent; e.m.needsUpdate = true; }
+      e.m.opacity = e.opacity * root.userData.ghost;
+      e.m.depthWrite = ghost ? false : e.depthWrite;
+    }
+  }
+}
 const _textNdc = new THREE.Vector3();
 // Is there a clear line from p along the unit direction for reach metres? Colliders other than the rider's
 // block it, and so do the drawn course and cart: buildings, walls and trim are drawn without colliders. The drawn
 // check runs from the far end back to p, since a wall is only solid from the side it is drawn on.
 function sightClear(p, direction, reach) {
-  if (world.castRay(new RAPIER.Ray(p, direction), reach, true, undefined, undefined, undefined, undefined, collider => !riderByHandle.has(collider.handle))) return false;
+  if (world.castRay(new RAPIER.Ray(p, direction), reach, true, undefined, undefined, undefined, undefined, collider => !riderByHandle.has(collider.handle) && !surfByHandle.get(collider.handle)?.cameraPass)) return false;
   _settleRay.camera = camera; _settleScene.length = 0; _settleScene.push(courseGroup, cartGroup);
   _v3.set(-direction.x, -direction.y, -direction.z);
   _settleRay.set(_v.set(p.x, p.y, p.z).addScaledVector(_v3, -reach), _v3); _settleRay.far = reach - 0.1;
@@ -62,7 +107,7 @@ function sightClear(p, direction, reach) {
 function chaseReach(p, direction, reach) {
   let free = reach;
   const hit = world.castRay(new RAPIER.Ray(p, direction), reach, true, undefined, undefined, undefined, undefined,
-    collider => !riderByHandle.has(collider.handle) && collider.parent()?.handle !== cartBody.handle);
+    collider => !riderByHandle.has(collider.handle) && collider.parent()?.handle !== cartBody.handle && !surfByHandle.get(collider.handle)?.cameraPass);
   if (hit) free = Math.min(free, hit.timeOfImpact ?? hit.toi);
   _settleRay.camera = camera; _settleScene.length = 0; _settleScene.push(courseGroup);
   _v3.set(-direction.x, -direction.y, -direction.z);
@@ -82,7 +127,10 @@ function chooseChaseView(chest, direction, length) {
   const free = chaseReach(chest, direction, reach);
   const direct = free >= reach ? Infinity : Math.max(0.12, free - CHASE_GAP);
   const sideReach = Math.min(length, 4.5);
-  if (direct >= (G.chaseSide ? 2.8 : 2.0) || sideReach < 2) {
+  // tumbling on the ground, a view pulled in to less than about half its length leaves the camera hugging whatever
+  // is in the way (the parkade's shuttle bus), so a clear shoulder is preferred sooner than in the air
+  const grounded = G.state === 'ragdoll' && !Aerial.airborne() ? length * (G.chaseSide ? 0.65 : 0.55) : 0;
+  if (direct >= Math.max(G.chaseSide ? 2.8 : 2.0, grounded) || sideReach < 2) {
     G.chaseSide = false;
     return direct;
   }
@@ -294,11 +342,14 @@ function updateCamera(dt) {
     // how far past a comfortable edge the rider sits (the bottom edge leaves room for the air panel)
     camera.updateMatrixWorld();
     const p = riderCenter(_v).project(camera);
-    const over = Math.max(Math.abs(p.x) - 0.62, p.y - 0.62, -0.4 - p.y, 0);
+    // (a portrait phone's card sits higher up its tall screen, over the lower third)
+    const floor = camera.aspect < 0.85 ? -0.22 : -0.4;
+    const over = Math.max(Math.abs(p.x) - 0.62, p.y - 0.62, floor - p.y, 0);
     G.frameFix = over > 0 ? Math.min(0.6, (G.frameFix ?? 0) + over * 8 * dt) : Math.max(0, (G.frameFix ?? 0) - 0.25 * dt);
     // and nudge the smoothed camera itself, in proportion, so the correction starts this frame rather than after the lag
     if (over > 0) { C.tgt.lerp(_v.copy(riderCenter(_v)), Math.min(0.5, over * 6 * dt)); C.dist *= 1 + Math.min(0.05, over * 2 * dt); }
   } else if (G.frameFix) G.frameFix = G.state === 'ragdoll' ? Math.max(0, G.frameFix - 0.5 * dt) : 0;
+  updateSeeThrough(dt);
   sky.position.copy(camera.position);
   sun.position.copy(C.tgt).addScaledVector(SUN_DIR, 40); sun.target.position.copy(C.tgt);
 }

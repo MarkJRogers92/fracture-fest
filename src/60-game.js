@@ -43,7 +43,11 @@ const HUD = {
     this.chargeFill.style.width = percent;
     this.chargeMarker.style.left = `calc(${percent} - 2px)`;
   },
-  pop(big, small) { const p = $('pop'); p.innerHTML = big + (small ? `<small>${small}</small>` : ''); p.classList.remove('show'); void p.offsetWidth; p.classList.add('show'); },
+  pop(big, small) {
+    const p = $('pop'); p.innerHTML = big + (small ? `<small>${small}</small>` : '');
+    p.classList.remove('show', 'low'); void p.offsetWidth; p.classList.add('show');
+    G.popPlace = 1;   // placed a frame later, once the impact camera has cut in (updateFX)
+  },
 };
 
 // ================= GAME STATE =================
@@ -884,7 +888,9 @@ function updateFX(dt, sdt, t) {
     d.life -= dt; d.v.multiplyScalar(Math.exp(-2.2 * dt)); d.v.y += 0.15 * dt;
     d.s.position.addScaledVector(d.v, sdt / Math.max(dt, 1e-4) * dt);
     const a = d.life / d.max, sz = d.size * (1 + (1 - a) * 2.4);
-    d.s.scale.set(sz, sz, sz); d.s.material.rotation += (d.rot || 0) * dt; d.s.material.opacity = Math.min(1, a * 2.2) * Math.min(1, (1 - a) * 8 + 0.2) * 0.7;
+    // a puff drifting up against the lens would fill the screen with a pale blur, so it thins out close to the camera
+    const nearLens = clamp((d.s.position.distanceTo(camera.position) - sz * 0.5 - 0.4) / 1.4, 0, 1);
+    d.s.scale.set(sz, sz, sz); d.s.material.rotation += (d.rot || 0) * dt; d.s.material.opacity = Math.min(1, a * 2.2) * Math.min(1, (1 - a) * 8 + 0.2) * 0.7 * nearLens;
     if (d.life <= 0) d.s.visible = false;
   }
   for (const r of FX.rings) if (r.life > 0) {
@@ -906,6 +912,22 @@ function updateFX(dt, sdt, t) {
       if (Math.abs(_textNdc.x) > edge) { _textNdc.x = Math.sign(_textNdc.x) * edge; T.s.position.copy(_textNdc.unproject(camera)); }
     }
     if (T.life <= 0) T.s.visible = false;
+  }
+  if (G.popPlace && ++G.popPlace > 2) {
+    // The big banner sits high by default. If that band would cover more of the rider (or the label riding on a
+    // broken bone in the x-ray) than a band low on the screen, this banner drops low instead. Decided on its second
+    // frame, after the impact camera has cut in and while the banner is still fading in, so it never visibly jumps.
+    G.popPlace = 0;
+    const pop = $('pop'), narrow = innerWidth <= 620;
+    const halfW = pop.offsetWidth / innerWidth + 0.04, halfH = pop.offsetHeight / innerHeight + 0.05;
+    const bands = [1 - 2 * (narrow ? 0.37 : 0.26), 1 - 2 * (narrow ? 0.63 : 0.68)], cover = [0, 0];
+    const count = (p, w) => {
+      _textNdc.copy(p).project(camera); if (_textNdc.z >= 1 || Math.abs(_textNdc.x) > halfW) return;
+      bands.forEach((y, i) => { if (Math.abs(_textNdc.y - y) < halfH) cover[i] += w; });
+    };
+    for (const k of ORDER) { const t = RB[k].translation(); count(_v.set(t.x, t.y, t.z), 1); }
+    for (const T of FX.texts) if (T.life > 0.3 && T.follow) count(T.s.position, 4);
+    pop.classList.toggle('low', cover[1] < cover[0]);
   }
   if (FX.flash.life > 0) {
     const f = FX.flash; f.life -= dt;

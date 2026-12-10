@@ -7,7 +7,7 @@
 <link rel="preload" href="models/rider.json" as="fetch" crossorigin>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fracture Fest</title>
-<meta name="application-version" content="1.38.0">
+<meta name="application-version" content="1.39.0">
 <meta name="claude:search" content="Fracture Fest is a 3D ragdoll physics crash game: launch a shopping cart or a hospital wheelchair down stairs, ramps, a parking garage and a car wash, bail at the edge and score points for every bruise and broken bone. It has a Crash Arcade with combos, air tricks, mutators and a daily challenge, and Safety Trials where you brake and brace to land softly. Cartoon city courses with an X-ray hit camera and an ER report card. Similar to stair-dismount and ragdoll stunt games.">
 <script>
   let reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -111,12 +111,13 @@ canvas#c:active{cursor:grabbing}
 #meter{width:340px;height:18px;margin:10px auto 0;border-radius:10px;background:rgba(0,0,0,.45);border:2px solid rgba(255,255,255,.7);overflow:hidden;position:relative}
 #meter i{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#3ddc84,#ffd23f 55%,#ff4757)}
 #meter b{position:absolute;top:-2px;bottom:-2px;width:3px;background:#fff;left:0;z-index:2}
-#pop{position:absolute;top:30%;left:50%;transform:translate(-50%,-50%);font-family:Bungee;font-size:44px;line-height:.95;text-align:center;color:var(--yel);-webkit-text-stroke:3px #2a0d00;paint-order:stroke fill;text-shadow:0 7px 0 rgba(0,0,0,.45);opacity:0;white-space:nowrap}
+#pop{--pop-in:2.2;position:absolute;top:26%;left:50%;transform:translate(-50%,-50%);font-family:Bungee;font-size:44px;line-height:.95;text-align:center;color:var(--yel);-webkit-text-stroke:3px #2a0d00;paint-order:stroke fill;text-shadow:0 7px 0 rgba(0,0,0,.45);opacity:0;white-space:nowrap}
 #pop small{display:block;font-size:20px;color:#fff;-webkit-text-stroke:2px #2a0d00}
 #pop.show{animation:pop 1.5s ease-out forwards}
+#pop.low{top:68%}
 #pop{font-size:clamp(24px,5.2vw,44px)}
 @media (max-width:1000px){#feed{width:250px;top:100px;right:10px;gap:5px}.card{padding:6px 10px 7px}.card b{font-size:12px}.card em{font-size:10px}.card .pts{font-size:13px;top:7px}#pop small{font-size:15px}}
-@keyframes pop{0%{opacity:0;transform:translate(-50%,-50%) scale(2.2) rotate(-6deg)}12%{opacity:1;transform:translate(-50%,-50%) scale(.92) rotate(2deg)}22%{transform:translate(-50%,-50%) scale(1.05) rotate(-1deg)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-62%) scale(1)}}
+@keyframes pop{0%{opacity:0;transform:translate(-50%,-50%) scale(var(--pop-in)) rotate(-6deg)}12%{opacity:1;transform:translate(-50%,-50%) scale(.92) rotate(2deg)}22%{transform:translate(-50%,-50%) scale(1.05) rotate(-1deg)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-62%) scale(1)}}
 #xtag{position:absolute;left:50%;bottom:90px;transform:translateX(-50%);font-family:Bungee;font-size:20px;letter-spacing:8px;color:#9fe3ff;text-shadow:0 0 14px #2fb4ff;opacity:0;transition:opacity .2s}
 #flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none}
 /* title */
@@ -270,6 +271,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 /* the security camera feed during the guard's chase */
 #cctv{position:fixed;right:22px;bottom:96px;width:min(26vw,300px);aspect-ratio:16/10;z-index:5;pointer-events:none;border:3px solid #10151f;border-radius:6px;box-shadow:0 10px 28px rgba(0,0,0,.45);opacity:0;transform:translateY(6px) scale(.98);transition:opacity .18s,transform .18s;background:repeating-linear-gradient(0deg,rgba(0,0,0,.16) 0 1px,transparent 1px 3px);font:800 11px/1 Inter,Arial,sans-serif;color:#e8f0ff;letter-spacing:.06em}
 #cctv.on{opacity:1;transform:none}
+#cctv.aside{transition:none}
 #cctv b{position:absolute;left:8px;top:8px;display:flex;align-items:center;gap:5px;text-shadow:0 1px 2px #000}
 #cctv b i{width:8px;height:8px;border-radius:50%;background:#ff3b30;animation:cctvrec 1s steps(2) infinite}
 #cctv span{position:absolute;left:8px;bottom:8px;text-shadow:0 1px 2px #000}
@@ -501,8 +503,12 @@ canvas#c{touch-action:none}
   #dress-toggle[aria-expanded=false]+#dress-panel{display:none}
   #dress-panel{position:static;text-align:left;margin-top:3px;background:#101b2df5}
   #dress-panel .dp-slot{min-height:44px}
-  #air-panel{width:min(310px,calc(100vw - 28px));max-width:100%}
-  #air-keys{gap:3px 5px}
+  /* slim on a phone: the card sits under the flight, so it hugs its contents and keeps the keys to one row */
+  #air-panel{width:max-content;max-width:calc(100vw - 28px);padding:4px 8px}
+  #air-keys{gap:2px 4px;margin-top:3px;font-size:10px;flex-wrap:nowrap}
+  #air-keys kbd{min-width:14px;padding:0 3px;font-size:9px}
+  #air-keys span{padding:1px 3px}
+  #air-call{margin-top:3px;padding:2px 6px;font-size:10px}
   #feed .card:nth-child(n+4){display:none}
   #touch-controls{inset-inline:max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-right))}
   #meter{max-width:100%}
@@ -539,7 +545,9 @@ canvas#c{touch-action:none}
   #feed .card .pts small{display:none}
   #hint{font-size:12px}
   .sg-now{font-size:14px}.sg-now.go{font-size:17px}.sg-goal{font-size:12px}.sg-steps{margin-bottom:5px}
-  #pop{max-width:90%;white-space:normal;width:max-content;top:37%}
+  /* a narrow screen has no room for the big slam-in: it starts just over full size so the word never runs off the edges */
+  #pop{max-width:90%;white-space:normal;width:max-content;top:37%;--pop-in:1.15}
+  #pop.low{top:63%}
   #xtag{font-size:14px}
   .board{padding:21px 8px 8px;max-height:91dvh}
   .clip{height:27px;width:120px;top:-10px}

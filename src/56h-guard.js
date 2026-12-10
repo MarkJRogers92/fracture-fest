@@ -89,8 +89,10 @@ const Guard = (() => {
   // on a phone the feed shares its corner with the air card and the x-ray tag: it steps aside while you are in the air
   const narrow = matchMedia('(max-width:620px)'), airPanel = $('air-panel');
   function drawFeed() {
-    const on = feeding() && !(narrow.matches && !airPanel.hidden);
+    const aside = narrow.matches && !airPanel.hidden, on = feeding() && !aside;
     frame.classList.toggle('on', on);
+    // stepping aside for the air card is instant: a fade would leave the feed's labels showing through the card
+    frame.classList.toggle('aside', aside);
     if (!on) return;
     const r = frame.getBoundingClientRect(), H = renderer.domElement.clientHeight;
     if (r.width < 40) return;

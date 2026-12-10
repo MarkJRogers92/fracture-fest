@@ -19,10 +19,10 @@ const WASH_SURF = {
   foam: { name: 'Foam pit', hard: 0.28, safetyHard: 0.8 },
   cube: { name: 'Foam cube', hard: 0.18, safetyHard: 0.6 },
   pitEdge: { name: 'Pit padding', hard: 0.45, safetyHard: 0.85 },
-  brush: { name: 'Wash brush', hard: 0.42, brush: true },
+  brush: { name: 'Wash brush', hard: 0.42, brush: true, cameraPass: true },
   tunnel: { name: 'Tunnel wall', hard: 1.05, metal: true },
   wet: { name: 'Wet floor', hard: 0.96 },
-  gantry: { name: 'Gantry beam', hard: 1.15, metal: true },
+  gantry: { name: 'Gantry beam', hard: 1.15, metal: true, cameraPass: true },
   sign: { name: 'Car wash sign', hard: 1.0 },
   customer: { name: "Customer's car", hard: 1.0, metal: true, customer: true },
   booth: { name: 'Pay booth', hard: 1.0 },
@@ -92,7 +92,8 @@ const Suds = (() => {
       b.v.multiplyScalar(Math.exp(-1.8 * dt)); b.v.y += 0.35 * dt;          // bubbles drift up slowly
       b.p.addScaledVector(b.v, dt);
       if (b.p.y < 0.05) { b.p.y = 0.05; b.v.y = Math.abs(b.v.y) * 0.3; }
-      const a = b.life / b.max, k = b.size * Math.min(1, (1 - a) * 6 + 0.3) * (a < 0.12 ? a / 0.12 : 1);
+      // a bubble right against the lens would read as a giant blob, so it shrinks away close to the camera
+      const a = b.life / b.max, k = b.size * Math.min(1, (1 - a) * 6 + 0.3) * (a < 0.12 ? a / 0.12 : 1) * clamp((b.p.distanceTo(camera.position) - 0.6) / 2.4, 0, 1);
       _m.compose(b.p, _q, _s.set(k, k, k)); mesh.setMatrixAt(i, _m);
     }
     mesh.instanceMatrix.needsUpdate = true;
@@ -271,8 +272,10 @@ function buildCarWash() {
     box(x - s * 0.09, 1.1, tMid, 0.02, 0.3, tLen, yellow, { cast: false });
     staticBox(x, H / 2, tMid, 0.08, H / 2, tLen / 2, WASH_SURF.tunnel);
   }
+  // the beams over the open top are thin: the crash camera looks past them (cameraPass) instead of ducking under them
+  const beamSteel = steel.clone(); beamSteel.userData.cameraPass = true;
   for (let z = WASH_TUNNEL.z0; z <= WASH_TUNNEL.z1 + 0.01; z += tLen / 4) {
-    box(0, H + 0.15, z, WASH_TUNNEL.half * 2 + 0.6, 0.3, 0.35, steel);
+    box(0, H + 0.15, z, WASH_TUNNEL.half * 2 + 0.6, 0.3, 0.35, beamSteel);
     for (const s of [-1, 1]) box(s * (WASH_TUNNEL.half + 0.2), H / 2 + 0.15, z, 0.3, H + 0.3, 0.35, steel);
     staticBox(0, H + 0.15, z, WASH_TUNNEL.half + 0.3, 0.15, 0.17, WASH_SURF.gantry);
   }
@@ -301,6 +304,8 @@ function buildCarWash() {
       ? () => RAPIER.ColliderDesc.cylinder(height / 2, radius).setRotation({ x: 0, y: 0, z: Math.SQRT1_2, w: Math.SQRT1_2 })
       : () => RAPIER.ColliderDesc.cylinder(height / 2, radius);
     addProp(m, V3(x, y, z), 0, [{ d: col, m: 50 }], WASH_SURF.brush, key);
+    // a brush the camera would sit inside or look through fades instead of pulling the crash camera in among them
+    PROPS[PROPS.length - 1].seeThrough = Math.max(radius, height / 2) + 0.1;
     CarWash.register(key, axis, speed);
     // frame posts that hold each brush
     if (axis === 'y') box(x, H + 0.05, z, 0.12, 0.25, 0.12, steel);
