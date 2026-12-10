@@ -56,7 +56,14 @@ const Daily = (() => {
   // ghost you race; the board keeps the last 60 days, so about eight weeks back.
   const weekStart = (d = new Date()) => { const m = new Date(d.getFullYear(), d.getMonth(), d.getDate()); m.setDate(m.getDate() - (m.getDay() + 6) % 7); return m; };
   const weekDates = (d = new Date()) => { const m = weekStart(d); return [...Array(7)].map((_, i) => { const x = new Date(m); x.setDate(m.getDate() + i); return dateKey(x); }); };
-  const dayPoints = date => { const b = best(date); return b ? Math.round(Math.min(2, b / plan(date).target) * 100) : 0; };
+  const points = (date, b) => b ? Math.round(Math.min(2, b / plan(date).target) * 100) : 0;
+  const dayPoints = date => points(date, best(date));
+  // the last n days with a best, for a friends score code
+  function recentBests(n = 7) {
+    const out = {};
+    for (let back = 0; back < n; back++) { const d = new Date(); d.setDate(d.getDate() - back); const k = dateKey(d); if (best(k) > 0) out[k] = best(k); }
+    return out;
+  }
   function week(d = new Date()) {
     const dates = weekDates(d), today = dateKey();
     const days = dates.map(date => ({ date, points: dayPoints(date), met: store.days[date]?.met === true, played: best(date) > 0, today: date === today, future: date > today }));
@@ -91,6 +98,7 @@ const Daily = (() => {
       <small>Target ${fmt(p.target)}${b ? ` · Today's best ${fmt(b)}` : ''}${s ? ` · Streak ${s} day${s === 1 ? '' : 's'}` : ''}</small>
       ${weekHTML()}</div>
       <button class="quiet" type="button" id="dailybtn">${met ? 'Play again' : 'Start shift'}</button>
+      ${Friends.cardHTML()}
     </section>`;
   }
 
@@ -124,12 +132,12 @@ const Daily = (() => {
       <h3>Daily shift · ${p.name} <span>${met ? (firstMet ? 'Target met' : 'Cleared') : 'Missed'}</span></h3>
       <p>${fmt(score)} of ${fmt(p.target)} course points${met ? '' : ` · ${fmt(p.target - score)} short`} · Today's best ${fmt(best(p.date))}${s ? ` · Streak ${s} day${s === 1 ? '' : 's'}` : ''}</p>
       ${pastBest && weekBefore <= pastBest && week().points > pastBest ? '<p class="daily-week-pb">New best week!</p>' : ''}
-      ${weekHTML()}
+      ${weekHTML()}${Friends.reportHTML(before, best(p.date))}
     </section>`;
   }
 
   const metCount = () => store.retiredClears + Object.entries(store.days).filter(([date, day]) => date > store.retiredThrough && day.met).length;
-  return { plan, previewHTML, begin, end, finish, streak, best, metCount, week, bestPastWeek, get active() { return active; }, dateKey };
+  return { plan, previewHTML, begin, end, finish, streak, best, metCount, week, bestPastWeek, points, weekDates, recentBests, get active() { return active; }, dateKey };
 })();
 
 const dailyStyle = document.createElement('style');
@@ -143,7 +151,10 @@ dailyStyle.textContent = `
   .daily-shift strong { font-size: 13px; margin: 2px 0; }
   .daily-shift small { font-size: 11px; color: #c8d0db; }
   .daily-shift small.daily-set { color: #9fe7ff; }
+  .daily-shift { flex-wrap: wrap; }
+  .daily-shift > div:first-child { flex: 1 1 0; }
   .daily-shift button { flex: none; }
+  .daily-shift > .friends { flex: 1 0 100%; }
   .daily-report { display: block; color: #222; background: #fff6d6; border-color: #e0b84a; }
   .daily-report.met { background: #e6f8e8; border-color: #5cb46c; }
   .daily-report h3 { margin: 0 0 4px; font: 800 12px/1.2 Inter, system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; }
