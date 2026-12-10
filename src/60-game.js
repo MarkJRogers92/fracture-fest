@@ -957,7 +957,8 @@ function boneColor(key) {
   if (key.startsWith('ribs-')) { const [, side, n] = key.split('-'); return RUN.ribs[side].has(+n) ? TIER[4].color : null; }
   const t = RUN.bones[key]; return t >= 2 ? TIER[Math.min(5, t)].color : null;
 }
-function skeletonSVG() {
+// color(key) gives a bone's colour or null for the plain one; the report shows this run, the Medical File its heatmap
+function skeletonSVG(color = boneColor, glowId = 'glow') {
   const el = [];
   const line = (k, x1, y1, x2, y2, w = 5) => el.push({ k, s: `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke-width="${w}" stroke-linecap="round" STROKE/>` });
   const path = (k, d, w = 4, fill = false) => el.push({ k, s: `<path d="${d}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${fill ? 'FILL' : 'fill="none"'} STROKE/>` });
@@ -979,12 +980,12 @@ function skeletonSVG() {
   }
   path('pelvis', 'M68,236 Q100,288 132,236 Q122,222 100,238 Q78,222 68,236 Z', 4); path('sacrum', 'M94,240 L106,240 L100,258 Z', 2, true); circ('coccyx', 100, 264, 3);
   const body = el.map(e => {
-    const c = boneColor(e.k);
-    if (e.joint) return c ? e.s.replace('FILL', `fill="${c}" opacity=".95"`) : '';
+    const c = color(e.k), s = e.s.replace(/^<(\w+)/, `<$1 data-bone="${e.k}"`);
+    if (e.joint) return c ? s.replace('FILL', `fill="${c}" opacity=".95"`) : '';
     const col = c || '#cfe6ff';
-    return e.s.replace('STROKE', `stroke="${col}"` + (c ? ` filter="url(#glow)"` : ' opacity=".8"')).replace('FILL', `fill="${c || 'rgba(207,230,255,.25)'}"`);
+    return s.replace('STROKE', `stroke="${col}"` + (c ? ` filter="url(#${glowId})"` : ' opacity=".8"')).replace('FILL', `fill="${c || 'rgba(207,230,255,.25)'}"`);
   }).join('');
-  return `<svg viewBox="0 0 200 440" width="100%"><defs><filter id="glow"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+  return `<svg viewBox="0 0 200 440" width="100%"><defs><filter id="${glowId}"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
   <text x="16" y="20" fill="#7fb6e6" font-size="11" font-weight="800" font-family="Inter">R</text><text x="176" y="20" fill="#7fb6e6" font-size="11" font-weight="800" font-family="Inter">L</text>${body}</svg>`;
 }
 function doctorNote() {
@@ -1448,6 +1449,7 @@ function updateMutatorPicker() {
 chooseRide(Vehicles.current.id);
 Unlocks.apply();
 $('gearbtn').onclick = () => Gear.open(() => { updateCoursePicker(); updateSafetyGear(); });
+$('statsbtn').onclick = () => Stats.open();
 G.splash = true;
 function showLayer(id, visible) {
   if (id === 'report' && !visible) cancelReportFlourish();
@@ -1630,7 +1632,7 @@ addEventListener('keydown', e => {
     }
     return;
   }
-  if (Replay.key(e) || Gear.isOpen() || pauseDialog.open || e.altKey || e.metaKey || e.ctrlKey) return;
+  if (Replay.key(e) || Gear.isOpen() || Stats.isOpen() || pauseDialog.open || e.altKey || e.metaKey || e.ctrlKey) return;
   if (e.code === 'Escape' || e.code === 'KeyP') {
     if (!e.repeat) { e.preventDefault(); if (G.state === 'report') openCoursePicker(true); else openSettings(); }
     return;
@@ -1655,7 +1657,7 @@ addEventListener('keyup', e => {
 });
 addEventListener('blur', () => {
   cancelInput();
-  if (!pauseDialog.open && !Gear.isOpen() && ['rolling', 'ragdoll', 'settle'].includes(G.state)) openSettings();
+  if (!pauseDialog.open && !Gear.isOpen() && !Stats.isOpen() && ['rolling', 'ragdoll', 'settle'].includes(G.state)) openSettings();
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) cancelInput(); });
 const touchPresses = new Map();
@@ -1717,10 +1719,10 @@ function pollGamepad() {
   // splash: any button starts
   if (G.splash) { if (pressed.some((p, i) => p && !previousPad[i])) G.splashDismiss?.(); previousPad = pressed; return; }
   // menus: the d-pad and stick move focus, A presses, B backs out
-  if (Gear.isOpen()) {
+  if (Gear.isOpen() || Stats.isOpen()) {
     UI.pad(pad, pressed, just);
     if (just(0)) UI.press();
-    if (just(1) || just(9)) Gear.close?.();
+    if (just(1) || just(9)) { Gear.close?.(); Stats.close(); }
     previousPad = pressed; return;
   }
   if (!Replay.active && pauseDialog.open) {
@@ -1847,7 +1849,7 @@ function frame(now) {
     if (sceneDirty) { composer.render(0); sceneDirty = false; return; }
   }
   leaveFitting();
-  if (pauseDialog.open || Gear.isOpen() || (G.state === 'report' && !Replay.playing && !sceneDirty && !medicTail)) return;
+  if (pauseDialog.open || Gear.isOpen() || Stats.isOpen() || (G.state === 'report' && !Replay.playing && !sceneDirty && !medicTail)) return;
   if (medicTail) { if (Medic.busy) Medic.update(dt); Attendant.update(dt); }
   update(dt); composer.render(dt); Guard.drawFeed(); sceneDirty = false;
 }
@@ -1856,7 +1858,7 @@ function bodySpeed(body) {
   return Math.hypot(v.x, v.y, v.z);
 }
 function update(dt) {
-  if (pauseDialog.open || Gear.isOpen()) return;
+  if (pauseDialog.open || Gear.isOpen() || Stats.isOpen()) return;
   Outfits.update(dt);
   if (Replay.active) { Replay.update(dt); return; }
   if (G.state === 'report') return;

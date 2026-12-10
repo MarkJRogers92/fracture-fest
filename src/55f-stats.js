@@ -141,8 +141,113 @@ const Stats = (() => {
 
   addEventListener('storage', event => { if (!sessionOnly && event.key === KEY) read(); });
 
+  // ---------- the Medical File: totals, a heatmap of every bone broken, the most-broken list and the achievements ----------
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const longDate = d => { const [y, m, day] = d.split('-').map(Number); return `${day} ${MONTHS[m - 1]} ${y}`; };
+  const patientNo = since => { let h = 0x811c9dc5; for (const c of since) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193) >>> 0; return h.toString(16).padStart(8, '0').slice(0, 6).toUpperCase(); };
+  const PALE = [0xff, 0xb3, 0xa8], DEEP = [0xc4, 0x00, 0x1a];
+  // 1 break is the palest red and the most-broken bone the deepest, in between by count
+  function heat(n, max) {
+    const t = max > 1 ? (n - 1) / (max - 1) : 1;
+    return '#' + PALE.map((a, i) => Math.round(a + (DEEP[i] - a) * t).toString(16).padStart(2, '0')).join('');
+  }
+  function boneName(key) {
+    const side = /-[LR]$/.test(key) ? (key.endsWith('L') ? 'Left ' : 'Right ') : '';
+    const base = side ? key.slice(0, -2) : key;
+    let name = { ribs: 'Ribs', foot: 'Foot' }[base];
+    if (!name && typeof PART_BONES !== 'undefined') name = Object.values(PART_BONES).flat().find(b => b.k === base)?.n;
+    name ||= base;
+    return side ? side + name.charAt(0).toLowerCase() + name.slice(1) : name;
+  }
+  const itemName = id => (typeof Wardrobe !== 'undefined' && Wardrobe.ITEMS[id]?.name) || id;
+
+  let dialog = null;
+  function build() {
+    dialog = document.createElement('dialog');
+    dialog.className = 'medical-file';
+    dialog.setAttribute('aria-labelledby', 'mf-title');
+    dialog.addEventListener('keydown', event => event.stopPropagation());
+    dialog.addEventListener('click', event => { if (event.target.closest('.mf-close')) dialog.close(); });
+    const style = document.createElement('style');
+    style.textContent = `
+      .medical-file { box-sizing: border-box; width: min(600px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 18px; border: 1px solid #527383; border-radius: 14px; color: #eef7fa; background: #14232e; box-shadow: 0 20px 60px #0008; overflow: auto; }
+      .medical-file[open] { animation: ui-pop .24s cubic-bezier(.2,1.3,.4,1); }
+      .medical-file::backdrop { background: #070f19bb; backdrop-filter: blur(3px); }
+      .medical-file header, .medical-file footer { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+      .medical-file h2 { margin: 0; color: #a5f3e2; font: 400 18px/1.15 Bungee, system-ui, sans-serif; }
+      .medical-file h3 { margin: 0 0 6px; color: #a5f3e2; font: 400 13px/1.2 Bungee, system-ui, sans-serif; letter-spacing: .02em; }
+      .medical-file .mf-since { color: #9fb6c4; font-size: 12px; }
+      .medical-file .mf-empty { margin: 18px 0; color: #c2d0d9; font-size: 15px; }
+      .medical-file .mf-totals { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 14px 0; }
+      .medical-file .mf-totals div { border-radius: 8px; padding: 7px 6px; background: #1d3240; text-align: center; min-width: 0; }
+      .medical-file .mf-totals span { display: block; color: #9fb6c4; font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+      .medical-file .mf-totals strong { display: block; margin-top: 2px; font-size: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+      .medical-file .mf-body { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 16px; align-items: start; margin-bottom: 16px; }
+      .medical-file .mf-notes { display: grid; grid-template-columns: minmax(0, 1fr) auto; margin: 0 0 6px; font-size: 13px; }
+      .medical-file .mf-notes dt, .medical-file .mf-notes dd { margin: 0; border-top: 1px solid #3b5361; padding: 6px 0; }
+      .medical-file .mf-notes dt { color: #9fb6c4; }
+      .medical-file .mf-notes dd { padding-left: 12px; text-align: right; font-variant-numeric: tabular-nums; }
+      .medical-file .xray { padding: 6px; }
+      .medical-file .mf-legend { display: flex; align-items: center; gap: 6px; margin-top: 6px; color: #9fb6c4; font-size: 11px; }
+      .medical-file .mf-legend i { flex: 1; height: 8px; border-radius: 4px; background: linear-gradient(90deg, #ffb3a8, #c4001a); }
+      .medical-file ol, .medical-file ul { margin: 0 0 14px; padding: 0; list-style: none; }
+      .medical-file .mf-broken li { display: flex; justify-content: space-between; gap: 8px; border-top: 1px solid #3b5361; padding: 6px 0; font-size: 14px; }
+      .medical-file .mf-broken li b { color: #ff8f80; font-variant-numeric: tabular-nums; }
+      .medical-file .mf-ach li { border-top: 1px solid #3b5361; padding: 7px 0; font-size: 13px; outline-offset: 2px; }
+      .medical-file .mf-ach li strong { display: block; font-size: 14px; }
+      .medical-file .mf-ach li span { color: #c2d0d9; }
+      .medical-file .mf-ach li.got strong::before { content: '✓ '; color: #97e7bd; }
+      .medical-file .mf-ach li.got span { color: #a5f3e2; }
+      .medical-file .mf-ach li.locked { opacity: .58; }
+      .medical-file .mf-close { min-height: 42px; min-width: 94px; }
+      @media (max-width: 560px) {
+        .medical-file { padding: 14px; }
+        .medical-file .mf-totals { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-flow: dense; }
+        .medical-file .mf-totals [data-mf-total="bill"] { grid-column: span 2; }
+        .medical-file .mf-body { grid-template-columns: 120px minmax(0, 1fr); gap: 12px; }
+      }`;
+    document.head.append(style);
+    document.body.append(dialog);
+  }
+  function render() {
+    const s = store, total = runs(), bones = Object.entries(s.bones).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    const max = bones[0]?.[1] || 0, fold = k => k.startsWith('ribs-') ? k.split('-').slice(0, 2).join('-') : k;
+    const color = k => { const n = s.bones[fold(k)] || 0; return n > 0 ? heat(n, max) : null; };
+    const seen = (ids, got) => `${ids.filter(id => got[id] > 0).length} of ${ids.length}`;
+    const notes = () => [['Arcade runs', fmt(s.runs.arcade)], ['Safety runs', fmt(s.runs.safety)], ['Arcade points', fmt(s.score)],
+      ['Bones broken', `${Object.keys(s.bones).length} of ${SKELETON_KEYS.length}`], ['Courses', seen(courseIds(), s.courses)], ['Rides', seen(rideIds(), s.rides)]]
+      .map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+    const tile = (id, label, value) => `<div data-mf-total="${id}"><span>${label}</span><strong>${value}</strong></div>`;
+    const header = `<header><h2 id="mf-title">Medical File${s.since ? ` · Patient #${patientNo(s.since)}` : ''}</h2>${s.since ? `<span class="mf-since">Since ${longDate(s.since)}</span>` : ''}</header>`;
+    const chart = total ? `<div class="mf-totals">${tile('runs', 'Runs', fmt(total))}${tile('fractures', 'Fractures', fmt(s.fractures))}${tile('bill', 'Bill', '$' + fmt(s.bill))}${tile('air', 'Longest air', s.maxAir.toFixed(1) + ' s')}${tile('combo', 'Best combo', s.combo ? '×' + +s.combo.toFixed(2) : '—')}</div>
+      <div class="mf-body"><div><div class="xray">${typeof skeletonSVG === 'function' ? skeletonSVG(color, 'mf-glow') : ''}</div>
+        <div class="mf-legend" aria-hidden="true"><span>1</span><i></i><span>${max || 1} break${max > 1 ? 's' : ''}</span></div></div>
+        <div><h3>Most broken</h3>${bones.length ? `<ol class="mf-broken">${bones.slice(0, 3).map(([k, n]) => `<li>${boneName(k)} <b>×${n}</b></li>`).join('')}</ol>` : '<p class="mf-since">Nothing broken yet. Bruises only.</p>'}
+          <h3>Chart</h3><dl class="mf-notes">${notes()}</dl></div></div>`
+      : '<p class="mf-empty">No admissions yet. Crash something.</p>';
+    const ach = ACHIEVEMENTS.map(a => {
+      const date = s.got[a.id], item = a.unlocks ? itemName(a.unlocks) : '';
+      const line = date ? `Earned ${longDate(date)}${item ? ` · ${item} in the Wardrobe` : ''}` : `${a.blurb}${item ? ` Unlocks the ${item}.` : ''}`;
+      return `<li data-mf-ach="${a.id}" class="${date ? 'got' : 'locked'}" data-ui tabindex="-1"><strong>${a.name}</strong><span>${line}</span></li>`;
+    }).join('');
+    const earned = Object.keys(s.got).length;
+    dialog.innerHTML = `${header}${chart}<h3>Achievements · ${earned} of ${ACHIEVEMENTS.length}</h3><ul class="mf-ach">${ach}</ul>
+      <footer><span class="mf-since">Every finished run is filed here.</span><button type="button" class="quiet mf-close">Done</button></footer>`;
+  }
+  function open() {
+    if (!dialog) build();
+    if (dialog.open) return;
+    sync();
+    render();
+    dialog.showModal();
+    dialog.scrollTop = 0;
+    dialog.querySelector('.mf-close').focus({ preventScroll: true });
+    if (typeof UI !== 'undefined') { UI.sound('open'); UI.arrive(dialog); }
+  }
+
   // the Wardrobe read its save before this module existed: let it look again now achievement items can be checked
   if (typeof Wardrobe !== 'undefined') Wardrobe.reload();
 
-  return { KEY, SKELETON_KEYS, ACHIEVEMENTS, AIR_GOAL, record, sync, has: id => Boolean(store.got[id]), data: clone, runs };
+  return { KEY, SKELETON_KEYS, ACHIEVEMENTS, AIR_GOAL, record, sync, has: id => Boolean(store.got[id]), data: clone, runs,
+    open, isOpen: () => Boolean(dialog?.open), close: () => { if (dialog?.open) dialog.close(); } };
 })();
