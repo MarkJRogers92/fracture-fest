@@ -7,7 +7,7 @@
 <link rel="preload" href="models/rider.json" as="fetch" crossorigin>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fracture Fest</title>
-<meta name="application-version" content="1.46.0">
+<meta name="application-version" content="1.47.0">
 <meta name="claude:search" content="Fracture Fest is a 3D ragdoll physics crash game: launch a shopping cart or a hospital wheelchair down stairs, ramps, a parking garage and a car wash, bail at the edge and score points for every bruise and broken bone. It has a Crash Arcade with combos, air tricks, mutators and a daily challenge, and Safety Trials where you brake and brace to land softly. Cartoon city courses with an X-ray hit camera and an ER report card. Similar to stair-dismount and ragdoll stunt games.">
 <script>
   let reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -284,6 +284,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #title .menu-content{min-height:0;overflow:auto;overscroll-behavior:contain;padding:4px 9px 6px 3px;scroll-padding:8px;scrollbar-width:thin;scrollbar-color:#556376 transparent}
 #title .menu-actions{flex:none;border-top:1px solid #75839570;padding:12px 3px 0;gap:9px}
 #title .menu-actions .quiet{min-height:44px}
+/* desktop: all four actions on one row, with room for a four-digit Gear Shop balance (phones keep two rows) */
+@media(min-width:621px){#title .inner{width:min(100%,548px)}#title .menu-actions{gap:8px}#title .menu-actions .quiet{padding-inline:10px}#title #startbtn{padding-inline:20px}}
 .rider-options{margin-top:10px;border-block:1px solid #75839565}
 .rider-options summary{padding:10px 5px;cursor:pointer;font:800 13px/1.4 Inter,system-ui;color:#e9edf2}
 .rider-options summary:focus-visible{outline:2px solid #75e8f6;outline-offset:-2px}

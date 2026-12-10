@@ -1,6 +1,6 @@
 # Fracture Fest
 
-[Version 1.46 release notes](HANDOFF-1.46.md)
+[Version 1.47 release notes](HANDOFF-1.47.md)
 
 Open **index.html** in a current desktop Chrome browser. After the splash screen, press any key (or tap, or press a controller button) to start. Choose **Crash Arcade**, **Safety Trials** or **Career**, select a course or contract and start your run. The built game runs offline with no installation or local server.
 
@@ -151,7 +151,7 @@ The **Gear Shop** button is on the title screen in every mode. Its **Wardrobe** 
 
 ## Medical File
 
-The **Medical File** button on the title screen opens your lifetime record. Every finished run is filed there, Arcade and Safety alike; the tutorial and replays are not. At the top are your totals: runs, fractures, the hospital bill, your longest time in the air and your best combo. A skeleton shows every bone you have ever broken, from pale pink for a bone broken once to deep red for your most-broken one. Beside it are your three most-broken bones and a short chart (Arcade and Safety runs, Arcade points, bones broken out of 34, and the courses and rides you have finished on). Below are 16 achievements, from **First Admission** to **Complete Skeleton** (every bone on the chart) and **Top of the Board** (first on your friends board for a day). Earned ones show the day you earned them, and locked ones say what they need and which Wardrobe item they unlock. When a run earns one, its report says so. Progress you made before 1.46, like an Iron Patient lap 3 or a gold Safety circuit, counts the first time you open the file or the Gear Shop. Your file moves with your save.
+The **Medical File** button on the title screen opens your lifetime record. Every finished run is filed there, Arcade and Safety alike; the tutorial and replays are not. At the top are your totals: runs, fractures, the hospital bill, your longest time in the air and your best combo. A skeleton shows every bone you have ever broken, from pale pink for a bone broken once to deep red for your most-broken one. Beside it are your three most-broken bones and a short chart (Arcade and Safety runs, Arcade points, bones broken out of 34, and the courses and rides you have finished on). Below are 16 achievements, from **First Admission** to **Complete Skeleton** (every bone on the chart) and **Top of the Board** (first on your friends board for a day). Earned ones show the day you earned them, and locked ones say what they need and which Wardrobe item they unlock. When you earn one, a card pops up at the top of the screen and the run's report lists it too. If it gives you a free Wardrobe item (the Head Bandage, the Ortho Halo or the Hospital Gown Cape), press **Wear it** on the card, on the report or next to the achievement in the file: the item goes on and the Wardrobe opens so you can see it. Progress you made before 1.46, like an Iron Patient lap 3 or a gold Safety circuit, counts the next time the title screen appears, or when you open the file or the Gear Shop. On a controller, Up and Down scroll the file. Your file moves with your save.
 
 ## Rebuild from source
 
