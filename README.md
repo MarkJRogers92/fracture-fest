@@ -1,6 +1,6 @@
 # Fracture Fest
 
-[Version 1.43 release notes](HANDOFF-1.43.md)
+[Version 1.44 release notes](HANDOFF-1.44.md)
 
 Open **index.html** in a current desktop Chrome browser. After the splash screen, press any key (or tap, or press a controller button) to start. Choose **Crash Arcade**, **Safety Trials** or **Career**, select a course or contract and start your run. The built game runs offline with no installation or local server.
 
@@ -130,6 +130,8 @@ Toggle **Mutators** under the course list to change the rules: **Moon Day** (low
 **Mercy General Ramp** is for the wheelchair only. Its button appears under the course list when you pick the wheelchair. Bail at the foot of the hospital ramp and send the patient across the ambulance bay toward the gurney and the ambulance.
 
 **Daily Shift** sits at the top of the course menu. Each day picks one course, one or two mutators and a target score, the same for everyone on that date. Beat the target to start or extend your streak. A daily run still counts toward that course's normal records. The card shows this week's board from Monday to Sunday. Each day scores up to 200 points, based on your best run against that day's target. The weekly total is measured against your best earlier week.
+
+**Friends board.** The game has no online leaderboard, so friends swap scores as codes. After a Daily Shift, **Share score** asks once for a nickname, then gives a code with your bests from the last seven days. Send it to friends however you like. They paste it under the Daily card with **Add a friend's code**, see whose it is, and confirm. You then appear on their board: **Today** ranks everyone's best on today's shift, and **This week** ranks the weekly points. The Daily card names the next friend to beat, and the report says who you passed. Share again any day: a newer code from the same player updates them instead of adding them twice. Damaged, impossible or newer-version codes are refused. The board holds 30 friends, each with a **Remove** link. Scores come from the codes people share, and nothing checks them online. The friends list moves with your save.
 
 Every challenge you clear, contract you complete and daily target you beat earns a **★ star**. Stars unlock cart **paints** (Hot Rod at 3, Scrubs Teal at 6, Night Shift at 10, Gold Plated at 15, Bubblegum at 20) and the **Big Head** mutator at 5 and the **Bullet Time** mutator (0.3× speed in the air, and held flips spin fast enough to land doubles) at 8. They also unlock the Wagon at 4, the Office chair at 8 and the Gurney at 12. Pick a paint under the mutators. It colors every ride.
 

@@ -1,6 +1,6 @@
 # Daily Shift friends board (score codes)
 
-Approach picked in conversation on 2026-12-10. The design below is waiting for the user's approval.
+Approach picked and design approved in conversation on 2026-12-10.
 
 ## Why
 
