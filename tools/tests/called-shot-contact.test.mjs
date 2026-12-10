@@ -5,11 +5,12 @@ import vm from 'node:vm';
 
 const source = readFileSync(new URL('../../src/59f-called.js', import.meta.url), 'utf8');
 function fixture() {
+  // the request is feet on the Parkade, where it pays the standard ×1.5 (on the Steps feet is a safe bet)
   const run = { score: 0 }, game = { simT: 0, state: 'ragdoll' }, air = { flying: true };
   const chip = { dataset: {} }, pos = { x: 0, y: 1, z: 0 };
   const shot = vm.runInNewContext(source + '\nCalledShot', {
     $: () => chip, RUN: run, G: game, isSafety: () => false, Tutorial: { active: false },
-    activeCourse: { id: 'plaza' }, Aerial: { airborne: () => air.flying }, Tricks: { landingType: part => part.replace(/[LR]$/, '') },
+    activeCourse: { id: 'garage' }, Aerial: { airborne: () => air.flying }, Tricks: { landingType: part => part.replace(/[LR]$/, '') },
     RB: { chest: { translation: () => pos } }, Crowd: { hype() {} }, HUD: { pop() {} }, AU: {}, fmt: n => String(n),
     spawnText() {}, V3() {}, hypeMult: () => 1.2,
   });
