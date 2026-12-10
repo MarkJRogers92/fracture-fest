@@ -66,7 +66,7 @@ The user picked score codes, which players paste by hand. Design: `docs/superpow
   - The report's nickname label was grey on pale paper.
 - `save-transfer.js` passes.
 - **Suite.** On the 1.44 build: 41 tests, 1 failed. The failure was `career-progress.test.mjs`, which loads `55b-daily.js` in a bare sandbox: Daily now calls Friends, so it threw `Friends is not defined`. The test now loads `55b2-friends.js` beside Daily, and its sandbox's `document` stub gains `addEventListener` and `head.appendChild`. Rerun: 8 of 8 pass. The game build is unchanged by that fix, so the other 40 results stand.
-- Version 1.44.0.
+- Version 1.44.0. Published as artifact version `1796899212-c2aa` (`index.html` and `game.js` changed; the live hashes match `dist/`).
 
 ## Open
 
