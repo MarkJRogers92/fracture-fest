@@ -100,7 +100,7 @@ The second half of the wardrobe and medical file work. 1.45 added the Rider Ward
   - The chart's row lines broke in the middle and now run full width.
 - **Layout.** `responsive-layout.js` passes at 1280 × 720, 390 × 844 and 320 × 640.
 - **Suite:** `bash tools/run-tests.sh`: 45 tests, 0 failed.
-- Version 1.46.0. PUBLISH_RESULT
+- Version 1.46.0. Published to the public web build as version `1796924243-c6e8` (over `1796922311-e048`). Only `game.js` and `index.html` changed; both live sha256 values match `dist/`. The host raised no review warning, which confirms the 1.45 crown and rocket-pack buffer fix.
 
 ## Open
 
