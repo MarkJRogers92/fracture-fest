@@ -351,5 +351,5 @@ function updateCamera(dt) {
   } else if (G.frameFix) G.frameFix = G.state === 'ragdoll' ? Math.max(0, G.frameFix - 0.5 * dt) : 0;
   updateSeeThrough(dt);
   sky.position.copy(camera.position);
-  sun.position.copy(C.tgt).addScaledVector(SUN_DIR, 40); sun.target.position.copy(C.tgt);
+  placeSunShadows(C.tgt);
 }

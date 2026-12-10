@@ -85,7 +85,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.05, 900);
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.12, 900);
 camera.position.set(14, 9, 4);
 
 // ---------- sky ----------
@@ -167,6 +167,26 @@ sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, near: 1, far: 100 });
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; sun.shadow.radius = 4;
 scene.add(sun, sun.target);
+// Keep the sun's moving shadow frustum on its texel grid. Shift the light and target
+// together so snapping never changes the direction of the light.
+const shadowRight = V3(), shadowUp = V3();
+function placeSunShadows(center) {
+  const cam = sun.shadow.camera, size = sun.shadow.mapSize;
+  const stepX = (cam.right - cam.left) / size.x, stepY = (cam.top - cam.bottom) / size.y;
+  shadowRight.set(SUN_DIR.z, 0, -SUN_DIR.x).normalize();
+  shadowUp.crossVectors(SUN_DIR, shadowRight);
+  const x = center.dot(shadowRight), y = center.dot(shadowUp);
+  sun.target.position.copy(center)
+    .addScaledVector(shadowRight, Math.round(x / stepX) * stepX - x)
+    .addScaledVector(shadowUp, Math.round(y / stepY) * stepY - y);
+  sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, 40);
+}
+
+// The directional PCF kernel in three rotates per screen pixel. A fixed angle keeps
+// the same five hardware-filtered taps at a world point while the camera moves.
+THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment
+  .replace('float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2;', 'float phi = 0.0;');
+
 const hemi = new THREE.HemisphereLight(0xc4d2e6, 0x8a7458, 0.55);
 scene.add(hemi);
 
@@ -210,7 +230,7 @@ const GradeShader = {
     // a dark navy film: the lit scene falls to a dim blue so the glowing skeleton reads against it
     vec3 xr = pow(vec3(lt),vec3(2.4))*0.3*vec3(0.26,0.5,1.0) + vec3(0.006,0.016,0.05);
     xr += smoothstep(2.6,8.0,l)*vec3(0.8,0.92,1.0)*1.05;          // only glowing bones get this bright
-    xr *= 1.0 - 0.06*sin(vUv.y*uRes.y*1.6 + uTime*30.);
+    xr *= 1.0 - 0.025 * sin(vUv.y * uRes.y * 0.85);
     col = mix(col, xr, uXray*0.96*(1.-hot));
     // a glowing bone is so bright that tone mapping would bleach it to cream: paint it a fixed, pulsing red
     col = mix(col, vec3(0.7,0.0,0.0)*(0.85 + 0.15*sin(uTime*10.)), hot*uXray);   // a modest pure red: brighter, ACES drifts it to orange

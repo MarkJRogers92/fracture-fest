@@ -159,8 +159,7 @@ const Replay = (() => {
     const fov = closeup ? 46 : wide ? 54 : mix(a.fov, b.fov);
     if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
     sky.position.copy(camera.position);
-    sun.target.position.copy(scratchTarget);
-    sun.position.copy(scratchTarget).addScaledVector(SUN_DIR, 40);
+    placeSunShadows(scratchTarget);
     setFace(a.face);
     if (playback.marks !== a.marks) applyFractures(a.marks);
     gradeKeys.forEach((key, index) => {

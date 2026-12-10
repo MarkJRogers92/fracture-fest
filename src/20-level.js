@@ -276,7 +276,10 @@ function buildPlaza() {
   const flights = [{ z: Z0, y: TOP_Y, n: N1 }, { z: Z2, y: MID_Y, n: N2 }];
   for (const f of flights) for (let i = 0; i < f.n; i++) {
     const top = f.y - (i + 1) * RISE, za = f.z + i * STEP_RUN, zb = za + STEP_RUN, zm = (za + zb) / 2;
-    addStatic(xf(new THREE.BoxGeometry(HALF_W * 2, top, STEP_RUN), 0, top / 2, zm), MAT.conc, { uv: 0.5 });
+    // The second flight ends flush with the pavers. A plane avoids coincident faces on a zero-height box.
+    const flat = top <= 1e-6;
+    const tread = flat ? new THREE.PlaneGeometry(HALF_W * 2, STEP_RUN) : new THREE.BoxGeometry(HALF_W * 2, top, STEP_RUN);
+    addStatic(xf(tread, 0, flat ? 0 : top / 2, zm, flat ? -Math.PI / 2 : 0), MAT.conc, { uv: 0.5 });
     addStatic(xf(new THREE.BoxGeometry(HALF_W * 2 - 0.04, 0.008, 0.05), 0, top + 0.004, zb - 0.03), MAT.paint, { cast: false });
     staticBox(0, top / 2, zm, HALF_W, top / 2, STEP_RUN / 2, SURF.step);
     addStatic(xf(new THREE.PlaneGeometry(HALF_W * 2, 0.07), 0, top + 0.002, za + 0.035, -Math.PI / 2), MAT.aoStrip, { cast: false, receive: false });
@@ -286,7 +289,9 @@ function buildPlaza() {
   staticBox(0, MID_Y / 2, (Z1 + Z2) / 2, HALF_W, MID_Y / 2, LAND / 2, SURF.step);
 
   // --- upper terrace (platform) ---
-  addStatic(xf(new THREE.BoxGeometry(80, TOP_Y, 34), 0, TOP_Y / 2, Z0 - 17), MAT.conc, { uv: 0.5 });
+  // Sink the visual base below the pavers and grass. The deck collision and the painted cues stay at course height.
+  const deckBase = TOP_Y - 0.025;
+  addStatic(xf(new THREE.BoxGeometry(80, deckBase, 34), 0, deckBase / 2, Z0 - 17), MAT.conc, { uv: 0.5 });
   staticBox(0, TOP_Y / 2, Z0 - 17, 40, TOP_Y / 2, 17, SURF.deck);
   addStatic(xf(new THREE.PlaneGeometry(36, 18), 0, TOP_Y + 0.003, Z0 - 9, -Math.PI / 2), MAT.pavers, { cast: false, uv: 0.5 });
   for (const s of [-1, 1]) addStatic(xf(new THREE.PlaneGeometry(22, 34), s * 29, TOP_Y + 0.003, Z0 - 17, -Math.PI / 2), MAT.grass, { cast: false, uv: 0.33 });

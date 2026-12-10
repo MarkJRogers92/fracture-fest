@@ -281,7 +281,12 @@ function buildCarWash() {
   // entrance facade and the big sign
   box(0, H + 1.25, WASH_TUNNEL.z0 - 0.1, 9, 1.9, 0.3, blue);
   staticBox(0, H + 1.25, WASH_TUNNEL.z0 - 0.1, 4.5, 0.95, 0.15, WASH_SURF.sign);
-  for (const s of [-1, 1]) { box(s * 3.6, (H + 2.2) / 2, WASH_TUNNEL.z0 - 0.1, 1.8, H + 2.2, 0.3, white); staticBox(s * 3.6, (H + 2.2) / 2, WASH_TUNNEL.z0 - 0.1, 0.9, (H + 2.2) / 2, 0.15, WASH_SURF.sign); }
+  for (const s of [-1, 1]) {
+    // Stop the visible columns under the sign so their faces cannot fight it for depth.
+    const height = H + 0.3;
+    box(s * 3.6, height / 2, WASH_TUNNEL.z0 - 0.1, 1.8, height, 0.3, white);
+    staticBox(s * 3.6, (H + 2.2) / 2, WASH_TUNNEL.z0 - 0.1, 0.9, (H + 2.2) / 2, 0.15, WASH_SURF.sign);
+  }
   sign('SUDS CITY CAR WASH', 0, H + 1.3, WASH_TUNNEL.z0 - 0.27, 8.4, 1.1, '#ffffff', null, Math.PI, 'bold 104px sans-serif');
   sign('ENTER ▸ BRUSHES SPINNING', 0, H + 0.55, WASH_TUNNEL.z0 - 0.27, 5.2, 0.36, '#ffd23f', null, Math.PI, 'bold 64px sans-serif');
   // brushes: vertical pairs spin so their inner faces sweep down the tunnel; a top brush rolls over them
