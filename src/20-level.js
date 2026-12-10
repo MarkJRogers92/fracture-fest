@@ -103,7 +103,25 @@ function flushStatic() {
 }
 
 // ---------- static physics definitions (rebuilt each run) ----------
-let STATIC, PROPS, flags, activeCourse, courseGroup;
+let STATIC, PROPS, activeCourse, courseGroup;
+const flagTime = { value: 0 }, flagWave = { value: 0 };
+function waveFlag(shader, phase) {
+  shader.uniforms.flagTime = flagTime;
+  shader.uniforms.flagWave = flagWave;
+  shader.uniforms.flagPhase = phase;
+  shader.vertexShader = `
+    uniform float flagTime, flagWave, flagPhase;
+    float flagDisplacement(float x) {
+      return flagWave * x * (sin(x * 3.2 - flagTime * 5. + flagPhase) * (0.13 / 1.9)
+        + sin(x * 6. - flagTime * 7.) * 0.02);
+    }
+  ` + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    transformed.z += flagDisplacement(position.x);`);
+  // Match the slope of the cloth for lighting. The depth material uses the same displacement for its shadow.
+  shader.vertexShader = shader.vertexShader.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+    float flagSlope = (flagDisplacement(position.x + 0.01) - flagDisplacement(position.x - 0.01)) / 0.02;
+    objectNormal = normalize(vec3(-flagSlope, 0., 1.));`);
+}
 function staticBox(cx, cy, cz, hx, hy, hz, surf, rot) {
   const d = RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(cx, cy, cz).setFriction(0.8);
   if (rot) d.setRotation(rot);
@@ -403,7 +421,10 @@ function buildPlaza() {
     const fg = new THREE.PlaneGeometry(1.9, 1.15, 18, 8); fg.translate(0.95, 0, 0);
     const fm = new THREE.Mesh(fg, std(0xffffff, 0.85, 0, { map: TX.flag, side: THREE.DoubleSide }));
     fm.position.set(x + 0.05, TOP_Y + 8.3, BZ + 3.5); fm.castShadow = true; courseGroup.add(fm);
-    flags.push({ mesh: fm, base: fg.attributes.position.array.slice(), phase: rand(0, 6) });
+    const phase = { value: rand(0, 6) };
+    fm.material.onBeforeCompile = shader => waveFlag(shader, phase);
+    fm.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
+    fm.customDepthMaterial.onBeforeCompile = fm.material.onBeforeCompile;
   }
 
   // --- rooftop plant ---
@@ -713,15 +734,15 @@ function selectCourse(id) {
   let cached = courseCache.get(id);
   if (!cached) {
     courseGroup = new THREE.Group(); courseGroup.name = id; scene.add(courseGroup);
-    STATIC = []; PROPS = []; flags = []; FOOT = [];
+    STATIC = []; PROPS = []; FOOT = [];
     if (balanceSeed !== null) layoutRandom = seededRandom(balanceSeed + ':layout:' + id);
     activeCourse.build(); flushStatic();
     Backdrop.build(activeCourse, FOOT); FOOT = null;
-    cached = { group: courseGroup, static: STATIC, props: PROPS, flags };
+    cached = { group: courseGroup, static: STATIC, props: PROPS };
     courseCache.set(id, cached);
   }
   courseGroup = cached.group;
-  STATIC = cached.static; PROPS = cached.props; flags = cached.flags;
+  STATIC = cached.static; PROPS = cached.props;
   courseGroup.visible = true;
 }
 function groundAt(x, z) { return activeCourse.groundAt(x, z); }

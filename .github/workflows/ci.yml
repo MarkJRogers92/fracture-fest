@@ -1,0 +1,29 @@
+name: Build and smoke test
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            tools/tests/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: node --test tools/tests/*.test.mjs
+      - run: npm ci --prefix tools/tests
+      - run: npx --prefix tools/tests playwright install --with-deps chromium
+      - name: Browser smoke tests
+        run: |
+          node tools/tests/regress.js
+          node tools/tests/iron-retry.js
+          node tools/tests/web-build.js

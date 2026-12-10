@@ -182,10 +182,15 @@ const GradeShader = {
   float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }
   void main(){
     vec2 c = vUv-0.5; float r = length(c);
-    vec3 col = vec3(0.);
-    float jit = hash(gl_FragCoord.xy);
-    for(int i=0;i<6;i++){ float t=(float(i)+jit)/6.; col += texture2D(tDiffuse, 0.5 + c*(1.-uRadial*t*0.045)).rgb; }
-    col /= 6.;
+    vec3 col;
+    if (uRadial > 0.001) {
+      col = vec3(0.);
+      float jit = hash(gl_FragCoord.xy);
+      for(int i=0;i<6;i++){ float t=(float(i)+jit)/6.; col += texture2D(tDiffuse, 0.5 + c*(1.-uRadial*t*0.045)).rgb; }
+      col /= 6.;
+    } else {
+      col = texture2D(tDiffuse, vUv).rgb;
+    }
     vec2 off = c*uAber*0.018;
     col.r = mix(col.r, texture2D(tDiffuse, vUv+off).r, clamp(uAber,0.,1.));
     col.b = mix(col.b, texture2D(tDiffuse, vUv-off).b, clamp(uAber,0.,1.));
