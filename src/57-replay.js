@@ -221,6 +221,7 @@ const Replay = (() => {
       #replay-peak i{display:inline-block;position:relative;top:-1px;width:8px;height:8px;transform:rotate(45deg);border-radius:1px;background:#ffbc79}
       #replay-peak:hover i,#replay-peak:focus-visible i{background:#fff1ce}
       #ff-replay #replay-clip{border-color:#ff6b6b;color:#ffd2d2}
+      .ff-no-save #ff-replay #replay-clip,.ff-no-save #ff-replay #replay-postcard{display:none}
       #ff-replay #replay-postcard{border-color:#ffd9a0;color:#ffe9c8}
       #ff-replay #replay-clip.rec{background:#d62f2f;color:#fff;border-color:#ff8a8a;animation:clip-rec 1s ease-in-out infinite}
       @keyframes clip-rec{50%{opacity:.6}}
@@ -463,7 +464,7 @@ const Replay = (() => {
         await deliverClip(blob, name);
         if (playback === job.owner && !clip) clipStatus(`Clip saved · ${(blob.size / 1048576).toFixed(1)} MB`);
       } catch (error) {
-        if (playback === job.owner && !clip) clipStatus(error?.code === 'declined' ? 'Clip not saved' : 'Saving clips is not available here');
+        if (playback === job.owner && !clip) clipStatus(saveError(error, 'Clip'));
       }
     };
     // Display the encoding canvas while WebGL is idle. MediaRecorder and the game audio mix both
@@ -534,6 +535,7 @@ const Replay = (() => {
   }
 
   function saveClip() {
+    if (document.documentElement.classList.contains('ff-no-save')) return;
     if (!playback || clip) return;
     const source = renderer.domElement;
     const types = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
@@ -560,6 +562,17 @@ const Replay = (() => {
   // Inside the Claude artifact viewer files go through its downloads capability (the viewer confirms each
   // save); opened as a plain file, the browser download link is used.
   const downloadsReady = typeof window.claude?.use === 'function' ? window.claude.use('downloads').catch(() => null) : Promise.resolve(undefined);
+  // A view that cannot save at all hides both buttons rather than letting someone record a whole clip first.
+  downloadsReady.then(downloads => { if (downloads === null) document.documentElement.classList.add('ff-no-save'); });
+  function saveError(error, what) {
+    switch (error?.code) {
+      case 'declined': return `${what} not saved`;
+      case 'rate_limited': return 'Another save is waiting for an answer. Try again in a moment';
+      case 'host_unavailable': return `This app cannot save files. Open Fracture Fest in a browser to save the ${what.toLowerCase()}`;
+      case 'too_large': return `${what} is too large to save here. Try a shorter selection`;
+      default: return `Saving ${what.toLowerCase()}s is not available here`;
+    }
+  }
   async function deliverClip(blob, name) {
     const downloads = await downloadsReady;
     if (downloads) return downloads.save({ filename: name, data: blob });
@@ -606,14 +619,14 @@ const Replay = (() => {
     return cv;
   }
   function savePostcard() {
-    if (!playback || clip) return;
+    if (!playback || clip || document.documentElement.classList.contains('ff-no-save')) return;
     const run = playback.run, cv = postcardCanvas();
     clipStatus('Saving postcard…');
     cv.toBlob(async blob => {
       if (!blob) { clipStatus('Could not make the postcard'); return; }
       const name = `fracture-fest-postcard-${run.course}-${run.safety ? run.frames.at(-1).score + 'pct' : Math.round(run.total)}.png`;
       try { await deliverClip(blob, name); clipStatus('Postcard saved'); }
-      catch (error) { clipStatus(error?.code === 'declined' ? 'Postcard not saved' : 'Saving postcards is not available here'); }
+      catch (error) { clipStatus(saveError(error, 'Postcard')); }
     }, 'image/png');
   }
 
