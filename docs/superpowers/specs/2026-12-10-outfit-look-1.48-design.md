@@ -135,7 +135,10 @@ Today the medic, guard, attendant and fans all start loading during idle time at
    - It flies with the head's velocity plus a pop upwards and a spin.
    - It falls under gravity and settles on the ground (`groundAt`), with one small bounce. It does not collide with anything else.
    - It is back on the head at the next title or aim state.
-   - Replays show the hat on the head (my call: replays record the rig, and adding the hat to the recording is not worth the cost).
+   - **Replays show the hat flying off (the user asked for this when approving).**
+     - The flying hat is its own object, always in the scene, and is included in the objects the replay records every frame.
+     - Each recorded frame also stores whether the hat is off.
+     - Playback (the full replay, the best-trick replay, clips and the postcard) shows the head's hat or the flying one to match, so the hat leaves the head at the same moment it did live.
    - In Big Head, the flying hat keeps the head's scale.
    - A hat worn over the Safety helmet flies off the same way (my call).
    - The rule for which characters load follows each one's own visibility rule, so Daily Shift and Career runs on those courses count too (my call).
@@ -160,6 +163,7 @@ Today the medic, guard, attendant and fans all start loading during idle time at
   - cape vertices move at speed and are still at rest;
   - the wings move only while airborne;
   - the hat leaves the head on a bone-breaking impact and is back on at the next aim;
+  - a replay of that run shows the hat on the head before the impact and off it afterwards, at the recorded position;
   - the Medical File shows a portrait image that is 160 px wide.
 - Performance: the 1.47 `perf.js` method, repeated with the new outfits, within the budget above.
 
