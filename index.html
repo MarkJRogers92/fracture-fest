@@ -6317,16 +6317,17 @@ float mvn(vec2 p){ vec2 i = floor(p), u = fract(p); u = u*u*(3.-2.*u); return mi
       <button id="replay-press" type="button" aria-label="Jump to bail press">Press</button>
       <button id="replay-release" type="button" aria-label="Jump to rider release">Release</button></div></div>
       <div class="replay-actions"><button id="replay-full" type="button">Full run</button><button id="replay-bail" type="button" hidden>Bail timing</button><button id="replay-highlight" type="button">Biggest hit</button>
-      <button id="replay-best" type="button">Top run</button><button id="replay-trick" type="button">Best trick</button><button id="replay-clip" type="button" title="Record this replay to a video file">\u25CF Save clip</button><button id="replay-postcard" type="button" title="Save this moment as a postcard image (C)">Postcard</button>
-      <select class="replay-export-format" id="replay-format" aria-label="Clip format"><option value="view">Original</option><option value="portrait">Portrait 9:16</option></select></div>
+      <button id="replay-best" type="button">Top run</button><button id="replay-trick" type="button">Best trick</button><button id="replay-clip" type="button" title="Record this replay to a video file">\u25CF Save clip</button>
+      <select class="replay-export-format" id="replay-format" aria-label="Clip format"><option value="view">Original</option><option value="portrait">Portrait 9:16</option></select>
+      <button id="replay-postcard" type="button" title="Save this moment as a postcard image (C)">Postcard</button></div>
       <div class="replay-options">
       <label for="replay-camera">Camera</label><select id="replay-camera"><option value="director">Director</option><option value="wide">Wide</option></select>
       <label for="replay-speed">Speed</label><select id="replay-speed"><option value="1">1\xD7</option><option value="0.5">\xBD\xD7</option><option value="0.25">\xBC\xD7</option></select></div></div>`;let gA=document.createElement("style");return gA.textContent=`#ff-replay{position:fixed;inset:0;z-index:25;pointer-events:none;font-size:13px;color:#fff}
       #ff-replay .replay-header,#ff-replay .replay-console{background:linear-gradient(150deg,#132037f5,#09121ef5);border:1px solid #42536b;border-radius:12px;box-shadow:0 8px 30px #0007}
-      #ff-replay .replay-header{position:absolute;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(560px,calc(100% - 24px));padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+      #ff-replay .replay-header{position:absolute;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(640px,calc(100% - 24px));padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px}
       #ff-replay b{font-family:Bungee,system-ui,sans-serif;font-weight:900;color:var(--yel);font-size:clamp(14px,4vw,19px);display:block}
       #replay-mode{font-weight:700;color:#dce7f1}
-      #ff-replay .replay-console{position:absolute;bottom:max(14px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(560px,calc(100% - 24px));max-height:calc(100dvh - 88px);overflow:auto;padding:10px 12px;pointer-events:auto}
+      #ff-replay .replay-console{position:absolute;bottom:max(14px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(640px,calc(100% - 24px));max-height:calc(100dvh - 88px);overflow:auto;padding:10px 12px;pointer-events:auto}
       body:has(#ff-replay:not([hidden])) :is(#hud,#cctv){visibility:hidden}
       #ff-replay .replay-transport,#ff-replay .replay-actions,#replay-bail-jumps:not([hidden]){display:flex;align-items:center;gap:6px;flex-wrap:wrap}
       #ff-replay .replay-transport{margin:2px 0 8px}
