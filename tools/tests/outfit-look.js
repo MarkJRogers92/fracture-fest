@@ -27,7 +27,7 @@ const seed = ({ rider = 'classic', wardrobe } = {}) => ({
   ...(wardrobe ? { 'ff-wardrobe-v1': JSON.stringify(wardrobe) } : {}),
 });
 
-async function open(browser, storage, errors, viewport = { width: 1280, height: 720 }) {
+async function open(browser, storage, errors, viewport = { width: 1280, height: 720 }, query = '') {
   const context = await browser.newContext({ viewport, deviceScaleFactor: 1 });
   const page = await context.newPage();
   page.on('pageerror', error => errors.push(error.message));
@@ -37,7 +37,7 @@ async function open(browser, storage, errors, viewport = { width: 1280, height: 
     sessionStorage.setItem('seeded', '1');
     for (const [key, value] of Object.entries(storage)) localStorage.setItem(key, value);
   }, storage);
-  await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 180000 });
+  await page.goto(url + query, { waitUntil: 'domcontentloaded', timeout: 180000 });
   await page.waitForFunction(() => window.FF && FF.G.state === 'title' && FF.Outfits, null, { timeout: 180000 });
   return page;
 }
@@ -193,6 +193,111 @@ async function motion(browser, errors) {
   console.log('PASS the cape ripples and the wings flap');
 }
 
+// a bone-breaking crash knocks the hat off: it flies, lands and lies there, the replay shows it leave, and the next
+// attempt puts it back on
+async function hatFlies(browser, errors) {
+  const page = await open(browser, seed({ wardrobe: { owned: ['cone', 'dome'], equipped: { hat: 'cone' } } }), errors, undefined, '?nointro&balanceSeed=hat-flies');
+  const flyer = () => {
+    const f = FF.Outfits.flyer, p = new FF.THREE.Vector3(), s = new FF.THREE.Vector3();
+    f.updateWorldMatrix(true, true); f.getWorldPosition(p); f.getWorldScale(s);
+    return { hatOff: FF.Outfits.hatOff(), hat: FF.Outfits.debug().hat.visible, visible: f.visible, at: p.toArray(), scale: s.x, ground: FF.course.groundAt(p.x, p.z) };
+  };
+  await page.evaluate(`window.flyer = ${flyer}`);
+  const live = await page.evaluate(() => {
+    FF.manualFrames = true;
+    document.querySelector('[data-mode=arcade]').click(); document.querySelector('[data-course="plaza"]').click(); FF.advance(0.1, 60, false);
+    const before = FF.Outfits.hatOff();
+    document.getElementById('startbtn').click(); FF.advance(0.3, 60, false);
+    FF.key('Space'); FF.advance(1 / 60, 60, false); FF.G.charge = 0.9; FF.key('Space', 'keyup');
+    let offAt = null, brokeAt = null;
+    for (let i = 0; i < 3000 && FF.G.state !== 'settle'; i++) {
+      FF.advance(1 / 60, 60, false);
+      if (offAt === null && FF.Outfits.hatOff()) offAt = i;
+      if (brokeAt === null && FF.run.injuries.some(x => x.tier >= 3)) brokeAt = i;
+    }
+    const state = FF.G.state;
+    FF.advance(2, 60, false);
+    return { before, offAt, brokeAt, state, ...flyer() };
+  });
+  console.log('hat', JSON.stringify(live));
+  assert.equal(live.before, false);
+  assert.ok(live.brokeAt !== null, 'the run broke no bone: pick another seed');
+  assert.equal(live.offAt, live.brokeAt, 'the hat comes off on the bone-breaking hit');
+  assert.equal(live.state, 'settle');
+  assert.equal(live.hatOff, true); assert.equal(live.hat, false); assert.equal(live.visible, true);
+  assert.ok(live.at[1] >= live.ground - 0.01 && live.at[1] < live.ground + 0.5, `the hat does not lie on the ground (${live.at[1].toFixed(2)} over ${live.ground.toFixed(2)})`);
+  // still where it fell a second later: it has come to rest
+  const still = await page.evaluate(() => { FF.advance(1, 60, false); return flyer().at; });
+  assert.ok(Math.hypot(...still.map((v, i) => v - live.at[i])) < 0.001, 'the hat is still moving on the ground');
+
+  const replay = await page.evaluate(() => {
+    if (FF.G.state !== 'report') { FF.key('Space'); FF.advance(1 / 60, 60, false); FF.key('Space', 'keyup'); }
+    document.getElementById('replaybtn').click();
+    const [low, high] = FF.Replay.span;
+    FF.Replay.seek(low + 0.1); const start = flyer();
+    FF.Replay.seek(high); const end = flyer();
+    FF.Replay.close(); const after = flyer();
+    return { active: FF.Replay.active, start, end, after };
+  });
+  console.log('replay', JSON.stringify({ start: replay.start.hatOff, end: replay.end.at, after: replay.after.at }));
+  assert.equal(replay.start.hatOff, false, 'the replay starts with the hat on'); assert.equal(replay.start.hat, true); assert.equal(replay.start.visible, false);
+  assert.equal(replay.end.hatOff, true, 'the replay ends with the hat off'); assert.equal(replay.end.visible, true);
+  assert.ok(Math.hypot(...replay.end.at.map((v, i) => v - live.at[i])) < 0.05, 'the replay hat lands where the live one did');
+  assert.equal(replay.active, false);
+  assert.equal(replay.after.hatOff, true); assert.equal(replay.after.visible, true); assert.equal(replay.after.hat, false);
+  assert.ok(Math.hypot(...replay.after.at.map((v, i) => v - live.at[i])) < 0.001, 'closing the replay leaves the hat where it fell');
+
+  const looks = await page.evaluate(() => {
+    FF.Wardrobe.tryOn('dome'); FF.advance(1 / 60, 60, false);
+    const d = FF.Outfits.debug(), trying = { hat: d.hat.id, shown: d.hat.visible, flyer: FF.Outfits.flyer.visible };
+    FF.Wardrobe.endTryOn(); FF.advance(1 / 60, 60, false);
+    const back = flyer();
+    // (on the report the game leaves x-ray alone, so it is switched on directly)
+    FF.setXray(true); const xray = { on: FF.G.xrayOn, flyer: FF.Outfits.flyer.visible }; FF.setXray(false);
+    return { trying, back, xray };
+  });
+  assert.deepEqual(looks.trying, { hat: 'dome', shown: true, flyer: false }, 'trying the dome on shows it, and hides the fallen cone');
+  assert.equal(looks.back.hatOff, true); assert.equal(looks.back.visible, true);
+  assert.ok(Math.hypot(...looks.back.at.map((v, i) => v - live.at[i])) < 0.001, 'after the try-on the cone still lies where it fell');
+  assert.deepEqual(looks.xray, { on: true, flyer: false }, 'x-ray hides the fallen hat');
+
+  const next = await page.evaluate(() => {
+    FF.key('KeyR'); FF.advance(1 / 60, 60, false); FF.key('KeyR', 'keyup');
+    for (let i = 0; i < 30 && FF.G.state !== 'aim'; i++) FF.advance(1 / 30, 30, false);
+    const at = { state: FF.G.state, ...flyer() };
+    FF.Mutators.force(['bighead']);
+    FF.key('KeyR'); FF.advance(1 / 60, 60, false); FF.key('KeyR', 'keyup');
+    for (let i = 0; i < 30 && FF.G.state !== 'aim'; i++) FF.advance(1 / 30, 30, false);
+    const head = new FF.THREE.Vector3(); FF.RV.head.g.updateWorldMatrix(true, false); FF.RV.head.g.getWorldScale(head);
+    FF.Outfits.knock(new FF.THREE.Vector3());
+    const big = { state: FF.G.state, head: head.x, ...flyer() };
+    FF.Mutators.force(null);
+    return { at, big };
+  });
+  assert.equal(next.at.state, 'aim'); assert.equal(next.at.hatOff, false); assert.equal(next.at.hat, true); assert.equal(next.at.visible, false);
+  assert.equal(next.big.hatOff, true);
+  assert.ok(next.big.head > 1.5, `Big Head is not on (${next.big.head})`);
+  assert.ok(Math.abs(next.big.scale - next.big.head) < 0.01, `the flying hat is not head-sized (${next.big.scale} vs ${next.big.head})`);
+  await page.context().close();
+
+  // a Safety throw sends the rider flying clear of the cart: the hat goes too
+  const safety = await open(browser, seed({ wardrobe: { owned: ['cone'], equipped: { hat: 'cone' } } }), errors, undefined, '?nointro&balanceSeed=safety-guide');
+  const thrown = await safety.evaluate(() => {
+    FF.manualFrames = true;
+    document.querySelector('[data-course="plaza"]').click(); document.querySelector('[data-mode=safety]').click(); FF.advance(0.1, 60, false);
+    document.getElementById('startbtn').click(); FF.advance(0.5, 60, false);
+    FF.key('Space'); FF.advance(0.45, 60, false); FF.key('Space', 'keyup');
+    for (let i = 0; i < 900 && !FF.run.thrownClear; i++) FF.advance(1 / 60, 60, false);
+    return { thrown: !!FF.run.thrownClear, broke: FF.run.injuries.some(x => x.tier >= 3), off: FF.Outfits.hatOff() };
+  });
+  console.log('safety', JSON.stringify(thrown));
+  assert.equal(thrown.thrown, true, 'the Safety run never threw the rider clear');
+  assert.equal(thrown.broke, false, 'a bone broke before the throw: the throw alone must knock the hat off');
+  assert.equal(thrown.off, true, 'the throw did not knock the hat off');
+  await safety.context().close();
+  console.log('PASS the hat flies off on a bone-breaking crash, in its replay too');
+}
+
 (async () => {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   url = `http://127.0.0.1:${server.address().port}/index.html`;
@@ -203,6 +308,7 @@ async function motion(browser, errors) {
     await hats(browser, errors);
     await backs(browser, errors);
     await motion(browser, errors);
+    await hatFlies(browser, errors);
     assert.deepEqual(errors, [], 'no page errors');
     console.log('outfit-look: PASS');
   } finally {

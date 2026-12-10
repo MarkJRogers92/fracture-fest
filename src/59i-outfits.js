@@ -600,6 +600,12 @@ const Outfits = (() => {
 
   // ---------- state ----------
   let xray = false, applied = '', currentRider = 'classic', film = 'navy';
+  // a hat knocked off in a crash: a copy of it flies from the head, bounces once and lies where it lands until the
+  // next attempt. offShown is what is drawn (a replay frame says whether the hat is off yet); off is the live state
+  const flyer = new THREE.Group();
+  flyer.name = 'outfit-flyer'; flyer.visible = false;
+  if (typeof scene !== 'undefined') scene.add(flyer);
+  let off = null, offShown = false, flyerId = null;
   const riderKey = () => (typeof MeshyRider !== 'undefined' && MeshyRider.active && MeshyRider.skin) || 'classic';
   const rideId = () => (typeof Vehicles !== 'undefined' && Vehicles.current?.id) || 'cart';
   const helmetShown = () => typeof safetyGear !== 'undefined' && safetyGear.helmet.some(m => m.visible);
@@ -620,7 +626,7 @@ const Outfits = (() => {
     currentRider = riderKey();
     const fit = FIT[currentRider], helmet = helmetShown();
     for (const item of Object.values(items)) {
-      const on = !xray && worn[item.slot] === item.id;
+      const on = !xray && worn[item.slot] === item.id && !(item.slot === 'hat' && offShown && flyerId === item.id);
       item.group.visible = on;
       if (!on) continue;
       if (item.slot === 'hat') {
@@ -639,13 +645,15 @@ const Outfits = (() => {
         item.group.scale.setScalar(currentRider === 'classic' ? 1 : 0.95);
       }
     }
-    // the classic rider's own backwards cap gives way to a hat
+    // the classic rider's own backwards cap gives way to a hat (and stays away while the hat lies where it fell)
     if (RV.head.cap) RV.head.cap.visible = !worn.hat || xray;
+    flyer.visible = offShown && !xray && worn.hat === flyerId;
     setFilm(worn.film);
     applied = currentRider + helmet + rideId();
     if (typeof sceneDirty !== 'undefined') sceneDirty = true;
   }
-  Wardrobe.onChange(() => apply());
+  // wearing a different hat puts things back; a try-on leaves the fallen hat lying where it is
+  Wardrobe.onChange(() => { if (off && Wardrobe.saved().hat !== off.id) restore(); else apply(); });
 
   function setXray(on) { if (xray === on) return; xray = on; apply(); }
 
@@ -722,8 +730,55 @@ const Outfits = (() => {
     }
   }
 
+  function knock(vel) {
+    const id = Wardrobe.worn().hat, item = items[id];
+    if (!item || !item.group.visible || off) return false;
+    item.group.updateWorldMatrix(true, false);
+    item.group.matrixWorld.decompose(flyer.position, flyer.quaternion, flyer.scale);
+    flyer.clear();
+    const body = item.group.clone();
+    body.position.set(0, 0, 0); body.quaternion.identity(); body.scale.setScalar(1); body.visible = true;
+    flyer.add(body);
+    const spin = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize().multiplyScalar(7 + Math.random() * 2);
+    off = { id, v: vel.clone().add(new THREE.Vector3(0, 2.5, 0)), w: spin, lift: -item.minY * flyer.scale.y, bounced: false, resting: false, upright: null, t: 0 };
+    flyerId = id; offShown = true;
+    apply();
+    return true;
+  }
+  function restore() {
+    if (!off) return;
+    off = null; offShown = false;
+    apply();
+  }
+  const _up = new THREE.Vector3(0, 1, 0), _fw = new THREE.Vector3();
+  function fly(dt) {
+    const h = dt * (typeof G !== 'undefined' ? G.timeScale ?? 1 : 1);
+    off.t += h;
+    off.v.y -= 9.8 * h;
+    flyer.position.addScaledVector(off.v, h);
+    const turn = off.w.length();
+    if (turn > 1e-4) { _q.setFromAxisAngle(_v.copy(off.w).divideScalar(turn), turn * h); flyer.quaternion.premultiply(_q); }
+    const ground = groundAt(flyer.position.x, flyer.position.z), floor = (Number.isFinite(ground) ? ground : -50) + off.lift;
+    if (!off.upright && (flyer.position.y <= floor || off.t > 6)) {
+      // it lands the way up it was spinning closest to, turned however it faced
+      _fw.set(0, 0, 1).applyQuaternion(flyer.quaternion);
+      off.upright = new THREE.Quaternion().setFromAxisAngle(_up, Math.atan2(_fw.x, _fw.z));
+    }
+    if (off.upright) flyer.quaternion.slerp(off.upright, 1 - Math.exp(-12 * h));
+    if (flyer.position.y <= floor || off.t > 6) {
+      flyer.position.y = Math.max(flyer.position.y, floor);
+      if (!off.bounced && off.v.y < -1) { off.bounced = true; off.v.set(off.v.x * 0.5, -off.v.y * 0.3, off.v.z * 0.5); off.w.multiplyScalar(0.4); }
+      else { off.resting = true; flyer.position.y = floor; flyer.quaternion.copy(off.upright); }
+    }
+  }
+
   function update(dt) {
     if (riderKey() + helmetShown() + rideId() !== applied) apply();
+    const replaying = typeof Replay !== 'undefined' && Replay.active;
+    if (off && !replaying) {
+      if (G.state === 'title' || G.state === 'aim') restore();   // the next attempt starts with the hat back on
+      else if (!off.resting && dt > 0) fly(dt);
+    }
     animate(dt);
     if (!sparksAlive) return;
     let alive = 0;
@@ -783,5 +838,9 @@ const Outfits = (() => {
     return url;
   }
 
-  return { apply, setXray, bail, update, debug, closeUp, rider: () => currentRider, FILMS, FIT, ready: () => new Promise(resolve => { const wait = () => loading ? setTimeout(wait, 50) : resolve(); wait(); }) };
+  return { apply, setXray, bail, update, debug, closeUp, knock, flyer,
+    // whether the hat is off the head as drawn: the live state, or the replay frame being shown
+    hatOff: () => offShown,
+    // replay playback: whether this frame shows the hat off yet
+    showHatOff(on) { on = !!on; if (on === offShown) return; offShown = on; apply(); }, rider: () => currentRider, FILMS, FIT, ready: () => new Promise(resolve => { const wait = () => loading ? setTimeout(wait, 50) : resolve(); wait(); }) };
 })();

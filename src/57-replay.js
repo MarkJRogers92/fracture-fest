@@ -11,7 +11,7 @@ const Replay = (() => {
 
   function objects() {
     return [camera, cartGroup, ...ORDER.map(key => RV[key].g), ...propBodies.map(prop => prop.mesh),
-      ...ORDER.flatMap(key => RV[key].limb ? [RV[key].limb.up, RV[key].limb.lo] : [])];
+      ...ORDER.flatMap(key => RV[key].limb ? [RV[key].limb.up, RV[key].limb.lo] : []), Outfits.flyer];
   }
 
   function ribs() {
@@ -36,7 +36,7 @@ const Replay = (() => {
       target: G.cam.tgt.toArray(), grade: gradeKeys.map(key => grade.uniforms[key].value),
       score: isSafety() ? safetyCondition() : RUN.score, diagnoses: RUN.injuries.length,
       visibleProps: propBodies.map(prop => prop.mesh.visible),
-      air: air?.airborne ? { ...air } : null,
+      air: air?.airborne ? { ...air } : null, hatOff: Outfits.hatOff(),
     };
   }
 
@@ -134,6 +134,7 @@ const Replay = (() => {
       node.quaternion.fromArray(p, start + 3).slerp(nextRotation.fromArray(q, start + 3), blend);
     });
     propBodies.forEach((prop, index) => { prop.mesh.visible = a.visibleProps[index]; });
+    Outfits.showHatOff(a.hatOff);
     if (Number.isFinite(a.wheelPhase) && Number.isFinite(b.wheelPhase)) setCartWheelPhase(mix(a.wheelPhase, b.wheelPhase));
     scratchTarget.fromArray(a.target).lerp(nextTarget.fromArray(b.target), blend);
     if (closeup) {
@@ -712,7 +713,7 @@ const Replay = (() => {
     return true;
   }
 
-  return { reset, record, markBailPress, impact, finish, key, update, saveClip, savePostcard, deliverFile: deliverClip, postcardCanvas: () => playback ? postcardCanvas() : null, get recording() { return Boolean(clip); },
+  return { reset, record, markBailPress, impact, finish, key, update, close, seek: time => playback && seek(time), get span() { return playback ? [playback.low, playback.high] : null; }, saveClip, savePostcard, deliverFile: deliverClip, postcardCanvas: () => playback ? postcardCanvas() : null, get recording() { return Boolean(clip); },
     get active() { return Boolean(playback); },
     get playing() { return Boolean(playback?.playing); },
     reportButtons: () => latest ? '<button class="btn ff-replay-launch" id="replaybtn" type="button">Watch replay</button>'

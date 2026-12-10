@@ -522,6 +522,7 @@ function releaseRider(bail, cause = bail ? 'bail' : 'unknown') {
   }
   if ((edgeThrow || kickerPop) && RUN) { RUN.thrownClear = true; HUD.pop("YOU'RE FLYING!", 'get your feet under you'); }
   if (bail || RUN?.thrownClear) Outfits.bail();
+  if (RUN?.thrownClear) { const hv = RB.head.linvel(); Outfits.knock(V3(hv.x, hv.y, hv.z)); }   // flung clear: the hat goes its own way
   setRiderGroups(RIDER_NOCART); G.cartIgnoreT = kickerPop || edgeThrow ? 1.6 : dockSpill ? 0.92 : 0.45;
   G.state = 'ragdoll'; G.releaseT = 0; G.braking = false; RUN.lastContact = G.simT;
   // the throw: how far the pelvis travels over the ground before the first touchdown (the Code Blue contract)
@@ -730,6 +731,7 @@ function onImpact(part, dv, surf) {
   const side = dir.clone().applyQuaternion(_q).x > 0 ? 'L' : 'R';
   const protectedSpeed = isSafety() ? v * SafetyAir.braceFactor(v, cpt, part) * Gear.mitigation(part) : v;
   const tier = injure(part, protectedSpeed, side);
+  if (tier >= 3) { const hv = RB.head.linvel(); Outfits.knock(V3(hv.x, hv.y, hv.z)); }   // a broken bone knocks the hat clean off
   if (isSafety() && RUN.hitLog && RUN.hitLog.length < 40) RUN.hitLog.push([+G.simT.toFixed(2), part, +v.toFixed(1), +protectedSpeed.toFixed(1), tier]);
   if (partType(part) === 'head' && protectedSpeed >= 5) concuss(protectedSpeed);
   const impactTier = Math.max(tier, part === 'head' && protectedSpeed >= 5 && RUN.concussion ? RUN.concussion + 2 : 0);
