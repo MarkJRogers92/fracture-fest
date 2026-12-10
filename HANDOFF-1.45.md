@@ -80,7 +80,12 @@ Everything for sale costs 1,800 credits in total.
 - **Layout.** Checked at 1280 × 720 and on an iPhone 13: both tabs, the fitting room and the phone preview. `responsive-layout.js` passes.
 - **Build size.** `index.html` is 13.8 MB, up from 13.4 MB in 1.44.
 - **Suite:** `bash tools/run-tests.sh`: 43 tests, 0 failed.
-- Version 1.45.0. PUBLISH_RESULT
+- Version 1.45.0. Published to the public artifact as version `1796922311-e048`, over 1.44's `1796899212-c2aa`. Six files changed: `index.html`, `game.js`, and the crown and rocket pack models (`.json` and `.jpg` each). The live sha256 of all 60 files matches `dist/`.
+- **Publish fix: the crown model failed the host's review.** The first publish warned that people outside the organization could not open the game, because `models/crown.json` could not be reviewed. Sending the same file again failed the same way.
+  - Cause: the crown and rocket pack buffers began with their index list (0, 1, 2, ...). Its first bytes, `00 00 01 00`, are the magic number of an .ico image. The older models begin with vertex data.
+  - Fix: `splitGLB` in `tools/build.mjs` now packs a model's first vertex view ahead of an index view that would open the buffer. Only `crown.json` and `rocket-pack.json` change. Every other file in `dist/` is byte-identical.
+  - `web-build.js` now checks that no model buffer starts like an .ico or .cur image, and that the crown and rocket pack load in the web build. The old `crown.json` fails the new check.
+  - After the fixed files were published, the host said no review of the new file had failed so far. The outcome only shows on the next publish, so 1.46's publish will confirm it.
 
 ## Open
 

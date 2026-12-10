@@ -2,6 +2,8 @@
 // - Every file in dist/ is a type the host serves (no .glb), and the page carries no embedded model or sound blocks.
 // - The game boots from game.js, the rider, patient, medic, guard, attendant and all five fans load from glTF JSON
 //   with JPEG textures, the physics engine arrives as rapier.wasm, and the sound effects as MP3 files.
+// - The Wardrobe's crown and rocket pack load from their glTF JSON too (1.45). No model's buffer opens with the
+//   magic number of an .ico image (00 00 01 00, an index list 0, 1, 2), which the artifact host's review rejects.
 // - A Crash Arcade run plays to the report with no console errors or failed requests.
 const assert = require('node:assert/strict');
 const http = require('node:http');
@@ -19,6 +21,12 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'applic
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   assert.ok(!/application\/octet-stream" id=/.test(html) && !html.includes('id="sfx-data"'), 'the web page still embeds assets');
   assert.ok(Buffer.byteLength(html) < 600 * 1024, `the web index.html is too large (${Buffer.byteLength(html)})`);
+  for (const file of walk(path.join(root, 'models')).filter(f => f.endsWith('.json'))) {
+    for (const buffer of JSON.parse(fs.readFileSync(file, 'utf8')).buffers ?? []) {
+      const head = Buffer.from(buffer.uri.slice(buffer.uri.indexOf(',') + 1, buffer.uri.indexOf(',') + 9), 'base64');
+      assert.ok(!(head[0] === 0 && head[1] === 0 && (head[2] === 1 || head[2] === 2) && head[3] === 0), `${path.basename(file)}'s buffer starts like an .ico or .cur image`);
+    }
+  }
 
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://x');
@@ -45,7 +53,11 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'applic
     page.on('pageerror', error => errors.push(error.message));
     page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
     page.on('requestfailed', req => errors.push('request failed: ' + req.url()));
-    await page.addInitScript(() => localStorage.setItem('ff-settings-v1', JSON.stringify({ quality: 'performance', rider: 'classic', motion: false })));
+    await page.addInitScript(() => {
+      localStorage.setItem('ff-settings-v1', JSON.stringify({ quality: 'performance', rider: 'classic', motion: false }));
+      localStorage.setItem('ff-rank-v1', JSON.stringify({ xp: 6000, trail: 'classic' }));
+      localStorage.setItem('ff-wardrobe-v1', JSON.stringify({ owned: ['crown', 'rocket'], equipped: { hat: 'crown', back: 'rocket' } }));
+    });
     await page.goto(`http://127.0.0.1:${port}/?nointro&balanceSeed=web-build`, { waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForFunction(() => window.FF, null, { timeout: 120000 });
     const loads = await page.evaluate(async () => {
@@ -54,10 +66,12 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'applic
       FF.MeshyRider.use('meshy');
       const medic = await FF.Medic.load(), guard = await FF.Guard.load(), attendant = await FF.Attendant.load();
       await FF.Fans.load();
-      return { rider, patient, medic: !!medic, guard: FF.Guard.loaded, attendant: FF.Attendant.loaded, fans: FF.Fans.count, has: FF.MeshyRider.has('patient') };
+      await FF.Outfits.ready();
+      const outfit = FF.Outfits.debug();
+      return { rider, patient, medic: !!medic, guard: FF.Guard.loaded, attendant: FF.Attendant.loaded, fans: FF.Fans.count, has: FF.MeshyRider.has('patient'), crown: outfit.hat?.glb, rocket: outfit.back?.glb };
     });
     console.log('models', JSON.stringify(loads));
-    assert.deepEqual(loads, { rider: true, patient: true, medic: true, guard: true, attendant: true, fans: 5, has: true });
+    assert.deepEqual(loads, { rider: true, patient: true, medic: true, guard: true, attendant: true, fans: 5, has: true, crown: true, rocket: true });
     // sounds start with the audio context: a click unlocks it
     await page.mouse.click(5, 5);
     await page.evaluate(() => { FF.AU.init?.(); FF.SFX.load(); });

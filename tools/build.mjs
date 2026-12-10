@@ -164,11 +164,18 @@ function splitGLB(glb, name) {
     views.push({ ...view, buffer: 0, byteOffset: offset, byteLength: data.length });
     offset += data.length;
   };
-  gltf.bufferViews.forEach((view, i) => {
-    if (imageViews.has(i) || !referenced.has(i)) return;
-    const start = view.byteOffset ?? 0;
+  // A buffer that opens with an index list (0, 1, 2, ...) begins 00 00 01 00, the magic number of an .ico image,
+  // and the artifact host's review cannot pass it. Such a model leads with its first vertex view instead.
+  const order = gltf.bufferViews.map((_, i) => i).filter(i => !imageViews.has(i) && referenced.has(i));
+  const isIndex = i => gltf.bufferViews[i].target === 34963;
+  if (order.length && isIndex(order[0])) {
+    const first = order.findIndex(i => !isIndex(i));
+    if (first > 0) order.unshift(...order.splice(first, 1));
+  }
+  for (const i of order) {
+    const view = gltf.bufferViews[i], start = view.byteOffset ?? 0;
     pack(i, bin.subarray(start, start + view.byteLength), view);
-  });
+  }
   added.forEach(({ data, target, byteStride }, k) => pack(-(k + 1), data, { target, ...(byteStride ? { byteStride } : {}) }));
   gltf.bufferViews = views;
   for (const accessor of gltf.accessors ?? []) {
