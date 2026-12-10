@@ -125,7 +125,8 @@ New tiers:
 ## Checks
 
 - **Settings pane.** Checked with the save panel open, in both its code and load views, at 1280 × 720 and on an iPhone 13. It fits and scrolls, with no console errors. The "Your save" label no longer wraps on desktop.
-- **Suite.** On the 1.43 build: see the release commit.
+- **Suite.** On the 1.43 build: 40 tests, 0 failed.
+- **Published** as artifact version `1796885222-ff73` (`index.html` and `game.js` changed; the live hashes match `dist/`).
 
 ## Open
 
