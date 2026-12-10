@@ -237,12 +237,13 @@ const Stats = (() => {
   function open() {
     if (!dialog) build();
     if (dialog.open) return;
-    sync();
+    const earned = sync();
     render();
     dialog.showModal();
     dialog.scrollTop = 0;
     dialog.querySelector('.mf-close').focus({ preventScroll: true });
     if (typeof UI !== 'undefined') { UI.sound('open'); UI.arrive(dialog); }
+    if (earned.length && typeof Toast !== 'undefined') Toast.achievements(earned, 200);
   }
 
   // the Wardrobe read its save before this module existed: let it look again once Stats is defined (a microtask,

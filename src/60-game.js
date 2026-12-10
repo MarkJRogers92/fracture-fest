@@ -1011,10 +1011,29 @@ function recordRun(score, bill) {
     score, bill, fractures: RUN.fractures, bones: RUN.injuries.filter(i => i.tier >= 3).map(i => i.key), maxAir: RUN.maxAir, combo: RUN.peakCombo || 1,
     calledLong: Boolean(RUN.called?.hit && RUN.called?.long), fullHouse: Boolean(RUN.dress?.full),
   });
+  Toast.achievements(earned, 900);
   return achievementsHTML(earned);
 }
+// a free Wardrobe item (price null) can be worn straight from the report line
 function achievementsHTML(earned) {
-  return earned.map(a => `<p class="trial-tip achievement-note"><strong>Achievement</strong> · ${a.name}${a.unlocks ? ` · unlocks ${Wardrobe.ITEMS[a.unlocks].name} in the Wardrobe` : ''}</p>`).join('');
+  return earned.map(a => {
+    const item = a.unlocks ? Wardrobe.ITEMS[a.unlocks] : null;
+    return `<p class="trial-tip achievement-note"><strong>Achievement</strong> · ${a.name}${item ? ` · unlocks ${item.name} in the Wardrobe` : ''}${item && item.price === null ? ` <button type="button" class="quiet report-wear" data-wear="${a.unlocks}">Wear it</button>` : ''}</p>`;
+  }).join('');
+}
+// Wear it (the pop-up, the report line, the Medical File): put the item on, then show it in the Wardrobe
+function wearUnlock(id) {
+  const item = Wardrobe.ITEMS[id];
+  if (!item || !Wardrobe.owned(id)) return;
+  if (Wardrobe.saved()[item.slot] !== id) Wardrobe.wear(id, item.slot);
+  for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
+  const onTitle = G.state === 'title';
+  Gear.open(() => { if (onTitle) updateCoursePicker(); updateSafetyGear(); sceneDirty = true; }, 'wardrobe');
+}
+// achievements an older save already proves, shown once the title has arrived
+function titleAchievements(delay = 700) {
+  const earned = Stats.sync();
+  if (earned.length) Toast.achievements(earned, delay);
 }
 function showSafetyReport() {
   const result = Safety.finish(activeCourse.id, RUN, G.furthestZ);
@@ -1074,6 +1093,7 @@ function showSafetyReport() {
     </div></div>`;
   showReportLayer(); bindCareerReport(career);
   $('reportgear').onclick = () => Gear.open(() => { updateSafetyGear(); sceneDirty = true; });
+$('report').addEventListener('click', event => { const wear = event.target.closest('[data-wear]'); if (wear) wearUnlock(wear.dataset.wear); });
   if ($('nextstage')) $('nextstage').onclick = () => { chooseCourse(next); startRun(); };
   if ($('ironnext')) $('ironnext').onclick = () => startRun();
   if ($('ironagain')) $('ironagain').onclick = startIron;
@@ -1551,6 +1571,7 @@ function openCoursePicker(focus = false) {
   showLayer('title', true);
   $('settingsbtn').hidden = false;
   updateCoursePicker(); updateHudCourse();
+  titleAchievements();
   placeCheckpointMarker();
   if (focus) {
     const selected = Career.viewing
@@ -1990,6 +2011,7 @@ window.__boot?.(1, 'Ready');
     splash.inert = true;
     G.splash = false; G.splashDismiss = null;
     $('title').inert = false; $('settingsbtn').inert = false; canvas.inert = false;
+    titleAchievements(skip ? 300 : 900);
     if (!skip) {
       enableGameAudio(); UI.sound('start');
       if (!settings.motion) $('title').classList.add('enter');
@@ -2028,6 +2050,6 @@ window.__boot?.(1, 'Ready');
     G.splashDismiss = () => dismiss();
   }
 }
-window.FF = { THREE, RV, Wardrobe, Outfits, Stats, setXray, setRiderStyle: rider => { settings.rider = rider; applySettings(); }, Rank, SaveFile, Friends, refreshTitle: () => updateCoursePicker(), get courseGroup() { return courseGroup; }, setFace, get face() { return currentFace; }, CalledShot, Dressing, SafetyMat, Medic, Guard, Attendant, Fans, Drill, Wind, Scars, get texts() { return FX.texts; }, Tutorial, UI, Career, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails };
+window.FF = { THREE, RV, Wardrobe, Outfits, Stats, Toast, setXray, setRiderStyle: rider => { settings.rider = rider; applySettings(); }, Rank, SaveFile, Friends, refreshTitle: () => updateCoursePicker(), get courseGroup() { return courseGroup; }, setFace, get face() { return currentFace; }, CalledShot, Dressing, SafetyMat, Medic, Guard, Attendant, Fans, Drill, Wind, Scars, get texts() { return FX.texts; }, Tutorial, UI, Career, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails };
 FF.advance = (sec, fps = 60, render = true) => { for (let i = 0; i < sec * fps; i++) { if (G.state === 'report' && !Replay.active) { if (Medic.busy) Medic.update(1 / fps); if (Attendant.busy) Attendant.update(1 / fps); } update(1 / fps); } if (render) { composer.render(1 / fps); Guard.drawFeed(); } };
 FF.key = (code, type = 'keydown') => dispatchEvent(new KeyboardEvent(type, { code }));

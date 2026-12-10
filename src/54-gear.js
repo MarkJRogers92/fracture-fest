@@ -249,7 +249,7 @@ const Gear = (() => {
     readWallet();
     afterPurchase = typeof onChange === 'function' ? onChange : undefined;
     // achievements an older save already proves (an Iron Patient best, the gold circuit) unlock their Wardrobe items here
-    if (typeof Stats !== 'undefined') Stats.sync();
+    const earned = typeof Stats !== 'undefined' ? Stats.sync() : [];
     const inSafety = typeof isSafety === 'function' && isSafety(), inCareer = typeof Career !== 'undefined' && Career.active;
     showTab(which ?? tab ?? (!inSafety && !inCareer ? 'wardrobe' : 'safety'));
     shop.showModal();
@@ -257,6 +257,7 @@ const Gear = (() => {
     shop.scrollTop = 0;
     tabs.find(button => button.dataset.gearTab === tab)?.focus({ preventScroll: true });
     UI.sound('open'); UI.arrive(shop);
+    if (earned.length && typeof Toast !== 'undefined') Toast.achievements(earned, 200);
   }
 
   addEventListener('storage', event => {
