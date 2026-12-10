@@ -1,6 +1,6 @@
 # Rider Wardrobe and Medical File — design
 
-Status: draft for approval · 2026-12-10 · two releases: 1.45 (Wardrobe), 1.46 (Medical File)
+Status: approved by the user · 2026-12-10 · two releases: 1.45 (Wardrobe), 1.46 (Medical File)
 
 ## Why
 
