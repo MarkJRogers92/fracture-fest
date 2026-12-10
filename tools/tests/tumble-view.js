@@ -67,7 +67,9 @@ function playCourse(course) {
     ray.set(FF.camera.position, direction);
     ray.far = distance - 0.14;
     const physicalHit = FF.world.castRay({ origin: FF.camera.position, dir: direction }, ray.far, true,
-      undefined, undefined, undefined, undefined, collider => !riderAndCart.has(collider.parent()?.handle));
+      // the camera deliberately looks through car wash brushes and gantry beams, which fade out of the way
+      // instead; whether they still hide the rider is judged from what is drawn (visibleSurface)
+      undefined, undefined, undefined, undefined, collider => !riderAndCart.has(collider.parent()?.handle) && !FF.surfOf?.(collider.handle)?.cameraPass);
     if (physicalHit || ray.intersectObject(group, true).some(visibleSurface)) {
       blocked++; streak++; longest = Math.max(longest, streak);
     } else streak = 0;

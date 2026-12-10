@@ -50,9 +50,37 @@ function ghostIfBlocking(root, height, dt) {
 // through it at the rider, instead of the camera pulling in among them. Each gets its own copy of its materials
 // so the brushes it is not near stay solid. The camera's sight checks pass through them (their surface's cameraPass).
 const _stC = new THREE.Vector3(), _stD = new THREE.Vector3(), _stE = new THREE.Vector3();
+// Thin drawn parts the camera looks past (the car wash gantry beams, material userData.cameraPass) fade while one
+// crosses the line to the rider, so a beam never sits over the chest.
+const _passMats = new WeakMap();
+function fadePassMats(live, dt) {
+  const mats = _passMats.get(courseGroup) ?? (() => {
+    const list = [];
+    courseGroup.traverse(o => { if (o.isMesh && o.material?.userData?.cameraPass && !list.some(e => e.m === o.material)) list.push({ m: o.material, opacity: o.material.opacity }); });
+    _passMats.set(courseGroup, list); return list;
+  })();
+  if (!mats.length) return;
+  let block = false;
+  if (live) {
+    _stD.copy(_stE).sub(camera.position); const len = _stD.length();
+    if (len > 0.5) {
+      _stD.divideScalar(len);
+      block = !!world.castRay(new RAPIER.Ray(camera.position, _stD), len - 0.2, true, undefined, undefined, undefined, undefined,
+        collider => { const s = surfByHandle.get(collider.handle); return !!s?.cameraPass && !s.brush; });
+    }
+  }
+  for (const e of mats) {
+    const target = block ? 0.3 : 1, next = damp(e.m.userData.ghost ?? 1, target, 12, dt);
+    e.m.userData.ghost = Math.abs(next - target) < 0.01 ? target : next;
+    const ghost = e.m.userData.ghost < 0.99;
+    if (e.m.transparent !== ghost) { e.m.transparent = ghost; e.m.needsUpdate = true; }
+    e.m.opacity = e.opacity * e.m.userData.ghost; e.m.depthWrite = !ghost;
+  }
+}
 function updateSeeThrough(dt) {
   const live = G.state === 'ragdoll' || G.state === 'settle' || G.state === 'report';
   if (live) riderCenter(_stE);
+  fadePassMats(live, dt);
   for (const p of propBodies) {
     const r = p.pr.seeThrough;
     if (!r || !p.mesh) continue;
