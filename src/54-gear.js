@@ -211,8 +211,18 @@ const Gear = (() => {
     return { earned, paid: careerPaid };
   }
 
+  // the Wardrobe's purchases: true once the credits are taken and saved, false (and nothing written) otherwise
+  function spend(cost) {
+    if (!Number.isSafeInteger(cost) || cost <= 0) return false;
+    readWallet();
+    if (credits < cost) { refresh(); return false; }
+    credits -= cost;
+    saveWallet();
+    return true;
+  }
+
   // extra credits for skills and gauntlet progress, on top of reward()
   function grant(n) { if (!(n > 0)) return 0; readWallet(); credits += Math.round(n); saveWallet(); return Math.round(n); }
-  return { level, mitigation, reward, grant, settleCareer, open, balance: () => credits, airControl: () => kits[kit].air, airSlow: () => items.focus.factors[level('focus')], windResist: () => items.windbreaker.factors[level('windbreaker')],
+  return { level, mitigation, reward, grant, spend, settleCareer, open, balance: () => credits, airControl: () => kits[kit].air, airSlow: () => items.focus.factors[level('focus')], windResist: () => items.windbreaker.factors[level('windbreaker')],
     kitName: () => kits[kit].name, isOpen: () => Boolean(shop?.open), close: () => shop?.open && shop.close() };
 })();
