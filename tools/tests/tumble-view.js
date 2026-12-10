@@ -1,4 +1,4 @@
-// Sample the camera actually used to draw the rider. Include drawn walls without colliders.
+// Sample what the camera actually draws. An invisible physics collider does not block the view.
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -35,8 +35,6 @@ function playCourse(course) {
     FF.Lighting.setMode('dusk');
   }
 
-  const riderAndCart = new Set(Object.values(FF.RB).map(body => body.handle));
-  riderAndCart.add(FF.cart.handle);
   const ray = new FF.THREE.Raycaster(), chest = new FF.THREE.Vector3(), direction = new FF.THREE.Vector3();
   ray.camera = FF.camera;
   function visibleSurface(hit) {
@@ -66,9 +64,7 @@ function playCourse(course) {
     direction.normalize();
     ray.set(FF.camera.position, direction);
     ray.far = distance - 0.14;
-    const physicalHit = FF.world.castRay({ origin: FF.camera.position, dir: direction }, ray.far, true,
-      undefined, undefined, undefined, undefined, collider => !riderAndCart.has(collider.parent()?.handle));
-    if (physicalHit || ray.intersectObject(group, true).some(visibleSurface)) {
+    if (ray.intersectObject(group, true).some(visibleSurface)) {
       blocked++; streak++; longest = Math.max(longest, streak);
     } else streak = 0;
     chest.project(FF.camera);

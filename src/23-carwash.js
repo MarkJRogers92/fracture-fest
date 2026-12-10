@@ -22,7 +22,7 @@ const WASH_SURF = {
   brush: { name: 'Wash brush', hard: 0.42, brush: true, cameraPass: true },
   tunnel: { name: 'Tunnel wall', hard: 1.05, metal: true },
   wet: { name: 'Wet floor', hard: 0.96 },
-  gantry: { name: 'Gantry beam', hard: 1.15, metal: true, cameraPass: true },
+  gantry: { name: 'Gantry beam', hard: 1.15, metal: true },
   sign: { name: 'Car wash sign', hard: 1.0 },
   customer: { name: "Customer's car", hard: 1.0, metal: true, customer: true },
   booth: { name: 'Pay booth', hard: 1.0 },
@@ -272,10 +272,9 @@ function buildCarWash() {
     box(x - s * 0.09, 1.1, tMid, 0.02, 0.3, tLen, yellow, { cast: false });
     staticBox(x, H / 2, tMid, 0.08, H / 2, tLen / 2, WASH_SURF.tunnel);
   }
-  // the beams over the open top are thin: the crash camera looks past them (cameraPass) instead of ducking under them
-  const beamSteel = steel.clone(); beamSteel.userData.cameraPass = true;
+  // Keep a clear line past the solid beams. The soft brushes below can fade out instead.
   for (let z = WASH_TUNNEL.z0; z <= WASH_TUNNEL.z1 + 0.01; z += tLen / 4) {
-    box(0, H + 0.15, z, WASH_TUNNEL.half * 2 + 0.6, 0.3, 0.35, beamSteel);
+    box(0, H + 0.15, z, WASH_TUNNEL.half * 2 + 0.6, 0.3, 0.35, steel);
     for (const s of [-1, 1]) box(s * (WASH_TUNNEL.half + 0.2), H / 2 + 0.15, z, 0.3, H + 0.3, 0.35, steel);
     staticBox(0, H + 0.15, z, WASH_TUNNEL.half + 0.3, 0.15, 0.17, WASH_SURF.gantry);
   }
