@@ -1,6 +1,6 @@
 # Fracture Fest
 
-[Version 1.45 release notes](HANDOFF-1.45.md)
+[Version 1.46 release notes](HANDOFF-1.46.md)
 
 Open **index.html** in a current desktop Chrome browser. After the splash screen, press any key (or tap, or press a controller button) to start. Choose **Crash Arcade**, **Safety Trials** or **Career**, select a course or contract and start your run. The built game runs offline with no installation or local server.
 
@@ -147,7 +147,11 @@ If the scene feels slow, use **Settings → Graphics → Performance**, which al
 
 ## Wardrobe
 
-The **Gear Shop** button is on the title screen in every mode. Its **Wardrobe** tab sells looks for your rider with the same credits as Safety gear. The looks change nothing in a crash. There are hats (Hospital Cap 60, Traffic Cone 80, Crash Test Dummy Dome 120, Stunt Visor 150 and a Golden Crown 350 once you reach Chief of Crash), things to wear on your back (IV Drip Pole 140, Cardboard Wings 160 and a Rocket Pack 240 that sparks when you bail) and X-ray films that recolour the crash X-ray (Phosphor Green 120, Thermal Amber 180, High-Contrast Noir 200). Classic Navy is free. Select an item to try it on: on the title the camera circles your rider beside the shop, and on a phone **Preview on the rider** hides the shop until you touch the screen. **Buy** keeps it and puts it on, **Wear** swaps between things you own, and pressing **Wearing** on a hat or back item takes it off. Closing the shop takes off anything you only tried on. Hats sit on top of the Safety helmet and grow with Big Head, and everything hides during the X-ray so the bones stay clear. Your wardrobe moves with your save.
+The **Gear Shop** button is on the title screen in every mode. Its **Wardrobe** tab sells looks for your rider with the same credits as Safety gear. The looks change nothing in a crash. There are hats (Hospital Cap 60, Traffic Cone 80, Crash Test Dummy Dome 120, Stunt Visor 150 and a Golden Crown 350 once you reach Chief of Crash or earn Complete Skeleton), things to wear on your back (IV Drip Pole 140, Cardboard Wings 160 and a Rocket Pack 240 that sparks when you bail) and X-ray films that recolour the crash X-ray (Phosphor Green 120, Thermal Amber 180, High-Contrast Noir 200). Classic Navy is free. Select an item to try it on: on the title the camera circles your rider beside the shop, and on a phone **Preview on the rider** hides the shop until you touch the screen. **Buy** keeps it and puts it on, **Wear** swaps between things you own, and pressing **Wearing** on a hat or back item takes it off. Closing the shop takes off anything you only tried on. Hats sit on top of the Safety helmet and grow with Big Head, and everything hides during the X-ray so the bones stay clear. Your wardrobe moves with your save. Three looks are never sold: the **Head Bandage** (earn Bone Collector), the **Ortho Halo** (earn Iron Patient) and the **Hospital Gown Cape** (earn Every Ride). Each is yours to wear the moment you earn it.
+
+## Medical File
+
+The **Medical File** button on the title screen opens your lifetime record. Every finished run is filed there, Arcade and Safety alike; the tutorial and replays are not. At the top are your totals: runs, fractures, the hospital bill, your longest time in the air and your best combo. A skeleton shows every bone you have ever broken, from pale pink for a bone broken once to deep red for your most-broken one. Beside it are your three most-broken bones and a short chart (Arcade and Safety runs, Arcade points, bones broken out of 34, and the courses and rides you have finished on). Below are 16 achievements, from **First Admission** to **Complete Skeleton** (every bone on the chart) and **Top of the Board** (first on your friends board for a day). Earned ones show the day you earned them, and locked ones say what they need and which Wardrobe item they unlock. When a run earns one, its report says so. Progress you made before 1.46, like an Iron Patient lap 3 or a gold Safety circuit, counts the first time you open the file or the Gear Shop. Your file moves with your save.
 
 ## Rebuild from source
 
