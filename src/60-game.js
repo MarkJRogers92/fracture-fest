@@ -434,7 +434,7 @@ function startRun() {
   Iron.hud();
   HUD.hint(isSafety()
     ? safetyGuide(0, `${SafetyMat.current ? `Aim at the ✚ beacon · crash mat ${SafetyMat.side()}` : Safety.stage(activeCourse.id)?.aim ?? 'Aim down the run'}${drillOn() && Drill.active.wind ? ` · ${Drill.windText(Drill.active.wind)}` : ''}${safetyMeter()}<small class="key-hint">← / → aim &nbsp; · &nbsp; hold ${braceKey()}, let go in the green part of the meter</small>`)
-    : `Aim the ${Vehicles.current.id === 'wheelchair' ? 'chair' : 'cart'} · Release when the meter is full<div id="meter" aria-hidden="true"><i></i><b></b></div><small class="key-hint">The meter swings while you hold &nbsp; · &nbsp; ← / → aim &nbsp; · &nbsp; Space or A</small>`);
+    : `Aim the ${Vehicles.current.noun} · Release when the meter is full<div id="meter" aria-hidden="true"><i></i><b></b></div><small class="key-hint">The meter swings while you hold &nbsp; · &nbsp; ← / → aim &nbsp; · &nbsp; Space or A</small>`);
 }
 
 function launch() {
@@ -442,7 +442,7 @@ function launch() {
   cartBody.setLinvel({ x: Math.sin(G.aimYaw) * speed, y: 0, z: Math.cos(G.aimYaw) * speed }, true);
   G.state = 'rolling'; G.releaseT = 0; G.huckFrom = null; G.bailQueued = null; G.bailTicks = 0; G.bailOpenCue = false; G.approachAccel = 0; G.approachT = null; AU.whoosh(); setFace('happy'); aimArrow.visible = false; aimPips.visible = false;
   if (isSafety()) HUD.hint(safetyGuide(1, `${Safety.stage(activeCourse.id)?.seat ?? 'Just ride.'}<small class="key-hint">← / → steer &nbsp; · &nbsp; ${coarsePointer.matches ? 'Brake' : 'Shift'} brake &nbsp; · &nbsp; no bailing in Safety</small>`));
-  else HUD.hint(`Lean the ${Vehicles.current.id === 'wheelchair' ? 'chair' : 'cart'} · Bail when the ${activeCourse.lipName} turns orange<div id="bail-meter" aria-hidden="true"><i></i></div><small class="key-hint">Space to bail &nbsp; · &nbsp; Hold ← / → to kick sideways</small>`);
+  else HUD.hint(`Lean the ${Vehicles.current.noun} · Bail when the ${activeCourse.lipName} turns orange<div id="bail-meter" aria-hidden="true"><i></i></div><small class="key-hint">Space to bail &nbsp; · &nbsp; Hold ← / → to kick sideways</small>`);
   updateTouchControls();
   Replay.record(0);
 }
@@ -485,9 +485,10 @@ function releaseRider(bail, cause = bail ? 'bail' : 'unknown') {
     HUD.pop(RUN.sideBail ? 'SIDE HUCK' : 'PERFECT BAIL', RUN.sideBail ? 'kicked sideways off the lip' : 'launched off the lip');
   }
   // the lift a perfect bail and a plain one add; the car wash kicker already throws the cart upward at its lip, so both add less
-  const huckLift = activeCourse.huckLift ?? [5.2, 0.8], bailLift = activeCourse.bailLift ?? [3.2, 0.8];
+  const lift = Vehicles.current.huckLiftScale ?? 1;
+  const huckLift = (activeCourse.huckLift ?? [5.2, 0.8]).map(n => n * lift), bailLift = (activeCourse.bailLift ?? [3.2, 0.8]).map(n => n * lift);
   // some rides add a forward somersault to the huck so the rider doesn't just float down still seated
-  const spin = huck ? (Vehicles.current.huckSpin ?? 0) : 0;
+  const spin = huck ? (Vehicles.current.huckSpin ?? 0) : 0, yawSpin = huck ? (Vehicles.current.huckYaw ?? 0) : 0;
   const sx = Math.cos(G.aimYaw) * spin, sz = -Math.sin(G.aimYaw) * spin, pc = RB.pelvis.translation();
   for (const k of ORDER) {
     const b = RB[k], p = b.translation();
@@ -501,6 +502,10 @@ function releaseRider(bail, cause = bail ? 'bail' : 'unknown') {
       const qx = p.x - pc.x, qy = p.y - pc.y, qz = p.z - pc.z;
       v.x += -sz * qy; v.y += sz * qx - sx * qz; v.z += sx * qy;
       w.x += sx; w.z += sz;
+    }
+    if (yawSpin) {   // the office chair also sends the rider round flat, about the vertical through the pelvis
+      const qx = p.x - pc.x, qz = p.z - pc.z;
+      v.x += yawSpin * qz; v.z -= yawSpin * qx; w.y += yawSpin;
     }
     b.setLinvel(v, true); b.setAngvel(w, true);
   }
@@ -1326,6 +1331,7 @@ function chooseMode(value, fromCareer = false) {
   const previous = !fromCareer && Career.viewing ? beforeCareer : null;
   if (!fromCareer) { Career.viewing = false; Career.leave(); }
   mode = value;
+  if (isSafety() && Vehicles.current.arcadeOnly) chooseRide('cart', false);
   if (previous) {
     beforeCareer = null;
     chooseRide(previous.ride, false);
@@ -1342,12 +1348,27 @@ function chooseMode(value, fromCareer = false) {
 for (const button of modeButtons) button.onclick = () => chooseMode(button.dataset.mode);
 const rideButtons = [...document.querySelectorAll('[data-ride]')];
 function chooseRide(id, persist = true) {
+  // a ride still locked (stars) or Arcade only in Safety Trials falls back to the cart
+  const blocked = Vehicles.locked(id, Unlocks.stars(), isSafety());
+  if (blocked) { id = 'cart'; if (blocked === 'safety') persist = false; }
   if (Vehicles.set(id, persist)) { Replay.reset(); buildPhysics(); positionIdleRider(); Ghost.reset(); Ghost.hide(); sceneDirty = true; }
   // a course built for one ride (the hospital ramp) hands back to the first course when the other ride is picked
   if (activeCourse.ride && activeCourse.ride !== Vehicles.current.id && typeof courseButtons !== 'undefined') chooseCourse('plaza');
-  for (const button of rideButtons) button.setAttribute('aria-pressed', button.dataset.ride === Vehicles.current.id);
+  updateRidePicker();
   if (typeof courseButtons !== 'undefined') updateCoursePicker();   // records and challenges are per ride
-  $('tagline').textContent = Vehicles.current.id === 'wheelchair' ? 'Hospital wheelchair. Discharged early.' : 'Shopping cart. Questionable judgment.';
+  $('tagline').textContent = Vehicles.current.tagline;
+}
+// Locked rides show the stars they need; in Safety Trials the Arcade-only rides are greyed out.
+function updateRidePicker() {
+  const stars = Unlocks.stars(), safety = isSafety();
+  for (const button of rideButtons) {
+    const ride = Vehicles.list().find(r => r.id === button.dataset.ride), why = Vehicles.locked(ride.id, stars, safety);
+    button.setAttribute('aria-pressed', ride.id === Vehicles.current.id);
+    button.disabled = Boolean(why);
+    button.innerHTML = why === 'stars' ? `${ride.label} <small>🔒 ★ ${ride.stars}</small>` : ride.label;
+    button.title = why === 'stars' ? `${ride.name} · unlocks at ★ ${ride.stars} Arcade stars` : why === 'safety' ? `${ride.name} · Arcade only` : ride.name;
+    button.setAttribute('aria-label', why === 'stars' ? `${ride.name}, locked until ${ride.stars} stars` : why === 'safety' ? `${ride.name}, Arcade only` : ride.name);
+  }
 }
 for (const button of rideButtons) button.onclick = () => chooseRide(button.dataset.ride);
 // Mutator chips: each combination keeps its own records and ghost, so refresh both on a toggle.
@@ -1391,6 +1412,7 @@ function showLayer(id, visible) {
   if (visible && !el.inert) UI.arrive(el);
 }
 function updateCoursePicker() {
+  updateRidePicker();
   updateMutatorPicker();
   for (const button of modeButtons) button.setAttribute('aria-pressed', button.dataset.mode === (Career.viewing ? 'career' : mode));
   const career = Career.viewing;

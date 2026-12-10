@@ -1,7 +1,7 @@
 // ================= ARCADE UNLOCKS =================
 // Stars come from Arcade progress: each course challenge cleared (on any ride or mutator set, counted once),
-// each stunt contract cleared, and each Daily Shift target met. Stars unlock paint jobs for the cart and
-// wheelchair, and the Big Head mutator (see Mutators.LIST[...].unlock).
+// each stunt contract cleared, and each Daily Shift target met. Stars unlock paint jobs for every ride, the
+// Big Head mutator (see Mutators.LIST[...].unlock) and three rides (Vehicles RIDES[...].stars).
 const Unlocks = (() => {
   const PAINT_KEY = 'ff-paint-v1';
   const PAINTS = [
@@ -41,9 +41,14 @@ const Unlocks = (() => {
   function setMat(mat, [color, rough, metal]) { mat.color.setHex(color); mat.roughness = rough; mat.metalness = metal; }
   function apply() {
     const p = current();
-    const cart = cartGroup.userData.paint, chair = cartGroup.children.find(c => c.userData.paint)?.userData.paint;
+    const cart = cartGroup.userData.paint;
     if (cart) { setMat(cart.frame, p.frame); setMat(cart.accent, p.accent); }
-    if (chair) { const [f, a] = p.chair ?? [p.frame, p.accent]; setMat(chair.frame, f); setMat(chair.accent, a); }
+    // every other ride keeps its own colours in stock paint; the wheelchair's stock colours live on the paint entry
+    for (const ride of cartGroup.children) {
+      const own = ride.userData.paint; if (!own) continue;
+      const [f, a] = p.id === 'stock' ? own.stock ?? p.chair : [p.frame, p.accent];
+      setMat(own.frame, f); setMat(own.accent, a);
+    }
   }
   function choose(id) {
     const p = PAINTS.find(x => x.id === id);
@@ -55,7 +60,8 @@ const Unlocks = (() => {
   // Everything that unlocks at a star count, for the report's "Unlocked" line.
   function rewards() {
     return [...PAINTS.filter(p => p.stars && !p.career).map(p => ({ stars: p.stars, label: `${p.name} paint` })),
-      ...Mutators.ORDER.filter(id => Mutators.LIST[id].unlock).map(id => ({ stars: Mutators.LIST[id].unlock, label: `${Mutators.LIST[id].name} mutator` }))];
+      ...Mutators.ORDER.filter(id => Mutators.LIST[id].unlock).map(id => ({ stars: Mutators.LIST[id].unlock, label: `${Mutators.LIST[id].name} mutator` })),
+      ...Vehicles.list().filter(r => r.stars).map(r => ({ stars: r.stars, label: `${r.name} ride` }))];
   }
   function invalidate() {
     cached = null;

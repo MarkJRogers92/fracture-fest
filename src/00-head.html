@@ -188,7 +188,10 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #title h1{font-size:clamp(48px,7.5vw,94px);letter-spacing:-.04em}
 #title .tagline{margin:22px 0 19px;color:#e9edf2}
 #mode-picker,#ride-picker{display:inline-flex;gap:4px;border:1px solid #566277;border-radius:8px;padding:3px;margin-bottom:10px;background:#111a2bdf}
-#ride-picker{margin-left:6px}
+#ride-picker{margin-left:6px;flex-wrap:wrap}
+#ride-picker button:disabled{color:#7f8a99;cursor:default}
+#ride-picker button{padding:7px 9px}
+#ride-picker button small{font-size:10px;font-weight:700;margin-left:2px;color:#ffc24a}
 #mode-picker button,#ride-picker button{font-size:12px;font-weight:800;padding:7px 11px;border:0;border-radius:5px;color:#cdd7e4;background:transparent;cursor:pointer}
 #mode-picker button[aria-pressed=true]{background:#ffd759;color:#181808}
 #ride-picker button[aria-pressed=true]{background:#e9eef5;color:#141a24}
@@ -476,6 +479,10 @@ canvas#c{touch-action:none}
   #title .menu-content{padding-inline:2px 5px}
   #title .menu-actions{padding-top:9px}
   .rider-options summary,#mode-picker button,#ride-picker button{min-height:44px}
+  /* five rides: an even three-column grid instead of a ragged wrap */
+  #ride-picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-left:0}
+  #ride-picker button{padding:6px 4px}
+  #ride-picker button small{display:block;margin:1px 0 0;white-space:nowrap}
   #course-picker{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
   .course.ride-only{display:block;grid-column:auto}
   .course.ride-only strong:before{display:block;margin:0 0 7px}
@@ -649,8 +656,11 @@ canvas#c{touch-action:none}
       </div>
       <div id="career-board" hidden></div>
       <div id="ride-picker" role="group" aria-label="Ride">
-        <button type="button" data-ride="cart" aria-pressed="true">Shopping cart</button>
+        <button type="button" data-ride="cart" aria-pressed="true">Cart</button>
         <button type="button" data-ride="wheelchair" aria-pressed="false">Wheelchair</button>
+        <button type="button" data-ride="wagon" aria-pressed="false">Wagon</button>
+        <button type="button" data-ride="chair" aria-pressed="false">Office chair</button>
+        <button type="button" data-ride="gurney" aria-pressed="false">Gurney</button>
       </div>
       <div id="course-picker" role="group" aria-label="Course">
         <button class="course" type="button" data-course="plaza" aria-pressed="true"><strong>Civic Center Steps</strong><small>24 steps · Rails · Planters</small></button>

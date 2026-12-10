@@ -123,7 +123,10 @@ const { chromium } = require('playwright');
     assert.deepEqual(kept.courses.garage, { slots: ['Under the kicker', 'Pit floor', 'Pit exit'], markers: [true, true, true] });
     // Chromium hands localStorage writes to the browser process asynchronously, so an instant reload can read a stale
     // copy: confirm the saved layout and give the write a moment before reloading
-    assert.match(await page.evaluate(() => localStorage.getItem('ff-dressing-v1')), /"landing":"mattress","floor":"carts"/);
+    const savedLayout = await page.evaluate(() => localStorage.getItem('ff-dressing-v1'));
+    assert.match(savedLayout, /"landing":"mattress","floor":"carts"/);
+    // carry the saved value across the reload, so the test checks that the game reads it, not Chromium's write timing
+    await page.addInitScript(v => localStorage.setItem('ff-dressing-v1', v), savedLayout);
     // under a loaded machine (parallel suite runs) the write can lag more: reload again, up to three times
     let reloaded;
     for (let tries = 0; tries < 3; tries++) {
