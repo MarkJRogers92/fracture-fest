@@ -32,8 +32,10 @@ const Wardrobe = (() => {
     if (!isItem(id)) return false;
     const rule = ITEMS[id].unlock;
     if (!rule) return true;
-    if (rule.rank !== undefined && typeof Rank !== 'undefined' && Rank.index() >= rule.rank) return true;
-    return Boolean(rule.achievement && typeof Stats !== 'undefined' && Stats.has(rule.achievement));
+    // Rank and Stats load after this module: while the page is still starting up they cannot be asked yet
+    const ask = fn => { try { return fn(); } catch { return false; } };
+    if (rule.rank !== undefined && ask(() => typeof Rank !== 'undefined' && Rank.index() >= rule.rank)) return true;
+    return Boolean(rule.achievement && ask(() => typeof Stats !== 'undefined' && Stats.has(rule.achievement)));
   }
   // an unpriced item is owned the moment its achievement unlocks it
   const has = id => isItem(id) && (owned.has(id) || (ITEMS[id].price === null && unlocked(id)));
@@ -176,7 +178,7 @@ const Wardrobe = (() => {
   });
 
   return {
-    KEY, SLOTS, ITEMS, owned: has, unlocked, lockText, worn, saved, buy, wear, tryOn, endTryOn, panelHTML, bindPanel,
+    KEY, SLOTS, ITEMS, reload: () => { read(); notify(); }, owned: has, unlocked, lockText, worn, saved, buy, wear, tryOn, endTryOn, panelHTML, bindPanel,
     onChange: fn => { if (typeof fn === 'function') listeners.push(fn); },
     trying: () => ({ ...trying }),
   };

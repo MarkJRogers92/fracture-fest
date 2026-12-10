@@ -103,6 +103,7 @@ const CalledShot = (() => {
       const flat = Math.round(tier.flat * hypeMult());
       RUN.called.flatAward = flat; RUN.score += flat; RUN.called.bonus += flat;
       const c = RB.chest.translation(), long = tier === TIERS.long;
+      RUN.called.long = long;
       spawnText(V3(c.x, c.y + 0.9, c.z), long ? 'LONG SHOT!' : 'CALLED IT!', `${TARGETS[want].label.toLowerCase()} first · ×${tier.mult}`, long ? '#ffd23f' : '#7dff9a', true);
       HUD.pop(`${long ? 'LONG SHOT' : 'CALLED IT'} · +${fmt(flat)}`, `${TARGETS[want].label.toLowerCase()} first · ×${tier.mult} on this impact`);
       if (AU.ctx) { AU.tone('triangle', 660, 1320, 0.1, 0.2); AU.tone('triangle', 990, 1980, 0.1, 0.22, 0.09); }

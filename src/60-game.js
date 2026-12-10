@@ -1002,6 +1002,19 @@ function doctorNote() {
   return pick(notes.slice(0, Math.max(1, notes.length - 1)));
 }
 function safetyCondition(burden = Safety.burden(RUN)) { return Math.max(0, 100 - burden * 4); }
+// the Medical File: one record per finished run (never the tutorial), and a report line for each achievement it earns
+function recordRun(score, bill) {
+  if (Tutorial.active || !RUN?.admitted) return '';
+  const { earned } = Stats.record({
+    runId: RUN.admitted.getTime() + ':' + activeCourse.id, mode: isSafety() ? 'safety' : 'arcade', course: activeCourse.id, ride: Vehicles.current.id,
+    score, bill, fractures: RUN.fractures, bones: RUN.injuries.filter(i => i.tier >= 3).map(i => i.key), maxAir: RUN.maxAir, combo: RUN.peakCombo || 1,
+    calledLong: Boolean(RUN.called?.hit && RUN.called?.long), fullHouse: Boolean(RUN.dress?.full),
+  });
+  return achievementsHTML(earned);
+}
+function achievementsHTML(earned) {
+  return earned.map(a => `<p class="trial-tip achievement-note"><strong>Achievement</strong> · ${a.name}${a.unlocks ? ` · unlocks ${Wardrobe.ITEMS[a.unlocks].name} in the Wardrobe` : ''}</p>`).join('');
+}
 function showSafetyReport() {
   const result = Safety.finish(activeCourse.id, RUN, G.furthestZ);
   const stage = Safety.stage(activeCourse.id);
@@ -1019,6 +1032,7 @@ function showSafetyReport() {
     <ul class="landing-grades">${SafetyAir.grades().map(([name, value, tone]) => `<li data-tone="${tone}"><span>${name}</span><b>${value}</b></li>`).join('')}</ul>
     ${skills.length ? `<p class="landing-skills">${skills.map(([name, credits]) => `<span>${name} <em>+${credits}</em></span>`).join('')}</p>` : ''}</section>`;
   const rank = Rank.award([...Rank.safetyParts(result, condition, RUN.safe?.judges, skillCredits), ...Rank.careerParts(career)]);
+  const achieved = recordRun(0, RUN.bill);
   Replay.finish(result.checkpointReached ? condition + 1 : 0);
   const ghostSaved = Ghost.finish(result.checkpointReached ? condition + 1 : 0);
   const injuries = [...RUN.injuries].sort((a, b) => b.tier - a.tier);
@@ -1050,7 +1064,7 @@ function showSafetyReport() {
     ${drill.html}
     ${result.objectivesHTML}
     ${landingHTML}
-    ${rank.html}
+    ${rank.html}${achieved}
     ${result.claimedMilestones?.map(award => `<p class="trial-tip"><strong>${award.name}</strong> · +${fmt(award.credits)} credits</p>`).join('') ?? ''}
     ${tip ? `<p class="trial-tip">${tip}</p>` : ''}
     ${ghostSaved ? '<p class="trial-tip ghost-note"><strong>New ghost saved</strong> · Your next attempt here races this run.</p>' : ''}
@@ -1102,6 +1116,7 @@ function showReport() {
   const ghostSaved = Ghost.finish(baseTotal);
   const dailyHTML = Daily.finish(baseTotal);
   const rank = Rank.award([...Rank.arcadeParts(baseTotal, newBest), ...Rank.careerParts(career)]);
+  const achieved = recordRun(baseTotal, RUN.bill + 2300 + 1850);
   const unlockedNow = Unlocks.newlyUnlocked(starsBefore);
   const unlockHTML = unlockedNow.length ? `<p class="trial-tip unlock-note"><strong>Unlocked</strong> · ${unlockedNow.join(' · ')} <span>★ ${Unlocks.stars()}</span></p>` : '';
   const ghostNote = ghostBest == null ? '' : baseTotal > ghostBest ? `Beat your ghost by ${fmt(baseTotal - ghostBest)}` : `${fmt(ghostBest - baseTotal)} short of your ghost`;
@@ -1130,7 +1145,7 @@ function showReport() {
     ${career?.html ?? ''}
     ${ghostSaved ? `<p class="trial-tip ghost-note"><strong>New ghost saved</strong> · ${ghostNote ? ghostNote + '. ' : ''}Your next attempt here races this run.</p>` : ghostNote ? `<p class="trial-tip ghost-note">${ghostNote}.</p>` : ''}
     <p class="trial-tip">${runTip}${Replay.bailLink()}</p>
-    ${rank.html}
+    ${rank.html}${achieved}
     ${unlockHTML}${dailyHTML}
     ${objectivesHTML}
     ${contract.html}
@@ -1907,6 +1922,7 @@ function update(dt) {
     // HUD score + combo
     if (RUN) {
       RUN.comboT -= dt * G.timeScale; if (RUN.comboT <= 0) RUN.chain = 0;
+      if (!isSafety() && RUN.chain > 0) RUN.peakCombo = Math.max(RUN.peakCombo || 1, comboMult());   // the Medical File's best combo
       G.shownScore = damp(G.shownScore, RUN.score, 8, dt);
       if (isSafety()) {
         const burden = Safety.burden(RUN);
@@ -2010,6 +2026,6 @@ window.__boot?.(1, 'Ready');
     G.splashDismiss = () => dismiss();
   }
 }
-window.FF = { THREE, RV, Wardrobe, Outfits, setXray, setRiderStyle: rider => { settings.rider = rider; applySettings(); }, Rank, SaveFile, Friends, refreshTitle: () => updateCoursePicker(), get courseGroup() { return courseGroup; }, setFace, get face() { return currentFace; }, CalledShot, Dressing, SafetyMat, Medic, Guard, Attendant, Fans, Drill, Wind, Scars, get texts() { return FX.texts; }, Tutorial, UI, Career, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails };
+window.FF = { THREE, RV, Wardrobe, Outfits, Stats, setXray, setRiderStyle: rider => { settings.rider = rider; applySettings(); }, Rank, SaveFile, Friends, refreshTitle: () => updateCoursePicker(), get courseGroup() { return courseGroup; }, setFace, get face() { return currentFace; }, CalledShot, Dressing, SafetyMat, Medic, Guard, Attendant, Fans, Drill, Wind, Scars, get texts() { return FX.texts; }, Tutorial, UI, Career, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails };
 FF.advance = (sec, fps = 60, render = true) => { for (let i = 0; i < sec * fps; i++) { if (G.state === 'report' && !Replay.active) { if (Medic.busy) Medic.update(1 / fps); if (Attendant.busy) Attendant.update(1 / fps); } update(1 / fps); } if (render) { composer.render(1 / fps); Guard.drawFeed(); } };
 FF.key = (code, type = 'keydown') => dispatchEvent(new KeyboardEvent(type, { code }));
