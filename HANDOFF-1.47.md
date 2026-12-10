@@ -69,8 +69,8 @@ A polish pass on the Wardrobe (1.45) and the Medical File (1.46), driven by a fr
 - **Final review (by the author; no separate reviewer was available).** It found one bug after the first publish:
   - The report's Wear it listener had been added inside the Safety report code. On an Arcade report the button did nothing until a Safety report had been shown, and each Safety report added another listener.
   - The listener now runs once at boot. The new report-line check failed before the fix and passes after.
-- **Suite:** SUITE2_RESULT
-- Version 1.47.0. First published as `1796931732-0e1c`. Republished with the report fix as PUBLISH2_RESULT (`game.js` and `index.html`; live sha256 matches `dist/`).
+- **Suite:** `DONE: 46 tests, 0 failed` before the first publish, and again after the fix.
+- Version 1.47.0. First published as `1796931732-0e1c`. Republished with the report fix as `1796932954-6c0c` (`game.js` and `index.html`; live sha256 matches `dist/`).
 
 ## Open
 
