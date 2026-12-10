@@ -87,6 +87,24 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'applic
     assert.equal(run.state, 'report');
     for (const kind of ['game.js', 'rapier.wasm', 'models/rider.json', 'models/rider-0.jpg', 'models/fan-e-0.jpg', 'sfx/whoosh.mp3']) assert.ok(served.includes(kind), `${kind} was never requested`);
     assert.deepEqual(errors, []);
+
+    // 1.47: a save that owns neither showpiece never downloads them; trying the crown on fetches the crown only
+    served.length = 0;
+    const clean = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    clean.on('pageerror', error => errors.push(error.message));
+    clean.on('requestfailed', req => errors.push('request failed: ' + req.url()));
+    await clean.addInitScript(() => localStorage.setItem('ff-settings-v1', JSON.stringify({ quality: 'performance', rider: 'classic', motion: false })));
+    await clean.goto(`http://127.0.0.1:${port}/?nointro`, { waitUntil: 'domcontentloaded', timeout: 120000 });
+    await clean.waitForFunction(() => window.FF && FF.G.state === 'title', null, { timeout: 120000 });
+    await clean.evaluate(() => FF.Outfits.ready());
+    await clean.waitForTimeout(1500);
+    assert.ok(served.includes('models/rider.json'), 'the clean page loaded its rider');
+    assert.ok(!served.some(f => /^models\/(crown|rocket-pack)/.test(f)), `a clean save downloads no showpiece (${served.filter(f => f.startsWith('models/')).join(', ')})`);
+    const tried = await clean.evaluate(async () => { FF.Wardrobe.tryOn('crown'); await new Promise(r => setTimeout(r, 50)); await FF.Outfits.ready(); return FF.Outfits.debug().hat?.glb ?? false; });
+    assert.equal(tried, true, 'trying the crown on loads its model');
+    assert.ok(served.includes('models/crown.json'), 'trying the crown on fetches crown.json');
+    assert.ok(!served.includes('models/rocket-pack.json'), 'and not the rocket pack');
+    assert.deepEqual(errors, []);
     console.log('PASS web-build');
   } finally {
     await browser.close();

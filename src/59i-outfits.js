@@ -220,10 +220,15 @@ const Outfits = (() => {
   for (const [id, build] of Object.entries(HATS)) make(id, 'hat', build);
   for (const [id, build] of Object.entries(BACKS)) make(id, 'back', build);
 
-  // the Meshy showpieces replace their stand-ins once parsed, sized to the stand-in's footprint
+  // the Meshy showpieces replace their stand-ins once parsed, sized to the stand-in's footprint. Each loads the first
+  // time it is worn or tried on (apply), so a player who never wears one never downloads or decodes it.
   let loading = 0;
+  const showpieces = {};
   function loadShowpiece(id, modelId, place) {
     if (typeof hasModel !== 'function' || !hasModel(modelId)) return;
+    showpieces[id] = () => fetchShowpiece(id, modelId, place);
+  }
+  function fetchShowpiece(id, modelId, place) {
     loading++;
     loadModel(new OutfitLoader(), modelId).then(gltf => {
       if (!gltf) return;
@@ -284,6 +289,7 @@ const Outfits = (() => {
 
   function apply() {
     const worn = Wardrobe.worn();
+    for (const id of Object.values(worn)) if (showpieces[id]) { const load = showpieces[id]; delete showpieces[id]; load(); }
     currentRider = riderKey();
     const fit = FIT[currentRider], helmet = helmetShown();
     for (const item of Object.values(items)) {
