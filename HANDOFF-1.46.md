@@ -99,7 +99,7 @@ The second half of the wardrobe and medical file work. 1.45 added the Rider Ward
   - The heat legend sat on the Achievements heading and now has room.
   - The chart's row lines broke in the middle and now run full width.
 - **Layout.** `responsive-layout.js` passes at 1280 × 720, 390 × 844 and 320 × 640.
-- **Suite:** SUITE_RESULT
+- **Suite:** `bash tools/run-tests.sh`: 45 tests, 0 failed.
 - Version 1.46.0. PUBLISH_RESULT
 
 ## Open
