@@ -33,7 +33,7 @@
 
 - **Tours.** Desktop (74 screens) and phone (34 screens) on the merged build. No console errors (only driver performance notices). I compared the impact and settle frames with the 1.39 tour.
 - **Replay dock.** Checked on an iPhone 13 and at 1280 × 720, on the full run and on Bail timing with the Press and Release marks.
-- **Suite.** The full suite on the merged build, then again on the final build. The result is in the commit message.
+- **Suite.** On the merged build: 38 tests, 1 failed. The failure was `security-guard.js`, edited mid-run: its new X-ray check caught the feed over the X-ray, the behaviour 1.42 fixes. On the final build: 38 tests, 0 failed.
 
 ## Open
 
