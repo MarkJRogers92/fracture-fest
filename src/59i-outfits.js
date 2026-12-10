@@ -8,12 +8,21 @@ import { GLTFLoader as OutfitLoader } from 'three/addons/loaders/GLTFLoader.js';
 const Outfits = (() => {
   // Where each rider's head ends and back begins, in the rig's own head and chest spaces. The Meshy figures were
   // measured from their skinned meshes; the classic rider's hair (its backwards cap gives way to a hat) is built
-  // in 30-rider.js. s scales a hat to the head's width.
+  // in 30-rider.js. s scales a perched hat (cone, crown) to the head's width. brow is the head-space height of the
+  // brow, skull the ellipsoid the brow-fitted hats wrap (centre cy/cz, half-axes ax across, ay up, az front to
+  // back), hair how far a rider's hair stands off that skull on top, chin where a chin strap passes under the jaw
+  // [y, z]; all read off close-ups of each rider.
   const FIT = {
-    classic: { headTop: 0.176, back: -0.112, s: 1 },
-    meshy: { headTop: 0.134, back: -0.104, s: 0.92 },
-    patient: { headTop: 0.125, back: -0.15, s: 0.9 },
+    classic: { headTop: 0.176, back: -0.112, s: 1, brow: 0.085, hair: 0, skull: { cy: 0.01, cz: -0.008, ax: 0.158, ay: 0.166, az: 0.165 }, chin: [-0.165, 0.045] },
+    meshy: { headTop: 0.134, back: -0.104, s: 0.92, brow: 0.022, hair: 0.008, skull: { cy: -0.01, cz: -0.004, ax: 0.134, ay: 0.146, az: 0.138 }, chin: [-0.16, 0.07] },
+    patient: { headTop: 0.125, back: -0.15, s: 0.9, brow: 0.03, hair: 0.005, skull: { cy: -0.01, cz: -0.028, ax: 0.108, ay: 0.136, az: 0.12 }, chin: [-0.14, 0.05] },
   };
+  // the skull's cross-section at height y: half-widths rx (across) and rz (front to back) about z = cz
+  function skullAt(fit, y, clear = 0) {
+    const k = fit.skull, t = (y - k.cy) / (k.ay + clear), f = Math.sqrt(Math.max(0, 1 - t * t));
+    return { rx: (k.ax + clear) * f, rz: (k.az + clear) * f, cz: k.cz };
+  }
+  for (const fit of Object.values(FIT)) fit.r = skullAt(fit, fit.brow).rx;   // head half-width at the brow
   const HELMET_TOP = 0.204;            // the Safety helmet shell's crown in head space (60-game.js addSafetyGear)
   const FILMS = {
     navy: { rim: [0.25, 0.6, 1.0], tint: [0.26, 0.5, 1.0], glow: [0.8, 0.92, 1.0], floor: [0.006, 0.016, 0.05] },
@@ -59,31 +68,107 @@ const Outfits = (() => {
     return t;
   }
 
-  // the visor's mirror coat: an oil-slick sweep from blue through violet to gold, side to side across the brim
-  function oilSlick() {
+  // ---------- textures: small canvases, drawn once ----------
+  const canvasTex = (w, h, draw, repeat = [1, 1], srgb = true) => {
     if (typeof document === 'undefined') return null;
-    const c = document.createElement('canvas'); c.width = 128; c.height = 8;
-    const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 128, 0);
-    [['#2f6bff', 0], ['#8a3dff', 0.3], ['#ff4fa3', 0.5], ['#ff9a2f', 0.7], ['#ffd84a', 1]].forEach(([col, at]) => g.addColorStop(at, col));
-    x.fillStyle = g; x.fillRect(0, 0, 128, 8);
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    draw(c.getContext('2d'), w, h);
     const t = new THREE.CanvasTexture(c);
-    t.repeat.set(1 / 0.56, 1); t.offset.set(0.5, 0); t.colorSpace = THREE.SRGBColorSpace;   // brim x runs -0.28..0.28 m
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...repeat); t.anisotropy = 4;
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
     return t;
-  }
+  };
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  // non-woven polypropylene: pale blue, fine fibres lighter and darker
+  const speckle = () => canvasTex(128, 128, (x, w, h) => {
+    x.fillStyle = '#9fcbe8'; x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 900; i++) {
+      const px = rnd() * w, py = rnd() * h, a = rnd() * Math.PI, l = 2 + rnd() * 5;
+      x.strokeStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.32)' : 'rgba(40,90,140,0.2)'; x.lineWidth = 0.7;
+      x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.cos(a) * l, py + Math.sin(a) * l); x.stroke();
+    }
+  }, [3, 2]);
+  // traffic-cone plastic: orange, scuffed and grubby towards the base (v = 0 at the base)
+  const scuffed = () => canvasTex(128, 128, (x, w, h) => {
+    const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#ff7a26'); g.addColorStop(0.7, '#f2621a'); g.addColorStop(1, '#b8501e');
+    x.fillStyle = g; x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 60; i++) {
+      const px = rnd() * w, py = h * (0.35 + rnd() * 0.65), l = 4 + rnd() * 14;
+      x.strokeStyle = rnd() < 0.6 ? 'rgba(60,40,30,0.28)' : 'rgba(255,220,190,0.35)'; x.lineWidth = 0.6 + rnd();
+      x.beginPath(); x.moveTo(px, py); x.lineTo(px + l, py + (rnd() - 0.5) * 3); x.stroke();
+    }
+  });
+  // retroreflective sleeve: white with a fine prism grid
+  const prism = () => canvasTex(64, 64, (x, w, h) => {
+    x.fillStyle = '#f4f6f2'; x.fillRect(0, 0, w, h);
+    x.strokeStyle = 'rgba(150,160,170,0.35)'; x.lineWidth = 1;
+    for (let i = 0; i < w; i += 6) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i + h, h); x.moveTo(i + h, 0); x.lineTo(i, h); x.stroke(); }
+  }, [8, 1]);
+  // crash test dummy: yellow and black quarters, a target mark on each side (u = 0 is the left, 0.5 the right)
+  const quarters = () => canvasTex(256, 128, (x, w, h) => {
+    for (let q = 0; q < 4; q++) { x.fillStyle = q % 2 ? '#17191c' : '#f5c518'; x.fillRect(q * w / 4, 0, w / 4, h); }
+    for (const cx of [0, w / 2, w]) {
+      const cy = h * 0.5, rx = 13, ry = 22;
+      for (let q = 0; q < 4; q++) {
+        x.fillStyle = q % 2 ? '#f5c518' : '#17191c';
+        x.beginPath(); x.moveTo(cx, cy); x.ellipse(cx, cy, rx, ry, 0, q * Math.PI / 2, (q + 1) * Math.PI / 2); x.closePath(); x.fill();
+      }
+      x.strokeStyle = '#17191c'; x.lineWidth = 2; x.beginPath(); x.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); x.stroke();
+    }
+  });
+  // terry sweatband: off-white loops with two red stripes
+  const terry = () => canvasTex(64, 64, (x, w, h) => {
+    x.fillStyle = '#efe9dc'; x.fillRect(0, 0, w, h);
+    x.fillStyle = '#c8202b'; x.fillRect(0, h * 0.18, w, h * 0.14); x.fillRect(0, h * 0.68, w, h * 0.14);
+    for (let i = 0; i < 700; i++) { x.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.35)' : 'rgba(80,60,40,0.16)'; x.fillRect(rnd() * w, rnd() * h, 1.2, 1.2); }
+  }, [14, 1]);
+  // gauze: an open weave with a few loose threads
+  const gauze = () => canvasTex(128, 128, (x, w, h) => {
+    x.fillStyle = '#f2eee6'; x.fillRect(0, 0, w, h);
+    x.fillStyle = 'rgba(150,140,120,0.22)';
+    for (let i = 0; i < w; i += 4) { x.fillRect(i, 0, 1, h); x.fillRect(0, i, w, 1); }
+    x.strokeStyle = 'rgba(120,110,95,0.35)'; x.lineWidth = 0.8;
+    for (let i = 0; i < 14; i++) { const px = rnd() * w, py = rnd() * h; x.beginPath(); x.moveTo(px, py); x.quadraticCurveTo(px + 6, py + (rnd() - 0.5) * 8, px + 10 + rnd() * 10, py + (rnd() - 0.5) * 6); x.stroke(); }
+    const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(110,100,85,0.28)'); g.addColorStop(0.12, 'rgba(0,0,0,0)'); g.addColorStop(0.88, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(110,100,85,0.28)');
+    x.fillStyle = g; x.fillRect(0, 0, w, h);
+  });
+  // a small seep through the gauze: dark at the heart, soaking out ragged
+  const seep = () => canvasTex(64, 64, (x, w, h) => {
+    for (let i = 0; i < 40; i++) {
+      const px = w / 2 + (rnd() - 0.5) * 26, py = h / 2 + (rnd() - 0.5) * 22, r = 6 + rnd() * 10;
+      const g = x.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, 'rgba(140,16,24,0.7)'); g.addColorStop(0.6, 'rgba(160,30,34,0.35)'); g.addColorStop(1, 'rgba(170,60,50,0)');
+      x.fillStyle = g; x.fillRect(0, 0, w, h);
+    }
+  });
+  // brushed steel: fine streaks along the ring
+  const brushed = () => canvasTex(128, 16, (x, w, h) => {
+    x.fillStyle = '#c3cad0'; x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 90; i++) { x.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.3)' : 'rgba(60,70,80,0.25)'; x.fillRect(rnd() * w, rnd() * h, 10 + rnd() * 40, 0.6); }
+  }, [6, 1]);
+  // the visor's mirror coat: an oil-slick sweep from blue through violet to gold, side to side across the brim
+  const oilSlick = () => canvasTex(128, 8, (x, w, h) => {
+    const g = x.createLinearGradient(0, 0, w, 0);
+    [['#2f6bff', 0], ['#8a3dff', 0.3], ['#ff4fa3', 0.5], ['#ff9a2f', 0.7], ['#ffd84a', 1]].forEach(([col, at]) => g.addColorStop(at, col));
+    x.fillStyle = g; x.fillRect(0, 0, w, h);
+  });
 
   // ---------- materials ----------
   const mat = {
-    paper: std(0x8fc3e6, 0.92), paperBand: std(0x6fa8d0, 0.9),
-    cone: std(0xff6a1a, 0.55), reflect: std(0xf4f6f2, 0.3, 0, { emissive: 0x2a2a2a }), rubber: std(0x1d1f22, 0.85),
-    dummyY: std(0xf5c518, 0.45), dummyK: std(0x16181b, 0.5),
-    band: std(0x23262b, 0.6),
-    mirror: std(0xffffff, 0.14, 0.75, { map: oilSlick(), envMapIntensity: 1.6 }),
+    paper: phys(0xffffff, { map: speckle(), roughness: 0.88, sheen: 0.7, sheenRoughness: 0.45, sheenColor: new THREE.Color(0xe4f3ff) }),
+    paperBand: phys(0xb8d6ea, { map: speckle(), roughness: 0.8, sheen: 0.5, sheenColor: new THREE.Color(0xe4f3ff) }),
+    cone: std(0xffffff, 0.5, 0, { map: scuffed() }), reflect: std(0xffffff, 0.3, 0, { map: prism(), emissive: 0x303030 }), rubber: std(0x1d1f22, 0.85),
+    dummy: phys(0xffffff, { map: quarters(), roughness: 0.38, clearcoat: 1, clearcoatRoughness: 0.08 }), dummyK: std(0x16181b, 0.6), buckle: std(0xb8c0c8, 0.25, 1),
+    band: std(0xffffff, 0.95, 0, { map: terry() }), brimUnder: std(0x23332b, 0.55),
+    mirror: std(0xffffff, 0.12, 0.8, { map: oilSlick(), envMapIntensity: 1.7 }),
     gold: std(0xf2b63a, 0.28, 1), ruby: std(0xc0182e, 0.2, 0.1, { emissive: 0x3a0008 }), sapphire: std(0x2448c8, 0.2, 0.1, { emissive: 0x060c30 }),
     chrome: std(0xd6dde3, 0.18, 1), bag: std(0xdff3ff, 0.15, 0, { transparent: true, opacity: 0.72 }), fluid: std(0xf6e27a, 0.3, 0, { transparent: true, opacity: 0.8 }),
     tube: std(0xe8f4f8, 0.35, 0, { transparent: true, opacity: 0.85 }), strap: std(0x6a4a30, 0.8),
     card: std(0xffffff, 0.95, 0, { map: corrugated() }), cardEdge: std(0xa57a45, 0.95), tape: std(0xd9d0b0, 0.5),
-    rocket: std(0xd8262b, 0.35, 0.1), nozzle: std(0x9aa3ab, 0.25, 1), bandage: std(0xf3efe6, 0.95), blood: std(0xa3121e, 0.7),
-    gown: std(0xffffff, 0.9, 0, { side: THREE.DoubleSide, map: gownPrint() }), tie: std(0x5f8fa8, 0.8), halo: std(0xbfc6cc, 0.22, 1),
+    rocket: std(0xd8262b, 0.35, 0.1), nozzle: std(0x9aa3ab, 0.25, 1),
+    gauze: std(0xffffff, 0.95, 0, { map: gauze(), side: THREE.DoubleSide }), seep: std(0xffffff, 0.6, 0, { map: seep(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
+    gown: std(0xffffff, 0.9, 0, { side: THREE.DoubleSide, map: gownPrint() }), tie: std(0x5f8fa8, 0.8),
+    halo: std(0xffffff, 0.3, 1, { map: brushed() }),
   };
   const add = (parent, geometry, material, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) => {
     const m = new THREE.Mesh(geometry, material);
@@ -92,38 +177,167 @@ const Outfits = (() => {
     parent.add(m);
     return m;
   };
+  // one mesh per material: each child's geometry is baked into the group's space and merged, so an item costs a
+  // draw call per material however many parts it was built from
+  function merge(group) {
+    group.updateMatrixWorld(true);
+    const inv = group.matrixWorld.clone().invert(), byMat = new Map(), old = [];
+    group.traverse(node => {
+      if (!node.isMesh) return;
+      let g = node.geometry.clone().applyMatrix4(inv.clone().multiply(node.matrixWorld));
+      if (g.index) g = g.toNonIndexed();
+      for (const name of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(name)) g.deleteAttribute(name);
+      if (!g.attributes.normal) g.computeVertexNormals();
+      if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+      if (!byMat.has(node.material)) byMat.set(node.material, []);
+      byMat.get(node.material).push(g);
+      old.push(node);
+    });
+    for (const node of old) { node.removeFromParent(); node.geometry.dispose(); }
+    for (const child of [...group.children]) group.remove(child);
+    for (const [material, list] of byMat) { const m = new THREE.Mesh(mergeGeometries(list), material); m.castShadow = true; group.add(m); }
+  }
 
-  // ---------- hats: built with the brim at y = 0, the face towards +z ----------
-  // sink: how far below the head's top the brim sits, so a cap hugs the skull and a cone perches on it
+  // ---------- shapes that hug a rider's skull ----------
+  // a strip round the skull between two edges, each [y, clearance]; slope tilts it (dy per metre of z). u runs
+  // round it, scaled so a texture tiles squarely across a strip about `width` high
+  function wrap(fit, edges, { from = -Math.PI, to = Math.PI, slope = 0, segs = 72, width = 0.034 } = {}) {
+    const pos = [], uv = [], idx = [];
+    const at = (a, y, out) => {
+      let yy = y, e = skullAt(fit, y);
+      for (let i = 0; i < 2; i++) { e = skullAt(fit, yy); yy = y + slope * (e.cz + Math.cos(a) * (e.rz + out)); }
+      e = skullAt(fit, yy);
+      return [Math.sin(a) * (e.rx + out), yy, e.cz + Math.cos(a) * (e.rz + out)];
+    };
+    let run = 0, prev = null;
+    for (let i = 0; i <= segs; i++) {
+      const a = from + (to - from) * i / segs, p = at(a, edges[0][0], edges[0][1]);
+      if (prev) run += Math.hypot(p[0] - prev[0], p[2] - prev[2]);
+      prev = p;
+      edges.forEach(([y, out], j) => { pos.push(...(j ? at(a, y, out) : p)); uv.push(run / width, j); });
+    }
+    for (let i = 0; i < segs; i++) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx); g.computeVertexNormals();
+    return g;
+  }
+  // a closed loop round the skull at height y (a number, or a function of the angle round the head), on the skull
+  // grown by `clear`
+  function loop(fit, y, clear, segs = 72) {
+    const pts = [];
+    for (let i = 0; i < segs; i++) {
+      const a = i / segs * Math.PI * 2, yy = typeof y === 'function' ? y(a) : y, e = skullAt(fit, yy, clear);
+      pts.push(V3(Math.sin(a) * e.rx, yy, e.cz + Math.cos(a) * e.rz));
+    }
+    return new THREE.CatmullRomCurve3(pts, true);
+  }
+  // a dome over the skull, `clear` off it, down to base(a) at each angle round the head; bulge(t, a) adds to the
+  // horizontal radius (t = 0 at the crown, 1 at the base). Keeps the sphere's uv: u round from the left, v up
+  function shell(fit, clear, base, bulge = () => 0, wSeg = 56, hSeg = 18) {
+    const g = new THREE.SphereGeometry(1, wSeg, hSeg, 0, Math.PI * 2, 0, Math.PI / 2), p = g.attributes.position, k = fit.skull;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(x, z), t = Math.acos(Math.min(1, y)) / (Math.PI / 2);
+      const tb = Math.acos(Math.max(-1, Math.min(1, (base(a) - k.cy) / (k.ay + clear)))), th = t * tb;
+      const h = Math.sin(th) + bulge(t, a);
+      p.setXYZ(i, Math.sin(a) * h * (k.ax + clear), k.cy + Math.cos(th) * (k.ay + clear), k.cz + Math.cos(a) * h * (k.az + clear));
+    }
+    g.computeVertexNormals();
+    return g;
+  }
+  // a strap over the top of the skull in the plane through its centre with normal n, `clear` off it, down to y = low
+  function strap(fit, n, width, clear, low, segs = 40) {
+    const k = fit.skull, c = V3(0, k.cy, k.cz), up = V3(0, 1, 0).addScaledVector(n, -n.y).normalize(), side = n.clone().cross(up);
+    const onto = d => { d = d.clone().normalize(); const s = 1 / Math.hypot(d.x / (k.ax + clear), d.y / (k.ay + clear), d.z / (k.az + clear)); return c.clone().addScaledVector(d, s); };
+    const pos = [], uv = [], idx = [];
+    let rows = 0, run = 0, prev = null;
+    for (let i = 0; i <= segs; i++) {
+      const f = -Math.PI * 0.62 + Math.PI * 1.24 * i / segs, d = up.clone().multiplyScalar(Math.cos(f)).addScaledVector(side, Math.sin(f)), mid = onto(d);
+      if (mid.y < low) continue;
+      if (prev) run += mid.distanceTo(prev);
+      prev = mid;
+      for (const s of [-1, 1]) { const q = onto(mid.clone().addScaledVector(n, s * width / 2).sub(c)); pos.push(q.x, q.y, q.z); uv.push(run / width, s > 0 ? 1 : 0); }
+      rows++;
+    }
+    for (let i = 0; i < rows - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx); g.computeVertexNormals();
+    return g;
+  }
+  // a tube with its surface rippled `amp` round `waves` times along it: the elastic edge of a paper cap
+  function pleated(curve, segs, radius, amp, waves) {
+    const g = new THREE.TubeGeometry(curve, segs, radius, 6, true), p = g.attributes.position, n = g.attributes.normal;
+    for (let i = 0; i < p.count; i++) {
+      const w = Math.sin(Math.floor(i / 7) / segs * Math.PI * 2 * waves) * amp;
+      p.setXYZ(i, p.getX(i) + n.getX(i) * w, p.getY(i) + n.getY(i) * w, p.getZ(i) + n.getZ(i) * w);
+    }
+    g.computeVertexNormals();
+    return g;
+  }
+
+  // ---------- hats ----------
+  // Perched hats (the cone and crown) are built with the brim at y = 0, the face towards +z; sink is how far below
+  // the head's top the brim sits, and they scale by the rider's s. Fitted hats (brow: true) are built in head space
+  // for one rider's skull and rebuilt when the rider changes.
   const HATS = {
-    cap(g) {   // a paper bouffant scrub cap with its elastic band
-      add(g, new THREE.SphereGeometry(0.17, 28, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), mat.paper, 0, 0, -0.008, 0, 0, 0, 1.02, 0.72, 1.06);
-      add(g, new THREE.TorusGeometry(0.168, 0.012, 8, 36), mat.paperBand, 0, 0.004, -0.008, Math.PI / 2, 0, 0, 1.02, 1.06, 1);
-      for (let i = 0; i < 6; i++) add(g, new THREE.TorusGeometry(0.11 - i * 0.012, 0.004, 6, 24, Math.PI), mat.paperBand, 0, 0.07 + i * 0.008, -0.01, 0, (i % 2) * 0.6, 0, 1, 0.5, 1);
-      return { sink: 0.075 };
+    cap(g, fit) {   // a crinkled paper bouffant scrub cap on a pleated elastic edge
+      const base = a => fit.brow + 0.016 - 0.012 * (1 - Math.cos(a));
+      const crinkle = (t, a) => Math.sin(Math.PI * t ** 1.5) * (0.13 + 0.035 * Math.sin(a * 11 + Math.sin(t * 9) * 1.4) + 0.02 * Math.sin(a * 23 + t * 14)) + 0.012 * Math.sin(t * 31 + a * 5) * t;
+      add(g, shell(fit, 0.02, base, crinkle, 64, 20), mat.paper);
+      add(g, pleated(loop(fit, a => base(a) - 0.003, 0.024, 96), 192, 0.008, 0.0035, 56), mat.paperBand);
+      return { brow: true };
     },
-    cone(g) {  // a road cone, a little crooked, two reflective bands
-      const c = new THREE.Group(); c.rotation.z = 0.09; c.rotation.x = -0.05; g.add(c);
-      add(c, new RoundedBoxGeometry(0.25, 0.026, 0.25, 2, 0.008), mat.rubber, 0, 0.013, 0);
-      add(c, new THREE.CylinderGeometry(0.018, 0.105, 0.34, 28, 1, true), mat.cone, 0, 0.196, 0);
-      add(c, new THREE.CylinderGeometry(0.0602, 0.0782, 0.058, 28, 1, true), mat.reflect, 0, 0.215, 0);
-      add(c, new THREE.CylinderGeometry(0.0382, 0.0502, 0.04, 28, 1, true), mat.reflect, 0, 0.29, 0);
-      add(c, new THREE.CylinderGeometry(0.018, 0.018, 0.006, 16), mat.cone, 0, 0.366, 0);
+    cone(g) {  // a road cone wedged on at a tilt: chamfered square base, scuffed plastic, two reflective sleeves
+      const c = new THREE.Group(); c.rotation.z = 0.11; c.rotation.x = -0.06; g.add(c);
+      const sq = new THREE.Shape(), h = 0.125, k = 0.035;
+      sq.moveTo(-h + k, -h); sq.lineTo(h - k, -h); sq.lineTo(h, -h + k); sq.lineTo(h, h - k); sq.lineTo(h - k, h); sq.lineTo(-h + k, h); sq.lineTo(-h, h - k); sq.lineTo(-h, -h + k); sq.closePath();
+      sq.holes.push(new THREE.Path().absarc(0, 0, 0.1, 0, Math.PI * 2, true));
+      add(c, new THREE.ExtrudeGeometry(sq, { depth: 0.02, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 1, curveSegments: 20 }), mat.rubber, 0, 0.004, 0, -Math.PI / 2, 0, Math.PI / 4);
+      add(c, new THREE.CylinderGeometry(0.019, 0.104, 0.34, 32, 1, true), mat.cone, 0, 0.196, 0);
+      add(c, new THREE.TorusGeometry(0.019, 0.004, 6, 20), mat.cone, 0, 0.366, 0, Math.PI / 2);
+      add(c, new THREE.CylinderGeometry(0.0612, 0.0792, 0.058, 32, 1, true), mat.reflect, 0, 0.215, 0);
+      add(c, new THREE.CylinderGeometry(0.0392, 0.0512, 0.04, 32, 1, true), mat.reflect, 0, 0.29, 0);
       return { sink: 0.012 };
     },
-    dome(g) {  // the crash test dummy's quartered dome
-      for (let q = 0; q < 4; q++) add(g, new THREE.SphereGeometry(0.178, 18, 12, q * Math.PI / 2, Math.PI / 2, 0, Math.PI * 0.5), q % 2 ? mat.dummyK : mat.dummyY, 0, 0, -0.006, 0, Math.PI / 4, 0, 1.0, 0.94, 1.05);
-      add(g, new THREE.TorusGeometry(0.177, 0.008, 8, 40), mat.dummyK, 0, 0.002, -0.006, Math.PI / 2, 0, 0, 1, 1.05, 1);
-      add(g, new THREE.CylinderGeometry(0.032, 0.032, 0.012, 20), mat.dummyY, 0, 0.165, -0.004);
-      return { sink: 0.105 };
+    dome(g, fit) {  // the crash test dummy's dome: clearcoat quarters, a target on each side, a rim and a chin strap
+      const base = a => fit.brow + 0.012 - 0.05 * (1 - Math.cos(a)) / 2;
+      add(g, shell(fit, 0.024, base, () => 0, 48, 16), mat.dummy);
+      add(g, new THREE.TubeGeometry(loop(fit, base, 0.026), 96, 0.0075, 6, true), mat.dummyK);
+      const [cy, cz] = fit.chin, ear = base(Math.PI / 2), mid = (ear + cy) / 2;
+      const side = sx => { const e = skullAt(fit, mid); return V3(sx * (e.rx + 0.008), mid, e.cz + e.rz * 0.25); };
+      const e0 = skullAt(fit, ear, 0.024);
+      const chinStrap = new THREE.CatmullRomCurve3([V3(-e0.rx + 0.004, ear, fit.skull.cz + 0.01), side(-1), V3(-0.04, cy - 0.004, cz - 0.01), V3(0.04, cy - 0.004, cz - 0.01), side(1), V3(e0.rx - 0.004, ear, fit.skull.cz + 0.01)]);
+      add(g, new THREE.TubeGeometry(chinStrap, 40, 0.0042, 5, false), mat.dummyK);
+      add(g, new RoundedBoxGeometry(0.026, 0.008, 0.018, 1, 0.003), mat.buckle, 0, cy - 0.009, cz - 0.01);
+      return { brow: true };
     },
-    visor(g) {  // a headband with a mirrored, oil-slick stunt visor brim
-      add(g, new THREE.CylinderGeometry(0.166, 0.166, 0.036, 36, 1, true), mat.band, 0, 0.018, -0.004, 0, 0, 0, 1, 1, 1.05);
-      const brim = new THREE.Shape(), a0 = Math.PI / 2 - 1.05, a1 = Math.PI / 2 + 1.05;
-      brim.absarc(0, 0, 0.275, a0, a1, false); brim.absarc(0, 0, 0.162, a1, a0, true);
-      const b = add(g, new THREE.ExtrudeGeometry(brim, { depth: 0.006, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.003, bevelSegments: 1, curveSegments: 28 }), mat.mirror, 0, 0.004, -0.004, Math.PI / 2 + 0.12, 0, 0, 1, 1.05, 1);
-      b.scale.set(1, 0.82, 1);   // the shape's y becomes depth: a little shallower than it is wide
-      return { sink: 0.075 };
+    visor(g, fit) {  // a terry sweatband under a stiff, curved, mirrored stunt visor
+      const y0 = fit.brow + 0.002, y1 = fit.brow + 0.04, t = 0.011;
+      for (const edges of [[[y0, t], [y1, t]], [[y1, t], [y1, 0.001]], [[y0, 0.001], [y0, t]]]) add(g, wrap(fit, edges, { width: 0.04 }), mat.band);
+      // the brim: from the band's front out and a little down, curving round the head and tapering to the temples
+      const top = [], under = [], uvs = [], idx = [], A = 1.2, S = 36, R = 5;
+      for (let i = 0; i <= S; i++) {
+        const a = -A + 2 * A * i / S, e = skullAt(fit, y0), reach = 0.118 * Math.cos(a / A * Math.PI / 2) ** 0.75 + 0.004;
+        for (let j = 0; j <= R; j++) {
+          const d = reach * j / R, r = t + d, y = y0 + 0.004 - 0.2 * d - 0.6 * d * d;
+          const p = [Math.sin(a) * (e.rx + r), y, e.cz + Math.cos(a) * (e.rz + r)];
+          top.push(...p); under.push(p[0], p[1] - 0.005, p[2]); uvs.push(i / S, j / R);
+        }
+      }
+      for (let i = 0; i < S; i++) for (let j = 0; j < R; j++) { const a = i * (R + 1) + j, b = a + R + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+      const sheet = (pts, flip) => {
+        const s = new THREE.BufferGeometry();
+        s.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); s.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        s.setIndex(flip ? idx.map((_, n) => idx[n - (n % 3) + [0, 2, 1][n % 3]]) : idx); s.computeVertexNormals();
+        return s;
+      };
+      add(g, sheet(top, true), mat.mirror);
+      add(g, sheet(under, false), mat.brimUnder);
+      const rimPts = [];
+      for (let i = 0; i <= S; i++) { const n = (i * (R + 1) + R) * 3; rimPts.push(V3(top[n], top[n + 1] - 0.0025, top[n + 2])); }
+      add(g, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rimPts), S * 2, 0.0028, 4, false), mat.brimUnder);
+      return { brow: true };
     },
     crown(g) {  // stand-in for the Meshy crown: a gold band with five points and jewels
       add(g, new THREE.CylinderGeometry(0.118, 0.11, 0.06, 30, 1, true), mat.gold, 0, 0.03, 0);
@@ -134,15 +348,29 @@ const Outfits = (() => {
       }
       return { sink: 0.035, width: 0.25 };
     },
-    bandage(g) {  // a wrapped head bandage with a red spot over the brow
-      for (let i = 0; i < 3; i++) add(g, new THREE.TorusGeometry(0.163 - i * 0.012, 0.018, 8, 36), mat.bandage, 0, 0.02 + i * 0.028, -0.01, Math.PI / 2 + (i - 1) * 0.12, 0, (i - 1) * 0.08, 1, 1.07, 1);
-      add(g, new THREE.SphereGeometry(0.022, 12, 8), mat.blood, 0.05, 0.05, 0.16, 0, 0, 0, 1, 0.8, 0.25);
-      return { sink: 0.11 };
+    bandage(g, fit) {  // gauze wound round the brow, a pass over the crown, the end taped down and a small seep
+      const b = fit.brow;
+      add(g, wrap(fit, [[b + 0.002, 0.009], [b + 0.036, 0.009]]), mat.gauze);
+      add(g, wrap(fit, [[b + 0.024, 0.012], [b + 0.058, 0.011]], { slope: -0.14 }), mat.gauze);
+      add(g, wrap(fit, [[b + 0.012, 0.0145], [b + 0.046, 0.0135]], { slope: 0.12 }), mat.gauze);
+      add(g, strap(fit, V3(1, 0.12, 0.5).normalize(), 0.04, 0.006 + fit.hair, b + 0.02), mat.gauze);
+      add(g, wrap(fit, [[b + 0.016, 0.0165], [b + 0.042, 0.0165]], { from: 1.95, to: 2.3, slope: 0.12, segs: 8, width: 0.026 }), mat.tape);
+      add(g, wrap(fit, [[b + 0.003, 0.0105], [b + 0.035, 0.0105]], { from: 0.02, to: 0.5, segs: 12, width: 0.075 }), mat.seep);
+      return { brow: true };
     },
-    halo(g) {  // an orthopaedic halo: a steel ring held by four pins
-      add(g, new THREE.TorusGeometry(0.2, 0.012, 10, 44), mat.halo, 0, 0, 0, Math.PI / 2, 0, 0, 1, 1.12, 1);
-      for (const [x, z] of [[0.13, 0.12], [-0.13, 0.12], [0.13, -0.14], [-0.13, -0.14]]) add(g, new THREE.CylinderGeometry(0.006, 0.006, 0.09, 8), mat.chrome, x * 1.1, -0.005, z * 1.1, 0, 0, 0, 1, 1, 1).lookAt(0, -0.02, 0);
-      return { sink: 0.1 };
+    halo(g, fit) {  // an orthopaedic halo: a brushed steel ring round the brow, pinned at the temples and behind
+      const y = fit.brow + 0.014;
+      add(g, new THREE.TubeGeometry(loop(fit, y, 0.042), 96, 0.0075, 8, true), mat.halo);
+      for (const a of [0.62, -0.62, 2.3, -2.3]) {
+        const e = skullAt(fit, y), dir = V3(Math.sin(a) * e.rx, 0, Math.cos(a) * e.rz);
+        const o = skullAt(fit, y, 0.042), skin = V3(dir.x, y - 0.004, e.cz + dir.z), ring = V3(Math.sin(a) * o.rx, y, e.cz + Math.cos(a) * o.rz);
+        const len = skin.distanceTo(ring) + 0.012, mid = skin.clone().add(ring).multiplyScalar(0.5);
+        const pin = add(g, new THREE.CylinderGeometry(0.0032, 0.0032, len, 8), mat.chrome, mid.x, mid.y, mid.z);
+        pin.quaternion.setFromUnitVectors(V3(0, 1, 0), ring.clone().sub(skin).normalize());
+        const nut = add(g, new THREE.CylinderGeometry(0.0085, 0.0085, 0.012, 6), mat.chrome, ring.x, ring.y, ring.z);
+        nut.quaternion.copy(pin.quaternion);
+      }
+      return { brow: true };
     },
   };
 
@@ -213,9 +441,22 @@ const Outfits = (() => {
   function make(id, slot, builder) {
     const group = new THREE.Group(), inner = new THREE.Group();
     group.name = 'outfit-' + id; group.visible = false; group.add(inner);
-    const spec = builder(inner) || {};
-    items[id] = { id, slot, group, inner, spec, glb: false, minY: bounds(group).min.y };
+    const spec = builder(inner, FIT.classic) || {};
+    merge(inner);
+    items[id] = { id, slot, group, inner, spec, builder, fitted: 'classic', glb: false, minY: bounds(group).min.y };
     (slot === 'hat' ? RV.head.g : RV.chest.g).add(group);
+  }
+  // a fitted hat is rebuilt for the rider wearing it, the first time it is shown on them
+  function refit(item, rider) {
+    if (!item.spec.brow || item.glb || item.fitted === rider) return;
+    const inner = new THREE.Group();
+    item.builder(inner, FIT[rider]);
+    merge(inner);
+    item.group.remove(item.inner);
+    item.inner.traverse(node => { if (node.isMesh) node.geometry.dispose(); });
+    item.group.add(inner);
+    item.inner = inner; item.fitted = rider;
+    item.minY = bounds(item.group).min.y;
   }
   for (const [id, build] of Object.entries(HATS)) make(id, 'hat', build);
   for (const [id, build] of Object.entries(BACKS)) make(id, 'back', build);
@@ -297,8 +538,9 @@ const Outfits = (() => {
       item.group.visible = on;
       if (!on) continue;
       if (item.slot === 'hat') {
-        const s = fit.s;
-        let y = fit.headTop - (item.spec.sink ?? 0.04) * s;
+        refit(item, currentRider);
+        const s = item.spec.brow ? 1 : fit.s;
+        let y = item.spec.brow ? 0 : fit.headTop - (item.spec.sink ?? 0.04) * s;
         if (helmet) y = Math.max(y, HELMET_TOP - 0.012 - item.minY * s);
         item.group.position.set(0, y, 0);
         item.group.scale.setScalar(s);
@@ -361,10 +603,13 @@ const Outfits = (() => {
       if (!item) return null;
       item.group.updateWorldMatrix(true, true);
       box.setFromObject(item.group, true);
+      const minWorldY = box.min.y;
       const ws = new THREE.Vector3(); item.group.getWorldScale(ws);
       let meshes = 0; item.inner.traverse(n => { if (n.isMesh) meshes++; });
+      const own = bounds(item.group), at = item.group.position, k = item.group.scale.x;
+      const head = v => [at.x + v.x * k, at.y + v.y * k, at.z + v.z * k];
       return { id: item.id, visible: item.group.visible, parent: item.group.parent === RV.head.g ? 'head' : item.group.parent === RV.chest.g ? 'chest' : '?',
-        glb: item.glb, localY: item.group.position.y, bottom: item.group.position.y + item.minY * item.group.scale.y, minWorldY: box.min.y, worldScale: ws.x / item.group.scale.x, meshes };
+        glb: item.glb, localY: item.group.position.y, bottom: item.group.position.y + item.minY * item.group.scale.y, minWorldY, worldScale: ws.x / item.group.scale.x, meshes, box: { min: head(own.min), max: head(own.max) } };
     };
     const helmet = safetyGear.helmet[0];
     helmet.updateWorldMatrix(true, false);
@@ -390,5 +635,5 @@ const Outfits = (() => {
     return url;
   }
 
-  return { apply, setXray, bail, update, debug, closeUp, rider: () => currentRider, FILMS, ready: () => new Promise(resolve => { const wait = () => loading ? setTimeout(wait, 50) : resolve(); wait(); }) };
+  return { apply, setXray, bail, update, debug, closeUp, rider: () => currentRider, FILMS, FIT, ready: () => new Promise(resolve => { const wait = () => loading ? setTimeout(wait, 50) : resolve(); wait(); }) };
 })();
