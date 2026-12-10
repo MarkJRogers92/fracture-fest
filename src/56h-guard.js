@@ -4,6 +4,7 @@
 // whistle and shouts, then gives chase: he runs after the cart until the deck runs out, or he gives up, and stamps
 // his feet. Purely visual: no collider, no effect on scoring. Not in Safety Trials, where the stage is sanctioned.
 import { GLTFLoader as GuardLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 
 // Unpack a rigged Meshy character embedded in the page: stood on the ground at a person's height, whatever units the
 // export used, with an action per clip. Clips not listed in `loops` play once and hold their last frame.
@@ -42,9 +43,11 @@ const Guard = (() => {
   let task = 'post', taskAt = 0, placedFor = null, chasedRun = null, lastState = null;
   const home = V3();
   // The chase happens behind the cart, so for a few seconds a security-camera feed in the corner shows it: a second
-  // view of the scene drawn straight to the screen after the main frame, with scanlines and a REC dot over it.
+  // view of the scene captured on a low-rate security monitor, with scanlines and a REC dot over it.
   const cctv = new THREE.PerspectiveCamera(48, 16 / 10, 0.1, 120), cctvAt = V3(), cctvLook = V3();
-  let feedUntil = 0, feedFrom = 0;
+  let feedUntil = 0, feedFrom = 0, feedFrame = -1;
+  let feedTarget, feedQuad;
+  const feedViewport = new THREE.Vector4(), feedScissor = new THREE.Vector4();
   const frame = document.createElement('div');
   frame.id = 'cctv'; frame.setAttribute('aria-hidden', 'true');
   frame.innerHTML = '<b><i></i>REC</b><span>CAM 2 \u00b7 SECURITY</span>';
@@ -93,16 +96,45 @@ const Guard = (() => {
     frame.classList.toggle('on', on);
     // stepping aside for the air card is instant: a fade would leave the feed's labels showing through the card
     frame.classList.toggle('aside', aside);
-    if (!on) return;
+    if (!on) { feedFrame = -1; return; }
     const r = frame.getBoundingClientRect(), H = renderer.domElement.clientHeight;
-    if (r.width < 40) return;
-    cctv.aspect = r.width / r.height; cctv.updateProjectionMatrix();
-    const x = r.left, y = H - r.bottom, w = r.width, h = r.height;
-    renderer.setScissorTest(true); renderer.setScissor(x, y, w, h); renderer.setViewport(x, y, w, h);
-    const auto = renderer.autoClear; renderer.autoClear = true;
-    renderer.render(scene, cctv);
-    renderer.autoClear = auto; renderer.setScissorTest(false);
-    renderer.setViewport(0, 0, renderer.domElement.clientWidth, H);
+    if (r.width < 40 || renderer.getRenderTarget()) return;
+    if (!feedTarget) {
+      feedTarget = new THREE.WebGLRenderTarget(320, 200, { type: THREE.HalfFloatType });
+      feedQuad = new FullScreenQuad(new THREE.MeshBasicMaterial({
+        map: feedTarget.texture, depthTest: false, depthWrite: false,
+      }));
+    }
+    renderer.getViewport(feedViewport);
+    renderer.getScissor(feedScissor);
+    const scissor = renderer.getScissorTest(), auto = renderer.autoClear;
+    const shadows = renderer.shadowMap.autoUpdate, shadowRefresh = renderer.shadowMap.needsUpdate;
+    const index = Math.floor((clock - feedFrom) * 15 + 1e-6);
+    try {
+      if (feedFrame !== index) {
+        // The main view already updated the shadow maps. Reuse them for the inset.
+        renderer.shadowMap.autoUpdate = renderer.shadowMap.needsUpdate = false;
+        renderer.setRenderTarget(feedTarget);
+        renderer.autoClear = true;
+        renderer.render(scene, cctv);
+        renderer.setRenderTarget(null);
+        feedFrame = index;
+      }
+      const x = r.left, y = H - r.bottom;
+      renderer.autoClear = false;
+      renderer.setScissorTest(true);
+      renderer.setScissor(x, y, r.width, r.height);
+      renderer.setViewport(x, y, r.width, r.height);
+      feedQuad.render(renderer);
+    } finally {
+      if (renderer.getRenderTarget()) renderer.setRenderTarget(null);
+      renderer.autoClear = auto;
+      renderer.shadowMap.autoUpdate = shadows;
+      renderer.shadowMap.needsUpdate = shadowRefresh;
+      renderer.setViewport(feedViewport);
+      renderer.setScissor(feedScissor);
+      renderer.setScissorTest(scissor);
+    }
   }
 
   function post() {
@@ -128,7 +160,7 @@ const Guard = (() => {
       // the cart is away: whistle, shout, and go after it
       if (state === 'rolling' && lastState === 'aim' && chasedRun !== RUN) {
         chasedRun = RUN; task = 'shout'; taskAt = clock; fade('shout'); whistle();
-        feedFrom = clock; feedUntil = clock + 3.6;
+        feedFrom = clock; feedUntil = clock + 3.6; feedFrame = -1;
         spawnText(V3(root.position.x, root.position.y + 2.2, root.position.z), 'HEY!', 'no carts!', '#ffd166', true);
       }
     } else if (task === 'shout') {

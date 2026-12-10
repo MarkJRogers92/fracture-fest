@@ -191,9 +191,12 @@ const GradeShader = {
     } else {
       col = texture2D(tDiffuse, vUv).rgb;
     }
-    vec2 off = c*uAber*0.018;
-    col.r = mix(col.r, texture2D(tDiffuse, vUv+off).r, clamp(uAber,0.,1.));
-    col.b = mix(col.b, texture2D(tDiffuse, vUv-off).b, clamp(uAber,0.,1.));
+    if (uAber > 0.0) {
+      vec2 off = c*uAber*0.018;
+      float amount = clamp(uAber,0.,1.);
+      col.r = mix(col.r, texture2D(tDiffuse, vUv+off).r, amount);
+      col.b = mix(col.b, texture2D(tDiffuse, vUv-off).b, amount);
+    }
     float l = dot(col, vec3(0.2126,0.7152,0.0722));
     col = max(mix(vec3(l), col, uSat), 0.);                   // clamp: oversaturation can go negative, and log2 of that is NaN (black)
     col = exp2((log2(col+1e-4)+2.47)*1.08-2.47);              // gentle contrast (pre-tonemap)

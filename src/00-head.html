@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fracture Fest</title>
-<meta name="application-version" content="1.40.0">
+<meta name="application-version" content="1.41.0">
 <meta name="claude:search" content="Fracture Fest is a 3D ragdoll physics crash game: launch a shopping cart or a hospital wheelchair down stairs, ramps, a parking garage and a car wash, bail at the edge and score points for every bruise and broken bone. It has a Crash Arcade with combos, air tricks, mutators and a daily challenge, and Safety Trials where you brake and brace to land softly. Cartoon city courses with an X-ray hit camera and an ER report card. Similar to stair-dismount and ragdoll stunt games.">
 <script>
   let reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -262,8 +262,9 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 @media(pointer:coarse){.key-hint{display:none}}
 #startbtn{font-size:17px;padding:12px 24px}
 /* the security camera feed during the guard's chase */
-#cctv{position:fixed;right:22px;bottom:96px;width:min(26vw,300px);aspect-ratio:16/10;z-index:5;pointer-events:none;border:3px solid #10151f;border-radius:6px;box-shadow:0 10px 28px rgba(0,0,0,.45);opacity:0;transform:translateY(6px) scale(.98);transition:opacity .18s,transform .18s;background:repeating-linear-gradient(0deg,rgba(0,0,0,.16) 0 1px,transparent 1px 3px);font:800 11px/1 Inter,Arial,sans-serif;color:#e8f0ff;letter-spacing:.06em}
+#cctv{position:fixed;right:22px;bottom:96px;width:min(26vw,300px);aspect-ratio:16/10;z-index:5;pointer-events:none;border:3px solid #10151f;border-radius:7px;box-shadow:0 10px 28px rgba(0,0,0,.45);opacity:0;transform:translateY(6px) scale(.98);transition:opacity .18s,transform .18s;background:repeating-linear-gradient(0deg,rgba(0,0,0,.16) 0 1px,transparent 1px 3px);font:800 11px/1 Inter,Arial,sans-serif;color:#e8f0ff;letter-spacing:.06em}
 #cctv.on{opacity:1;transform:none}
+#cctv::before{content:"";position:absolute;inset:3px;border:1px solid #b0d0c538;border-radius:3px;box-shadow:inset 0 0 12px #09121b75}
 #cctv.aside{transition:none}
 #cctv b{position:absolute;left:8px;top:8px;display:flex;align-items:center;gap:5px;text-shadow:0 1px 2px #000}
 #cctv b i{width:8px;height:8px;border-radius:50%;background:#ff3b30;animation:cctvrec 1s steps(2) infinite}

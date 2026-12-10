@@ -70,11 +70,21 @@ const { chromium } = require('playwright');
           // the report's bail tip links straight into the same segment
           const link = document.getElementById('bailreplay');
           if (!link) throw new Error('Report bail tip has no Watch your bail link');
+          link.focus();
           link.click();
           if (document.getElementById('replay-bail').getAttribute('aria-pressed') !== 'true' || !document.getElementById('replay-mode').textContent.startsWith('Bail timing')) {
             throw new Error('Watch your bail did not open the bail segment');
           }
+          const press = document.getElementById('replay-press'), release = document.getElementById('replay-release');
+          press.click();
+          if (FF.Replay.playing || document.getElementById('replay-impact').textContent !== 'Bail pressed') throw new Error('Bail press jump did not pause at the press');
+          const pressedAt = Number(slider.value);
+          release.click();
+          if (FF.Replay.playing || document.getElementById('replay-impact').textContent !== 'Rider released' || Number(slider.value) <= pressedAt) {
+            throw new Error('Rider release jump did not pause at separation');
+          }
           document.getElementById('replay-back').click();
+          if (document.activeElement !== link) throw new Error('Replay did not return focus to the bail link');
         }
         return { ride, course, charge, when, lip: FF.course.lip, pressZ, releaseZ, locked, huck: !!FF.run.huck, cause: FF.run.releaseCause, early: !!FF.run.bailTiming?.early, landZ, peakY };
       }, [ride, course, charge, when]);
