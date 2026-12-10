@@ -60,13 +60,17 @@ A polish pass on the Wardrobe (1.45) and the Medical File (1.46), driven by a fr
   - Reduced motion uses no transform.
   - The Medical File has no focusable rows. The bandage row has Wear it, which wears it and opens the Wardrobe, then reads Wearing. Up from Done scrolls the file.
   - On iPhone 13 the card fits the width and clears Settings, and Wear it is a 40 px+ tap.
+  - On a played Arcade report, the report line's Wear it puts the bandage on and opens the Wardrobe tab.
   - Things that failed before their fix and pass now: the card vanishing on a stalled page, a late exit animation hiding the next card, and covering Settings on the phone.
 - **`web-build.js`.** A clean save requests neither `models/crown*` nor `models/rocket-pack*`. Trying the crown on requests `crown.json` and not the rocket pack. The equipped-at-boot check still loads both. This failed before the change.
 - **`responsive-layout.js`.** Every title action shares one row at 1280 × 720, 1024 × 768, 1440 × 900 and 1920 × 1080 with a 1,250-credit balance. Failed before the change. The phone sizes are unchanged.
 - **`medical-file.js` and `wardrobe.js`** still pass.
 - **Screenshots** of the card on the title (desktop and phone), on the report, and the Medical File's Wear it row.
-- **Suite:** `DONE: 46 tests, 0 failed`.
-- Version 1.47.0. PUBLISH_RESULT
+- **Final review (by the author; no separate reviewer was available).** It found one bug after the first publish:
+  - The report's Wear it listener had been added inside the Safety report code. On an Arcade report the button did nothing until a Safety report had been shown, and each Safety report added another listener.
+  - The listener now runs once at boot. The new report-line check failed before the fix and passes after.
+- **Suite:** SUITE2_RESULT
+- Version 1.47.0. First published as `1796931732-0e1c`. Republished with the report fix as PUBLISH2_RESULT (`game.js` and `index.html`; live sha256 matches `dist/`).
 
 ## Open
 

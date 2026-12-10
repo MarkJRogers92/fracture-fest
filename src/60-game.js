@@ -1035,6 +1035,8 @@ function titleAchievements(delay = 700) {
   const earned = Stats.sync();
   if (earned.length) Toast.achievements(earned, delay);
 }
+// Wear it on any report line (Arcade, Safety, Career): one listener for the life of the page
+$('report').addEventListener('click', event => { const wear = event.target.closest('[data-wear]'); if (wear) wearUnlock(wear.dataset.wear); });
 function showSafetyReport() {
   const result = Safety.finish(activeCourse.id, RUN, G.furthestZ);
   const stage = Safety.stage(activeCourse.id);
@@ -1093,7 +1095,6 @@ function showSafetyReport() {
     </div></div>`;
   showReportLayer(); bindCareerReport(career);
   $('reportgear').onclick = () => Gear.open(() => { updateSafetyGear(); sceneDirty = true; });
-$('report').addEventListener('click', event => { const wear = event.target.closest('[data-wear]'); if (wear) wearUnlock(wear.dataset.wear); });
   if ($('nextstage')) $('nextstage').onclick = () => { chooseCourse(next); startRun(); };
   if ($('ironnext')) $('ironnext').onclick = () => startRun();
   if ($('ironagain')) $('ironagain').onclick = startIron;

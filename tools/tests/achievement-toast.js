@@ -82,6 +82,38 @@ async function playedRun(browser, errors) {
   console.log('PASS a run\'s achievement pops up as the report appears');
 }
 
+// the report line's Wear it works on an Arcade report, with no Safety report shown first in the session
+async function reportWear(browser, errors) {
+  const seeded = { ...SETTINGS, 'ff-stats-v1': JSON.stringify({ v: 1, since: '2026-11-02', runs: { arcade: 3, safety: 0 }, score: 100, bill: 100, fractures: 3, bones: {}, maxAir: 1, combo: 1, courses: { plaza: 3 }, rides: { cart: 3 }, lastRun: 'x', got: { 'first-admission': '2026-11-02', 'bone-collector': '2026-11-03' } }) };
+  const page = await open(browser, seeded, errors, DESKTOP, '?balanceSeed=achievement-toast');
+  await page.evaluate(() => {
+    document.getElementById('startbtn').click();
+    FF.key('Space'); FF.G.charge = 0.9; FF.key('Space', 'keyup');
+    for (let i = 0; i < 3000 && FF.G.state !== 'settle'; i++) FF.advance(1 / 60, 60, false);
+    if (FF.G.state !== 'settle') throw new Error('Missing settle');
+    FF.advance(0.5, 60, false);
+    FF.key('Space'); FF.advance(1 / 60, 60, false);
+  });
+  assert.equal(await page.evaluate(() => FF.G.state), 'report');
+  // the line a run that earns Bone Collector writes (achievementsHTML), placed on this Arcade report
+  const after = await page.evaluate(() => {
+    const host = document.querySelector('#report .achievement-note')?.parentElement ?? document.querySelector('#report > *') ?? document.getElementById('report');
+    host.insertAdjacentHTML('beforeend', '<p class="trial-tip achievement-note"><strong>Achievement</strong> · Bone Collector · unlocks Head Bandage in the Wardrobe <button type="button" class="quiet report-wear" data-wear="bandage">Wear it</button></p>');
+    document.querySelector('#report [data-wear="bandage"]').click();
+    const slot = FF.Wardrobe.ITEMS.bandage.slot;
+    return {
+      worn: FF.Wardrobe.saved()[slot],
+      shop: document.querySelector('dialog.gear-shop')?.open ?? false,
+      tab: document.querySelector('[data-gear-tab][aria-selected="true"]')?.dataset.gearTab ?? null,
+    };
+  });
+  assert.equal(after.worn, 'bandage', 'the report line\'s Wear it puts the bandage on');
+  assert.equal(after.shop, true, 'and opens the Gear Shop');
+  assert.equal(after.tab, 'wardrobe', 'on the Wardrobe tab');
+  await page.context().close();
+  console.log('PASS the report line\'s Wear it works on an Arcade report');
+}
+
 async function titleWear(browser, errors) {
   const page = await open(browser, IRON, errors);
   await waitCard(page, /Iron Patient/);
@@ -231,6 +263,7 @@ async function phone(browser, errors) {
   const errors = [];
   try {
     await playedRun(browser, errors);
+    await reportWear(browser, errors);
     await titleWear(browser, errors);
     await queued(browser, errors);
     await overDialog(browser, errors);
