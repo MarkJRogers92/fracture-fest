@@ -28,7 +28,7 @@ const Toast = (() => {
     style.textContent = `
       .ach-toast { position: fixed; inset: auto; top: max(14px, env(safe-area-inset-top)); left: 50%; translate: -50% 0; margin: 0; z-index: 60;
         box-sizing: border-box; width: min(380px, calc(100vw - 24px)); display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: center;
-        padding: 11px 12px 11px 16px; border: 1px solid #527383; border-left: 4px solid #97e7bd; border-radius: 12px; color: #eef7fa; background: #14232ef2;
+        padding: 11px 12px 11px 16px; border: 1px solid #527383; border-left: 4px solid #97e7bd; border-radius: 12px; color: #eef7fa; background: #14232e;
         box-shadow: 0 14px 40px #0009; font-family: Inter, system-ui, sans-serif; }
       .ach-toast:not(:popover-open):not(.shown) { display: none; }
       .ach-toast .toast-kicker { grid-column: 1; color: #97e7bd; font: 400 11px/1.2 Bungee, system-ui, sans-serif; letter-spacing: .05em; text-transform: uppercase; }
@@ -37,7 +37,8 @@ const Toast = (() => {
       .ach-toast .toast-wear { grid-column: 2; grid-row: 1 / span 3; min-height: 42px; padding: 8px 14px; border: 1px solid #97e7bd; border-radius: 8px;
         color: #102018; background: #a5f3e2; font-weight: 800; font-size: 14px; cursor: pointer; }
       .ach-toast .toast-wear:hover, .ach-toast .toast-wear:focus-visible { background: #d3f9f1; }
-      .ach-toast .toast-wear[hidden] { display: none; }`;
+      .ach-toast .toast-wear[hidden] { display: none; }
+      @media (max-width: 560px) { .ach-toast { top: calc(max(14px, env(safe-area-inset-top)) + 52px); } }   /* below Settings */`;
     document.head.append(style);
     document.body.append(el);
     // hold the card while someone is reading it or reaching for its button

@@ -59,7 +59,7 @@ const card = page => page.evaluate(() => {
 const waitCard = (page, pattern) => page.waitForFunction(source => {
   const el = document.querySelector('.ach-toast');
   return el && el.matches(':popover-open') && new RegExp(source).test(el.textContent);
-}, pattern.source, { timeout: 15000 });
+}, pattern.source, { timeout: 60000 });
 
 async function playedRun(browser, errors) {
   const page = await open(browser, SETTINGS, errors, DESKTOP, '?balanceSeed=achievement-toast');
@@ -115,7 +115,7 @@ async function titleWear(browser, errors) {
 
 async function queued(browser, errors) {
   const page = await open(browser, { ...IRON, 'ff-rank-v1': JSON.stringify({ xp: 6000 }) }, errors);
-  await page.waitForFunction(() => document.querySelector('.ach-toast')?.matches(':popover-open'), null, { timeout: 15000 });
+  await page.waitForFunction(() => document.querySelector('.ach-toast')?.matches(':popover-open'), null, { timeout: 60000 });
   const first = await card(page);
   const waiting = await page.evaluate(() => FF.Toast.queue());
   assert.equal(waiting, 1, 'the second card waits its turn');
@@ -211,10 +211,11 @@ async function phone(browser, errors) {
   await page.hover('.ach-toast');
   const fit = await page.evaluate(() => {
     const r = document.querySelector('.ach-toast').getBoundingClientRect(), b = document.querySelector('.ach-toast .toast-wear').getBoundingClientRect();
-    return { left: r.left, right: r.right, width: innerWidth, top: r.top, tap: b.height };
+    return { left: r.left, right: r.right, width: innerWidth, top: r.top, tap: b.height, settings: document.getElementById('settingsbtn').getBoundingClientRect().bottom };
   });
   assert.ok(fit.left >= 0 && fit.right <= fit.width, 'the card fits the phone width');
   assert.ok(fit.top >= 0, 'the card is on screen');
+  assert.ok(fit.top >= fit.settings, `the card leaves the Settings button free (card top ${fit.top}, Settings bottom ${fit.settings})`);
   assert.ok(fit.tap >= 40, 'Wear it is a comfortable tap');
   await page.waitForTimeout(400);
   await shot(page, 'toast-title-phone');

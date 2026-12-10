@@ -104,8 +104,15 @@ const UI = (() => {
       const score = gap + along * 0.1 + across * 3;
       if (score < bestScore) { bestScore = score; best = el; }
     }
-    if (best) focus(best); else sound('deny');
+    if (best) focus(best);
+    else if (!(dy && scroll(root, dy))) sound('deny');
     return true;
+  }
+  // nothing further that way: a long dialog (the Medical File, the Gear Shop) scrolls instead, so a controller reads it all
+  function scroll(root, dy) {
+    const before = root.scrollTop;
+    root.scrollBy({ top: dy * Math.max(80, root.clientHeight * 0.6), behavior: 'instant' });
+    return root.scrollTop !== before;
   }
   function preferred(root, list = focusables(root)) {
     return root.querySelector('[data-pad-default]:not([disabled]):not([hidden])') && list.find(el => el.matches('[data-pad-default]')) ||

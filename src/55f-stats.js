@@ -167,7 +167,11 @@ const Stats = (() => {
     dialog.className = 'medical-file';
     dialog.setAttribute('aria-labelledby', 'mf-title');
     dialog.addEventListener('keydown', event => event.stopPropagation());
-    dialog.addEventListener('click', event => { if (event.target.closest('.mf-close')) dialog.close(); });
+    dialog.addEventListener('click', event => {
+      if (event.target.closest('.mf-close')) dialog.close();
+      const wear = event.target.closest('.mf-wear');
+      if (wear && !wear.disabled && typeof wearUnlock === 'function') wearUnlock(wear.dataset.wear);
+    });
     const style = document.createElement('style');
     style.textContent = `
       .medical-file { box-sizing: border-box; width: min(600px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 18px; border: 1px solid #527383; border-radius: 14px; color: #eef7fa; background: #14232e; box-shadow: 0 20px 60px #0008; overflow: auto; }
@@ -199,6 +203,10 @@ const Stats = (() => {
       .medical-file .mf-ach li.got strong::before { content: '✓ '; color: #97e7bd; }
       .medical-file .mf-ach li.got span { color: #a5f3e2; }
       .medical-file .mf-ach li.locked { opacity: .58; }
+      .medical-file .mf-ach li.has-wear { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: center; }
+      .medical-file .mf-ach li.has-wear strong, .medical-file .mf-ach li.has-wear span { grid-column: 1; }
+      .medical-file .mf-wear { grid-column: 2; grid-row: 1 / span 2; min-height: 40px; min-width: 84px; }
+      .medical-file .mf-wear:disabled { color: #97e7bd; border-color: #3b5361; background: transparent; cursor: default; }
       .medical-file .mf-close { min-height: 42px; min-width: 94px; }
       @media (max-width: 560px) {
         .medical-file { padding: 14px; }
@@ -225,10 +233,15 @@ const Stats = (() => {
         <div><h3>Most broken</h3>${bones.length ? `<ol class="mf-broken">${bones.slice(0, 3).map(([k, n]) => `<li>${boneName(k)} <b>×${n}</b></li>`).join('')}</ol>` : '<p class="mf-since">Nothing broken yet. Bruises only.</p>'}
           <h3>Chart</h3><dl class="mf-notes">${notes()}</dl></div></div>`
       : '<p class="mf-empty">No admissions yet. Crash something.</p>';
+    const worn = typeof Wardrobe !== 'undefined' ? Wardrobe.saved() : {};
     const ach = ACHIEVEMENTS.map(a => {
       const date = s.got[a.id], item = a.unlocks ? itemName(a.unlocks) : '';
       const line = date ? `Earned ${longDate(date)}${item ? ` · ${item} in the Wardrobe` : ''}` : `${a.blurb}${item ? ` Unlocks the ${item}.` : ''}`;
-      return `<li data-mf-ach="${a.id}" class="${date ? 'got' : 'locked'}" data-ui tabindex="-1"><strong>${a.name}</strong><span>${line}</span></li>`;
+      // an earned free item can be put on from here; the rows themselves are not controls
+      const free = date && typeof Wardrobe !== 'undefined' && Wardrobe.ITEMS[a.unlocks]?.price === null && Wardrobe.owned(a.unlocks);
+      const wearing = free && worn[Wardrobe.ITEMS[a.unlocks].slot] === a.unlocks;
+      const wear = free ? `<button type="button" class="quiet mf-wear" data-wear="${a.unlocks}"${wearing ? ' disabled' : ''} aria-label="${wearing ? `Wearing the ${item}` : `Wear the ${item}`}">${wearing ? 'Wearing' : 'Wear it'}</button>` : '';
+      return `<li data-mf-ach="${a.id}" class="${date ? 'got' : 'locked'}${wear ? ' has-wear' : ''}"><strong>${a.name}</strong><span>${line}</span>${wear}</li>`;
     }).join('');
     const earned = Object.keys(s.got).length;
     dialog.innerHTML = `${header}${chart}<h3>Achievements · ${earned} of ${ACHIEVEMENTS.length}</h3><ul class="mf-ach">${ach}</ul>
