@@ -838,7 +838,39 @@ const Outfits = (() => {
     return url;
   }
 
-  return { apply, setXray, bail, update, debug, closeUp, knock, flyer,
+  // the Medical File's portrait: head and shoulders in the outfit worn, a 160 px JPEG, drawn again only when the
+  // rider or the outfit changes. A hat lying where it fell is put back on for the picture.
+  let portraitKey = null, portraitUrl = null, portraitCanvas = null;
+  function portrait() {
+    try {
+      const worn = Wardrobe.worn(), key = [riderKey(), worn.hat, worn.back, worn.film].join('|');
+      if (key === portraitKey || xray) return portraitUrl;
+      const hatWasOff = offShown;
+      if (hatWasOff) { offShown = false; apply(); }
+      const head = RV.head.g;
+      head.updateWorldMatrix(true, false);
+      const at = head.getWorldPosition(new THREE.Vector3()), q = head.getWorldQuaternion(new THREE.Quaternion());
+      const saved = { p: camera.position.clone(), q: camera.quaternion.clone(), fov: camera.fov };
+      camera.position.copy(at).add(V3(0.32, 0.12, 1).normalize().multiplyScalar(1.2).applyQuaternion(q));
+      camera.lookAt(at.x, at.y - 0.04, at.z);
+      // the centre square spans 40 degrees whichever way the screen is turned (a tall phone canvas needs a wider view)
+      const src = renderer.domElement, side = Math.min(src.width, src.height);
+      camera.fov = 2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(20)) * src.height / side));
+      camera.updateProjectionMatrix();
+      composer.render(0);
+      portraitCanvas ??= Object.assign(document.createElement('canvas'), { width: 160, height: 160 });
+      const ctx = portraitCanvas.getContext('2d');
+      ctx.drawImage(src, (src.width - side) / 2, (src.height - side) / 2, side, side, 0, 0, 160, 160);
+      const url = portraitCanvas.toDataURL('image/jpeg', 0.86);
+      camera.position.copy(saved.p); camera.quaternion.copy(saved.q); camera.fov = saved.fov; camera.updateProjectionMatrix();
+      if (hatWasOff) { offShown = true; apply(); }
+      composer.render(0);   // put the scene behind the file back as it was
+      portraitKey = key; portraitUrl = url;
+      return url;
+    } catch { return null; }
+  }
+
+  return { apply, setXray, bail, update, debug, closeUp, portrait, knock, flyer,
     // whether the hat is off the head as drawn: the live state, or the replay frame being shown
     hatOff: () => offShown,
     // replay playback: whether this frame shows the hat off yet

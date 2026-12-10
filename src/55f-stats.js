@@ -179,6 +179,9 @@ const Stats = (() => {
       .medical-file::backdrop { background: #070f19bb; backdrop-filter: blur(3px); }
       .medical-file header, .medical-file footer { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
       .medical-file h2 { margin: 0; color: #a5f3e2; font: 400 18px/1.15 Bungee, system-ui, sans-serif; }
+      .medical-file header.has-portrait { display: grid; grid-template-columns: 80px minmax(0, 1fr); grid-auto-rows: auto; column-gap: 14px; row-gap: 4px; align-content: center; }
+      .medical-file .mf-portrait { grid-row: 1 / span 3; align-self: center; width: 80px; height: 80px; border: 1px solid #527383; border-radius: 8px; background: #1d3240; object-fit: cover; }
+      .medical-file .mf-patient-line { display: none; color: #c2d0d9; font-size: 13px; font-weight: 700; }
       .medical-file h3 { margin: 0 0 6px; color: #a5f3e2; font: 400 13px/1.2 Bungee, system-ui, sans-serif; letter-spacing: .02em; }
       .medical-file .mf-since { color: #9fb6c4; font-size: 12px; }
       .medical-file .mf-empty { margin: 18px 0; color: #c2d0d9; font-size: 15px; }
@@ -213,6 +216,9 @@ const Stats = (() => {
         .medical-file .mf-totals { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-flow: dense; }
         .medical-file .mf-totals [data-mf-total="bill"] { grid-column: span 2; }
         .medical-file .mf-body { grid-template-columns: 120px minmax(0, 1fr); gap: 12px; }
+        /* beside the portrait the patient number gets its own line, so the title stays on one */
+        .medical-file header.has-portrait .mf-patient { display: none; }
+        .medical-file header.has-portrait .mf-patient-line { display: block; }
       }`;
     document.head.append(style);
     document.body.append(dialog);
@@ -226,7 +232,8 @@ const Stats = (() => {
       ['Bones broken', `${Object.keys(s.bones).length} of ${SKELETON_KEYS.length}`], ['Courses', seen(courseIds(), s.courses)], ['Rides', seen(rideIds(), s.rides)]]
       .map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
     const tile = (id, label, value) => `<div data-mf-total="${id}"><span>${label}</span><strong>${value}</strong></div>`;
-    const header = `<header><h2 id="mf-title">Medical File${s.since ? ` · Patient #${patientNo(s.since)}` : ''}</h2>${s.since ? `<span class="mf-since">Since ${longDate(s.since)}</span>` : ''}</header>`;
+    const pic = typeof Outfits !== 'undefined' ? Outfits.portrait() : null;
+    const header = `<header${pic ? ' class="has-portrait"' : ''}>${pic ? `<img class="mf-portrait" src="${pic}" width="80" height="80" alt="Your rider">` : ''}<h2 id="mf-title">Medical File${s.since ? `<span class="mf-patient"> · Patient #${patientNo(s.since)}</span>` : ''}</h2>${pic && s.since ? `<span class="mf-patient-line" aria-hidden="true">Patient #${patientNo(s.since)}</span>` : ''}${s.since ? `<span class="mf-since">Since ${longDate(s.since)}</span>` : ''}</header>`;
     const chart = total ? `<div class="mf-totals">${tile('runs', 'Runs', fmt(total))}${tile('fractures', 'Fractures', fmt(s.fractures))}${tile('bill', 'Bill', '$' + fmt(s.bill))}${tile('air', 'Longest air', s.maxAir.toFixed(1) + ' s')}${tile('combo', 'Best combo', s.combo ? '×' + +s.combo.toFixed(2) : '—')}</div>
       <div class="mf-body"><div><div class="xray">${typeof skeletonSVG === 'function' ? skeletonSVG(color, 'mf-glow') : ''}</div>
         <div class="mf-legend" aria-hidden="true"><span>1</span><i></i><span>${max || 1} break${max > 1 ? 's' : ''}</span></div></div>

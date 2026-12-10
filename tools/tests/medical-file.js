@@ -138,6 +138,36 @@ async function played(browser, errors) {
   console.log('PASS a played run names its achievement on the report and counts in the file');
 }
 
+// the file opens on a portrait of your rider in the outfit you wear: redrawn when the outfit changes, kept when not
+async function portrait(browser, errors) {
+  const page = await open(browser, { ...SEEDED, 'ff-wardrobe-v1': JSON.stringify({ owned: ['navy', 'cone'], equipped: {} }) }, errors);
+  const look = async () => {
+    await page.click('#statsbtn');
+    await page.waitForFunction(() => { const img = document.querySelector('dialog.medical-file img.mf-portrait'); return !img || (img.complete && img.naturalWidth > 0); });
+    await page.waitForFunction(() => document.querySelector('dialog.medical-file').getAnimations().every(a => a.playState === 'finished'));
+    const pic = await page.evaluate(() => {
+      const img = document.querySelector('dialog.medical-file img.mf-portrait');
+      return img && { src: img.src, w: img.naturalWidth, h: img.naturalHeight, css: img.getBoundingClientRect().width, alt: img.alt };
+    });
+    await page.click('dialog.medical-file .mf-close');
+    return pic;
+  };
+  const first = await look();
+  assert.ok(first, 'the file has no portrait');
+  assert.deepEqual([first.w, first.h, first.css, first.alt], [160, 160, 80, 'Your rider']);
+  assert.match(first.src, /^data:image\/jpeg;base64,/);
+  await page.evaluate(() => FF.Wardrobe.wear('cone', 'hat'));
+  const coned = await look();
+  assert.notEqual(coned.src, first.src, 'wearing the cone does not change the portrait');
+  const again = await look();
+  assert.equal(again.src, coned.src, 'the portrait is drawn again with nothing changed');
+  await page.click('#statsbtn');
+  await page.waitForFunction(() => document.querySelector('dialog.medical-file').getAnimations().every(a => a.playState === 'finished'));
+  await shot(page, 'medical-file-portrait');
+  await page.context().close();
+  console.log('PASS the file shows your rider in their outfit, cached until it changes');
+}
+
 async function phone(browser, errors) {
   const page = await open(browser, SEEDED, errors, { ...devices['iPhone 13'] });
   await page.click('#statsbtn');
@@ -145,11 +175,14 @@ async function phone(browser, errors) {
   await page.waitForFunction(() => document.querySelector('dialog.medical-file').getAnimations().every(a => a.playState === 'finished'));
   const fit = await page.evaluate(() => {
     const d = document.querySelector('dialog.medical-file'), r = d.getBoundingClientRect();
-    return { left: r.left, right: r.right, width: innerWidth, scroll: d.scrollWidth <= d.clientWidth + 1, close: d.querySelector('.mf-close').getBoundingClientRect().height };
+    const h2 = d.querySelector('h2'), lh = parseFloat(getComputedStyle(h2).lineHeight);
+    return { left: r.left, right: r.right, width: innerWidth, scroll: d.scrollWidth <= d.clientWidth + 1, close: d.querySelector('.mf-close').getBoundingClientRect().height, lines: Math.round(h2.getBoundingClientRect().height / lh), portrait: !!d.querySelector('img.mf-portrait') };
   });
   assert.ok(fit.left >= 0 && fit.right <= fit.width, 'the file fits the phone width');
   assert.ok(fit.scroll, 'no sideways scrolling');
   assert.ok(fit.close >= 40, 'Done is a comfortable tap');
+  assert.equal(fit.portrait, true, 'the phone file shows the portrait');
+  assert.equal(fit.lines, 1, `the title wraps onto ${fit.lines} lines on the phone`);
   await shot(page, 'medical-file-phone');
   await page.evaluate(() => { const d = document.querySelector('dialog.medical-file'); d.scrollTop = d.scrollHeight; });
   await shot(page, 'medical-file-phone-end');
@@ -168,6 +201,7 @@ async function phone(browser, errors) {
     await seeded(browser, errors);
     await empty(browser, errors);
     await played(browser, errors);
+    await portrait(browser, errors);
     await phone(browser, errors);
     assert.deepEqual(errors, [], 'no page errors');
     console.log('PASS medical file');
