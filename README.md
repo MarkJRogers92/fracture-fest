@@ -1,6 +1,6 @@
 # Fracture Fest
 
-[Version 1.44 release notes](HANDOFF-1.44.md)
+[Version 1.45 release notes](HANDOFF-1.45.md)
 
 Open **index.html** in a current desktop Chrome browser. After the splash screen, press any key (or tap, or press a controller button) to start. Choose **Crash Arcade**, **Safety Trials** or **Career**, select a course or contract and start your run. The built game runs offline with no installation or local server.
 
@@ -144,6 +144,10 @@ To take your progress to another device or browser, open **Settings → Your sav
 Each course has its own **time of day**: midday on Civic Center Steps and Skyline Parkade, golden hour on Freight Yard and Mercy General Ramp, sunset at Drainpipe Skatepark and Suds City. The sun then keeps setting while you play (about five minutes per step, plus a nudge every run), through sunset into dusk, while the city windows switch on one by one. After dusk, the next run starts a new day. **Settings → Time of day** can pin Midday, Golden hour, Sunset or Dusk instead. Cloud shadows drift across the course and the hills, and looking toward the sun gives a lens flare that dims when a building, the rider or a cloud covers the sun.
 
 If the scene feels slow, use **Settings → Graphics → Performance**, which also turns off cloud shadows. Settings also control sound, landing guide, camera motion, and impact effects. Choose Standard impact effects to disable the stylized blood and marks. Choose Shaggy for the supplied rigged rider, **The Patient** (a rider in a hospital gown, neck brace and arm cast, unlocked the first time you meet a Daily Drill target), or Classic for the original animated expressions and bruises. On the title screen the rider waits in the cart: breathing, looking around and waving now and then. **Reduce camera shake and flashes** also holds the rider still and turns off the menu animations.
+
+## Wardrobe
+
+The **Gear Shop** button is on the title screen in every mode. Its **Wardrobe** tab sells looks for your rider with the same credits as Safety gear. The looks change nothing in a crash. There are hats (Hospital Cap 60, Traffic Cone 80, Crash Test Dummy Dome 120, Stunt Visor 150 and a Golden Crown 350 once you reach Chief of Crash), things to wear on your back (IV Drip Pole 140, Cardboard Wings 160 and a Rocket Pack 240 that sparks when you bail) and X-ray films that recolour the crash X-ray (Phosphor Green 120, Thermal Amber 180, High-Contrast Noir 200). Classic Navy is free. Select an item to try it on: on the title the camera circles your rider beside the shop, and on a phone **Preview on the rider** hides the shop until you touch the screen. **Buy** keeps it and puts it on, **Wear** swaps between things you own, and pressing **Wearing** on a hat or back item takes it off. Closing the shop takes off anything you only tried on. Hats sit on top of the Safety helmet and grow with Big Head, and everything hides during the X-ray so the bones stay clear. Your wardrobe moves with your save.
 
 ## Rebuild from source
 
