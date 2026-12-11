@@ -116,6 +116,57 @@ async function shading(browser, errors) {
   assert.equal(r.frameMat, true, 'cart frame material uses the shading');
   assert.equal(r.torsoMat, true, 'rider shirt material uses the shading');
   console.log(`  frame ${r.frame.baseMin.toFixed(3)}, torso ${r.torso.baseMin.toFixed(3)}, crowd ${r.crowd.baseMin.toFixed(3)}`);
+  // every ride's frame is shaded, not only the cart's
+  const rides = await page.evaluate(src => {
+    const stats = eval(src), out = {};
+    for (const ride of FF.Vehicles.list()) {
+      const group = ride.show?.[0], frame = group?.userData?.paint?.frame;
+      if (!frame) continue;
+      const parts = []; group.traverse(o => { if ((o.isMesh || o.isInstancedMesh) && o.material === frame) parts.push(o); });
+      const coloured = parts.filter(o => o.geometry.attributes.color);
+      out[ride.id] = { parts: parts.length, coloured: coloured.length, mat: frame.vertexColors, s: coloured[0] && stats(coloured[0].geometry) };
+    }
+    return out;
+  }, statsFn);
+  for (const id of ['wheelchair', 'wagon', 'chair', 'gurney']) {
+    const f = rides[id];
+    assert.ok(f && f.parts > 0, `${id}: no frame meshes`);
+    assert.equal(f.coloured, f.parts, `${id}: ${f.coloured}/${f.parts} frame meshes shaded`);
+    assert.equal(f.mat, true, `${id}: frame material uses the shading`);
+    assert.ok(f.s.baseMin < 0.9, `${id}: frame base shading ${f.s.baseMin.toFixed(3)}`);
+    assert.ok(f.s.mean > 0.75, `${id}: frame mean ${f.s.mean.toFixed(3)} (muddy)`);
+  }
+  // baking the same geometry twice leaves it as baked once
+  const twice = await page.evaluate(() => {
+    const g = new FF.THREE.BoxGeometry(1, 2, 1);
+    FF.Look.bake(g); const once = [...g.attributes.color.array];
+    FF.Look.bake(g); const again = [...g.attributes.color.array];
+    return once.reduce((m, v, i) => Math.max(m, Math.abs(v - again[i])), 0);
+  });
+  assert.ok(twice < 1e-6, `baked twice: colours moved ${twice}`);
+  // a macroVar program differs exactly when its shader does (the cache key covers every literal in the source)
+  const macro = await page.evaluate(() => {
+    const src = (scl, amt) => {
+      const m = new FF.THREE.MeshStandardMaterial(); FF.macroVar(m, amt, scl);
+      const sh = { uniforms: {}, vertexShader: '#include <common>\n#include <project_vertex>', fragmentShader: '#include <common>\n#include <map_fragment>' };
+      m.onBeforeCompile(sh, null);
+      return { key: m.customProgramCacheKey(), frag: sh.fragmentShader };
+    };
+    const a = src(0.12001, 0.2), b = src(0.12004, 0.2);
+    return { sameKey: a.key === b.key, sameSource: a.frag === b.frag };
+  });
+  assert.equal(macro.sameKey, macro.sameSource, `macroVar: key ${macro.sameKey ? 'shared' : 'split'} but source ${macro.sameSource ? 'same' : 'differs'}`);
+  // lit windows on the course's own buildings follow the clock (the shaded copies, not only the shared originals)
+  const glow = await page.evaluate(() => {
+    const clones = new Set();
+    FF.courseGroup.traverse(o => { if (o.isMesh && o.material?.userData?.lookShaded && o.material.emissiveMap === FF.MAT.cityB.emissiveMap) clones.add(o.material); });
+    const read = mode => { FF.Lighting.setMode(mode); FF.advance(3, 30, true); return [...clones].map(m => m.emissiveIntensity); };
+    const day = read('day'), dusk = read('dusk'); FF.Lighting.setMode('auto');
+    return { n: clones.size, day, dusk, ref: FF.MAT.cityB.emissiveIntensity };
+  });
+  assert.ok(glow.n >= 1, 'plaza: no shaded facades');
+  for (let i = 0; i < glow.n; i++) assert.ok(glow.dusk[i] > glow.day[i] + 0.2, `facade ${i}: windows ${glow.day[i]} at midday, ${glow.dusk[i]} at dusk`);
+  console.log(`  ride frames ${Object.entries(rides).map(([k, f]) => `${k} ${f.coloured}/${f.parts}`).join(', ')}; ${glow.n} facades glow ${glow.day[0]} -> ${glow.dusk[0]}`);
   await page.context().close();
 }
 
@@ -235,10 +286,19 @@ async function rim(browser, errors) {
     // x-ray hides every outline, and they come back after
     FF.G.xrayT = 1; for (let i = 0; i < 20 && !FF.G.xrayOn; i++) { FF.G.xrayT = 1; FF.advance(1 / 30, 30, false); }
     out.xrayOn = FF.G.xrayOn; FF.advance(0, 30, true);
+    const tint = () => { const c = FF.Look.sunTint.value; return c.r + c.g + c.b; };
+    out.rimXray = tint();
     let xray = 0; FF.scene.traverse(o => { if ((o.userData.lookOutline || o.userData.outline) && shown(o)) xray++; });
     FF.G.xrayT = 0; for (let i = 0; i < 60 && FF.G.xrayOn; i++) FF.advance(1 / 30, 30, false);
     let after = 0; FF.scene.traverse(o => { if (o.userData.lookOutline && shown(o)) after++; });
-    out.xray = xray; out.after = after;
+    out.xray = xray; out.after = after; FF.advance(0, 30, true); out.rimAfter = tint();
+    // every opaque standard material a worn item uses carries the rim
+    const bare = [];
+    FF.scene.traverse(o => {
+      if (!/^outfit-/.test(o.name)) return;
+      o.traverse(m => { if (m.isMesh) for (const mat of [m.material].flat()) if (mat.isMeshStandardMaterial && !mat.transparent && !mat.userData.lookRim) bare.push(o.name); });
+    });
+    out.outfitBare = [...new Set(bare)];
     // the outline's cost in draw calls at aim
     const draw = () => { FF.renderer.info.autoReset = false; FF.renderer.info.reset(); FF.renderer.render(FF.scene, FF.camera); const n = FF.renderer.info.render.calls; FF.renderer.info.autoReset = true; return n; };
     out.callsOn = draw(); FF.Look.setOutlines(false); out.callsOff = draw(); FF.Look.setOutlines(true);
@@ -257,6 +317,9 @@ async function rim(browser, errors) {
   assert.equal(d.xrayOn, true, 'x-ray held');
   assert.equal(d.xray, 0, 'outlines shown in x-ray');
   assert.ok(d.after >= 1, 'outlines back after x-ray');
+  assert.equal(d.rimXray, 0, `rim light ${d.rimXray.toFixed(3)} in x-ray`);
+  assert.ok(d.rimAfter > 0.5, `rim light ${d.rimAfter.toFixed(3)} after x-ray`);
+  assert.deepEqual(d.outfitBare, [], 'worn items without the rim');
   assert.ok(d.callsOn - d.callsOff <= d.callsOff * 0.1, `outlines cost ${d.callsOn - d.callsOff} of ${d.callsOff} draw calls`);
   assert.equal(d.medicLoaded, true, 'medic loads');
   assert.ok(d.medic >= 1, 'medic rimmed');

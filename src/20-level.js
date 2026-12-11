@@ -188,7 +188,7 @@ float mvn(vec2 p){ vec2 i = floor(p), u = fract(p); u = u*u*(3.-2.*u); return mi
   };
   // each setting gets its own program: without a key, three.js shares one program between every macroVar material
   // with the same maps, and the first one compiled sets the strength for all of them
-  mat.customProgramCacheKey = () => `${prevKey}|macro${f(amt)},${f(scl)},${f(stripes)}`;
+  mat.customProgramCacheKey = () => `${prevKey}|macro${f(amt)},${f(scl)},${f(scl * 4)},${f(stripes)}`;
   mat.userData.macroVar = true;
 }
 macroVar(MAT.conc, 0.22, 0.12); macroVar(MAT.concWarm, 0.2, 0.12); macroVar(MAT.pavers, 0.25, 0.09); macroVar(MAT.grass, 0.35, 0.06, 0.07); macroVar(MAT.asphalt, 0.3, 0.1);

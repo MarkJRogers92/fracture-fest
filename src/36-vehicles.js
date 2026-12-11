@@ -336,6 +336,7 @@ const Vehicles = (() => {
   // a sun rim on every ride's paint, and an outline on its chunky painted parts (seat, tub, mattress), not the thin tubes
   for (const ride of [chair, wagon, office, gurneyRide]) {
     const { frame, accent } = ride.userData.paint;
+    Look.shadeGroup(ride, [frame]);   // the frame darkens toward the wheels, as the cart's does
     Look.rim(frame); Look.rim(accent);
     const chunky = ride === wagon ? [frame, accent] : [accent];
     const parts = []; ride.traverse(o => { if (o.isMesh && !o.isInstancedMesh && chunky.includes(o.material)) parts.push(o); });

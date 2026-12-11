@@ -191,6 +191,7 @@ vec3 ffFogTint( vec3 fogC ) {
     get active() { return label; },
     get clock() { return clock; },
     register(m) { facades.add(m); m.emissiveIntensity = (current || PRESETS.day).glow; return m; },
+    registered: m => facades.has(m),
     setMode(m) { const next = PRESETS[m] ? m : 'auto'; if (next === mode && current) return; mode = next; refresh(); },
     course(id) { if (id === courseId && current) return; courseId = id; refresh(); },
     setQuality(q) { shadeOn = q !== 'performance'; syncCloud(); },

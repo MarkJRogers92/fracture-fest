@@ -7,6 +7,8 @@ const Look = (() => {
   const copies = new WeakMap();
 
   function bake(geometry, { base = 0.32, reach = 0.5, under = 0.3, grad = 0.1 } = {}) {
+    if (geometry.userData.lookBaked) return geometry;   // a geometry shared by two pieces is darkened once
+    geometry.userData.lookBaked = true;
     const p = geometry.attributes.position, nrm = geometry.attributes.normal, n = p.count;
     let col = geometry.attributes.color;
     if (!col) { col = new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3); geometry.setAttribute('color', col); }
@@ -37,6 +39,7 @@ const Look = (() => {
       copy.vertexColors = true; copy.userData.lookShaded = true;
       copy.onBeforeCompile = material.onBeforeCompile;   // clone() leaves shader hooks behind
       if (material.hasOwnProperty('customProgramCacheKey')) copy.customProgramCacheKey = material.customProgramCacheKey;
+      if (Lighting.registered(material)) Lighting.register(copy);   // lit windows follow the clock on the copy too
       copies.set(material, copy);
     }
     return copy;
@@ -166,7 +169,7 @@ const Look = (() => {
   function update() {
     if (!mesh) makeMesh();
     baseOpacity = settings.quality === 'performance' ? 0.55 : 0.3;
-    sunTint.value.copy(sun.color);
+    if (xray) sunTint.value.setRGB(0, 0, 0); else sunTint.value.copy(sun.color);   // x-ray reads flat: no sun edge
     const shade = mesh.geometry.attributes.aShade;
     let i = 0; shown = 0;
     for (const e of entries) {
@@ -192,7 +195,7 @@ const Look = (() => {
   // ---- rim light: a sun-coloured edge on characters and rides, so they lift off the background (a cheap fresnel
   // term added to the material's own shader; any shader hook it already has keeps running first)
   const sunTint = { value: new THREE.Color(0xffd8a8) };
-  let rimmed = 0;
+  let rimmed = 0, xray = false;
   function rim(material, { strength = 0.35 } = {}) {
     if (!material || material.userData.lookRim || !material.isMeshStandardMaterial) return material;
     const prev = material.onBeforeCompile, prevKey = material.customProgramCacheKey.call(material), k = strength.toFixed(3);
@@ -234,7 +237,7 @@ const Look = (() => {
   function setOutlines(on) { outlinesOn = on; for (const s of shells) s.visible = on; }
 
   return {
-    rim, rimTree, outline, setOutlines, sunTint,
+    rim, rimTree, outline, setOutlines, sunTint, set xray(on) { xray = !!on; },
     bake, shaded: shadedMat, shadeGroup, box, contact, update, set course(id) { course = id; },
     get contactMesh() { return mesh; },
     debug: () => ({ shaded, bevelled: { ...bevelled }, contacts: contactDebug(), rimmed, outlines: shells.length }),

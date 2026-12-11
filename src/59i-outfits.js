@@ -486,11 +486,13 @@ const Outfits = (() => {
     return out;
   }
   const items = {};
+  // the rider's sun-coloured edge on what they wear, a touch softer than on the shirt (glass, fluid and decals stay as they are)
+  const rimItem = root => root.traverse(o => { if (o.isMesh) for (const m of [o.material].flat()) if (!m.transparent) Look.rim(m, { strength: 0.3 }); });
   function make(id, slot, builder) {
     const group = new THREE.Group(), inner = new THREE.Group();
     group.name = 'outfit-' + id; group.visible = false; group.add(inner);
     const spec = builder(inner, FIT.classic, 'seated') || {};
-    merge(inner);
+    merge(inner); rimItem(inner);
     items[id] = { id, slot, group, inner, spec, builder, fitted: slot === 'hat' ? 'classic' : 'seated', glb: false, minY: bounds(group).min.y };
     rig(items[id]);
     (slot === 'hat' ? RV.head.g : RV.chest.g).add(group);
@@ -502,7 +504,7 @@ const Outfits = (() => {
     if (item.glb || item.fitted === key || (item.slot === 'hat' && !item.spec.brow) || (item.slot === 'back' && item.id === 'rocket')) return;
     const inner = new THREE.Group();
     item.spec = { ...item.spec, ...item.builder(inner, FIT[rider], pose) };
-    merge(inner);
+    merge(inner); rimItem(inner);
     item.group.remove(item.inner);
     item.inner.traverse(node => { if (node.isMesh) node.geometry.dispose(); });
     item.group.add(inner);
@@ -560,6 +562,7 @@ const Outfits = (() => {
       if (!gltf) return;
       const root = gltf.scene, item = items[id];
       root.traverse(node => { if (node.isMesh) { node.castShadow = true; node.receiveShadow = false; if (node.material?.map) node.material.map.anisotropy = 4; } });
+      rimItem(root);
       const holder = new THREE.Group(); holder.add(root);
       root.updateMatrixWorld(true);
       box.setFromObject(root, true);
