@@ -101,7 +101,7 @@ const Daily = (() => {
     return `<section class="daily-shift daily-compact${met ? ' met' : ''}" aria-label="Daily shift">
       <div class="daily-row">
         <span class="daily-main"><span class="daily-kicker">${icon('calendar')} Daily · ${p.name}</span>
-        <strong>${COURSES[p.course].name} · ${mutatorNames(p)}</strong>${set ? `<small class="daily-set">${set}</small>` : ''}</span>
+        <strong>${COURSES[p.course].name} · ${mutatorNames(p)}</strong>${set ? `<small class="daily-set">Today's set · ${set}</small>` : ''}</span>
         ${dotsHTML()}
         <button class="quiet daily-toggle" type="button" aria-expanded="${moreOpen}" aria-controls="daily-more">${icon('info')}<span class="vh">Daily shift details</span></button>
         <button class="quiet" type="button" id="dailybtn" aria-label="${met ? 'Play the daily shift again' : 'Start the daily shift'}">${met ? 'Again' : 'Start'}</button>
