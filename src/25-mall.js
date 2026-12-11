@@ -58,7 +58,8 @@ const Mall = (() => {
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _e = new THREE.Euler();
   // Store the splash origin and particle launch velocities once per hit. Seeking the
   // replay asks for positions at an absolute time, including before the first hit.
-  let bursts = [], dropMesh, lastTreadTime;
+  // The water's own clock: G.simT stands still on the title and in Course Scout, where the fountain should still flow.
+  let bursts = [], dropMesh, lastTreadTime, flow = 0;
   const DROPS = 140, clock = { value: 0 }, ripple = { value: new THREE.Vector3(0, 0, -10) };
   function initDrops(group) {
     dropMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0),
@@ -120,16 +121,18 @@ const Mall = (() => {
       if (SFX.play('mall_chime', { gain: 0.3, vary: 0 }) && chimes++ % 2 === 0) paIn = 1.8;
     }
     if (paIn > 0 && (paIn -= Math.min(dt, 0.1)) <= 0) SFX.announce();
-    animate(G.simT);
+    flow += Math.min(dt, 0.1);
+    animate(G.simT, bursts, flow);
   }
-  function animate(t, events = bursts) {
+  // a replay passes only its sim time, so scrubbing moves the streams and ripples with the slider
+  function animate(t, events = bursts, water = t) {
     // Skip both instance uploads when the clock is still.
     if (t !== lastTreadTime) {
       placeTreads(treads, 0, MALL_HALF, 1, t);
       placeTreads(upTreads, MALL_UP_X, MALL_UP_HALF, -1, t);
       lastTreadTime = t;
     }
-    clock.value = settings.motion ? 0 : t;
+    clock.value = settings.motion ? 0 : water;
     if (!dropMesh) return;
     let count = 0;
     const F = MALL_FOUNTAIN;
