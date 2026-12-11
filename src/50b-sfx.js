@@ -40,7 +40,7 @@ const SFX = (() => {
   const any = (names, opts) => play(names[Math.floor(Math.random() * names.length)], opts);
 
   // One voice and one crowd reaction at a time: overlapping screams turn to mush.
-  let voiceUntil = 0, crowdUntil = 0, falling = null, roll = null;
+  let voiceUntil = 0, crowdUntil = 0, falling = null, roll = null, bed = null;
   const lines = {
     vo_head: 'Ohhh… my head…', vo_arm: 'Aaah! My arm!', vo_leg: 'My leg! My leeeeg!',
     vo_back: 'Ohhh… my back… my back!', vo_breathe: 'Can’t… breathe…',
@@ -147,6 +147,30 @@ const SFX = (() => {
       roll.src.playbackRate.setTargetAtTime(rate, t, 0.1);
     },
     rolling: () => roll?.name ?? '',
+    // a course's background loop (the mall's escalator hum and far-off shoppers): held at a level while the course is
+    // picked, faded out when another is. An empty name means none.
+    bed(name, level) {
+      if (!AU.ctx) return;
+      if (bed && bed.name !== name) {
+        const t = AU.ctx.currentTime, old = bed; bed = null;
+        old.g.gain.cancelScheduledValues(t); old.g.gain.setTargetAtTime(0, t, 0.3);
+        try { old.src.stop(t + 2); } catch {}
+      }
+      if (!name) return;
+      load();
+      if (!buffers[name]) return;
+      const t = AU.ctx.currentTime;
+      if (!bed) {
+        const src = AU.ctx.createBufferSource(), g = AU.ctx.createGain();
+        src.buffer = buffers[name]; src.loop = true; g.gain.value = 0;
+        src.connect(g); g.connect(AU.out);
+        src.start(t, Math.random() * buffers[name].duration);
+        bed = { name, src, g };
+        recent.push(name); if (recent.length > 60) recent.shift();
+      }
+      bed.g.gain.setTargetAtTime(level, t, 0.6);
+    },
+    bedPlaying: () => bed?.name ?? '',
     fall() {
       stopFall(0.05);
       // the wagon, office chair and gurney each have a complaint, yelled on the first fall of a run instead of the plain yell

@@ -99,6 +99,8 @@ const Glass = (() => {
 
   function sound(big) {
     if (!AU.ctx) return;
+    // the recorded shatter (a smaller pane sounds lighter and higher); the synth stands in until it has loaded
+    if (SFX.play('glass', { gain: big ? 0.95 : 0.6, rate: big ? 1 : 1.18, vary: 0.08, cool: 0.06 })) return;
     AU.burst('highpass', 3200, 0.6, big ? 1 : 0.8, 0.12);
     AU.burst('bandpass', 5200, 2.5, 0.55, 0.28);
     AU.tone('triangle', 4200, 2600, 0.12, 0.09);

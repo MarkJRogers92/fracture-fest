@@ -54,7 +54,7 @@ function mallGroundAt(x, z) {
 // Escalator belt, tread animation, the fountain's splash and jet. The course descriptor wires it into the run.
 const Mall = (() => {
   const BELT_ACC = 1.2, BELT_MAX = 15, TREAD_GAP = 0.42, TREAD_SPEED = 0.6;
-  let belt = true, splashes = 0, treads = null, upTreads = null, jet = [], splashT = -Infinity;
+  let belt = true, splashes = 0, treads = null, upTreads = null, jet = [], splashT = -Infinity, chimeIn = 8;
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _e = new THREE.Euler();
   // water droplets: one pooled instanced mesh
   const DROPS = 140, drops = [];
@@ -77,7 +77,8 @@ const Mall = (() => {
       d.v.set(Math.cos(a) * out, rand(2.2, 4.5) * (0.7 + speed * 0.05), Math.sin(a) * out);
       d.life = rand(0.7, 1.3); d.size = rand(0.03, 0.07);
     }
-    if (AU.ctx) { AU.burst('lowpass', 900, 0.5, 0.45, 0.3); AU.burst('bandpass', 2400, 0.8, 0.25, 0.25); }
+    // the recorded splash, louder for a faster hit; the synth stands in until it has loaded
+    if (AU.ctx && !SFX.play('splash', { gain: clamp(0.45 + speed * 0.05, 0.45, 1), vary: 0.08 })) { AU.burst('lowpass', 900, 0.5, 0.45, 0.3); AU.burst('bandpass', 2400, 0.8, 0.25, 0.25); }
   }
   function onBelt(t) { return Math.abs(t.x) < MALL_HALF && t.z > MALL_RUN_START && t.z < MALL_RUN_FLAT && t.y - mallRunY(t.z) < 0.8; }
   function push(b, h) {
@@ -110,6 +111,8 @@ const Mall = (() => {
   }
   function update(dt) {
     Glass.update();
+    // now and then the mall's speakers chime, as if an announcement were coming
+    if ((chimeIn -= Math.min(dt, 0.1)) <= 0) { chimeIn = rand(30, 48); SFX.play('mall_chime', { gain: 0.3, vary: 0 }); }
     placeTreads(treads, 0, MALL_HALF, 1);
     placeTreads(upTreads, MALL_UP_X, MALL_UP_HALF, -1);
     const t = performance.now() / 1000;
@@ -461,6 +464,7 @@ COURSES.mall = {
   crowdRows: [7.9, 8.85, MALL_BALCONY_X + 0.7, MALL_BALCONY_X + 1.65], crowdRise: MALL_TOP + 0.5,
   crowdAvoid: [3.5, 18.5, 23.5].flatMap(z => [-1, 1].map(s => ({ x0: s * 7.6 - 1.1, x1: s * 7.6 + 1.1, z0: z - 1.6, z1: z + 1.6 }))),   // the planters
   previewTarget: V3(0, 2.4, 6), previewYaw: 0.9, previewPitch: 0.34, previewDist: 24, rideRamps: true,
+  bed: 'mall_amb',   // the background loop: escalator hum and far-off shoppers
   build: buildMall, groundAt: mallGroundAt, step: h => Mall.step(h),
   reset: () => { Mall.reset(); }, update: dt => Mall.update(dt), onHit: (surf, speed, point) => Mall.hit(surf, speed, point),
 };

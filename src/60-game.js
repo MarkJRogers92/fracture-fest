@@ -1999,6 +1999,7 @@ function update(dt) {
     // a ride with its own rolling loop keeps a little synth rattle underneath for grit
     AU.rattle.g.gain.value = damp(AU.rattle.g.gain.value, onWheels ? clamp(cs / 14, 0, 0.18) * (ownRoll ? 0.35 : 1) * (0.6 + Math.random() * 0.4) : 0, 10, dt);
     SFX.rideRoll(ride, onWheels ? clamp((cs - 0.5) / 11, 0, 1) * 0.55 * G.timeScale : 0, clamp(0.8 + cs / 30, 0.8, 1.25) * (G.timeScale < 0.9 ? 0.7 : 1));
+    SFX.bed(activeCourse.bed ?? '', 0.2);
     AU.lp.frequency.value = damp(AU.lp.frequency.value, G.timeScale < 0.5 && G.slowT > 0 ? 900 : G.timeScale < 0.9 ? 2600 : 18000, 8, dt);
   }
   // x-ray + grading
