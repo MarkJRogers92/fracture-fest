@@ -250,7 +250,7 @@ const Vehicles = (() => {
     wagon: { id: 'wagon', name: "Kids' wagon", label: 'Wagon', noun: 'wagon', tagline: "Kids' wagon. Borrowed without asking.", stars: 4, arcadeOnly: true,
       speed: 0.96, steer: 1.35, yaw: 1.4, grip: 3, angularDamping: 0.06, huckSpin: 2.5, rider: V3(0, 0.31, -0.2), seat: wagonSeat, show: [wagon], colliders: wagonColliders,
       wheels: wagonWheels.map(obj => ({ obj, r: WAGON_R })) },
-    chair: { id: 'chair', name: 'Office chair', label: 'Office chair', noun: 'chair', tagline: 'Office chair. Working from home.', stars: 8, arcadeOnly: true,
+    chair: { id: 'chair', name: 'Office chair', label: 'Office chair', short: 'Chair', noun: 'chair', tagline: 'Office chair. Working from home.', stars: 8, arcadeOnly: true,
       speed: 1.1, steer: 1.5, yaw: 1.6, angularDamping: 0.03, huckSpin: 3.5, huckYaw: 8, rider: officeRider, seat: officeSeatPose, show: [office], colliders: officeColliders,
       wheels: officeWheels.map(obj => ({ obj, r: CHAIR_CASTER })) },
     gurney: { id: 'gurney', name: 'Hospital gurney', label: 'Gurney', noun: 'gurney', tagline: 'Hospital gurney. Discharged at speed.', stars: 12, arcadeOnly: true,

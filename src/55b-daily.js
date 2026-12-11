@@ -101,27 +101,36 @@ const Daily = (() => {
     return `<section class="daily-shift daily-compact${met ? ' met' : ''}" aria-label="Daily shift">
       <div class="daily-row">
         <span class="daily-main"><span class="daily-kicker">${icon('calendar')} Daily · ${p.name}</span>
-        <strong>${COURSES[p.course].name} · ${mutatorNames(p)}</strong></span>
+        <strong>${COURSES[p.course].name} · ${mutatorNames(p)}</strong>${set ? `<small class="daily-set">${set}</small>` : ''}</span>
         ${dotsHTML()}
         <button class="quiet daily-toggle" type="button" aria-expanded="${moreOpen}" aria-controls="daily-more">${icon('info')}<span class="vh">Daily shift details</span></button>
         <button class="quiet" type="button" id="dailybtn" aria-label="${met ? 'Play the daily shift again' : 'Start the daily shift'}">${met ? 'Again' : 'Start'}</button>
       </div>
       <div class="daily-more" id="daily-more"${moreOpen ? '' : ' hidden'}>
-        ${set ? `<small class="daily-set">Today's set · ${set}</small>` : ''}
         <small>Target ${fmt(p.target)}${b ? ` · Today's best ${fmt(b)}` : ''}${s ? ` · Streak ${s} day${s === 1 ? '' : 's'}` : ''}</small>
         ${weekHTML()}
         ${Friends.cardHTML()}
       </div>
     </section>`;
   }
+  function setMore(open, toggle = document.querySelector('.daily-shift .daily-toggle')) {
+    moreOpen = open;
+    toggle?.setAttribute('aria-expanded', open);
+    const more = document.getElementById('daily-more');
+    if (more) more.hidden = !open;
+  }
   document.addEventListener('click', event => {
     const toggle = event.target.closest?.('.daily-shift .daily-toggle');
-    if (!toggle) return;
-    moreOpen = toggle.getAttribute('aria-expanded') !== 'true';
-    toggle.setAttribute('aria-expanded', moreOpen);
-    const more = document.getElementById('daily-more');
-    if (more) more.hidden = !moreOpen;
+    if (toggle) setMore(toggle.getAttribute('aria-expanded') !== 'true', toggle);
   });
+  // Escape inside the open details folds them and returns to their button; it opens nothing else and closes nothing else
+  addEventListener('keydown', event => {
+    const more = document.getElementById('daily-more');
+    if (event.code !== 'Escape' || !moreOpen || !more?.contains(document.activeElement)) return;
+    event.preventDefault(); event.stopImmediatePropagation();
+    setMore(false);
+    document.querySelector('.daily-shift .daily-toggle')?.focus();
+  }, true);
 
   function begin() { active = plan(); Mutators.force(active.mutators); return active; }
   function end() { active = null; Mutators.force(null); }
@@ -180,6 +189,7 @@ dailyStyle.textContent = `
   .daily-row { display: flex; align-items: center; gap: 8px; }
   .daily-main { flex: 1 1 0; min-width: 0; }
   .daily-main strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .daily-main .daily-set { font-size: 11px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .daily-kicker .ico { width: 12px; height: 12px; vertical-align: -2px; }
   .daily-dots { display: flex; gap: 3px; flex: none; }
   .daily-dots i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.22); }

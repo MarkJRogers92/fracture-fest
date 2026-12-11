@@ -1014,7 +1014,7 @@ function recordRun(score, bill) {
     score, bill, fractures: RUN.fractures, bones: RUN.injuries.filter(i => i.tier >= 3).map(i => i.key), maxAir: RUN.maxAir, combo: RUN.peakCombo || 1,
     calledLong: Boolean(RUN.called?.hit && RUN.called?.long), fullHouse: Boolean(RUN.dress?.full),
   });
-  Toast.achievements(earned, 900);
+  if (!matchMedia('(max-width: 560px)').matches) Toast.achievements(earned, 900);   // a phone has no room for the pop-up over the report; the rank card says it
   return achievementsHTML(earned);
 }
 // a free Wardrobe item (price null) can be worn straight from the report line
@@ -1436,7 +1436,7 @@ function updateRidePicker() {
     const ride = Vehicles.list().find(r => r.id === button.dataset.ride), why = Vehicles.locked(ride.id, stars, safety);
     button.setAttribute('aria-pressed', ride.id === Vehicles.current.id);
     button.disabled = Boolean(why);
-    button.innerHTML = icon('ride-' + ride.id) + (why === 'stars' ? `${icon('lock')}<small>★ ${ride.stars}</small>` : ride.label);
+    button.innerHTML = why === 'stars' ? `${icon('lock')}${ride.short || ride.label}<small>★${ride.stars}</small>` : icon('ride-' + ride.id) + ride.label;   // a locked ride keeps its name; the lock takes the icon's place
     button.title = why === 'stars' ? `${ride.name} · unlocks at ★ ${ride.stars} Arcade stars` : why === 'safety' ? `${ride.name} · Arcade only` : ride.name;
     button.setAttribute('aria-label', why === 'stars' ? `${ride.name}, unlocks at ★ ${ride.stars}` : why === 'safety' ? `${ride.name}, Arcade only` : ride.name);
   }
@@ -1794,7 +1794,7 @@ function pollGamepad() {
       if (just(9)) begin();
       else if (just(8) || just(3)) openSettings();
       else if (just(2)) chooseMode(isSafety() ? 'arcade' : 'safety');
-      else if (!isSafety() && (just(4) || just(5))) Contracts.cyclePreview($('course-goals'), just(5) ? 1 : -1);
+      else if (!isSafety() && challengesOpen && (just(4) || just(5))) Contracts.cyclePreview($('course-goals'), just(5) ? 1 : -1);
       else if (just(0)) begin();
       previousPad = pressed; return;
     }

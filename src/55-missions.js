@@ -79,14 +79,32 @@ function challengeMarkup(title, goals) {
 }
 
 // the report's challenges, one chip each: a tick for this run's clears, a star for an earlier clear, a cross for a miss,
-// and a counted goal's progress ("4,880 / 20,000"); the status and the goal's wording stay for screen readers and on hover
+// and a counted goal's progress ("4,880 / 20,000"). Each chip is a button: a tap (or keyboard focus) shows what the
+// challenge asks for on the line under the chips; the status stays for screen readers
+let chipDetails = 0;
 function challengeChips(title, goals) {
+  const id = 'chip-detail-' + (++chipDetails);
   return `<section class="course-challenges report-challenges" aria-label="Course challenges">
     <h3>${title}</h3><div class="challenge-chips">${goals.map(({ name, detail, status, complete, amount }) =>
-      `<span class="chip" data-done="${complete}" title="${detail}">${icon(complete ? 'check' : status === 'Past clear' ? 'star' : 'cross')}<b>${name}</b>${status === 'New clear' ? '<small>New</small>' : ''}<span class="vh">: ${status}. ${detail}</span>${amount ? `<em class="goal-amount">${amount.replace(' of ', ' / ')}</em>` : ''}</span>`
-    ).join('')}</div>
+      `<button type="button" class="chip" data-done="${complete}" data-detail="${detail}" aria-expanded="false" aria-controls="${id}">${icon(complete ? 'check' : status === 'Past clear' ? 'star' : 'cross')}<b>${name}</b>${status === 'New clear' ? '<small>New</small>' : ''}<span class="vh">: ${status}</span>${amount ? `<em class="goal-amount">${amount.replace(' of ', ' / ')}</em>` : ''}</button>`
+    ).join('')}</div><p class="chip-detail" id="${id}" aria-live="polite" hidden></p>
   </section>`;
 }
+function showChipDetail(chip, open) {
+  const box = chip.closest('.challenge-chips'), line = document.getElementById(chip.getAttribute('aria-controls'));
+  for (const c of box.querySelectorAll('.chip')) c.setAttribute('aria-expanded', open && c === chip);
+  if (!line) return;
+  line.hidden = !open;
+  line.textContent = open ? `${chip.querySelector('b').textContent}: ${chip.dataset.detail}` : '';
+}
+document.addEventListener('click', event => {
+  const chip = event.target.closest?.('.challenge-chips .chip');
+  if (chip) showChipDetail(chip, chip.getAttribute('aria-expanded') !== 'true');
+});
+document.addEventListener('focusin', event => {
+  const chip = event.target.closest?.('.challenge-chips .chip');
+  if (chip && chip.matches(':focus-visible')) showChipDetail(chip, true);
+});
 
 function courseGoalsHTML(courseId) {
   const { cleared } = courseRecord(courseId);
@@ -135,11 +153,15 @@ courseChallengeStyle.textContent = `
   .paper .course-challenges .goal-status.complete { color: #24662c; }
   @media (max-width: 500px) { .course-challenges li small, .course-challenges li .goal-amount { display: block; margin-left: 0; } }
   .challenge-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-  .paper .challenge-chips .chip { cursor: default; gap: 5px; padding: 6px 10px; border-color: #c3ccd6; background: rgba(100,115,140,.12); color: #1d2733; font-size: 12px; }
+  .paper .challenge-chips .chip { cursor: pointer; gap: 5px; padding: 6px 10px; border-color: #c3ccd6; background: rgba(100,115,140,.12); color: #1d2733; font-size: 12px; }
   .paper .challenge-chips .chip .ico { width: 14px; height: 14px; color: #a23a2a; }
   .paper .challenge-chips .chip[data-done="true"] { border-color: #7fb487; background: rgba(70,160,85,.14); }
   .paper .challenge-chips .chip[data-done="true"] .ico { color: #24662c; }
   .paper .challenge-chips .chip small { margin: 0; padding: 1px 5px; border-radius: 4px; background: #24662c; color: #fff; font: 800 9px/1.3 Inter, system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; }
   .paper .challenge-chips .goal-amount { margin-left: 2px; }
+  .paper .challenge-chips .chip[aria-expanded="true"] { border-color: #1d2733; box-shadow: inset 0 0 0 1px #1d2733; }
+  .paper .challenge-chips .chip:focus-visible { outline: 2px solid #a23a2a; outline-offset: 2px; }
+  .paper .chip-detail { margin: 6px 2px 0; font: 600 12px/1.35 Inter, system-ui, sans-serif; color: #2c3a48; }
+  .paper .chip-detail[hidden] { display: none; }
 `;
 document.head.append(courseChallengeStyle);

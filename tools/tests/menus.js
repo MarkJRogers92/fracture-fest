@@ -96,6 +96,7 @@ async function title(browser, errors) {
   assert.match(wagon.label, /wagon.*unlocks at ★ 4/i, 'locked ride name');
   assert.ok(wagon.lock, 'locked ride shows the lock icon');
   assert.match(wagon.text, /4/, 'and its star cost');
+  assert.match(wagon.text, /Wagon/, `a locked ride shows its name (${wagon.text})`);
   const cart = await page.evaluate(() => { const b = document.querySelector('[data-ride="cart"]'); return { ride: !!b.querySelector('use[href="#i-ride-cart"]'), name: b.getAttribute('aria-label') || b.textContent }; });
   assert.ok(cart.ride, 'open ride shows its icon'); assert.match(cart.name, /cart/i);
 
@@ -108,9 +109,18 @@ async function title(browser, errors) {
   const daily = await page.evaluate(() => { const row = document.querySelector('.daily-row'), more = document.querySelector('.daily-more'), toggle = document.querySelector('.daily-shift [aria-controls="daily-more"]');
     return { row: !!row, start: !!row?.querySelector('#dailybtn'), moreHidden: more?.hidden, toggle: toggle?.getAttribute('aria-expanded') }; });
   assert.deepEqual(daily, { row: true, start: true, moreHidden: true, toggle: 'false' });
+  // the closed row names today's set piece
+  const set = await page.evaluate(() => { const p = FF.Daily.plan(); return { want: FF.Dressing.describe(p.date, p.course) || '', row: document.querySelector('.daily-row')?.innerText.replace(/\s+/g, ' ') || '' }; });
+  if (set.want) assert.ok(set.row.includes(set.want), `the Daily row names the set piece "${set.want}" (${set.row})`);
   await page.click('.daily-shift [aria-controls="daily-more"]');
   assert.equal(await page.isVisible('[data-fr=add]'), true, 'the friend-code action opens on tap');
-  await page.click('.daily-shift [aria-controls="daily-more"]');
+  // Escape inside the Daily details closes them only: not Settings, not an open Challenges list
+  await page.click('.chip[data-chip="challenges"]');
+  await page.focus('[data-fr=add]'); await page.keyboard.press('Escape');
+  const esc = await page.evaluate(() => ({ more: document.getElementById('daily-more').hidden, pause: document.getElementById('pause').open,
+    challenges: document.querySelector('.chip[data-chip="challenges"]').getAttribute('aria-expanded'), focus: document.activeElement?.classList.contains('daily-toggle') }));
+  assert.deepEqual(esc, { more: true, pause: false, challenges: 'true', focus: true }, 'Escape in the Daily details');
+  await page.click('.chip[data-chip="challenges"]');
 
   // fits: no scrolling at 720p
   const fit = await page.evaluate(() => { const c = document.querySelector('#title .menu-content'); return { s: c.scrollHeight, c: c.clientHeight }; });
@@ -135,8 +145,17 @@ async function title(browser, errors) {
   const padPage = await open(browser, errors, { viewport: { width: 1280, height: 720 } }, true);
   await padPage.evaluate(() => document.querySelector('.chip[data-chip="challenges"]').focus());
   const tap = async i => { await padPage.evaluate(i => { __pad.buttons[i].pressed = true; __pad.buttons[i].value = 1; }, i); await padPage.waitForTimeout(150); await padPage.evaluate(i => { __pad.buttons[i].pressed = false; __pad.buttons[i].value = 0; }, i); await padPage.waitForTimeout(150); };
+  // the shoulder buttons change the stunt contract only while the challenges are open
+  const contract = () => padPage.evaluate(() => FF.Contracts.selected(FF.course.id) || '');
+  await padPage.evaluate(() => document.querySelector('.chip[data-chip="challenges"]').blur());
+  const before = await contract(); await tap(5);
+  assert.equal(await contract(), before, 'a shoulder press with the challenges closed leaves the contract alone');
+  await padPage.evaluate(() => document.querySelector('.chip[data-chip="challenges"]').focus());
   await tap(0);
   assert.equal(await padPage.getAttribute(chip, 'aria-expanded'), 'true', 'A opens the challenges');
+  await tap(5);
+  assert.notEqual(await contract(), before, 'a shoulder press with the challenges open changes the contract');
+  await tap(4);
   await padPage.context().close();
 
   // iPhone 13: everything down to Crash now fits in one screen
@@ -165,6 +184,8 @@ async function shop(browser, errors) {
   await page.click('[data-gear-tab="wardrobe"]');
   await page.waitForSelector('[data-ward="cap"] .ward-act', { state: 'visible' });
   assert.ok((await shown()).length <= 1, `one line at a time in the Wardrobe (${await shown()})`);
+  await page.hover('[data-ward="cone"]');
+  assert.deepEqual(await shown(), ['cone'], 'the row under the pointer shows its line');
   await page.focus('[data-ward="cone"] .ward-try');
   assert.deepEqual(await shown(), ['cone'], 'the focused row shows its line');
   const cap = await page.evaluate(() => { const b = document.querySelector('[data-ward="cap"] .ward-act'); return { coin: !!b.querySelector('use[href="#i-coin"]'), label: b.getAttribute('aria-label'), text: b.innerText.trim() }; });
@@ -182,6 +203,14 @@ const reportWords = page => page.evaluate(() => {
   const n = kids.slice(from + 1, to).map(k => k.innerText).join(' ').split(/\s+/).filter(Boolean).length;
   style.remove(); return n;
 });
+const crashToReport = page => page.evaluate(() => {
+    document.getElementById('startbtn').click();
+    FF.key('Space'); FF.G.charge = 0.5; FF.key('Space', 'keyup');
+    for (let i = 0; i < 3000 && FF.G.state !== 'settle'; i++) FF.advance(1 / 60, 60, false);
+    FF.advance(0.5, 60, false);
+    FF.key('Space'); FF.advance(1 / 60, 60, false);
+    FF.advance(3, 30, false);
+  });
 async function report(browser, errors) {
   const page = await open(browser, errors);
   await page.evaluate(() => {
@@ -211,8 +240,29 @@ async function report(browser, errors) {
   if (ward.done === 'false') assert.match(ward.text, /[\d,]+ \/ 20,000/, `Trauma Ward shows progress (${ward.text})`);
   const count = await reportWords(page);
   assert.ok(count <= REPORT_WORDS_148 * 0.75, `report words ${count} vs 1.48's ${REPORT_WORDS_148} (need <= ${Math.floor(REPORT_WORDS_148 * 0.75)})`);
-  console.log(`  report: ${count} words (1.48: ${REPORT_WORDS_148}); note "${r.notes[0]}"; chips ${r.chips.map(c => c.text).join(' | ')}`);
+  // a chip is a button: a tap shows what the challenge asks for, a second tap hides it
+  const tapChip = async () => { await page.click('#report .challenge-chips .chip >> nth=0'); return page.evaluate(() => {
+    const c = document.querySelector('#report .challenge-chips .chip'), d = document.getElementById(c.getAttribute('aria-controls') || '-');
+    return { tag: c.tagName, expanded: c.getAttribute('aria-expanded'), shown: !!d && !d.hidden && d.getClientRects().length > 0, text: d?.innerText.trim() || '', want: c.dataset.detail || '' };
+  }); };
+  const one = await tapChip();
+  assert.equal(one.tag, 'BUTTON', 'challenge chips are buttons');
+  assert.equal(one.expanded, 'true', 'a tapped chip is expanded');
+  assert.ok(one.shown && one.want && one.text.includes(one.want), `the tapped chip shows its instruction (${JSON.stringify(one)})`);
+  const two = await tapChip();
+  assert.deepEqual([two.expanded, two.shown], ['false', false], 'a second tap hides it');
+  console.log(`  report: ${count} words (1.48: ${REPORT_WORDS_148}); note "${r.notes[0]}"; chips ${r.chips.map(c => c.text).join(' | ')}; chip shows "${one.text}"`);
   await page.context().close();
+  // iPhone 13: the achievement shows in the rank card, with no pop-up over the report's header
+  const phone = await open(browser, errors, { ...devices['iPhone 13'] });
+  await crashToReport(phone);
+  await phone.waitForFunction(() => FF.G.state === 'report');
+  await phone.waitForTimeout(1500);
+  const ph = await phone.evaluate(() => ({ card: document.querySelector('#report .rank-card .achievement-note')?.innerText || '', toast: FF.Toast.visible(), queue: FF.Toast.queue() }));
+  assert.match(ph.card, /First Admission/, 'phone: the achievement is in the rank card');
+  assert.equal(ph.toast, null, 'phone: no achievement pop-up over the report');
+  assert.equal(ph.queue, 0, 'phone: none waiting either');
+  await phone.context().close();
 }
 
 const SECTIONS = { title, shop, report };
