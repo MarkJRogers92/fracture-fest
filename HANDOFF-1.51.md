@@ -87,4 +87,4 @@ The first mall build ran 8–25% over the Parkade in frame time, despite fewer d
 
 ## Published
 
-PUBLISH_PLACEHOLDER
+Published to the public artifact (https://claude.ai/artifact/S6uFHAoDfh7etndiHTkQL7) as version `1797005618-192c`, over 1.50's `1796971158-60c0`. Only `game.js` (sha256 `86eb3f07…`) and `index.html` (`aa97a8f2…`) changed; both hashes were checked against the served files after publishing. Models, sounds and `rapier.wasm` are unchanged.
