@@ -66,7 +66,42 @@ The reviews: two written findings (`REVIEW-1.49-findings.md`, called **A** and *
 
 ## Checks
 
-CHECKS_PLACEHOLDER
+Every new check below was run against a build without its fix and failed, then passed with the fix in place.
+
+| Check | Without the fix | With it |
+|---|---|---|
+| `look.js shading`: ride frames shaded | wheelchair 0/3 | 3/3, 6/6, 13/13, 13/13 (wheelchair, wagon, chair, gurney) |
+| `look.js shading`: baking twice | darkened twice | identical second bake |
+| `look.js shading`: `macroVar` key matches its shader | 0.12001 and 0.12004 shared a key with different source | distinct keys |
+| `look.js shading`: Civic Center windows at dusk | 0.22 → 0.22 | 0.22 → 0.62 (4 facade copies) |
+| `look.js rim`: rim light in x-ray | 2.061 | 0, and above 0.5 again after |
+| `look.js rim`: worn items rimmed | un-rimmed opaque items under `outfit-*` | none (43 rimmed) |
+| `look.js shadows`, `replay`, `contact`, `ambient` | hard disc / stale replay patches / leaves on the lens | pass |
+| `menus.js title`: locked ride name | missing | "Wagon ★4" |
+| `menus.js title`: Daily set piece | missing | "Today's set · …" |
+| `menus.js title`: Escape in Daily details | closed Challenges, opened Settings | details fold, focus on the toggle |
+| `menus.js title`: shoulder while Challenges is closed | changed the contract | unchanged |
+| `menus.js shop`: hover line | missing | cone line shown |
+| `menus.js report`: chips | not buttons | buttons, detail shown and hidden |
+| `menus.js report`: iPhone 13 report | pop-up over the header | no pop-up, achievement in the rank card |
+
+The `look.js signs` check (car wash lettering fits) could not be shown failing on 1.49: the fit measurement it reads is new code. The reviewers' screenshot ("UDS CITY CAR WAS") is the before.
+
+**Rounded edges, repeatable.** `look.js bevels` run twice gave identical counts. Triangles against the re-recorded pre-bevel baseline: loading dock 151,974 (142,662), skatepark 54,718 (53,086), garage 132,703 (130,495), car wash 49,618 (46,706), ramp 34,590 (33,950), plaza 223,536 (219,492). All inside +20%.
+
+**Title fit.** 95 words on the title (1.48: 203); the 1280×720 column is 610 of 610 px, no scroll; on iPhone 13 Crash now sits at 591 of 664 px.
+
+**Full suite.** The first run of the 49 tests failed one: `set-dressing.js` expected the Daily row to read "Today's set · 1 wet floor · …" and the new row had dropped the "Today's set · " label. The label was restored (the test was not changed), and `set-dressing.js` and `menus.js title` pass on the final build. The whole suite was then run again on the final build: 49 tests, 0 failed.
+
+**Speed.** iPhone 13 emulation, performance setting, Meshy rider, crash on Civic Center, four outfits, two rounds per build (software renderer, so frame times are noisy; round 0 is the cold start).
+
+| | 1.49 | 1.50 | Budget |
+|---|---|---|---|
+| Draw calls | 206 | 206–207 (+0.5%) | +10% |
+| Triangles (mean) | 274,985 | 276,097 (+0.4%) | +20% |
+| Frame ms, warm round (mean) | 4.4 | 4.0 | +5% |
+
+**Screens looked at.** Desktop 1280×720 and iPhone 13: dusk plaza with lit windows, the shaded wheelchair, the title on both, the phone report with a chip's detail line and no pop-up.
 
 ## Published
 
