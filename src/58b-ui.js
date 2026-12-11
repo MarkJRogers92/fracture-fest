@@ -2,6 +2,11 @@
 // Synth sounds for menus (on the dry bus, so slow motion never muffles them), hover and click feedback for
 // every button, and spatial focus navigation so a controller can reach anything a mouse can: the d-pad or left
 // stick moves between controls, A presses, B goes back, and left/right adjusts selects and sliders.
+// one icon from the sprite in the page head (drawn in code, coloured by currentColor); a label stays for screen readers
+function icon(name, { label } = {}) {
+  return `<svg class="ico" aria-hidden="true"><use href="#i-${name}"/></svg>${label ? `<span class="vh">${label}</span>` : ''}`;
+}
+
 const UI = (() => {
   const SOUNDS = {
     hover: () => blip('triangle', 1350, 1180, 0.03, 0.035),

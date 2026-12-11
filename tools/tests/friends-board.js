@@ -30,6 +30,9 @@ async function player(browser, bests, errors) {
   }, [SETTINGS, bests]);
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 180000 });
   await page.waitForFunction(() => window.FF && FF.G.state === 'title', null, { timeout: 180000 });
+  // 1.49: the friends board sits behind the Daily Shift row's More; open it once, it stays open on this page
+  const more = page.locator('.daily-shift [aria-controls="daily-more"]');
+  if (await more.count() && await more.getAttribute('aria-expanded') === 'false') await more.click();
   return page;
 }
 let url;

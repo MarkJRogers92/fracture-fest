@@ -78,6 +78,16 @@ function challengeMarkup(title, goals) {
   </section>`;
 }
 
+// the report's challenges, one chip each: a tick for this run's clears, a star for an earlier clear, a cross for a miss,
+// and a counted goal's progress ("4,880 / 20,000"); the status and the goal's wording stay for screen readers and on hover
+function challengeChips(title, goals) {
+  return `<section class="course-challenges report-challenges" aria-label="Course challenges">
+    <h3>${title}</h3><div class="challenge-chips">${goals.map(({ name, detail, status, complete, amount }) =>
+      `<span class="chip" data-done="${complete}" title="${detail}">${icon(complete ? 'check' : status === 'Past clear' ? 'star' : 'cross')}<b>${name}</b>${status === 'New clear' ? '<small>New</small>' : ''}<span class="vh">: ${status}. ${detail}</span>${amount ? `<em class="goal-amount">${amount.replace(' of ', ' / ')}</em>` : ''}</span>`
+    ).join('')}</div>
+  </section>`;
+}
+
 function courseGoalsHTML(courseId) {
   const { cleared } = courseRecord(courseId);
   const goals = courseChallenges[courseId];
@@ -101,7 +111,7 @@ function finishCourseRun(courseId, run, total) {
     localStorage.setItem(courseRecordKey, JSON.stringify({ ...records, [key]: { best, cleared } }));
     if (key === 'plaza') localStorage.setItem('ff-best-v2', String(best));
   } catch {}
-  const objectivesHTML = challengeMarkup(`Challenges · ${earned.length}/${goals.length} this run`, goals.map(goal => {
+  const objectivesHTML = challengeChips(`Challenges · ${earned.length}/${goals.length} this run`, goals.map(goal => {
     const complete = earned.includes(goal.id);
     const clearedBefore = before.cleared.includes(goal.id);
     const status = complete ? (clearedBefore ? 'Cleared' : 'New clear') : (clearedBefore ? 'Past clear' : 'Missed');
@@ -123,6 +133,13 @@ courseChallengeStyle.textContent = `
   .course-challenges .goal-status.complete { color: #aef699; }
   .course-challenges .goal-amount { display: inline-block; margin-left: .45em; font: 800 11px Inter, system-ui, sans-serif; font-style: normal; color: #b0412e; white-space: nowrap; }
   .paper .course-challenges .goal-status.complete { color: #24662c; }
-  @media (max-width: 500px) { .course-challenges small, .course-challenges .goal-amount { display: block; margin-left: 0; } }
+  @media (max-width: 500px) { .course-challenges li small, .course-challenges li .goal-amount { display: block; margin-left: 0; } }
+  .challenge-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .paper .challenge-chips .chip { cursor: default; gap: 5px; padding: 6px 10px; border-color: #c3ccd6; background: rgba(100,115,140,.12); color: #1d2733; font-size: 12px; }
+  .paper .challenge-chips .chip .ico { width: 14px; height: 14px; color: #a23a2a; }
+  .paper .challenge-chips .chip[data-done="true"] { border-color: #7fb487; background: rgba(70,160,85,.14); }
+  .paper .challenge-chips .chip[data-done="true"] .ico { color: #24662c; }
+  .paper .challenge-chips .chip small { margin: 0; padding: 1px 5px; border-radius: 4px; background: #24662c; color: #fff; font: 800 9px/1.3 Inter, system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; }
+  .paper .challenge-chips .goal-amount { margin-left: 2px; }
 `;
 document.head.append(courseChallengeStyle);

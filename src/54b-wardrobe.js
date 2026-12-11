@@ -118,7 +118,7 @@ const Wardrobe = (() => {
       <button type="button" class="quiet" id="ward-preview">Preview on the rider</button>
       ${SECTIONS.map(([slot, title]) => `<h3 class="ward-head">${title}</h3><div class="ward-list">${Object.entries(ITEMS).filter(([, item]) => item.slot === slot).map(([id, item]) => `
         <article class="ward-row" data-ward="${id}">
-          <button type="button" class="ward-try">${slot === 'film' ? `<i class="ward-swatch" style="--swatch:${FILM_SWATCH[id]}"></i>` : ''}<b>${esc(item.name)}</b><span>${esc(item.blurb)}</span></button>
+          <button type="button" class="ward-try">${slot === 'film' ? `<i class="ward-swatch" style="--swatch:${FILM_SWATCH[id]}"></i>` : ''}<b>${esc(item.name)}</b><span class="desc">${esc(item.blurb)}</span></button>
           <button type="button" class="quiet ward-act"></button>
         </article>`).join('')}</div>`).join('')}`;
   }
@@ -135,9 +135,9 @@ const Wardrobe = (() => {
         let text, label, disabled = false;
         if (wearing) { text = 'Wearing'; label = item.slot === 'film' ? `${item.name}: in use` : `Take off ${item.name}`; disabled = item.slot === 'film'; }
         else if (has(id)) { text = 'Wear'; label = `Wear ${item.name}`; }
-        else if (lockText(id)) { text = lockText(id); label = `${item.name}: locked. ${text}`; disabled = true; }
-        else { text = `Buy · ${item.price}`; label = `Buy ${item.name} for ${item.price} credits`; disabled = wallet < item.price; }
-        act.textContent = text; act.setAttribute('aria-label', label); act.disabled = disabled;
+        else if (lockText(id)) { text = icon('lock') + lockText(id); label = `${item.name}: locked. ${lockText(id)}`; disabled = true; }
+        else { text = `Buy ${icon('coin')}${item.price}`; label = `Buy ${item.name} for ${item.price} credits`; disabled = wallet < item.price; }
+        act.innerHTML = text; act.setAttribute('aria-label', label); act.disabled = disabled;
         act.classList.toggle('wearing', wearing);
         row.classList.toggle('trying', now[item.slot] === id && !wearing);
         row.querySelector('.ward-try').setAttribute('aria-pressed', String(now[item.slot] === id));

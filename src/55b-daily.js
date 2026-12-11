@@ -77,6 +77,11 @@ const Daily = (() => {
     }
     return Math.max(0, ...Object.values(totals));
   }
+  // the week as small dots for the title's compact row (the full week with points opens under More)
+  function dotsHTML() {
+    const w = week();
+    return `<span class="daily-dots" role="img" aria-label="This week ${w.cleared} of 7 cleared">${w.days.map(x => `<i class="${x.met ? 'met' : x.played ? 'tried' : x.future ? 'future' : ''}${x.today ? ' today' : ''}"></i>`).join('')}</span>`;
+  }
   function weekHTML() {
     const w = week(), past = bestPastWeek(), letters = 'MTWTFSS';
     const cells = w.days.map((x, i) => {
@@ -89,18 +94,34 @@ const Daily = (() => {
 
   function mutatorNames(p) { return p.mutators.map(id => Mutators.LIST[id].name).join(' + '); }
 
+  // the title's Daily Shift: one row (what, where, the week, Start); the target, set piece, week and friends open under More
+  let moreOpen = false;
   function previewHTML() {
-    const p = plan(), b = best(), met = b >= p.target, s = streak();
-    return `<section class="daily-shift${met ? ' met' : ''}" aria-label="Daily shift">
-      <div><span class="daily-kicker">Daily shift · ${p.name}</span>
-      <strong>${COURSES[p.course].name} · ${mutatorNames(p)}</strong>
-      ${Dressing.describe(p.date, p.course) ? `<small class="daily-set">Today's set · ${Dressing.describe(p.date, p.course)}</small>` : ''}
-      <small>Target ${fmt(p.target)}${b ? ` · Today's best ${fmt(b)}` : ''}${s ? ` · Streak ${s} day${s === 1 ? '' : 's'}` : ''}</small>
-      ${weekHTML()}</div>
-      <button class="quiet" type="button" id="dailybtn">${met ? 'Play again' : 'Start shift'}</button>
-      ${Friends.cardHTML()}
+    const p = plan(), b = best(), met = b >= p.target, s = streak(), set = Dressing.describe(p.date, p.course);
+    return `<section class="daily-shift daily-compact${met ? ' met' : ''}" aria-label="Daily shift">
+      <div class="daily-row">
+        <span class="daily-main"><span class="daily-kicker">${icon('calendar')} Daily · ${p.name}</span>
+        <strong>${COURSES[p.course].name} · ${mutatorNames(p)}</strong></span>
+        ${dotsHTML()}
+        <button class="quiet daily-toggle" type="button" aria-expanded="${moreOpen}" aria-controls="daily-more">${icon('info')}<span class="vh">Daily shift details</span></button>
+        <button class="quiet" type="button" id="dailybtn" aria-label="${met ? 'Play the daily shift again' : 'Start the daily shift'}">${met ? 'Again' : 'Start'}</button>
+      </div>
+      <div class="daily-more" id="daily-more"${moreOpen ? '' : ' hidden'}>
+        ${set ? `<small class="daily-set">Today's set · ${set}</small>` : ''}
+        <small>Target ${fmt(p.target)}${b ? ` · Today's best ${fmt(b)}` : ''}${s ? ` · Streak ${s} day${s === 1 ? '' : 's'}` : ''}</small>
+        ${weekHTML()}
+        ${Friends.cardHTML()}
+      </div>
     </section>`;
   }
+  document.addEventListener('click', event => {
+    const toggle = event.target.closest?.('.daily-shift .daily-toggle');
+    if (!toggle) return;
+    moreOpen = toggle.getAttribute('aria-expanded') !== 'true';
+    toggle.setAttribute('aria-expanded', moreOpen);
+    const more = document.getElementById('daily-more');
+    if (more) more.hidden = !moreOpen;
+  });
 
   function begin() { active = plan(); Mutators.force(active.mutators); return active; }
   function end() { active = null; Mutators.force(null); }
@@ -155,6 +176,19 @@ dailyStyle.textContent = `
   .daily-shift > div:first-child { flex: 1 1 0; }
   .daily-shift button { flex: none; }
   .daily-shift > .friends { flex: 1 0 100%; }
+  .daily-shift.daily-compact { display: block; padding: 7px 9px; }
+  .daily-row { display: flex; align-items: center; gap: 8px; }
+  .daily-main { flex: 1 1 0; min-width: 0; }
+  .daily-main strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .daily-kicker .ico { width: 12px; height: 12px; vertical-align: -2px; }
+  .daily-dots { display: flex; gap: 3px; flex: none; }
+  .daily-dots i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.22); }
+  .daily-dots i.tried { background: #ffb347; } .daily-dots i.met { background: #7dff9a; } .daily-dots i.future { background: rgba(255,255,255,.08); }
+  .daily-dots i.today { box-shadow: 0 0 0 2px rgba(255,210,63,.65); }
+  .daily-row .daily-toggle { padding: 6px 8px; min-height: 0; }
+  .daily-row .daily-toggle[aria-expanded=true] { color: #ffd23f; }
+  .daily-more { margin-top: 6px; display: grid; gap: 3px; }
+  .daily-more[hidden] { display: none; }
   .daily-report { display: block; color: #222; background: #fff6d6; border-color: #e0b84a; }
   .daily-report.met { background: #e6f8e8; border-color: #5cb46c; }
   .daily-report h3 { margin: 0 0 4px; font: 800 12px/1.2 Inter, system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; }
