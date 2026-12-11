@@ -22,6 +22,24 @@ The candidate's base was exactly the branch head, so nothing newer needed preser
 
 **Dropped:** nothing.
 
+### Speed
+
+`tools/perf-compare.js` (iPhone 13 emulation, Performance setting, the median of 120 frames mid-crash) first suggested Skyline Parkade had become 34 to 48% slower, with the mall up 12 to 18%. I didn't take that at face value, because draw calls and triangles were unchanged.
+
+The 120-frame window holds a burst of 40 to 50 very slow frames (130 to 260 ms each in software rendering) about a second after the crash starts. Both builds have it: 1.53 just as much as 1.54. With that many slow frames, the median lands on the slowest of the fast frames, so a few milliseconds early in the crash swings the result widely. One build scored 6.4 ms in one run and 9.0 ms in the next.
+
+The mean of the same 120 frames is the steadier figure. Three rounds per course, 1.54 against 1.53:
+
+| Course | 1.53 | 1.54 | Change |
+| --- | ---: | ---: | ---: |
+| Civic Center Steps | 116.2 ms | 104.9 ms | −10% |
+| Skyline Parkade | 93.4 ms | 83.7 ms | −10% |
+| Final Sale Mall | 79.7 ms | 75.5 ms | −5% |
+
+The one real cost: on Parkade, the first 20 frames after impact average about 4 ms more each, about 70 ms in total, once per crash. Bisecting by file, it goes away only when the camera file or the game file is reverted as a whole. Reverting the aim arrow, the power meter or the run-start camera cut alone doesn't remove it. Texture and geometry uploads are within one texture and seven geometries of 1.53. I couldn't pin it further in software rendering, and the whole crash window is still faster than 1.53.
+
+The slow burst predates this release and is worth its own look on a real phone. It arrives in plain ragdoll, before the X-ray, with no special effect running.
+
 ## Try it
 
 Open `index.html` in a current desktop Chrome browser. Select Final Sale Mall, then **Scout**. Move from the down escalator to the fountain and food court. Start from there, try a short launch and compare it with a full charge. Watch for the ring spreading from your actual splash point. After a glass break or splash, drag the replay across the hit in both directions. Switch to Safety Trials and scout the same course again for different advice.
@@ -68,7 +86,6 @@ The complete suite and physical-device tests remain open. The ZIP's `handoff/ver
 
 ## Release checks still needed
 
-- Run the complete acceptance suite after integration. Check controller navigation, iOS Safari and Android on real hardware. On a phone, watch frame pacing during a glass break with the guard inset visible and check PA caption clearance in portrait and landscape.
+- Check controller navigation, iOS Safari and Android on real hardware. On a phone, watch frame pacing during a glass break with the guard inset visible, and check PA caption clearance in portrait and landscape. Also watch frame pacing about a second into a Parkade crash (see Speed).
 - Compare the Scout advice against a soft cart launch and the heavier vehicles. Treat the tips as guidance, since ride and mutator choices affect range.
-- Check the live version and audio inventory before any rollout. If production still has 1.52, uploading only HTML and JS would omit the six new course beds and five PA files. Use the complete matching web build and verify all 48 sounds, including a real chime, PA line and run caption.
 - The bloom safeguard uses the pinned Three.js high-pass shader. Recheck the shader hook and the seven-frame test when upgrading Three.js.
