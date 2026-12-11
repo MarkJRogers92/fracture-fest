@@ -124,7 +124,7 @@ const Dressing = (() => {
       swap.set(paint.frame, paint.frame.vertexColors ? Look.shaded(std(0xb9c1c9, 0.34, 0.9)) : std(0xb9c1c9, 0.34, 0.9));
       swap.set(paint.accent, std(0x2f67b0, 0.58, 0.05));
       cartParts = cartGroup.children.filter(c => c.isMesh || c.isInstancedMesh).map(c => {
-        const copy = c.clone();
+        const copy = c.clone(false);   // the part alone: your cart's outline shells stay on your cart
         if (swap.has(c.material)) copy.material = swap.get(c.material);
         return copy;
       });
