@@ -54,6 +54,7 @@ const outlineMat = new THREE.ShaderMaterial({
   fragmentShader: `uniform vec3 uColor; void main(){ gl_FragColor = vec4(uColor,1.); }`,
 });
 const outlines = [];
+for (const m of [CM.shirt, CM.denim, CM.denimDark, CM.shoe, CM.hair, CM.cap]) Look.rim(m, { strength: 0.3 });   // a sun rim on the clothes
 // warm fake-subsurface rim on skin
 CM.skin.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vec3(.55,.16,.08)*pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.)*0.35;'); };
 
@@ -417,6 +418,8 @@ function setCartWheelPhase(phase) {
     cartGroup.add(instances);
   }
   Look.shadeGroup(cartGroup, [chrome]);   // the frame darkens toward the wheels; repaints keep the same material
+  Look.rim(chrome); Look.rim(plastic);
+  for (const o of cartGroup.children) if (o.isMesh && o.material === plastic) Look.outline(o, { width: 0.006 });   // the handle and seat flap
   setCartWheelPhase(0);
 }
 const CART_START = V3(-1.25, TOP_Y, -17);

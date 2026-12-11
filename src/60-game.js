@@ -882,6 +882,7 @@ function setXray(on) {
   for (const k of ORDER) for (const m of RV[k].flesh) { m.material = on ? (m.userData.shell ? xrayMat : hiddenMat) : m.userData.mat; if (m.userData.cs === undefined) m.userData.cs = m.castShadow; m.castShadow = on ? false : m.userData.cs; }
   for (const list of Object.values(boneMeshes)) for (const m of list) m.visible = on && (!m.userData.breakMark || m.userData.showMark);
   for (const o of outlines) o.visible = !on;
+  Look.setOutlines(!on);
   MeshyRider.setXray(on);
   updateSafetyGear(on);
   Outfits.setXray(on);

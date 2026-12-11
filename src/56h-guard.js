@@ -13,7 +13,7 @@ async function loadMeshyRig(id, height, loops) {
   try {
     const gltf = await loadModel(new GuardLoader(), id);
     const model = gltf.scene;
-    model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+    model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; Look.rim(o.material, { strength: 0.3 }); } });
     const box = new THREE.Box3().setFromObject(model), size = box.getSize(V3());
     model.scale.setScalar(height / Math.max(0.01, size.y));
     box.setFromObject(model);

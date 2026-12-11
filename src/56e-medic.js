@@ -77,7 +77,7 @@ const Medic = (() => {
       try {
         const gltf = await loadModel(new MedicLoader(), 'meshy-medic-glb');
         model = gltf.scene;
-        model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+        model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; Look.rim(o.material, { strength: 0.3 }); } });
         // stand her on the ground at a person's height, whatever units the export used
         const box = new THREE.Box3().setFromObject(model), size = box.getSize(V3());
         model.scale.setScalar(HEIGHT / Math.max(0.01, size.y));

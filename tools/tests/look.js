@@ -3,6 +3,7 @@
 //   bevels   visible box props have rounded edges; triangles stay within 1.2x of 1.49-before; colliders unchanged
 //            (FF_RECORD=1 prints the numbers for BEFORE from a build without the bevels)
 //   contact  soft contact shadows under the rider, the ride, the characters and the props
+//   rim      a sun-coloured rim light on the rider, rides and characters; outlines on the rider and ride
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const http = require('node:http');
@@ -21,6 +22,8 @@ const COURSES = ['plaza', 'loading-dock', 'skatepark', 'garage', 'carwash', 'ram
 const seed = ({ quality = 'performance', rider = 'classic' } = {}) => ({
   'ff-settings-v1': JSON.stringify({ quality, rider, motion: false }),
   'ff-rank-v1': JSON.stringify({ xp: 6000, trail: 'classic' }),
+  // 12 stars: every ride open
+  'ff-course-records-v1': JSON.stringify({ plaza: { best: 1, cleared: Array.from({ length: 12 }, (_, i) => 'fixture' + i) } }),
 });
 
 async function open(browser, storage, errors, viewport = { width: 1280, height: 720 }, query = '') {
@@ -204,7 +207,73 @@ async function contact(browser, errors) {
   await page.context().close();
 }
 
-const SECTIONS = { shading, bevels, contact };
+async function rim(browser, errors) {
+  const RIDES = ['cart', 'wheelchair', 'wagon', 'chair', 'gurney'];
+  const page = await open(browser, seed(), errors, undefined, '?nointro&balanceSeed=rim');
+  const d = await page.evaluate(async rides => {
+    FF.manualFrames = true;
+    document.getElementById('startbtn').click(); FF.advance(0.3, 30, true);
+    const find = (root, test) => { let hit = null; root.traverse(o => { if (!hit && test(o)) hit = o; }); return hit; };
+    const shown = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
+    const torso = find(FF.RV.chest.g, o => o.isMesh && o.geometry.type === 'LatheGeometry');
+    const frame = find(FF.scene, o => o.name === 'cart-frame' && o.parent?.parent === FF.scene);
+    const out = { torso: !!torso?.material.userData.lookRim, frame: !!frame?.material.userData.lookRim, rides: {} };
+    // every ride shows an outline of its own at aim
+    for (const id of rides) {
+      FF.chooseRide(id); FF.advance(0.1, 30, true);
+      if (FF.Vehicles.current.id !== id) { out.rides[id] = 'not chosen'; continue; }
+      const lines = []; FF.scene.traverse(o => { if (o.userData.lookOutline && shown(o)) lines.push(o); });
+      out.rides[id] = lines.length;
+    }
+    FF.chooseRide('cart'); FF.advance(0.1, 30, true);
+    const riderLines = []; FF.scene.traverse(o => { if (o.userData.outline && shown(o)) riderLines.push(o); });
+    out.riderLines = riderLines.length;
+    // x-ray hides every outline, and they come back after
+    FF.G.xrayT = 1; for (let i = 0; i < 20 && !FF.G.xrayOn; i++) { FF.G.xrayT = 1; FF.advance(1 / 30, 30, false); }
+    out.xrayOn = FF.G.xrayOn; FF.advance(0, 30, true);
+    let xray = 0; FF.scene.traverse(o => { if ((o.userData.lookOutline || o.userData.outline) && shown(o)) xray++; });
+    FF.G.xrayT = 0; for (let i = 0; i < 60 && FF.G.xrayOn; i++) FF.advance(1 / 30, 30, false);
+    let after = 0; FF.scene.traverse(o => { if (o.userData.lookOutline && shown(o)) after++; });
+    out.xray = xray; out.after = after;
+    // the outline's cost in draw calls at aim
+    const draw = () => { FF.renderer.info.autoReset = false; FF.renderer.info.reset(); FF.renderer.render(FF.scene, FF.camera); const n = FF.renderer.info.render.calls; FF.renderer.info.autoReset = true; return n; };
+    out.callsOn = draw(); FF.Look.setOutlines(false); out.callsOff = draw(); FF.Look.setOutlines(true);
+    // the medic's materials are rimmed once she loads
+    await FF.Medic.load(); FF.advance(0.05, 30, false);
+    let medic = 0; FF.scene.traverse(o => { if (o.isSkinnedMesh && o.material?.userData?.lookRim) medic++; });
+    out.debug = FF.Look.debug(); out.medicLoaded = FF.Medic.loaded; out.medic = medic;
+    return out;
+  }, RIDES);
+  assert.equal(d.torso, true, 'rider shirt rimmed');
+  assert.equal(d.frame, true, 'cart frame rimmed');
+  assert.ok(d.debug.rimmed >= 3, `rimmed ${d.debug.rimmed}`);
+  for (const id of RIDES) assert.ok(d.rides[id] >= 1, `${id}: ${d.rides[id]} outlines`);
+  assert.ok(d.riderLines >= 2, `rider outlines ${d.riderLines}`);
+  assert.ok(d.debug.outlines >= 2, `Look outlines ${d.debug.outlines}`);
+  assert.equal(d.xrayOn, true, 'x-ray held');
+  assert.equal(d.xray, 0, 'outlines shown in x-ray');
+  assert.ok(d.after >= 1, 'outlines back after x-ray');
+  assert.ok(d.callsOn - d.callsOff <= d.callsOff * 0.1, `outlines cost ${d.callsOn - d.callsOff} of ${d.callsOff} draw calls`);
+  assert.equal(d.medicLoaded, true, 'medic loads');
+  assert.ok(d.medic >= 1, 'medic rimmed');
+  // the Meshy rider's outline is skinned to the same skeleton as the body
+  const meshy = await open(browser, seed({ rider: 'meshy' }), errors);
+  const m = await meshy.evaluate(async () => {
+    for (let i = 0; i < 240 && !FF.MeshyRider.active; i++) await new Promise(r => setTimeout(r, 250));
+    let shell = null, body = null;
+    FF.scene.traverse(o => { if (o.isSkinnedMesh && /outline/.test(o.name)) shell = o; });
+    if (shell) shell.parent.traverse(o => { if (o.isSkinnedMesh && o !== shell && !body) body = o; });
+    return { shell: !!shell, skinned: !!shell?.isSkinnedMesh, same: !!body && shell.skeleton === body.skeleton, rim: !!body?.material.userData.lookRim };
+  });
+  assert.equal(m.shell, true, 'Meshy outline');
+  assert.equal(m.same, true, 'Meshy outline bound to the body skeleton');
+  assert.equal(m.rim, true, 'Meshy body rimmed');
+  console.log(`  rimmed ${d.debug.rimmed}, ride outlines ${JSON.stringify(d.rides)}, rider ${d.riderLines}, draw calls ${d.callsOff} -> ${d.callsOn}`);
+  await meshy.context().close();
+  await page.context().close();
+}
+
+const SECTIONS = { shading, bevels, contact, rim };
 (async () => {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   url = `http://127.0.0.1:${server.address().port}/index.html?nointro`;

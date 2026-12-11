@@ -73,7 +73,7 @@ const MeshyRider = (() => {
       }
       return { bone, part, offset: anchor.sub(PARTS[part].bind), restRotation };
     });
-    standard = mesh.material;
+    standard = Look.rim(mesh.material, { strength: 0.3 });
     mesh.frustumCulled = false;
     mesh.castShadow = true;
     mesh.receiveShadow = true;

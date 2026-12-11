@@ -333,5 +333,13 @@ const Vehicles = (() => {
   }
 
   apply();
+  // a sun rim on every ride's paint, and an outline on its chunky painted parts (seat, tub, mattress), not the thin tubes
+  for (const ride of [chair, wagon, office, gurneyRide]) {
+    const { frame, accent } = ride.userData.paint;
+    Look.rim(frame); Look.rim(accent);
+    const chunky = ride === wagon ? [frame, accent] : [accent];
+    const parts = []; ride.traverse(o => { if (o.isMesh && !o.isInstancedMesh && chunky.includes(o.material)) parts.push(o); });
+    for (const o of parts) { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); if (o.geometry.boundingSphere.radius >= 0.05) Look.outline(o, { width: 0.006 }); }
+  }
   return { set, colliders, step, locked, get current() { return current; }, list: () => Object.values(RIDES) };
 })();

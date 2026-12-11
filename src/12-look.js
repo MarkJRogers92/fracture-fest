@@ -152,6 +152,7 @@ const Look = (() => {
   function update() {
     if (!mesh) makeMesh();
     baseOpacity = settings.quality === 'performance' ? 0.55 : 0.3;
+    sunTint.value.copy(sun.color);
     const shade = mesh.geometry.attributes.aShade;
     let i = 0; shown = 0;
     for (const e of entries) {
@@ -172,9 +173,54 @@ const Look = (() => {
     return { count: list.length, shown, opacity: baseOpacity, list };
   }
 
+  // ---- rim light: a sun-coloured edge on characters and rides, so they lift off the background (a cheap fresnel
+  // term added to the material's own shader; any shader hook it already has keeps running first)
+  const sunTint = { value: new THREE.Color(0xffd8a8) };
+  let rimmed = 0;
+  function rim(material, { strength = 0.35 } = {}) {
+    if (!material || material.userData.lookRim || !material.isMeshStandardMaterial) return material;
+    const prev = material.onBeforeCompile, prevKey = material.customProgramCacheKey.call(material), k = strength.toFixed(3);
+    material.onBeforeCompile = function (sh, renderer) {
+      prev.call(this, sh, renderer);
+      sh.uniforms.lookSun = sunTint;
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 lookSun;')
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  totalEmissiveRadiance += lookSun * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0) * ${k};`);
+    };
+    material.customProgramCacheKey = () => prevKey + '|rim' + k;
+    material.userData.lookRim = true; material.needsUpdate = true;
+    rimmed++;
+    return material;
+  }
+  const rimTree = (root, opts) => root.traverse(o => { if (o.isMesh) for (const m of [o.material].flat()) rim(m, opts); });
+
+  // ---- outlines: an inverted hull, a back-face copy pushed out along the normals (skinned meshes keep their skeleton)
+  const outlineMats = new Map(), shells = [];
+  let outlinesOn = true;
+  function outlineMat(width) {
+    if (!outlineMats.has(width)) {
+      const m = new THREE.MeshBasicMaterial({ color: 0x2a1a14, side: THREE.BackSide });
+      m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\ntransformed += normal * ${width.toFixed(4)};`); };
+      m.customProgramCacheKey = () => 'lookOutline' + width;
+      outlineMats.set(width, m);
+    }
+    return outlineMats.get(width);
+  }
+  function outline(mesh, { width = 0.012 } = {}) {
+    const mat = outlineMat(width);
+    const shell = mesh.isSkinnedMesh ? new THREE.SkinnedMesh(mesh.geometry, mat) : new THREE.Mesh(mesh.geometry, mat);
+    if (mesh.isSkinnedMesh) shell.bind(mesh.skeleton, mesh.bindMatrix);
+    shell.castShadow = shell.receiveShadow = false; shell.frustumCulled = mesh.frustumCulled;
+    shell.userData.lookOutline = true; shell.visible = outlinesOn; shell.name = (mesh.name || 'mesh') + ' outline';
+    mesh.add(shell); shells.push(shell);
+    return shell;
+  }
+  function setOutlines(on) { outlinesOn = on; for (const s of shells) s.visible = on; }
+
   return {
+    rim, rimTree, outline, setOutlines, sunTint,
     bake, shaded: shadedMat, shadeGroup, box, contact, update, set course(id) { course = id; },
     get contactMesh() { return mesh; },
-    debug: () => ({ shaded, bevelled: { ...bevelled }, contacts: contactDebug() }),
+    debug: () => ({ shaded, bevelled: { ...bevelled }, contacts: contactDebug(), rimmed, outlines: shells.length }),
   };
 })();
