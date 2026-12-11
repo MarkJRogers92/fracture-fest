@@ -1558,7 +1558,7 @@ function chooseCourse(id, force = false, persistRide = true) {
   if (COURSES[id].ride && COURSES[id].ride !== Vehicles.current.id) chooseRide(COURSES[id].ride, persistRide);
   if (id !== activeCourse.id) {
     Replay.reset();
-    selectCourse(id); buildPhysics(); positionIdleRider();
+    selectCourse(id); buildPhysics(); positionIdleRider(); activeCourse.enter?.();
     G.cam.tgt.copy(activeCourse.previewTarget);
   }
   updateHudCourse();

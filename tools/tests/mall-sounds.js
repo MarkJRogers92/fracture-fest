@@ -1,6 +1,6 @@
 // Acceptance test for 1.52: the Final Sale Mall sounds like a mall.
 // - On the mall a quiet background loop plays (escalator hum, distant shoppers), from the title onwards; it goes when
-//   you pick another course.
+//   you pick another course, which plays its own (1.53).
 // - Every so often the mall's speakers chime, on the mall only.
 // - Breaking glass plays the recorded shatter, and a fountain splash plays the recorded splash.
 const assert = require('node:assert/strict');
@@ -19,7 +19,7 @@ const { chromium } = require('playwright');
     await page.goto(pathToFileURL(path.resolve(process.env.FF_TEST_HTML || path.join(__dirname, '../../index.html'))).href + '?nointro&balanceSeed=mall-sounds');
     await page.waitForFunction(() => window.FF, null, { timeout: 120000 });
     await page.evaluate(() => { FF.manualFrames = true; FF.AU.init?.(); FF.SFX.load(); });
-    await page.waitForFunction(() => FF.SFX.loaded() >= 37, null, { timeout: 60000 });
+    await page.waitForFunction(() => FF.SFX.loaded() >= 48, null, { timeout: 60000 });
 
     const r = await page.evaluate(() => {
       const out = {};
@@ -48,13 +48,13 @@ const { chromium } = require('playwright');
       return out;
     });
     console.log(JSON.stringify(r));
-    assert.equal(r.plazaBed, '', 'a background loop plays on the plaza');
+    assert.equal(r.plazaBed, 'amb_plaza', `the plaza plays "${r.plazaBed}" rather than its own loop`);
     assert.equal(r.titleBed, 'mall_amb', 'no mall background loop on the title');
     assert.equal(r.runBed, 'mall_amb', 'no mall background loop during the run');
     assert.ok(r.chimes >= 1 && r.chimes <= 4, `the speakers chimed ${r.chimes} times in 90 s`);
     assert.ok(r.hits.includes('glass'), `no recorded shatter for broken glass (${r.hits})`);
     assert.ok(r.hits.includes('splash'), `no recorded splash in the fountain (${r.hits})`);
-    assert.equal(r.backBed, '', 'the mall loop kept playing on the plaza');
+    assert.equal(r.backBed, 'amb_plaza', `back on the plaza the loop is "${r.backBed}": the mall loop kept playing`);
     assert.equal(r.plazaChimes, 0, 'the mall speakers chimed on the plaza');
     assert.deepEqual(errors, []);
     console.log('mall-sounds: PASS');

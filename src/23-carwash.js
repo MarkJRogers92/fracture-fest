@@ -445,6 +445,7 @@ COURSES.carwash = {
   previewYaw: 0.9, previewPitch: 0.38, previewDist: 40, rideRamps: true,
   // inside the tunnel the walls would hide the rider, so look down into it from above and behind
   camera: t => Math.abs(t.x) < WASH_TUNNEL.half + 0.6 && t.z > WASH_TUNNEL.z0 - 1 && t.z < WASH_TUNNEL.z1 + 0.5 && t.y < 2.6 ? { yaw: 2.95, pitch: 1.02, dist: 9 } : null,
+  bed: 'amb_carwash',   // brush motors, spray and drains
   build: buildCarWash, groundAt: washGroundAt, step: h => CarWash.step(h),
   reset: () => CarWash.reset(), update: dt => { CarWash.wave(performance.now() / 1000); Suds.update(dt); }, onHit: (surf, speed, point) => CarWash.hit(surf, speed, point),
 };

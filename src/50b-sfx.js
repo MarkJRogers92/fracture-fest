@@ -47,12 +47,28 @@ const SFX = (() => {
     vo_okay: 'I’m okay! …I’m okay.', vo_meant: 'Totally… meant to do that.', vo_ow: 'Ow. Ow! Ow ow ow ow OW!',
     vo_wagon: 'Are we there yet?!', vo_chair: 'This is NOT ergonomic!', vo_gurney: 'I said I was FINE!',
   };
-  let captionTimer = 0;
+  // the mall's speakers, read out after some of their chimes
+  const PA = {
+    pa_aisle: 'Attention shoppers: clean-up on aisle five.',
+    pa_cart: 'Will the owner of a red shopping cart please report to the security desk.',
+    pa_escalator: 'Reminder: please do not ride the escalator in a shopping cart. Thank you.',
+    pa_sale: 'Final sale, today only. Everything must go… including, apparently, that shopper.',
+    pa_paramedic: 'Paramedic to the fountain, please. Paramedic to the fountain.',
+  };
+  let captionTimer = 0, paQueue = [], paLast = '';
   function clearCaption() {
     clearTimeout(captionTimer);
     const el = document.getElementById('voice-caption');
     el.hidden = true;
     el.textContent = '';
+  }
+  function caption(text, seconds) {
+    if (!settings.captions) return;
+    clearCaption();
+    const el = document.getElementById('voice-caption');
+    el.textContent = text;
+    el.hidden = false;
+    captionTimer = setTimeout(clearCaption, Math.max(1400, seconds * 1000));
   }
   function voice(name, opts = {}) {
     if (!AU.ctx) return null;
@@ -62,13 +78,7 @@ const SFX = (() => {
     const h = play(name, { dry: true, vary: 0.08, ...opts });
     if (h) {
       voiceUntil = now + (opts.delay ?? 0) + h.length * 0.85;
-      if (lines[name] && settings.captions) {
-        clearCaption();
-        const el = document.getElementById('voice-caption');
-        el.textContent = lines[name];
-        el.hidden = false;
-        captionTimer = setTimeout(clearCaption, Math.max(1400, h.length * 1000));
-      }
+      if (lines[name]) caption(lines[name], h.length);
     }
     return h;
   }
@@ -171,6 +181,20 @@ const SFX = (() => {
       bed.g.gain.setTargetAtTime(level, t, 0.6);
     },
     bedPlaying: () => bed?.name ?? '',
+    // a PA announcement: every line once, in a shuffled order, before any repeats. It waits for the next chime rather
+    // than talk over the rider, and the rider can still yell over it.
+    announce() {
+      if (!AU.ctx || AU.ctx.currentTime < voiceUntil) return null;
+      if (!paQueue.length) {
+        paQueue = Object.keys(PA).filter(n => buffers[n]).sort(() => Math.random() - 0.5);
+        if (paQueue.length > 1 && paQueue.at(-1) === paLast) paQueue.unshift(paQueue.pop());
+      }
+      const name = paQueue.pop();
+      const h = name && play(name, { gain: 0.5, vary: 0 });
+      // captioned during play; on the title the menus own the screen, so there it is heard only
+      if (h) { paLast = name; if (G.state !== 'title') caption('PA: ' + PA[name], h.length); }
+      return h ?? null;
+    },
     fall() {
       stopFall(0.05);
       // the wagon, office chair and gurney each have a complaint, yelled on the first fall of a run instead of the plain yell

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fracture Fest</title>
-<meta name="application-version" content="1.52.0">
+<meta name="application-version" content="1.53.0">
 <meta name="claude:search" content="Fracture Fest is a 3D ragdoll physics crash game: launch a shopping cart or a hospital wheelchair down stairs, ramps, a parking garage and a car wash, bail at the edge and score points for every bruise and broken bone. It has a Crash Arcade with combos, air tricks, mutators and a daily challenge, and Safety Trials where you brake and brace to land softly. Cartoon city courses with an X-ray hit camera and an ER report card. Similar to stair-dismount and ragdoll stunt games.">
 <script>
   let reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -16,8 +16,10 @@
 </script>
 <style>
 /* OFFLINE_FONTS */
-#voice-caption{position:absolute;left:50%;bottom:clamp(90px,15vh,145px);transform:translateX(-50%);max-width:80vw;padding:5px 12px;border-radius:5px;background:#080e1be6;color:#fff;font:700 clamp(14px,2vw,19px)/1.3 Inter,system-ui;text-align:center}
+#voice-caption{position:absolute;left:50%;bottom:clamp(90px,15vh,145px);transform:translateX(-50%);width:max-content;max-width:80vw;padding:5px 12px;border-radius:5px;background:#080e1be6;color:#fff;font:700 clamp(14px,2vw,19px)/1.3 Inter,system-ui;text-align:center}
 #voice-caption[hidden]{display:none}
+/* on touch screens the aim hint sits higher: a caption (the mall PA can speak before launch) rides above it while it shows */
+@media(pointer:coarse){#hud:has(#hint:not(.fade-out):not(:empty)) #voice-caption{bottom:180px}}
 :root{--panel:rgba(12,18,32,.72);--line:rgba(255,255,255,.14);--acc:#ff5a36;--yel:#ffd23f;
   --t1:#c39bd3;--t2:#ffd23f;--t3:#ff9f43;--t4:#ff4757;--t5:#ff1f3d;}
 *{box-sizing:border-box}

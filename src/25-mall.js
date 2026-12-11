@@ -54,7 +54,7 @@ function mallGroundAt(x, z) {
 // Escalator belt, tread animation, the fountain's splash and jet. The course descriptor wires it into the run.
 const Mall = (() => {
   const BELT_ACC = 1.2, BELT_MAX = 15, TREAD_GAP = 0.42, TREAD_SPEED = 0.6;
-  let belt = true, splashes = 0, treads = null, upTreads = null, jet = [], splashT = -Infinity, chimeIn = 8;
+  let belt = true, splashes = 0, treads = null, upTreads = null, jet = [], splashT = -Infinity, chimeIn = 8, chimes = 0, paIn = 0;
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _e = new THREE.Euler();
   // water droplets: one pooled instanced mesh
   const DROPS = 140, drops = [];
@@ -111,8 +111,12 @@ const Mall = (() => {
   }
   function update(dt) {
     Glass.update();
-    // now and then the mall's speakers chime, as if an announcement were coming
-    if ((chimeIn -= Math.min(dt, 0.1)) <= 0) { chimeIn = rand(30, 48); SFX.play('mall_chime', { gain: 0.3, vary: 0 }); }
+    // now and then the mall's speakers chime, and after every other chime (the first included) the PA speaks
+    if ((chimeIn -= Math.min(dt, 0.1)) <= 0) {
+      chimeIn = rand(30, 48);
+      if (SFX.play('mall_chime', { gain: 0.3, vary: 0 }) && chimes++ % 2 === 0) paIn = 1.8;
+    }
+    if (paIn > 0 && (paIn -= Math.min(dt, 0.1)) <= 0) SFX.announce();
     placeTreads(treads, 0, MALL_HALF, 1);
     placeTreads(upTreads, MALL_UP_X, MALL_UP_HALF, -1);
     const t = performance.now() / 1000;
@@ -131,9 +135,11 @@ const Mall = (() => {
   function hit(surf, speed, point) {
     if (surf === MALL_SURF.fountain && point && speed > 1.2 && G.simT - splashT > 0.25) { splashT = G.simT; splash(point, speed); }
   }
+  // arriving at the mall: the speakers chime a few seconds in, and that first chime is announced
+  function enter() { chimeIn = 8; chimes = 0; paIn = 0; }
   function reset() { splashT = -Infinity; for (const d of drops) d.life = 0; Glass.reset(); }
   return {
-    step, update, hit, reset, splash,
+    step, update, hit, reset, splash, enter,
     setTreads(down, up) { treads = down; upTreads = up; }, setJet(list) { jet = list; }, initDrops,
     get belt() { return belt; }, set belt(on) { belt = !!on; }, treadSpeed: TREAD_SPEED,
     get splashes() { return splashes; }, set splashes(n) { splashes = n; },
@@ -466,5 +472,5 @@ COURSES.mall = {
   previewTarget: V3(0, 2.4, 6), previewYaw: 0.9, previewPitch: 0.34, previewDist: 24, rideRamps: true,
   bed: 'mall_amb',   // the background loop: escalator hum and far-off shoppers
   build: buildMall, groundAt: mallGroundAt, step: h => Mall.step(h),
-  reset: () => { Mall.reset(); }, update: dt => Mall.update(dt), onHit: (surf, speed, point) => Mall.hit(surf, speed, point),
+  enter: () => Mall.enter(), reset: () => { Mall.reset(); }, update: dt => Mall.update(dt), onHit: (surf, speed, point) => Mall.hit(surf, speed, point),
 };

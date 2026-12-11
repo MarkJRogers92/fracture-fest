@@ -728,17 +728,20 @@ const COURSES = {
   plaza: {
     id: 'plaza', name: 'Civic Center Steps', start: V3(-1.25, TOP_Y, -17),
     lip: Z0, lipName: 'top step', huckBack: 2.9, huckForward: 0.25, previewTarget: V3(0, 3.2, -3),
+    bed: 'amb_plaza',   // background loop: far traffic, pigeons, footsteps on stone
     build() { buildPlaza(); buildPlazaProps(); }, groundAt: plazaGroundAt,
   },
   'loading-dock': {
     id: 'loading-dock', name: 'Freight Yard', start: V3(0, TOP_Y, -17),
     lip: Z0, lipName: 'dock edge', huckBack: 3.3, huckForward: 0.5, previewTarget: V3(0, 3.1, -5),
+    bed: 'amb_yard',   // an idling truck and a forklift beeping somewhere behind the warehouse
     build: buildDock, groundAt: (x, z) => Math.abs(x) < DOCK_WIDTH / 2 && z >= DOCK_BACK && z < Z0 ? TOP_Y : 0,
   },
   skatepark: {
     id: 'skatepark', name: 'Drainpipe Skatepark', start: V3(0, 3.65, -18),
     lip: -6, lipName: 'roll-in lip', huckBack: 3.2, huckForward: 0.45, huckWidth: 13, previewTarget: V3(-1.5, 2.4, 1.3),
     previewYaw: 1.41, previewPitch: 0.43, previewDist: 30,
+    bed: 'amb_skate',   // wheels and board pops across the park, wind, a few birds
     build: buildSkatepark, groundAt: parkGroundAt,
   },
 };
