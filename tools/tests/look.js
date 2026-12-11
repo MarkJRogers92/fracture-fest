@@ -4,6 +4,7 @@
 //            (FF_RECORD=1 prints the numbers for BEFORE from a build without the bevels)
 //   contact  soft contact shadows under the rider, the ride, the characters and the props
 //   rim      a sun-coloured rim light on the rider, rides and characters; outlines on the rider and ride
+//   quality  the quality setting changes contact strength and anti-aliasing live; the phone setting keeps the new look
 //   ambient  foliage sways, 40 leaves or motes drift near the camera, both stop with reduced motion; surface detail
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -325,7 +326,30 @@ async function ambient(browser, errors) {
   await page.context().close();
 }
 
-const SECTIONS = { shading, bevels, contact, rim, ambient };
+async function quality(browser, errors) {
+  const page = await open(browser, seed(), errors, undefined, '?nointro&balanceSeed=quality');
+  const read = () => page.evaluate(() => { FF.advance(0.1, 30, true); const d = FF.Look.debug(); return { opacity: d.contacts.opacity, shown: d.contacts.shown, rimmed: d.rimmed, fxaa: FF.antialiasPass.enabled, sway: FF.Ambient.debug().sway }; });
+  const pick = q => page.evaluate(q => { const s = document.getElementById('quality'); s.value = q; s.dispatchEvent(new Event('input')); }, q);
+  await page.evaluate(() => { FF.manualFrames = true; document.getElementById('startbtn').click(); });
+  const perf = await read();
+  await pick('high'); const high = await read();
+  await pick('performance'); const back = await read();
+  assert.equal(perf.opacity, 0.55, 'performance contact strength');
+  assert.equal(high.opacity, 0.3, 'high contact strength, no reload');
+  assert.equal(back.opacity, 0.55, 'back on performance');
+  assert.ok(perf.shown > 0, `contacts shown on performance ${perf.shown}`);
+  assert.ok(perf.rimmed > 0, 'rim light on performance');
+  assert.ok(perf.sway > 0, 'foliage sways on performance');
+  assert.equal(high.fxaa, true, 'anti-aliasing on high');
+  assert.equal(back.fxaa, perf.fxaa, 'anti-aliasing returns with the setting');
+  assert.equal(perf.fxaa, PHONE_FXAA, 'anti-aliasing on performance as measured');
+  console.log(`  contacts ${perf.opacity} -> ${high.opacity} -> ${back.opacity}, ${perf.shown} shown; fxaa on performance ${perf.fxaa}`);
+  await page.context().close();
+}
+// decided by the iPhone 13 measurement in 1.49 (HANDOFF-1.49.md)
+const PHONE_FXAA = true;
+
+const SECTIONS = { shading, bevels, contact, rim, ambient, quality };
 (async () => {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   url = `http://127.0.0.1:${server.address().port}/index.html?nointro`;

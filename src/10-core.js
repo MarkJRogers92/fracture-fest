@@ -298,6 +298,8 @@ function updateAntialiasResolution() {
 }
 
 let currentQuality;
+// anti-aliasing on the phone setting: kept because the iPhone 13 measurement showed it within the 1.49 budget
+const PHONE_FXAA = true;
 function applyGraphicsQuality(quality) {
   if (currentQuality === quality) return;
   currentQuality = quality;
@@ -309,7 +311,7 @@ function applyGraphicsQuality(quality) {
   renderer.shadowMap.needsUpdate = true;
   if (gtao) gtao.enabled = high;
   bloom.enabled = !lightweight;
-  antialiasPass.enabled = !lightweight;
+  antialiasPass.enabled = !lightweight || PHONE_FXAA;
   updateAntialiasResolution();
 }
 addEventListener('resize', () => {
