@@ -190,7 +190,12 @@ function buildCarWash() {
   const text = (label, color, w, h, font, bg) => {
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     const g = c.getContext('2d'); if (bg) { g.fillStyle = bg; g.fillRect(0, 0, w, h); }
-    g.fillStyle = color; g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(label, w / 2, h / 2 + 4);
+    g.fillStyle = color; g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle';
+    // a long name shrinks to fit its board rather than losing its first and last letters
+    const wide = g.measureText(label).width;
+    if (wide > w * 0.92) g.font = font.replace(/(\d+(?:\.\d+)?)px/, (_, px) => `${Math.floor(px * w * 0.92 / wide)}px`);
+    g.fillText(label, w / 2, h / 2 + 4);
+    c.dataset.label = label; c.dataset.fit = String(g.measureText(label).width / w);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = MAXANI;
     return std(0xffffff, 0.7, 0, { map: t, transparent: !bg, alphaTest: bg ? 0 : 0.35 });
   };

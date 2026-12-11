@@ -298,12 +298,31 @@ async function ambient(browser, errors) {
   assert.equal(plaza.near, 40, 'every particle within 25 m of the camera');
   assert.ok(plaza.moved > 0.02, `particles drift ${plaza.moved}`);
   assert.equal(plaza.moving, true, 'moving');
+  // (1.50) the leaf mask is a leaf: long across, narrow top to bottom, clear in the corners (green channel, as three reads it)
+  const leaf = await page.evaluate(() => {
+    const img = FF.scene.getObjectByName('ambient-particles').material.alphaMap.image, d = img.getContext('2d').getImageData(0, 0, 32, 32).data;
+    const g = (x, y) => d[(y * 32 + x) * 4 + 1];
+    return { centre: g(16, 16), across: g(26, 15), above: g(16, 4), corner: g(1, 1) };
+  });
+  assert.ok(leaf.centre > 200 && leaf.across > 200, `leaf mask body ${JSON.stringify(leaf)}`);
+  assert.ok(leaf.above < 50 && leaf.corner < 50, `leaf mask outline ${JSON.stringify(leaf)}`);
+  // respawned leaves grow in rather than pop: right after the camera jumps away, every particle is still tiny
+  const grow = await page.evaluate(() => {
+    const save = FF.camera.position.clone(); FF.camera.position.x += 200; FF.camera.updateMatrixWorld();
+    FF.Ambient.update(1 / 60); const d = FF.Ambient.debug();
+    FF.camera.position.copy(save); FF.camera.updateMatrixWorld(); FF.Ambient.update(1 / 60);
+    return { closest: d.closest, young: d.ages.filter(a => a < 0.1).length };
+  });
+  assert.equal(grow.young, 40, `respawned particles ${grow.young}`);
+  assert.ok(!Number.isFinite(grow.closest), `freshly respawned particles drawn full size at ${grow.closest} m`);
   // reduced motion from the Settings toggle: no sway, particles hold still
   await page.evaluate(() => { const box = document.getElementById('motion'); box.checked = true; box.dispatchEvent(new Event('input')); });
   const still = await watch();
   assert.equal(still.sway, 0, 'no sway with reduced motion');
   assert.equal(still.moved, 0, 'particles still with reduced motion');
   assert.equal(still.moving, false, 'not moving');
+  const uploads = await page.evaluate(() => { const a = FF.Ambient.debug().uploads; FF.Ambient.update(1 / 60); FF.Ambient.update(1 / 60); return FF.Ambient.debug().uploads - a; });
+  assert.equal(uploads, 0, `held still, the particle matrices re-uploaded ${uploads} times with the camera at rest`);
   await page.evaluate(() => { const box = document.getElementById('motion'); box.checked = false; box.dispatchEvent(new Event('input')); });
   // every course twice: still one set of 40
   for (let round = 0; round < 2; round++) for (const id of COURSES) await goCourse(page, id);
@@ -325,6 +344,17 @@ async function ambient(browser, errors) {
   }
   assert.notEqual(macro.conc.key, macro.pavers.key, 'different settings, different programs');
   console.log(`  sway ${plaza.sway.toFixed(3)} on ${swaying} materials, drift ${plaza.moved.toFixed(2)} m/s, ${after.particles} particles`);
+  await goCourse(page, 'plaza');
+  // through a run on the plaza, nothing is drawn close to the lens
+  const lens = await page.evaluate(() => {
+    FF.manualFrames = true;
+    document.getElementById('startbtn').click(); FF.advance(0.3, 30, true);
+    FF.key('Space'); for (let i = 0; i < 90 && FF.G.charge < 0.9; i++) FF.advance(1 / 30, 30, false); FF.key('Space', 'keyup');
+    let closest = Infinity;
+    for (let i = 0; i < 300 && FF.G.state !== 'report'; i++) { FF.advance(1 / 30, 30, false); closest = Math.min(closest, FF.Ambient.debug().closest); }
+    return closest;
+  });
+  assert.ok(lens >= 1.2, `a particle drawn ${lens.toFixed(2)} m from the lens`);
   await page.context().close();
 }
 
@@ -449,7 +479,23 @@ async function replayShadows(browser, errors) {
   await page.context().close();
 }
 
-const SECTIONS = { shading, bevels, contact, rim, ambient, quality, shadows, replay: replayShadows };
+async function signs(browser, errors) {
+  // (1.50) every Suds City board's lettering fits inside its board
+  const page = await open(browser, seed(), errors);
+  await goCourse(page, 'carwash');
+  const boards = await page.evaluate(() => {
+    const out = []; const seen = new Set();
+    FF.courseGroup.traverse(o => { for (const m of [o.material].flat()) { const img = m?.map?.image; if (img?.dataset?.label && !seen.has(img)) { seen.add(img); out.push({ label: img.dataset.label, fit: +img.dataset.fit }); } } });
+    return out;
+  });
+  const marquee = boards.find(b => b.label === 'SUDS CITY CAR WASH');
+  assert.ok(marquee, `marquee board among ${boards.map(b => b.label).join(', ')}`);
+  for (const b of boards) assert.ok(b.fit <= 0.93, `${b.label}: lettering ${(b.fit * 100).toFixed(0)}% of the board`);
+  console.log(`  ${boards.length} boards fit; marquee ${(marquee.fit * 100).toFixed(0)}% of its width`);
+  await page.context().close();
+}
+
+const SECTIONS = { shading, bevels, contact, rim, ambient, quality, shadows, replay: replayShadows, signs };
 (async () => {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   url = `http://127.0.0.1:${server.address().port}/index.html?nointro`;
