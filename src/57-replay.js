@@ -36,7 +36,7 @@ const Replay = (() => {
       target: G.cam.tgt.toArray(), grade: gradeKeys.map(key => grade.uniforms[key].value),
       score: isSafety() ? safetyCondition() : RUN.score, diagnoses: RUN.injuries.length,
       visibleProps: propBodies.map(prop => prop.mesh.visible),
-      air: air?.airborne ? { ...air } : null, hatOff: Outfits.hatOff(),
+      air: air?.airborne ? { ...air } : null, hatOff: Outfits.hatOff(), attached: G.riderAttached,
     };
   }
 
@@ -135,6 +135,7 @@ const Replay = (() => {
     });
     propBodies.forEach((prop, index) => { prop.mesh.visible = a.visibleProps[index]; });
     Outfits.showHatOff(a.hatOff);
+    playback.attached = a.attached !== false;   // the rider's ground shadow follows the recorded run, not the finished one
     if (Number.isFinite(a.wheelPhase) && Number.isFinite(b.wheelPhase)) setCartWheelPhase(mix(a.wheelPhase, b.wheelPhase));
     scratchTarget.fromArray(a.target).lerp(nextTarget.fromArray(b.target), blend);
     if (closeup) {
@@ -715,6 +716,7 @@ const Replay = (() => {
 
   return { reset, record, markBailPress, impact, finish, key, update, close, seek: time => playback && seek(time), get span() { return playback ? [playback.low, playback.high] : null; }, saveClip, savePostcard, deliverFile: deliverClip, postcardCanvas: () => playback ? postcardCanvas() : null, get recording() { return Boolean(clip); },
     get active() { return Boolean(playback); },
+    get riderAttached() { return playback ? playback.attached !== false : G.riderAttached; },
     get playing() { return Boolean(playback?.playing); },
     reportButtons: () => latest ? '<button class="btn ff-replay-launch" id="replaybtn" type="button">Watch replay</button>'
       + (latest.bestTrick ? '<button class="btn ff-replay-launch" id="trickbtn" type="button">Best trick</button>' : '') : '',

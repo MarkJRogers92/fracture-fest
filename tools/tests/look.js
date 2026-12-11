@@ -6,6 +6,8 @@
 //   rim      a sun-coloured rim light on the rider, rides and characters; outlines on the rider and ride
 //   quality  the quality setting changes contact strength and anti-aliasing live; the phone setting keeps the new look
 //   ambient  foliage sways, 40 leaves or motes drift near the camera, both stop with reduced motion; surface detail
+//   shadows  (1.50) the patch fades smoothly to its edge; the crowd stands on ground, never foliage, and casts patches;
+//            the Mercy Ramp laundry cart gets its patch; patches lie along smooth slopes; replay moves them with the run
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const http = require('node:http');
@@ -349,7 +351,105 @@ async function quality(browser, errors) {
 // decided by the iPhone 13 measurement in 1.49 (HANDOFF-1.49.md)
 const PHONE_FXAA = true;
 
-const SECTIONS = { shading, bevels, contact, rim, ambient, quality };
+async function shadows(browser, errors) {
+  const page = await open(browser, seed(), errors, undefined, '?nointro&balanceSeed=shadows');
+  // three.js reads an alpha map's green channel: it must fall from the centre to the edge
+  const fall = await page.evaluate(() => {
+    FF.Look.update(1 / 60);
+    const img = FF.Look.contactMesh.material.alphaMap.image, d = img.getContext('2d').getImageData(0, 0, 64, 64).data;
+    return [32, 40, 48, 56, 62].map(x => d[(32 * 64 + x) * 4 + 1]);
+  });
+  for (let i = 1; i < fall.length; i++) assert.ok(fall[i] < fall[i - 1], `alpha map green ${fall.join(' ')}`);
+  assert.ok(fall[0] > 200 && fall[fall.length - 1] < 30, `alpha map green ${fall.join(' ')}`);
+  // the crowd: twenty fresh placements on three leafy courses, every spectator over ground (never a tree or hedge),
+  // each with a patch at its feet
+  let placed = 0;
+  for (const id of ['plaza', 'skatepark', 'carwash']) {
+    if (id !== 'plaza') await goCourse(page, id);
+    const r = await page.evaluate(n => {
+      const T = FF.THREE, ray = new T.Raycaster(), down = new T.Vector3(0, -1, 0);
+      let bad = [], people = 0, patches = 0;
+      for (let k = 0; k < n; k++) {
+        FF.courseGroup.userData.crowd = undefined; FF.Crowd.update(1 / 60);
+        const meshes = []; FF.courseGroup.traverse(o => { if (o.isMesh && o.visible && !o.isInstancedMesh && !/^crowd/.test(o.name)) meshes.push(o); });
+        for (const s of FF.Crowd.people) {
+          ray.set(new T.Vector3(s.x, s.y + 0.05, s.z), down); ray.far = 0.3;
+          const hit = ray.intersectObjects(meshes, false)[0];
+          if (hit && hit.object.material?.userData?.lookSway) bad.push(`${s.x.toFixed(1)},${s.y.toFixed(1)},${s.z.toFixed(1)}`);
+          people++;
+        }
+      }
+      FF.Look.update(1 / 60);
+      const c = FF.Look.debug().contacts;
+      patches = c.list.filter(e => e.name === 'crowd' && Math.abs(e.height) < 0.02).length;
+      return { bad, people, patches, now: FF.Crowd.people.length, shown: c.shown, cap: c.cap, count: c.count };
+    }, id === 'plaza' ? 8 : 6);
+    assert.deepEqual(r.bad, [], `${id}: spectators standing on foliage`);
+    assert.ok(r.patches >= r.now && r.now > 5, `${id}: ${r.patches} crowd patches for ${r.now} spectators`);
+    assert.ok(r.count <= r.cap, `${id}: ${r.count} contacts over the cap ${r.cap}`);
+    placed += r.people;
+  }
+  // Mercy Ramp: the laundry cart on the wide platform has its patch; a probe on the first flight lies along it
+  await goCourse(page, 'ramp');
+  const ramp = await page.evaluate(() => {
+    FF.Look.update(1 / 60);
+    const laundry = FF.Look.debug().contacts.list.find(e => e.name === 'prop' && Math.hypot(e.x - 2.25, e.z + 5.2) < 0.5);
+    const o = new FF.THREE.Object3D(); FF.scene.add(o);
+    const out = {};
+    for (const [k, z] of [['flight', 4], ['flat', -8]]) {
+      o.position.set(0, FF.course.groundAt(0, z), z); o.updateMatrixWorld();
+      FF.Look.contact.add(o, 0.45, 'probe', { rest: 0 }); FF.Look.update(1 / 60);
+      const p = FF.Look.debug().contacts.list.find(e => e.name === 'probe');
+      const d = 0.2, slope = Math.atan(Math.abs(FF.course.groundAt(0, z + d) - FF.course.groundAt(0, z - d)) / (2 * d)) * 180 / Math.PI;
+      out[k] = { tilt: p.tilt, slope }; FF.Look.contact.remove(o);
+    }
+    FF.scene.remove(o);
+    return { laundry: laundry && { opacity: laundry.opacity, height: laundry.height }, ...out };
+  });
+  assert.ok(ramp.laundry && ramp.laundry.opacity > 0.3, `laundry cart patch ${JSON.stringify(ramp.laundry)}`);
+  assert.ok(ramp.flight.slope > 5 && Math.abs(ramp.flight.tilt - ramp.flight.slope) < 3, `flight patch tilt ${ramp.flight.tilt.toFixed(1)} vs slope ${ramp.flight.slope.toFixed(1)}`);
+  assert.ok(ramp.flat.tilt < 0.5, `flat patch tilt ${ramp.flat.tilt.toFixed(1)}`);
+  console.log(`  alpha ${fall.join('>')}, ${placed} spectators placed none on foliage, laundry patch ${ramp.laundry.opacity.toFixed(2)}, flight tilt ${ramp.flight.tilt.toFixed(1)} for slope ${ramp.flight.slope.toFixed(1)}`);
+  await page.context().close();
+}
+
+async function replayShadows(browser, errors) {
+  const page = await open(browser, seed(), errors, undefined, '?nointro&balanceSeed=replayshadow');
+  await page.evaluate(() => {
+    FF.manualFrames = true;
+    document.getElementById('startbtn').click(); FF.advance(0.3, 30, true);
+    FF.key('Space'); for (let i = 0; i < 90 && FF.G.charge < 0.85; i++) FF.advance(1 / 30, 30, false); FF.key('Space', 'keyup');
+    let pressed = false;
+    for (let i = 0; i < 900 && FF.G.state !== 'report'; i++) {
+      if (!pressed && FF.G.riderAttached && !document.getElementById('huckCue').hidden) { FF.key('Space'); FF.advance(1 / 60, 60, false); FF.key('Space', 'keyup'); pressed = true; }
+      FF.advance(1 / 30, 30, false);
+    }
+  });
+  await page.waitForSelector('#replaybtn', { timeout: 30000 });
+  const r = await page.evaluate(() => {
+    document.getElementById('replaybtn').click();
+    const out = [];
+    const scrub = document.getElementById('replay-time');
+    for (const f of [0, 0.5, 1]) {
+      scrub.value = String(Number(scrub.min) + (Number(scrub.max) - Number(scrub.min)) * f); scrub.dispatchEvent(new Event('input', { bubbles: true }));
+      FF.advance(1 / 30, 1, false);
+      const c = FF.Look.debug().contacts, ride = c.list.find(e => e.name === 'ride');
+      out.push({ f, ride: ride && { x: ride.x, z: ride.z }, rider: c.list.some(e => e.name === 'rider'), attached: FF.Replay.riderAttached });
+    }
+    return out;
+  });
+  const start = r[0];
+  assert.ok(start.ride, 'ride patch at replay start');
+  assert.equal(start.rider, false, 'no separate rider patch before the bail');
+  assert.equal(start.attached, true, 'replay start: rider in the ride');
+  const end = r[2];
+  assert.equal(end.attached, false, 'replay end: rider thrown clear');
+  assert.ok(Math.hypot(start.ride.x - end.ride.x, start.ride.z - end.ride.z) > 3, `ride patch moved with the replay: start ${JSON.stringify(start.ride)} end ${JSON.stringify(end.ride)}`);
+  console.log(`  replay: ride patch moved ${Math.hypot(start.ride.x - end.ride.x, start.ride.z - end.ride.z).toFixed(1)} m start to end; rider patch only after the bail`);
+  await page.context().close();
+}
+
+const SECTIONS = { shading, bevels, contact, rim, ambient, quality, shadows, replay: replayShadows };
 (async () => {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   url = `http://127.0.0.1:${server.address().port}/index.html?nointro`;

@@ -1909,7 +1909,7 @@ function bodySpeed(body) {
 function update(dt) {
   if (pauseDialog.open || Gear.isOpen() || Stats.isOpen()) return;
   Outfits.update(dt);
-  if (Replay.active) { Replay.update(dt); return; }
+  if (Replay.active) { Replay.update(dt); Look.update(dt); return; }   // ground shadows follow the replayed pose
   if (G.state === 'report') return;
   Lighting.tick(dt, ['aim', 'rolling', 'ragdoll', 'settle'].includes(G.state));
   simClock += dt; const t = simClock;
@@ -2081,7 +2081,7 @@ window.__boot?.(1, 'Ready');
 // soft contact shadows under the ride, and under the rider once thrown clear of it
 const RIDE_CONTACT = { cart: 0.55, wheelchair: 0.45, wagon: 0.6, chair: 0.42, gurney: 0.8 };
 Look.contact.add(cartGroup, () => RIDE_CONTACT[Vehicles.current.id] ?? 0.55, 'ride');
-Look.contact.add(RV.pelvis.g, 0.34, 'rider', { rest: 0.12, when: () => !G.riderAttached });
+Look.contact.add(RV.pelvis.g, 0.34, 'rider', { rest: 0.12, when: () => !(Replay.active ? Replay.riderAttached : G.riderAttached) });
 window.FF = { THREE, Look, Ambient, MAT, antialiasPass, icon, RV, Wardrobe, Outfits, chooseRide, Stats, Toast, setXray, setRiderStyle: rider => { settings.rider = rider; applySettings(); }, Rank, SaveFile, Friends, refreshTitle: () => updateCoursePicker(), get courseGroup() { return courseGroup; }, get STATIC() { return STATIC; }, setFace, get face() { return currentFace; }, CalledShot, Dressing, SafetyMat, Medic, Guard, Attendant, Fans, Drill, Wind, Scars, get texts() { return FX.texts; }, Tutorial, UI, Career, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails };
 FF.advance = (sec, fps = 60, render = true) => { for (let i = 0; i < sec * fps; i++) { if (G.state === 'report' && !Replay.active) { if (Medic.busy) Medic.update(1 / fps); if (Attendant.busy) Attendant.update(1 / fps); } update(1 / fps); } if (render) { composer.render(1 / fps); Guard.drawFeed(); } };
 FF.key = (code, type = 'keydown') => dispatchEvent(new KeyboardEvent(type, { code }));

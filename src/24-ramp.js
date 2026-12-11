@@ -31,6 +31,7 @@ function rampY(z) {
 }
 function rampGroundAt(x, z) {
   if (Math.abs(x) <= RAMP_HALF + 0.4 && z >= RAMP_Z.platform && z <= RAMP_Z.foot) return rampY(z);
+  if (Math.abs(x) <= RAMP_HALF + 1.2 && z >= RAMP_Z.platform && z <= RAMP_Z.flight1) return RAMP_TOP;   // the platform is drawn wider than the ramp
   return 0;
 }
 

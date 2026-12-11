@@ -106,14 +106,15 @@ const Look = (() => {
 
   // ---- soft contact shadows: a dark blur on the ground under things that touch it, all in one draw call. They fill
   // the gap where shadow maps are off (the phone setting) and soften the contact where they are on.
-  const MAX_CONTACTS = 96, FADE_H = 2.5;
+  const MAX_CONTACTS = 160, FADE_H = 2.5;   // props, characters, the ride and rider, and the crowd's feet
   const entries = [];
   let mesh = null, shown = 0, baseOpacity = 0.3;
   const v = new THREE.Vector3(), m4 = new THREE.Matrix4(), q0 = new THREE.Quaternion(), s3 = new THREE.Vector3(), p3 = new THREE.Vector3();
   function makeMesh() {
     const c = document.createElement('canvas'); c.width = c.height = 64;
     const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
-    g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.45, 'rgba(255,255,255,0.6)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    // three.js reads an alpha map's green channel, so the falloff is drawn white → black, not in the canvas alpha
+    g.addColorStop(0, '#fff'); g.addColorStop(0.45, '#999'); g.addColorStop(1, '#000');
     x.fillStyle = g; x.fillRect(0, 0, 64, 64);
     const tex = new THREE.CanvasTexture(c);
     const mat = new THREE.MeshBasicMaterial({ color: 0x1b140f, alphaMap: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
@@ -135,18 +136,31 @@ const Look = (() => {
   const contact = {
     // radius in metres, or a function returning it; rest = height of the object's origin above its own base
     // (measured from its bounds when left out); course = the course id it belongs to (left out: everywhere)
-    add(obj, radius, name = '', { rest, course: courseId = '', when = null } = {}) {
+    // floor = a fixed ground height for things standing on decks the course's ground function does not know about
+    add(obj, radius, name = '', { rest, course: courseId = '', when = null, floor } = {}) {
       if (rest === undefined || radius == null) {
         const b = new THREE.Box3().setFromObject(obj), o = obj.getWorldPosition(new THREE.Vector3());
         if (rest === undefined) rest = b.isEmpty() ? 0 : Math.max(0, o.y - b.min.y);
         if (radius == null) radius = b.isEmpty() ? 0.4 : Math.max(b.max.x - b.min.x, b.max.z - b.min.z) * 0.58;
       }
-      const e = { obj, radius, name, rest, course: courseId, when, x: 0, y: 0, z: 0, height: 0, opacity: 0 };
+      const e = { obj, radius, name, rest, course: courseId, when, floor, x: 0, y: 0, z: 0, height: 0, opacity: 0 };
       entries.push(e); return e;
     },
     remove(obj) { for (let i = entries.length - 1; i >= 0; i--) if (entries[i].obj === obj) entries.splice(i, 1); },
     clear(courseId) { for (let i = entries.length - 1; i >= 0; i--) if (entries[i].course && entries[i].course === courseId) entries.splice(i, 1); },
   };
+  // on a smooth slope the patch lies along the surface; across a step (the two sides disagree) it stays flat
+  const up = new THREE.Vector3(0, 1, 0), nrm = new THREE.Vector3(), qt = new THREE.Quaternion();
+  function slope(a, c, b, d) {
+    const lo = c - a, hi = b - c;
+    return Math.abs(hi - lo) < 0.12 * d + 0.02 ? (b - a) / (2 * d) : 0;
+  }
+  function tilt(x, z, g, r) {
+    const d = Math.max(0.15, r);
+    const sx = slope(groundAt(x - d, z), g, groundAt(x + d, z), d), sz = slope(groundAt(x, z - d), g, groundAt(x, z + d), d);
+    if (!sx && !sz) return q0;
+    return qt.setFromUnitVectors(up, nrm.set(-sx, 1, -sz).normalize());
+  }
   const live = o => { for (; o; o = o.parent) { if (!o.visible) return false; if (o === scene) return true; } return false; };
   const active = e => (!e.course || e.course === activeCourse.id) && (!e.when || e.when()) && live(e.obj);
   function update() {
@@ -158,19 +172,21 @@ const Look = (() => {
     for (const e of entries) {
       if (!active(e)) continue;
       e.obj.getWorldPosition(v);
-      const ground = groundAt(v.x, v.z), h = v.y - e.rest - ground, k = clamp(1 - h / FADE_H, 0, 1);
+      const ground = e.floor ?? groundAt(v.x, v.z), h = v.y - e.rest - ground, k = clamp(1 - h / FADE_H, 0, 1);
       e.x = v.x; e.y = ground; e.z = v.z; e.height = h; e.opacity = baseOpacity * k;
       if (i >= MAX_CONTACTS || k <= 0) continue;
       const r = (typeof e.radius === 'function' ? e.radius() : e.radius) * 2 * (0.55 + 0.45 * k);
-      m4.compose(p3.set(v.x, ground + 0.015, v.z), q0, s3.set(r, 1, r));
+      if (!e.q || Math.abs(e.qx - v.x) + Math.abs(e.qz - v.z) > 0.02) { e.q = (e.q || new THREE.Quaternion()).copy(e.floor == null ? tilt(v.x, v.z, ground, r * 0.5) : q0); e.qx = v.x; e.qz = v.z; }
+      m4.compose(p3.set(v.x, ground + 0.015, v.z), e.q, s3.set(r, 1, r));
       mesh.setMatrixAt(i, m4); shade.setX(i, k); i++; shown++;
     }
     mesh.count = i; mesh.instanceMatrix.needsUpdate = true; shade.needsUpdate = true;
     mesh.material.opacity = baseOpacity;
   }
   function contactDebug() {
-    const list = entries.filter(active).map(e => ({ name: e.name, x: e.x, y: e.y, z: e.z, height: e.height, opacity: e.opacity }));
-    return { count: list.length, shown, opacity: baseOpacity, list };
+    const list = entries.filter(active).map(e => ({ name: e.name, x: e.x, y: e.y, z: e.z, height: e.height, opacity: e.opacity,
+      tilt: e.q ? 2 * Math.acos(Math.min(1, Math.abs(e.q.w))) * 180 / Math.PI : 0 }));
+    return { count: list.length, shown, cap: MAX_CONTACTS, opacity: baseOpacity, list };
   }
 
   // ---- rim light: a sun-coloured edge on characters and rides, so they lift off the background (a cheap fresnel

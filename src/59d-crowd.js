@@ -87,6 +87,7 @@ const Crowd = (() => {
         from.set(x, ref + 14, zz); ray.set(from, down); ray.far = 30;
         const hit = ray.intersectObjects(meshes, false)[0];
         if (!hit || !hit.face) continue;
+        if (hit.object.material?.userData?.lookSway) continue;   // a tree crown or a hedge top is not a place to stand
         normal.copy(hit.face.normal).transformDirection(hit.object.matrixWorld);
         if (normal.y < 0.93 || Math.abs(hit.point.y - ref) > 4.5) continue;
         // only big surfaces (ground, decks, banks): never a car roof, a bench or a crate
@@ -113,6 +114,12 @@ const Crowd = (() => {
       for (const k of [i * 2, i * 2 + 1]) { arms.setColorAt(k, c.setHex(sleeve)); hands.setColorAt(k, c.setHex(skin)); }
     });
     for (const im of [legs, torso, head, hair, arms, hands]) im.instanceColor.needsUpdate = true;
+    // a soft ground shadow at each spectator's feet (fans stand on the same spots), on the deck or bank they stand on
+    for (const old of group.children.filter(o => o.userData.crowdFoot)) { Look.contact.remove(old); group.remove(old); }
+    for (const s of out) {
+      const foot = new THREE.Object3D(); foot.position.set(s.x, s.y, s.z); foot.userData.crowdFoot = true; group.add(foot);
+      Look.contact.add(foot, 0.3 * s.scale, 'crowd', { rest: 0, floor: s.y });
+    }
     const holders = out.filter(s => s.row > 0).sort(() => Math.random() - 0.5).slice(0, settings.quality === 'performance' ? 4 : 9);
     const mat2 = holders.length ? signMaterial() : null, first = Math.floor(Math.random() * SIGNS.length);
     holders.forEach((s, k) => {
