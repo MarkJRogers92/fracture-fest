@@ -67,9 +67,21 @@
 | `regress.js` | 28 cases, including the mall in Arcade and Safety on the cart and the wheelchair |
 | `set-dressing.js`, `safety-targets.js`, `called-shot.js`, `careertest.js`, `daily-drill.js` | pass |
 
-SPEED_PLACEHOLDER
+**Speed.** iPhone 13 emulation, performance setting, during a crash at 0.9 charge, five interleaved rounds per course on the release build. The software renderer's frame times move ±20% between rounds, so round 0 (cold) is dropped and the rest are averaged.
 
-SUITE_PLACEHOLDER
+| | Skyline Parkade | Final Sale Mall | Budget |
+|---|---|---|---|
+| Draw calls | 337 | 350 (+3.9%) | +10% |
+| Triangles (mean) | 168,235 | 159,626 (−5.1%) | +20% |
+| Frame ms, warm rounds (mean) | 9.53 | 8.15 | +10% (relaxed from +5% during the build) |
+
+The first mall build ran 8–25% over the Parkade in frame time, despite fewer draws and triangles. Its tile floor and clear glass used `MeshPhysicalMaterial`, with a clearcoat pass over a floor that fills most of a phone screen. Moving those to `MeshStandardMaterial` gave the result above. The glass looks the same, and the floor loses only a faint 0.18 clearcoat (compared side by side at the aim screen).
+
+**Other courses unchanged.** Civic Center on 1.51 against 1.50 in the same run: 270 vs 268 draw calls, 309,459 vs 312,604 triangles, 10.3 vs 11.8 ms. Draw-call totals differ between probe runs by when the Meshy fans finish loading, so each comparison is made within one run.
+
+**Full suite.** The first run of the 50 tests failed one: `look.js bevels` read 121,792 mall triangles against a 40,082 baseline. That baseline was recorded before the mall had Set Dressing slots, and the check counts hidden props, as it does on every course. The mall's baseline was re-recorded the way the others were: the current build with `Look.box` as plain boxes, under `FF_RECORD`. It now reads 119,104. In the same recording the other six courses matched their committed baselines exactly, and the colliders are unchanged. The ×1.2 bound is unchanged. The whole suite was then run again on the final build: 50 tests, 0 failed.
+
+`safety-targets.js` now also checks the mall: a launch in the middle of the green band (charge 0–0.12) lands on the mat in both lanes. It passed on its first run; it adds coverage, not a fix.
 
 **Screens looked at.** Desktop 1280×720 and iPhone 13: the title with the mall picked, the aim screen with the Set Dressing panel, the descent, an escalator-glass SMASH, the approach to the fountain, a landing, and dusk.
 
