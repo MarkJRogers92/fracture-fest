@@ -19,9 +19,9 @@ const server = http.createServer((req, res) => {
 let url;
 
 // visible words on the title screen of 1.48 with this seed (measured once with FF_RECORD=1 on the 1.48 build)
-const WORDS_148 = Number(process.env.FF_WORDS_148 || 0) || null;
+const WORDS_148 = Number(process.env.FF_WORDS_148 || 203);
 // visible words between the report's totals and its diagnoses (notes, rank, challenges, contract) after the seeded run
-const REPORT_WORDS_148 = Number(process.env.FF_REPORT_WORDS_148 || 0) || null;
+const REPORT_WORDS_148 = Number(process.env.FF_REPORT_WORDS_148 || 74);
 const ICONS = ['coin', 'lock', 'star', 'check', 'cross', 'trophy', 'info', 'calendar', 'flame',
   'ride-cart', 'ride-wheelchair', 'ride-wagon', 'ride-chair', 'ride-gurney',
   'course-plaza', 'course-loading-dock', 'course-skatepark', 'course-garage', 'course-carwash', 'course-ramp'];
@@ -29,7 +29,7 @@ const ICONS = ['coin', 'lock', 'star', 'check', 'cross', 'trophy', 'info', 'cale
 const SEED = {
   'ff-settings-v1': JSON.stringify({ quality: 'performance', rider: 'classic', motion: true }),
   'ff-rank-v1': JSON.stringify({ xp: 1200, trail: 'classic' }),
-  'ff-course-records-v1': JSON.stringify({ plaza: { best: 18000, cleared: ['fixture0', 'fixture1'] } }),
+  'ff-course-records-v1': JSON.stringify({ plaza: { best: 18000, cleared: ['huck', 'rail'] } }),
   'ff-tutorial-v1': 'done',
 };
 
@@ -68,7 +68,7 @@ async function title(browser, errors) {
   const icons = await page.evaluate(names => names.map(name => {
     const symbol = document.getElementById('i-' + name);
     if (!symbol) return { name, missing: true };
-    const holder = document.createElement('div'); holder.innerHTML = icon(name); document.body.append(holder);
+    const holder = document.createElement('div'); holder.innerHTML = FF.icon(name); document.body.append(holder);
     const box = holder.querySelector('svg').getBoundingClientRect(), use = holder.querySelector('use').getBBox();
     holder.remove();
     return { name, w: box.width, h: box.height, drawn: use.width * use.height };
@@ -77,7 +77,7 @@ async function title(browser, errors) {
     assert.ok(!i.missing, `icon ${i.name} missing`);
     assert.ok(i.w > 0 && i.h > 0 && i.drawn > 0, `icon ${i.name} renders (${JSON.stringify(i)})`);
   }
-  const labelled = await page.evaluate(() => icon('coin', { label: '240 credits' }));
+  const labelled = await page.evaluate(() => FF.icon('coin', { label: '240 credits' }));
   assert.match(labelled, /aria-hidden="true"/); assert.match(labelled, /240 credits/);
 
   // fewer words, no names lost
@@ -93,11 +93,11 @@ async function title(browser, errors) {
 
   // a locked ride: lock icon, star cost, full words for screen readers
   const wagon = await page.evaluate(() => { const b = document.querySelector('[data-ride="wagon"]'); return { label: b.getAttribute('aria-label'), lock: !!b.querySelector('use[href="#i-lock"]'), ride: !!b.querySelector('use[href="#i-ride-wagon"]'), text: b.innerText }; });
-  assert.match(wagon.label, /Wagon.*unlocks at ★ 4/, 'locked ride name');
+  assert.match(wagon.label, /wagon.*unlocks at ★ 4/i, 'locked ride name');
   assert.ok(wagon.lock, 'locked ride shows the lock icon');
   assert.match(wagon.text, /4/, 'and its star cost');
   const cart = await page.evaluate(() => { const b = document.querySelector('[data-ride="cart"]'); return { ride: !!b.querySelector('use[href="#i-ride-cart"]'), name: b.getAttribute('aria-label') || b.textContent }; });
-  assert.ok(cart.ride, 'open ride shows its icon'); assert.match(cart.name, /Cart/);
+  assert.ok(cart.ride, 'open ride shows its icon'); assert.match(cart.name, /cart/i);
 
   // the bottom buttons keep their full names for screen readers
   const actions = await page.evaluate(() => ({ gear: document.getElementById('gearbtn').getAttribute('aria-label') || document.getElementById('gearbtn').textContent, learn: document.getElementById('learnbtn').getAttribute('aria-label') || document.getElementById('learnbtn').textContent, coin: !!document.querySelector('#gearbtn use[href="#i-coin"]') }));

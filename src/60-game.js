@@ -1436,9 +1436,9 @@ function updateRidePicker() {
     const ride = Vehicles.list().find(r => r.id === button.dataset.ride), why = Vehicles.locked(ride.id, stars, safety);
     button.setAttribute('aria-pressed', ride.id === Vehicles.current.id);
     button.disabled = Boolean(why);
-    button.innerHTML = why === 'stars' ? `${ride.label} <small>🔒 ★ ${ride.stars}</small>` : ride.label;
+    button.innerHTML = icon('ride-' + ride.id) + (why === 'stars' ? `${icon('lock')}<small>★ ${ride.stars}</small>` : ride.label);
     button.title = why === 'stars' ? `${ride.name} · unlocks at ★ ${ride.stars} Arcade stars` : why === 'safety' ? `${ride.name} · Arcade only` : ride.name;
-    button.setAttribute('aria-label', why === 'stars' ? `${ride.name}, locked until ${ride.stars} stars` : why === 'safety' ? `${ride.name}, Arcade only` : ride.name);
+    button.setAttribute('aria-label', why === 'stars' ? `${ride.name}, unlocks at ★ ${ride.stars}` : why === 'safety' ? `${ride.name}, Arcade only` : ride.name);
   }
 }
 for (const button of rideButtons) button.onclick = () => chooseRide(button.dataset.ride);
@@ -1483,6 +1483,27 @@ function showLayer(id, visible) {
   if (visible && !was && id === 'title' && !settings.motion) { el.classList.add('enter'); setTimeout(() => el.classList.remove('enter'), 900); }
   if (visible && !el.inert) UI.arrive(el);
 }
+// the course's challenges as one chip; the list, the stunt contract and the mutator note open from it
+let challengesOpen = false;
+function challengesChipHTML(id, best) {
+  const goals = courseChallenges[id], { cleared } = courseRecord(id), mut = Mutators.label();
+  return `<div class="chip-row"><button type="button" class="chip" data-chip="challenges" aria-expanded="${challengesOpen}" aria-controls="course-goals-list">${icon('trophy')}Challenges ${cleared.length}/${goals.length}</button>${best ? `<span class="course-best">Best${mut ? ` with ${mut}` : ''} ${fmt(best)}</span>` : ''}</div>
+    <div id="course-goals-list"${challengesOpen ? '' : ' hidden'}>${courseGoalsHTML(id)}${Contracts.previewHTML(id)}${!best && mut ? '<p class="course-best">Mutator runs keep their own best, challenges and ghost.</p>' : ''}</div>`;
+}
+function setChallengesOpen(open, focusChip = false) {
+  challengesOpen = open;
+  const chip = document.querySelector('#course-goals .chip[data-chip="challenges"]'), list = $('course-goals-list');
+  if (chip) chip.setAttribute('aria-expanded', open);
+  if (list) list.hidden = !open;
+  if (focusChip) chip?.focus();
+}
+$('course-goals').addEventListener('click', event => { if (event.target.closest('.chip[data-chip="challenges"]')) setChallengesOpen(!challengesOpen); });
+// Escape inside the open list closes it and returns to the chip, before Escape would open Settings
+addEventListener('keydown', event => {
+  if (event.code !== 'Escape' || !challengesOpen || !$('course-goals').contains(document.activeElement)) return;
+  event.preventDefault(); event.stopImmediatePropagation();
+  setChallengesOpen(false, true);
+}, true);
 function updateCoursePicker() {
   updateRidePicker();
   updateMutatorPicker();
@@ -1499,14 +1520,16 @@ function updateCoursePicker() {
     const label = button.querySelector('small');
     // short enough for a phone's narrow card; the full condition is in the tooltip
     const before = locked && Safety.stage(button.dataset.course);
-    label.textContent = locked ? `🔒 After ${COURSES[before.previous].name}` : label.dataset.detail;
+    label.innerHTML = locked ? `${icon('lock')} After ${COURSES[before.previous].name}` : label.dataset.detail;
     button.title = locked ? `Earn a medal at ${COURSES[before.previous].name} to unlock this trial` : '';
     const selected = button.dataset.course === activeCourse.id;
     button.setAttribute('aria-pressed', selected);
+    if (selected) $('course-detail').textContent = label.dataset.detail;
   }
+  $('course-detail').hidden = career;
   const { best } = courseProgress(activeCourse.id);
   $('course-goals').innerHTML = isSafety() ? Safety.previewHTML(activeCourse.id) + Drill.previewHTML() + Iron.cardHTML() :
-    Daily.previewHTML() + courseGoalsHTML(activeCourse.id) + Contracts.previewHTML(activeCourse.id) + (best ? `<p class="course-best">Best${Mutators.label() ? ` with ${Mutators.label()}` : ''}: ${fmt(best)} points</p>` : Mutators.label() ? '<p class="course-best">Mutator runs keep their own best, challenges and ghost.</p>' : '');
+    Daily.previewHTML() + challengesChipHTML(activeCourse.id, best);
   if (!isSafety()) Contracts.bindPreview($('course-goals'), activeCourse.id);
   const dailyButton = $('dailybtn');
   if (dailyButton) dailyButton.onclick = startDailyShift;
@@ -1520,7 +1543,8 @@ function updateCoursePicker() {
   $('startbtn').textContent = startLabel;
   $('startbtn').setAttribute('aria-label', career ? `${startLabel}: ${Career.selected.name}` : `${startLabel} at ${activeCourse.name}`);
   $('learnbtn').hidden = career;
-  $('learnbtn').textContent = Tutorial.pendingSafety() ? 'Continue Safety lesson' : 'Learn the controls';
+  $('learnbtn').textContent = Tutorial.pendingSafety() ? 'Safety lesson' : 'Controls';
+  $('learnbtn').setAttribute('aria-label', Tutorial.pendingSafety() ? 'Continue Safety lesson' : 'Learn the controls');
 }
 function positionIdleRider() {
   G.riderAttached = true;
@@ -2058,6 +2082,6 @@ window.__boot?.(1, 'Ready');
 const RIDE_CONTACT = { cart: 0.55, wheelchair: 0.45, wagon: 0.6, chair: 0.42, gurney: 0.8 };
 Look.contact.add(cartGroup, () => RIDE_CONTACT[Vehicles.current.id] ?? 0.55, 'ride');
 Look.contact.add(RV.pelvis.g, 0.34, 'rider', { rest: 0.12, when: () => !G.riderAttached });
-window.FF = { THREE, Look, Ambient, MAT, antialiasPass, RV, Wardrobe, Outfits, chooseRide, Stats, Toast, setXray, setRiderStyle: rider => { settings.rider = rider; applySettings(); }, Rank, SaveFile, Friends, refreshTitle: () => updateCoursePicker(), get courseGroup() { return courseGroup; }, get STATIC() { return STATIC; }, setFace, get face() { return currentFace; }, CalledShot, Dressing, SafetyMat, Medic, Guard, Attendant, Fans, Drill, Wind, Scars, get texts() { return FX.texts; }, Tutorial, UI, Career, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails };
+window.FF = { THREE, Look, Ambient, MAT, antialiasPass, icon, RV, Wardrobe, Outfits, chooseRide, Stats, Toast, setXray, setRiderStyle: rider => { settings.rider = rider; applySettings(); }, Rank, SaveFile, Friends, refreshTitle: () => updateCoursePicker(), get courseGroup() { return courseGroup; }, get STATIC() { return STATIC; }, setFace, get face() { return currentFace; }, CalledShot, Dressing, SafetyMat, Medic, Guard, Attendant, Fans, Drill, Wind, Scars, get texts() { return FX.texts; }, Tutorial, UI, Career, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails };
 FF.advance = (sec, fps = 60, render = true) => { for (let i = 0; i < sec * fps; i++) { if (G.state === 'report' && !Replay.active) { if (Medic.busy) Medic.update(1 / fps); if (Attendant.busy) Attendant.update(1 / fps); } update(1 / fps); } if (render) { composer.render(1 / fps); Guard.drawFeed(); } };
 FF.key = (code, type = 'keydown') => dispatchEvent(new KeyboardEvent(type, { code }));
