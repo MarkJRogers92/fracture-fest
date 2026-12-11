@@ -68,7 +68,7 @@ function buildSkatepark() {
   const sunYellow = std(0xffc44b, 0.69);
   const tire = std(0x28272c, 0.92);
   const galvanized = std(0x9aa6aa, 0.62, 0.22);
-  const box = (x, y, z, w, h, d, mat, options) => addStatic(xf(new THREE.BoxGeometry(w, h, d), x, y, z), mat, options);
+  const box = (x, y, z, w, h, d, mat, options) => addStatic(xf(propBox(w, h, d), x, y, z), mat, options);
   const flat = (x, y, z, w, d, mat, angle = 0) => addStatic(xf(new THREE.PlaneGeometry(w, d), x, y, z, -Math.PI / 2, 0, angle), mat, { cast: false });
   const pipe = (a, b, radius, mat, surface) => {
     const { mid, len, q, desc } = capsuleBetween(a, b, radius);

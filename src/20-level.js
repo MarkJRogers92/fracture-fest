@@ -80,6 +80,8 @@ function cityFacade(m) {
   m.customProgramCacheKey = () => 'cityFacade';
   return m;
 }
+// visible boxes get rounded edges, except big slabs (decks, floors) whose flush joints would show as grooves
+const propBox = (w, h, d) => Math.min(w, h, d) > 0.6 && Math.max(w, h, d) > 4 ? new THREE.BoxGeometry(w, h, d) : Look.box(w, h, d);
 let FOOT = null;   // footprint boxes of the course being built, for the backdrop terrain
 function addStatic(geo, mat, { cast = true, receive = true, uv = 0 } = {}) {
   let g = geo.index ? geo.toNonIndexed() : geo;
@@ -247,7 +249,7 @@ function bench(x, y, z, ry) {
   const add = (geo, mat, px, py, pz, rx = 0) => { xf(geo, px, py, pz, rx); geo.applyMatrix4(g.matrixWorld); addStatic(geo, mat); };
   for (let i = 0; i < 4; i++) add(new RoundedBoxGeometry(1.8, 0.04, 0.1, 2, 0.015), MAT.wood, 0, 0.46, -0.18 + i * 0.12);
   for (let i = 0; i < 2; i++) add(new RoundedBoxGeometry(1.8, 0.1, 0.04, 2, 0.015), MAT.wood, 0, 0.66 + i * 0.13, -0.27, -0.15);
-  for (const sx of [-0.8, 0.8]) { add(new THREE.BoxGeometry(0.06, 0.46, 0.5), MAT.darkMetal, sx, 0.23, 0); add(new THREE.BoxGeometry(0.06, 0.45, 0.06), MAT.darkMetal, sx, 0.68, -0.27, -0.15); }
+  for (const sx of [-0.8, 0.8]) { add(propBox(0.06, 0.46, 0.5), MAT.darkMetal, sx, 0.23, 0); add(propBox(0.06, 0.45, 0.06), MAT.darkMetal, sx, 0.68, -0.27, -0.15); }
   const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0));
   staticBox(x, y + 0.3, z, 0.9, 0.3, 0.3, SURF.bench, { x: q.x, y: q.y, z: q.z, w: q.w });
 }
@@ -296,7 +298,7 @@ function buildPlaza() {
   addStatic(xf(new THREE.PlaneGeometry(36, 18), 0, TOP_Y + 0.003, Z0 - 9, -Math.PI / 2), MAT.pavers, { cast: false, uv: 0.5 });
   for (const s of [-1, 1]) addStatic(xf(new THREE.PlaneGeometry(22, 34), s * 29, TOP_Y + 0.003, Z0 - 17, -Math.PI / 2), MAT.grass, { cast: false, uv: 0.33 });
   // curb around the paved deck
-  for (const s of [-1, 1]) addStatic(xf(new THREE.BoxGeometry(0.25, 0.12, 18), s * 18, TOP_Y + 0.06, Z0 - 9), MAT.concWarm, { uv: 0.5 });
+  for (const s of [-1, 1]) addStatic(xf(propBox(0.25, 0.12, 18), s * 18, TOP_Y + 0.06, Z0 - 9), MAT.concWarm, { uv: 0.5 });
 
   // --- grass banks beside the stairs ---
   for (const s of [-1, 1]) {
@@ -375,7 +377,7 @@ function buildPlaza() {
   // --- terrace edge balustrade (either side of the stair head) ---
   for (const s of [-1, 1]) {
     const xa = s * (HALF_W + 0.45), xb = s * 18, cx = (xa + xb) / 2, w = Math.abs(xb - xa);
-    addStatic(xf(new THREE.BoxGeometry(w, 0.05, 0.08), cx, TOP_Y + 1.0, Z0 - 0.1), MAT.steel);
+    addStatic(xf(propBox(w, 0.05, 0.08), cx, TOP_Y + 1.0, Z0 - 0.1), MAT.steel);
     addStatic(xf(new THREE.BoxGeometry(w, 0.9, 0.02), cx, TOP_Y + 0.5, Z0 - 0.1), phys(0x9fc3d8, { roughness: 0.04, transparent: true, opacity: 0.14, envMapIntensity: 1.1 }), { cast: false });
     for (let x = Math.min(xa, xb); x <= Math.max(xa, xb) + 0.01; x += 2) addStatic(xf(new THREE.BoxGeometry(0.06, 1.0, 0.06), x, TOP_Y + 0.5, Z0 - 0.1), MAT.steel);
     staticBox(cx, TOP_Y + 0.5, Z0 - 0.1, w / 2, 0.5, 0.05, SURF.rail);
@@ -385,7 +387,7 @@ function buildPlaza() {
   addStatic(xf(new THREE.PlaneGeometry(44, 40), 0, 0.003, Z3 + 20 - 0.3, -Math.PI / 2), MAT.pavers, { cast: false, uv: 0.5 });
   addStatic(xf(new THREE.PlaneGeometry(800, 800), 0, -0.02, 0, -Math.PI / 2), MAT.grass, { cast: false, uv: 0.25 });
   staticBox(0, -1, 30, 120, 1, 120, SURF.ground);
-  for (const s of [-1, 1]) addStatic(xf(new THREE.BoxGeometry(0.3, 0.14, 40), s * 22, 0.07, Z3 + 20 - 0.3), MAT.concWarm, { uv: 0.5 });
+  for (const s of [-1, 1]) addStatic(xf(propBox(0.3, 0.14, 40), s * 22, 0.07, Z3 + 20 - 0.3), MAT.concWarm, { uv: 0.5 });
   // planter wall at the far end of the plaza
   addStatic(xf(new RoundedBoxGeometry(14, 0.7, 1.2, 2, 0.05), 0, 0.35, 23.5), MAT.concWarm, { uv: 0.5 });
   addStatic(xf(new THREE.BoxGeometry(13.7, 0.02, 0.9), 0, 0.69, 23.5), MAT.soil, { cast: false });
@@ -396,9 +398,9 @@ function buildPlaza() {
   // --- civic center building ---
   const BZ = -24;
   addStatic(xf(new THREE.BoxGeometry(32, 9, 6), 0, TOP_Y + 4.5, BZ - 3), MAT.brick, { uv: 1 });
-  addStatic(xf(new THREE.BoxGeometry(32.4, 0.9, 6.4), 0, TOP_Y + 0.45, BZ - 3), MAT.concWarm, { uv: 0.5 });
-  addStatic(xf(new THREE.BoxGeometry(32.4, 0.45, 6.4), 0, TOP_Y + 4.7, BZ - 3), MAT.concWarm, { uv: 0.5 });
-  addStatic(xf(new THREE.BoxGeometry(33, 0.6, 7), 0, TOP_Y + 9.2, BZ - 3), MAT.concWarm, { uv: 0.5 });
+  addStatic(xf(propBox(32.4, 0.9, 6.4), 0, TOP_Y + 0.45, BZ - 3), MAT.concWarm, { uv: 0.5 });
+  addStatic(xf(propBox(32.4, 0.45, 6.4), 0, TOP_Y + 4.7, BZ - 3), MAT.concWarm, { uv: 0.5 });
+  addStatic(xf(propBox(33, 0.6, 7), 0, TOP_Y + 9.2, BZ - 3), MAT.concWarm, { uv: 0.5 });
   addStatic(xf(new THREE.BoxGeometry(32.2, 0.2, 6.2), 0, TOP_Y + 9.6, BZ - 3), MAT.concWarm, { uv: 0.5 });
   staticBox(0, TOP_Y + 5, BZ - 3, 16.2, 5, 3.2, SURF.building);
   for (const row of [2.6, 6.9]) for (let x = -13.5; x <= 13.6; x += 3) {
@@ -406,8 +408,8 @@ function buildPlaza() {
     { const wg = new THREE.BoxGeometry(1.8, 2.3, 0.1), uv = wg.attributes.uv, o = pick([0, 0.08, 0.2, 0.3, 0.42, 0.5]);
       for (let i = 0; i < uv.count; i++) uv.setY(i, o + uv.getY(i) * 0.5);
       addStatic(xf(wg, x, TOP_Y + row, BZ + 0.02), MAT.window, { cast: false }); }
-    addStatic(xf(new THREE.BoxGeometry(2.1, 0.12, 0.3), x, TOP_Y + row - 1.22, BZ + 0.12), MAT.concWarm, { uv: 0.5 });
-    addStatic(xf(new THREE.BoxGeometry(2.1, 0.2, 0.18), x, TOP_Y + row + 1.25, BZ + 0.06), MAT.concWarm, { uv: 0.5 });
+    addStatic(xf(propBox(2.1, 0.12, 0.3), x, TOP_Y + row - 1.22, BZ + 0.12), MAT.concWarm, { uv: 0.5 });
+    addStatic(xf(propBox(2.1, 0.2, 0.18), x, TOP_Y + row + 1.25, BZ + 0.06), MAT.concWarm, { uv: 0.5 });
     addStatic(xf(new THREE.BoxGeometry(0.05, 2.3, 0.05), x, TOP_Y + row, BZ + 0.09), MAT.darkMetal);
     addStatic(xf(new THREE.BoxGeometry(1.8, 0.05, 0.05), x, TOP_Y + row + 0.3, BZ + 0.09), MAT.darkMetal);
   }
@@ -434,7 +436,7 @@ function buildPlaza() {
 
   // --- rooftop plant ---
   for (const [x, w, d, h] of [[-9, 3, 2, 1.4], [-4.5, 1.6, 1.6, 1.0], [6, 4, 2.4, 1.8], [11, 1.4, 1.4, 0.9]]) {
-    addStatic(xf(new THREE.BoxGeometry(w, h, d), x, TOP_Y + 9.7 + h / 2, BZ - 3.4), MAT.steel);
+    addStatic(xf(propBox(w, h, d), x, TOP_Y + 9.7 + h / 2, BZ - 3.4), MAT.steel);
     addStatic(xf(new THREE.CylinderGeometry(w * 0.22, w * 0.22, 0.12, 16), x, TOP_Y + 9.7 + h + 0.06, BZ - 3.4), MAT.darkMetal);
   }
   // --- skate stoppers on the centre rail ---
@@ -457,7 +459,7 @@ function buildPlaza() {
   for (let i = 0; i < 4; i++) addStatic(xf(new THREE.PlaneGeometry(rand(0.5, 1.2), rand(0.5, 1.2)), rand(-2.6, 2.6), MID_Y + 0.006, rand(Z1 + 0.4, Z2 - 0.4), -Math.PI / 2, 0, rand(0, 6)), MAT.stain, { cast: false });
   // --- street + tree line beyond the plaza ---
   addStatic(xf(new THREE.PlaneGeometry(600, 9), 0, -0.012, 52, -Math.PI / 2), MAT.asphalt, { cast: false });
-  for (const zc of [47.4, 56.6]) addStatic(xf(new THREE.BoxGeometry(600, 0.14, 0.3), 0, 0.05, zc), MAT.concWarm, { cast: false, uv: 0.5 });
+  for (const zc of [47.4, 56.6]) addStatic(xf(propBox(600, 0.14, 0.3), 0, 0.05, zc), MAT.concWarm, { cast: false, uv: 0.5 });
   for (let x = -150; x < 150; x += 6) addStatic(xf(new THREE.PlaneGeometry(2.6, 0.14), x, -0.008, 52, -Math.PI / 2), MAT.white, { cast: false });
   for (let x = -90; x < 90; x += rand(4, 7)) farTree(x, rand(58.5, 61), rand(1.1, 1.5));
   for (let x = -90; x < 90; x += rand(5, 9)) if (Math.abs(x) > 24) farTree(x, rand(42, 46), rand(1.0, 1.3));
@@ -552,7 +554,7 @@ function buildDock() {
   const chrome = std(0x88958f, 0.47, 0.45);
   const fenceMat = std(0x858f8e, 0.61, 0.3);
   const concrete = std(0xacb4ae, 0.9, 0, { map: TX.concrete });
-  const box = (x, y, z, w, h, d, mat, options) => addStatic(xf(new THREE.BoxGeometry(w, h, d), x, y, z), mat, options);
+  const box = (x, y, z, w, h, d, mat, options) => addStatic(xf(propBox(w, h, d), x, y, z), mat, options);
   const paint = (x, y, z, w, d, mat, angle = 0) => addStatic(xf(new THREE.PlaneGeometry(w, d), x, y, z, -Math.PI / 2, 0, angle), mat, { cast: false });
 
   // Elevated staging area and a clear drop into the three marked truck lanes.
@@ -741,7 +743,7 @@ function selectCourse(id) {
     courseGroup = new THREE.Group(); courseGroup.name = id; scene.add(courseGroup);
     STATIC = []; PROPS = []; FOOT = [];
     if (balanceSeed !== null) layoutRandom = seededRandom(balanceSeed + ':layout:' + id);
-    activeCourse.build(); flushStatic();
+    Look.course = id; activeCourse.build(); flushStatic();
     Backdrop.build(activeCourse, FOOT); FOOT = null;
     cached = { group: courseGroup, static: STATIC, props: PROPS };
     courseCache.set(id, cached);

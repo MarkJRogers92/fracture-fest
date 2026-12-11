@@ -186,7 +186,7 @@ function buildCarWash() {
   const runMat = std(0xcdd5dd, 0.82, 0, { map: TX.concrete });
   const steel = std(0xc8ced6, 0.35, 0.9), blue = std(0x1c8fd6, 0.45, 0.15), pink = std(0xff5fa8, 0.5, 0.05), yellow = std(0xffd23f, 0.5);
   const white = std(0xf6f7f8, 0.55), foamA = std(0xffffff, 0.95), foamB = std(0x9fe3ff, 0.9), foamC = std(0xffb3dc, 0.9);
-  const box = (x, y, z, w, h, d, mat, options) => addStatic(xf(new THREE.BoxGeometry(w, h, d), x, y, z), mat, options);
+  const box = (x, y, z, w, h, d, mat, options) => addStatic(xf(propBox(w, h, d), x, y, z), mat, options);
   const text = (label, color, w, h, font, bg) => {
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     const g = c.getContext('2d'); if (bg) { g.fillStyle = bg; g.fillRect(0, 0, w, h); }
@@ -224,8 +224,8 @@ function buildCarWash() {
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(ang, 0, 0)), rot = { x: q.x, y: q.y, z: q.z, w: q.w };
     for (const s of [-1, 1]) {
       const x = s * (WASH_HALF + 0.06), ym = (y0 + y1) / 2 + 0.55, zm = (z0 + z1) / 2;
-      addStatic(xf(new THREE.BoxGeometry(0.1, 0.1, len + 0.02), x, ym + 0.45, zm, ang), steel);
-      addStatic(xf(new THREE.BoxGeometry(0.06, 0.9, 0.06), x, ym, zm, ang), steel);
+      addStatic(xf(propBox(0.1, 0.1, len + 0.02), x, ym + 0.45, zm, ang), steel);
+      addStatic(xf(propBox(0.06, 0.9, 0.06), x, ym, zm, ang), steel);
       staticBox(x, ym, zm, 0.06, 0.55, len / 2, WASH_SURF.rail, rot);
     }
   }

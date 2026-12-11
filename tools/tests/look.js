@@ -1,5 +1,7 @@
 // Acceptance test for the 1.49 look pass. Sections (pick with argv, default all):
 //   shading  baked per-vertex shading on every course's static geometry, the rides, the rider and the crowd
+//   bevels   visible box props have rounded edges; triangles stay within 1.2x of 1.49-before; colliders unchanged
+//            (FF_RECORD=1 prints the numbers for BEFORE from a build without the bevels)
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const http = require('node:http');
@@ -109,7 +111,40 @@ async function shading(browser, errors) {
   await page.context().close();
 }
 
-const SECTIONS = { shading };
+// course triangles and physics colliders, measured on the build before the bevels (FF_RECORD=1)
+const BEFORE = process.env.FF_RECORD ? null : JSON.parse(fs.readFileSync(path.join(__dirname, 'look-before.json'), 'utf8'));
+const courseStats = () => {
+  let tris = 0;
+  FF.courseGroup.traverse(o => { if (o.isMesh && !o.isInstancedMesh) { const g = o.geometry; tris += (g.index ? g.index.count : g.attributes.position.count) / 3; } });
+  const colliders = FF.STATIC.map(c => { const s = c.desc.shape; return [s.type, ...(s.halfExtents ? [s.halfExtents.x, s.halfExtents.y, s.halfExtents.z] : []), s.radius ?? 0, s.halfHeight ?? 0, s.borderRadius ?? 0, c.desc.translation.x, c.desc.translation.y, c.desc.translation.z].map(v => typeof v === 'number' ? +v.toFixed(4) : v).join(':'); });
+  return { tris: Math.round(tris), colliders };
+};
+async function bevels(browser, errors) {
+  const page = await open(browser, seed(), errors);
+  const out = {};
+  for (const id of [...COURSES.slice(1), 'plaza']) {
+    await goCourse(page, id);
+    // models load asynchronously: read once the count holds steady
+    let d = await page.evaluate(`(${courseStats})()`);
+    for (let i = 0; i < 20; i++) {
+      await page.waitForTimeout(1000);
+      const again = await page.evaluate(`(${courseStats})()`);
+      if (again.tris === d.tris) break;
+      d = again;
+    }
+    d.bevelled = await page.evaluate(id => FF.Look?.debug().bevelled?.[id] ?? 0, id);
+    out[id] = { tris: d.tris, colliders: d.colliders };
+    if (process.env.FF_RECORD) { console.log(`  ${id}: ${d.tris} triangles, ${d.colliders.length} colliders`); continue; }
+    assert.ok(d.bevelled >= 8, `${id}: ${d.bevelled} bevelled boxes`);
+    assert.ok(d.tris <= BEFORE[id].tris * 1.2, `${id}: ${d.tris} triangles, before ${BEFORE[id].tris}`);
+    assert.deepEqual(d.colliders, BEFORE[id].colliders, `${id}: colliders changed`);
+    console.log(`  ${id}: ${d.bevelled} bevelled, ${d.tris} triangles (before ${BEFORE[id].tris}), ${d.colliders.length} colliders`);
+  }
+  if (process.env.FF_RECORD) fs.writeFileSync(process.env.FF_RECORD, JSON.stringify(out));
+  await page.context().close();
+}
+
+const SECTIONS = { shading, bevels };
 (async () => {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   url = `http://127.0.0.1:${server.address().port}/index.html?nointro`;

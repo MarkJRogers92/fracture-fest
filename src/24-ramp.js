@@ -56,7 +56,7 @@ function buildRamp() {
   });
   const steel = std(0xc8ced6, 0.35, 0.9), blue = std(0x2f6fd0, 0.5, 0.1), white = std(0xf4f5f2, 0.55), red = std(0xd8262e, 0.45, 0.1);
   const green = std(0x3fbf6a, 0.7), yellow = std(0xffd23f, 0.5), brick = MAT.brick;
-  const box = (x, y, z, w, h, d, mat, options) => addStatic(xf(new THREE.BoxGeometry(w, h, d), x, y, z), mat, options);
+  const box = (x, y, z, w, h, d, mat, options) => addStatic(xf(propBox(w, h, d), x, y, z), mat, options);
   const text = (label, color, w, h, font, bg) => {
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     const g = c.getContext('2d'); if (bg) { g.fillStyle = bg; g.fillRect(0, 0, w, h); }
@@ -146,14 +146,14 @@ function buildRamp() {
   }
   { // laundry cart parked by the ramp entrance, out of the riding line
     const m = propMesh(g => {
-      const bin = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.6, 1.1), std(0x5d7fa8, 0.6)); g.add(bin);
+      const bin = new THREE.Mesh(Look.box(0.8, 0.6, 1.1), std(0x5d7fa8, 0.6)); g.add(bin);
       const sheets = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.18, 1.0), white); sheets.position.y = 0.3; g.add(sheets);
     });
     addProp(m, V3(2.25, RAMP_TOP + 0.32, -5.2), 0.15, [{ d: () => RAPIER.ColliderDesc.cuboid(0.4, 0.3, 0.55), m: 22 }], RAMP_SURF.laundry);
   }
   { // gurney waiting in the bay
     const m = propMesh(g => {
-      const bed = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.1, 2.0), steel); g.add(bed);
+      const bed = new THREE.Mesh(Look.box(0.7, 0.1, 2.0), steel); g.add(bed);
       const mattress = new THREE.Mesh(new RoundedBoxGeometry(0.66, 0.12, 1.9, 2, 0.04), white); mattress.position.y = 0.11; g.add(mattress);
       for (const sx of [-0.3, 0.3]) for (const sz of [-0.85, 0.85]) { const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.7, 6), steel); leg.position.set(sx, -0.4, sz); g.add(leg); }
     });

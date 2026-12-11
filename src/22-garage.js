@@ -127,7 +127,7 @@ function buildGarage() {
   const yellow = std(0xf0c233, 0.55), white = std(0xeeeeea, 0.6), blue = std(0x2d5fa8, 0.5);
   const hazard = std(0x1d1d1f, 0.6), foamMat = std(0x2f7fd0, 0.85), foamStripe = std(0xf1f1ea, 0.85);
   const tire = std(0x17181b, 0.85), chromeMat = std(0xb8c0c6, 0.3, 0.9), sodium = std(0xffe1a6, 0.3, 0, { emissive: 0xffb050, emissiveIntensity: 0.4 });
-  const box = (x, y, z, w, h, d, mat, options) => addStatic(xf(new THREE.BoxGeometry(w, h, d), x, y, z), mat, options);
+  const box = (x, y, z, w, h, d, mat, options) => addStatic(xf(propBox(w, h, d), x, y, z), mat, options);
   const paint = (x, y, z, w, d, mat, angle = 0) => addStatic(xf(new THREE.PlaneGeometry(w, d), x, y, z, -Math.PI / 2, 0, angle), mat, { cast: false });
   const textMat = (text, color = '#f6efd8', w = 512, h = 128, font = 'bold 92px sans-serif', bg = null) => {
     const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -245,7 +245,7 @@ function buildGarage() {
     // parapets on both edges of each ramp
     for (const [ex, outer] of [[xi + s * 0.12, false], [xo + s * 0.12, true]]) {
       const y = GAR_TOP / 2 + 0.45 / Math.cos(GAR_SLOPE);
-      addStatic(xf(new THREE.BoxGeometry(0.24, 0.9, rampLen), ex, y, rampMidZ, GAR_SLOPE), conc, { uv: 0.5 });
+      addStatic(xf(propBox(0.24, 0.9, rampLen), ex, y, rampMidZ, GAR_SLOPE), conc, { uv: 0.5 });
       // the outer edge carries the same mesh fence as the roof, so the ramps don't spill riders off the building
       const hh = outer ? 1.15 : 0.45, yc = GAR_TOP / 2 + hh / Math.cos(GAR_SLOPE);
       staticBox(ex, yc, rampMidZ, 0.12, hh, rampLen / 2, GAR_SURF.parapet, slopeRot);
