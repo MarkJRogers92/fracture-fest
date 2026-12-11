@@ -4,6 +4,7 @@
 //            (FF_RECORD=1 prints the numbers for BEFORE from a build without the bevels)
 //   contact  soft contact shadows under the rider, the ride, the characters and the props
 //   rim      a sun-coloured rim light on the rider, rides and characters; outlines on the rider and ride
+//   ambient  foliage sways, 40 leaves or motes drift near the camera, both stop with reduced motion; surface detail
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const http = require('node:http');
@@ -273,7 +274,58 @@ async function rim(browser, errors) {
   await page.context().close();
 }
 
-const SECTIONS = { shading, bevels, contact, rim };
+async function ambient(browser, errors) {
+  const page = await open(browser, seed(), errors);
+  const watch = () => page.evaluate(async () => {
+    const first = FF.Ambient.debug();
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    const last = FF.Ambient.debug();
+    const moved = Math.max(...first.sample.map((v, i) => Math.abs(v - last.sample[i])));
+    return { ...last, moved };
+  });
+  // the plaza behind the title: foliage sways on the shared leaf and hedge materials, 40 particles drift near the camera
+  const plaza = await watch();
+  const swaying = await page.evaluate(() => {
+    const names = new Set(); FF.courseGroup.traverse(o => { if (o.isMesh) for (const m of [o.material].flat()) if (m.userData.lookSway) names.add(m.uuid); });
+    return names.size;
+  });
+  assert.ok(plaza.sway > 0, `sway ${plaza.sway}`);
+  assert.ok(swaying >= 2, `swaying materials on the plaza ${swaying}`);
+  assert.equal(plaza.particles, 40, 'particles');
+  assert.equal(plaza.near, 40, 'every particle within 25 m of the camera');
+  assert.ok(plaza.moved > 0.02, `particles drift ${plaza.moved}`);
+  assert.equal(plaza.moving, true, 'moving');
+  // reduced motion from the Settings toggle: no sway, particles hold still
+  await page.evaluate(() => { const box = document.getElementById('motion'); box.checked = true; box.dispatchEvent(new Event('input')); });
+  const still = await watch();
+  assert.equal(still.sway, 0, 'no sway with reduced motion');
+  assert.equal(still.moved, 0, 'particles still with reduced motion');
+  assert.equal(still.moving, false, 'not moving');
+  await page.evaluate(() => { const box = document.getElementById('motion'); box.checked = false; box.dispatchEvent(new Event('input')); });
+  // every course twice: still one set of 40
+  for (let round = 0; round < 2; round++) for (const id of COURSES) await goCourse(page, id);
+  const after = await page.evaluate(() => {
+    let meshes = 0; FF.scene.traverse(o => { if (o.name === 'ambient-particles') meshes++; });
+    return { ...FF.Ambient.debug(), meshes };
+  });
+  assert.equal(after.particles, 40, 'particles after every course twice');
+  assert.equal(after.meshes, 1, 'one particle mesh');
+  // surface detail: painted metal, walls and plastics carry the world-space variation, each with its own program key
+  const macro = await page.evaluate(() => {
+    const keys = {};
+    for (const k of ['paint', 'darkMetal', 'brick', 'red', 'white', 'black', 'conc', 'pavers']) keys[k] = { on: !!FF.MAT[k].userData.macroVar, key: FF.MAT[k].customProgramCacheKey() };
+    return keys;
+  });
+  for (const [k, v] of Object.entries(macro)) {
+    assert.ok(v.on, `${k} has macroVar`);
+    assert.ok(v.key.includes('macro'), `${k} program key ${v.key.slice(0, 40)}`);
+  }
+  assert.notEqual(macro.conc.key, macro.pavers.key, 'different settings, different programs');
+  console.log(`  sway ${plaza.sway.toFixed(3)} on ${swaying} materials, drift ${plaza.moved.toFixed(2)} m/s, ${after.particles} particles`);
+  await page.context().close();
+}
+
+const SECTIONS = { shading, bevels, contact, rim, ambient };
 (async () => {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   url = `http://127.0.0.1:${server.address().port}/index.html?nointro`;

@@ -173,7 +173,9 @@ for (const k of ['cityA', 'cityB', 'cityC', 'cityD']) cityFacade(MAT[k]);
 // world-space macro variation (breaks up visible texture tiling) + optional mowing stripes
 function macroVar(mat, amt, scl, stripes = 0) {
   const f = x => x.toFixed(4);
-  mat.onBeforeCompile = sh => {
+  const prev = mat.onBeforeCompile, prevKey = mat.customProgramCacheKey.call(mat);
+  mat.onBeforeCompile = function (sh, renderer) {
+    prev.call(this, sh, renderer);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
@@ -184,8 +186,16 @@ float mvn(vec2 p){ vec2 i = floor(p), u = fract(p); u = u*u*(3.-2.*u); return mi
 { float n = mvn(vWP.xz * ${f(scl)}) * 0.6 + mvn(vWP.xz * ${f(scl * 4)}) * 0.4; diffuseColor.rgb *= 1.0 + (n - 0.5) * ${f(amt)};
   diffuseColor.rgb *= 1.0 + ${f(stripes)} * smoothstep(-0.15, 0.15, sin(vWP.x * 0.75)); }`);
   };
+  // each setting gets its own program: without a key, three.js shares one program between every macroVar material
+  // with the same maps, and the first one compiled sets the strength for all of them
+  mat.customProgramCacheKey = () => `${prevKey}|macro${f(amt)},${f(scl)},${f(stripes)}`;
+  mat.userData.macroVar = true;
 }
 macroVar(MAT.conc, 0.22, 0.12); macroVar(MAT.concWarm, 0.2, 0.12); macroVar(MAT.pavers, 0.25, 0.09); macroVar(MAT.grass, 0.35, 0.06, 0.07); macroVar(MAT.asphalt, 0.3, 0.1);
+// low-strength variation on the remaining large static surfaces: painted metal, walls, plastics (only course
+// geometry that never moves, so the world-space noise cannot swim across a moving object)
+macroVar(MAT.paint, 0.12, 0.15); macroVar(MAT.darkMetal, 0.14, 0.12); macroVar(MAT.brick, 0.16, 0.08);
+macroVar(MAT.red, 0.1, 0.2); macroVar(MAT.white, 0.08, 0.2); macroVar(MAT.black, 0.12, 0.2);
 
 // noise-displaced blob used for foliage, hedges and clouds
 function blob(r, detail = 2, amp = 0.18, seed = Math.random() * 100) {
