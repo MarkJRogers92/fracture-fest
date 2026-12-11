@@ -82,3 +82,7 @@
   Draw calls +3%, triangles +1%, frame time no higher than 1.48 (budget: +10%, +20%, +5%). 1.48's times were noisy in this session (the 1.48 notes measured 6.2–6.7 ms on a quieter run), so the frame-time result reads as "no slower", not "faster".
 - **Screens checked** on a 1280×720 desktop and an iPhone 13: title, Gear Shop, Wardrobe and report, before and after.
 - **Full suite:** 49 of 49 pass. It ran in two halves at the release commit: 24 tests in a second cloud session, 25 here. The rounded-edges check failed on the Freight Yard there (+23.8% triangles, budget +20%). The row of parked store carts was copying the player's cart with its new outline shells: 96 shells and 24.6k triangles, which the outline setting never reached. The carts now copy only the cart parts, and the course is back to +6.5%. look.js, set-dressing, regress, rides, bail-at-lip and web-build were re-run on the fixed build, and all pass.
+
+## Published
+
+Version 1796958231-5741 of the public artifact (https://claude.ai/artifact/S6uFHAoDfh7etndiHTkQL7) carries 1.49.0. Only `game.js` and `index.html` changed; both served files match the build (sha256 bd28e163… and 642df146…). Models, sounds and rapier.wasm are unchanged from 1.48.
