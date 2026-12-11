@@ -30,7 +30,7 @@ const seed = ({ quality = 'performance', rider = 'classic' } = {}) => ({
   'ff-course-records-v1': JSON.stringify({ plaza: { best: 1, cleared: Array.from({ length: 12 }, (_, i) => 'fixture' + i) } }),
 });
 
-async function open(browser, storage, errors, viewport = { width: 1280, height: 720 }, query = '') {
+async function open(browser, storage, errors, viewport = { width: 1280, height: 720 }, query = '', seededRandom = false) {
   const context = await browser.newContext({ viewport, deviceScaleFactor: 1 });
   const page = await context.newPage();
   page.on('pageerror', error => errors.push(error.message));
@@ -40,6 +40,8 @@ async function open(browser, storage, errors, viewport = { width: 1280, height: 
     sessionStorage.setItem('seeded', '1');
     for (const [key, value] of Object.entries(storage)) localStorage.setItem(key, value);
   }, storage);
+  // the same scenery every load (trees and shrubs are scattered with Math.random), for counts that must repeat
+  if (seededRandom) await page.addInitScript(() => { let a = 0x9e3779b9; Math.random = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; });
   await page.goto(url + query, { waitUntil: 'domcontentloaded', timeout: 180000 });
   await page.waitForFunction(() => window.FF && FF.G.state === 'title', null, { timeout: 180000 });
   return page;
@@ -174,12 +176,14 @@ async function shading(browser, errors) {
 const BEFORE = process.env.FF_RECORD ? null : JSON.parse(fs.readFileSync(path.join(__dirname, 'look-before.json'), 'utf8'));
 const courseStats = () => {
   let tris = 0;
-  FF.courseGroup.traverse(o => { if (o.isMesh && !o.isInstancedMesh) { const g = o.geometry; tris += (g.index ? g.index.count : g.attributes.position.count) / 3; } });
+  // built course geometry only: the spectators' skinned bodies load in their own time, so counting them would make the
+  // total depend on when it is read
+  FF.courseGroup.traverse(o => { if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh) { const g = o.geometry; tris += (g.index ? g.index.count : g.attributes.position.count) / 3; } });
   const colliders = FF.STATIC.map(c => { const s = c.desc.shape; return [s.type, ...(s.halfExtents ? [s.halfExtents.x, s.halfExtents.y, s.halfExtents.z] : []), s.radius ?? 0, s.halfHeight ?? 0, s.borderRadius ?? 0, c.desc.translation.x, c.desc.translation.y, c.desc.translation.z].map(v => typeof v === 'number' ? +v.toFixed(4) : v).join(':'); });
   return { tris: Math.round(tris), colliders };
 };
 async function bevels(browser, errors) {
-  const page = await open(browser, seed(), errors);
+  const page = await open(browser, seed(), errors, undefined, '', true);
   const out = {};
   for (const id of [...COURSES.slice(1), 'plaza']) {
     await goCourse(page, id);
