@@ -105,4 +105,4 @@ The `look.js signs` check (car wash lettering fits) could not be shown failing o
 
 ## Published
 
-PUBLISHED_PLACEHOLDER
+Published to the public artifact (https://claude.ai/artifact/S6uFHAoDfh7etndiHTkQL7) as version `1796971158-60c0`, over 1.49's `1796958231-5741`. Only `game.js` (sha256 `a17f81b9…`) and `index.html` (`f3cb5256…`) changed; both hashes were checked against the served files after publishing. Models, sounds and `rapier.wasm` are unchanged.
