@@ -6,6 +6,9 @@
 // - 1.26: the chase shows in a security-camera feed in the corner for a few seconds after the shout, then goes.
 // - 1.42: the feed steps aside while the x-ray hit is on.
 // - A retry puts him back on watch. He is not there in Safety Trials, nor on a course without a spot.
+// - 1.52: the mall cop. On the Final Sale Mall he stands on the upper floor beside the escalator top and chases the
+//   cart down the escalator itself: he drops well below the deck, stays between the escalator's sides with his feet
+//   on the steps, and once he gives up the moving steps carry him on down.
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -29,7 +32,8 @@ const { chromium } = require('playwright');
     await page.evaluate(() => FF.Guard.load());
     await page.waitForFunction(() => FF.Guard.loaded, null, { timeout: 60000 });
 
-    for (const course of ['plaza', 'loading-dock', 'garage']) {
+    for (const course of ['plaza', 'loading-dock', 'garage', 'mall']) {
+      const down = course === 'mall';
       const run = await page.evaluate(course => {
         for (let i = 0; i < 4 && FF.G.state !== 'title'; i++) { document.getElementById('coursesbtn')?.click(); FF.advance(0.05, 60, false); }
         document.querySelector('[data-mode=arcade]').click(); document.querySelector(`[data-course="${course}"]`).click(); FF.advance(0.1, 60, false);
@@ -39,15 +43,20 @@ const { chromium } = require('playwright');
         const c = FF.cart.translation(), yaw = FF.Guard.root.rotation.y;
         out.facing = Math.cos(yaw - Math.atan2(c.x - g.x, c.z - g.z));
         FF.key('Space'); FF.advance(1 / 60, 60, false); FF.G.charge = 0.7; FF.key('Space', 'keyup');
+        const half = FF.MALL.HALF, ground = (x, z) => FF.course.groundAt(x, z);
+        let offStep = 0, wide = 0, stompZ = null;
         const tasks = [], clips = new Set(); let minY = Infinity, hey = false, stompAt = null, feedFrom = null, feedTo = null, feedShown = true, xrayClear = true;
         for (let i = 0; i < 600; i++) {
           FF.advance(1 / 60, 60, false);
           if (tasks.at(-1) !== FF.Guard.task) tasks.push(FF.Guard.task);
           clips.add(FF.Guard.playing); minY = Math.min(minY, g.y);
           hey ||= FF.texts.some(t => t.life > 0 && t.s.visible && Math.hypot(t.s.position.x - g.x, t.s.position.z - g.z) < 1.2 && t.s.position.y > g.y + 1.6);   // the comic word over his head
-          if (stompAt === null && FF.Guard.task === 'stomp') stompAt = i / 60;
+          if (stompAt === null && FF.Guard.task === 'stomp') { stompAt = i / 60; stompZ = g.z; }
+          offStep = Math.max(offStep, Math.abs(g.y - ground(g.x, g.z)));             // feet on the floor or the steps
+          if (g.y < out.deckY - 0.1) wide = Math.max(wide, Math.abs(g.x) - (half - 0.3));   // below the deck: between the sides
           if (FF.Guard.feeding) { feedFrom ??= i / 60; feedTo = i / 60; if (i % 15 === 0) { FF.Guard.drawFeed(); const shown = document.getElementById('cctv')?.classList.contains('on'); if (FF.G.xray > 0.05) { if (shown) xrayClear = false; } else if (!shown) feedShown = false; } }
         }
+        out.offStep = offStep; out.wide = wide; out.rode = stompZ === null ? 0 : g.z - stompZ;
         out.tasks = tasks; out.clips = [...clips]; out.drop = out.deckY - minY; out.hey = hey; out.stompAt = stompAt; FF.Guard.drawFeed(); out.feed = { from: feedFrom, to: feedTo, shown: feedShown, xrayClear, after: FF.Guard.feeding || document.getElementById('cctv').classList.contains('on') };
         FF.key('KeyR'); FF.advance(0.3, 60, false);
         out.back = { task: FF.Guard.task };
@@ -62,8 +71,16 @@ const { chromium } = require('playwright');
       assert.deepEqual(run.tasks.slice(0, 3), ['shout', 'chase', 'stomp'], `${course}: the chase did not run in order (${run.tasks})`);
       assert.ok(run.clips.includes('run') && run.clips.includes('shout') && run.clips.includes('stomp'), `${course}: a clip did not play (${run.clips})`);
       assert.ok(run.hey, `${course}: no "HEY!" on launch`);
-      assert.ok(run.drop < 0.05, `${course}: the guard ran off the deck (dropped ${run.drop.toFixed(2)} m)`);
-      assert.ok(run.stompAt !== null && run.stompAt < 4.5, `${course}: the guard never gave up the chase`);
+      assert.ok(run.offStep < 0.05, `${course}: the guard's feet left the ground (${run.offStep.toFixed(2)} m)`);
+      if (down) {
+        assert.ok(run.drop > 1.5, `${course}: the mall cop did not chase down the escalator (dropped ${run.drop.toFixed(2)} m)`);
+        assert.ok(run.wide <= 0, `${course}: the mall cop left the escalator steps (${run.wide.toFixed(2)} m past the side)`);
+        assert.ok(run.rode > 0.3, `${course}: the escalator did not carry the mall cop down after he gave up (${run.rode.toFixed(2)} m)`);
+        assert.ok(run.stompAt !== null && run.stompAt < 6, `${course}: the mall cop never gave up the chase`);
+      } else {
+        assert.ok(run.drop < 0.05, `${course}: the guard ran off the deck (dropped ${run.drop.toFixed(2)} m)`);
+        assert.ok(run.stompAt !== null && run.stompAt < 4.5, `${course}: the guard never gave up the chase`);
+      }
       assert.ok(run.feed.from !== null && run.feed.from < 0.5, `${course}: no security-camera feed at the shout`);
       assert.ok(run.feed.to - run.feed.from > 2 && run.feed.to - run.feed.from < 4.5, `${course}: the camera feed ran ${(run.feed.to - run.feed.from).toFixed(1)} s`);
       assert.ok(run.feed.shown, `${course}: the camera feed was not on screen while it ran`);

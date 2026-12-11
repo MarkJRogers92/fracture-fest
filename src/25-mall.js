@@ -132,7 +132,7 @@ const Mall = (() => {
   return {
     step, update, hit, reset, splash,
     setTreads(down, up) { treads = down; upTreads = up; }, setJet(list) { jet = list; }, initDrops,
-    get belt() { return belt; }, set belt(on) { belt = !!on; },
+    get belt() { return belt; }, set belt(on) { belt = !!on; }, treadSpeed: TREAD_SPEED,
     get splashes() { return splashes; }, set splashes(n) { splashes = n; },
   };
 })();

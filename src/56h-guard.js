@@ -2,7 +2,8 @@
 // A grumpy security guard (a rigged Meshy model with idle, run, shout and stomp clips) keeps watch beside the start
 // deck on the courses that have one. He glares at the cart while you line up. The moment you launch he blows his
 // whistle and shouts, then gives chase: he runs after the cart until the deck runs out, or he gives up, and stamps
-// his feet. Purely visual: no collider, no effect on scoring. Not in Safety Trials, where the stage is sanctioned.
+// his feet. On the Final Sale Mall he is the mall cop: he follows the cart onto the down-escalator and runs down the
+// moving steps after it, and when he gives up the steps carry him on down while he stamps. Purely visual: no collider, no effect on scoring. Not in Safety Trials, where the stage is sanctioned.
 import { GLTFLoader as GuardLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 
@@ -35,7 +36,13 @@ async function loadMeshyRig(id, height, loops) {
 const Guard = (() => {
   const HEIGHT = 1.78, RUN_SPEED = 4.6, CHASE_FOR = 2.6;
   // where he stands, from the course's start: [sideways, down the run]
-  const SPOTS = { plaza: [2.9, 3.4], 'loading-dock': [2.8, 3.2], garage: [2.5, 3.0] };
+  const SPOTS = { plaza: [2.9, 3.4], 'loading-dock': [2.8, 3.2], garage: [2.5, 3.0], mall: [2.0, 3.0] };
+  // courses where the chase carries on downhill: where below the deck he may run, how far to each side, where he pulls
+  // up, how long he keeps at it, how far ahead the cart may get, and the speed of the steps under him once he stops
+  const DOWNHILL = {
+    mall: { on: (x, z) => z >= MALL_RUN_START - 0.4 && z <= MALL_RUN_FLAT, half: MALL_HALF - 0.45, chase: 3.6, reach: 60,
+      belt: (x, z) => Mall.belt && Math.abs(x) < MALL_HALF && z > MALL_RUN_START && z < MALL_RUN_FLAT ? Mall.treadSpeed : 0 },
+  };
   const root = new THREE.Group();
   root.visible = false; scene.add(root);
   Look.contact.add(root, 0.38, 'guard', { rest: 0 });   // a soft shadow at the feet
@@ -173,17 +180,23 @@ const Guard = (() => {
       face(cart.x, cart.z, dt, 6);
       if (clock - taskAt > Math.min(1.1, length('shout') * 0.6)) { task = 'chase'; taskAt = clock; fade('run'); }
     } else if (task === 'chase') {
-      // run toward the cart along the deck, and pull up at its edge
+      // run toward the cart along the deck, and pull up at its edge (or, downhill, keep to the run and stop at its foot)
+      const hill = DOWNHILL[activeCourse.id];
       const dx = cart.x - root.position.x, dz = cart.z - root.position.z, d = Math.hypot(dx, dz) || 1;
-      const step = RUN_SPEED * dt, nx = root.position.x + dx / d * step, nz = root.position.z + dz / d * step;
-      const ground = groundAt(nx, nz), edge = ground < home.y - 0.1;   // even the first stair down
-      if (!edge) { root.position.set(nx, ground, nz); face(cart.x, cart.z, dt, 8); }
-      if (edge || clock - taskAt > CHASE_FOR || d > 16) { task = 'stomp'; taskAt = clock; fade('stomp'); }
-    } else if (task === 'stomp') {
-      if (clock - taskAt > length('stomp')) { task = 'glare'; fade('idle'); }
+      const step = RUN_SPEED * dt, nz = root.position.z + dz / d * step;
+      let nx = root.position.x + dx / d * step;
+      const downhill = hill && hill.on(nx, nz);
+      if (downhill) nx = clamp(nx, -hill.half, hill.half);
+      const ground = groundAt(nx, nz), edge = ground < home.y - 0.1 && !downhill;   // even the first stair down
+      const foot = hill && !downhill && root.position.y < home.y - 0.1;            // run out of steps
+      if (!edge && !foot) { root.position.set(nx, ground, nz); face(cart.x, cart.z, dt, 8); }
+      if (edge || foot || clock - taskAt > (hill?.chase ?? CHASE_FOR) || d > (hill?.reach ?? 16)) { task = 'stomp'; taskAt = clock; fade('stomp'); }
     } else {
-      const p = state === 'ragdoll' || state === 'settle' || state === 'report' ? RB.pelvis.translation() : cart;
-      face(p.x, p.z, dt, 3);
+      if (task === 'stomp') { if (clock - taskAt > length('stomp')) { task = 'glare'; fade('idle'); } }
+      else { const p = state === 'ragdoll' || state === 'settle' || state === 'report' ? RB.pelvis.translation() : cart; face(p.x, p.z, dt, 3); }
+      // stood on moving steps: they carry him on down
+      const belt = DOWNHILL[activeCourse.id]?.belt(root.position.x, root.position.z) ?? 0;
+      if (belt) { root.position.z += belt * dt; root.position.y = groundAt(root.position.x, root.position.z); }
     }
     lastState = state;
     root.visible = !Replay.active;
