@@ -77,7 +77,7 @@ Five announcements read by an ElevenLabs announcer voice ("Smooth Announcer", el
 - **`tools/tests/mall-sounds.js`** now expects the plaza's own loop, both before the mall and after leaving it, where it used to expect no loop. It still checks that the mall's loop stops. It now waits for 48 sounds.
 - **Caption placement measured on five devices** (iPhone 13, iPhone SE, Pixel 7, iPhone 13 landscape, iPad Mini). The caption clears the hint on all of them.
 - **Screenshots** on desktop 1280×720 and iPhone 13: title and run.
-- Speed: PERF
+- **Speed** (iPhone 13 emulation, Performance setting, frame time mid-crash, average of rounds 1–3, against 1.52): Civic Center Steps 8.1 ms (1.52: 8.9 ms) and Final Sale Mall 6.9 ms (1.52: 6.8 ms), with the same draw calls. The loops are audio only, so the frame cost is unchanged within software-rendering noise.
 - Suite: SUITE
 
 ## Cost
