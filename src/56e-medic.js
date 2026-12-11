@@ -10,6 +10,7 @@ const Medic = (() => {
   const HEIGHT = 1.74, REACT = { bull: 'cheer', mat: 'thumbs', miss: 'shrug' };
   const root = new THREE.Group();
   root.visible = false; scene.add(root);
+  Look.contact.add(root, 0.38, 'medic', { rest: 0 });   // a soft shadow at the feet
   let model = null, mixer = null, actions = {}, loading = null, placedFor = null, playing = 'idle', yaw = 0, wantYaw = 0, backAt = 0;
   // task: 'post' (by the mat, or away), 'run' (to the rider), 'tend' (checking on them). clock: her own, as the sim
   // clock can stand still on the report

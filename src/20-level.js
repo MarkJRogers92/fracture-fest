@@ -512,7 +512,7 @@ function buildPlaza() {
 // ---------- dynamic props ----------
 function propMesh(build) { const g = new THREE.Group(); build(g); g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); courseGroup.add(g); return g; }
 function lathe(pts, seg = 24) { return new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), seg); }
-function addProp(mesh, pos, rotY, colliders, surf, kinematic = null) { PROPS.push({ mesh, pos, rotY, colliders, surf, kinematic }); }
+function addProp(mesh, pos, rotY, colliders, surf, kinematic = null) { PROPS.push({ mesh, pos, rotY, colliders, surf, kinematic }); Look.contact.add(mesh, null, 'prop', { course: activeCourse.id }); }
 function buildPlazaProps() {
   const canMat = std(0x2f6044, 0.5, 0.45), lidMat = std(0x24493a, 0.45, 0.5);
   for (const [x, z] of [[-1.7, 9.4], [1.5, 11.8]]) {
@@ -743,7 +743,7 @@ function selectCourse(id) {
     courseGroup = new THREE.Group(); courseGroup.name = id; scene.add(courseGroup);
     STATIC = []; PROPS = []; FOOT = [];
     if (balanceSeed !== null) layoutRandom = seededRandom(balanceSeed + ':layout:' + id);
-    Look.course = id; activeCourse.build(); flushStatic();
+    Look.course = id; Look.contact.clear(id); activeCourse.build(); flushStatic();
     Backdrop.build(activeCourse, FOOT); FOOT = null;
     cached = { group: courseGroup, static: STATIC, props: PROPS };
     courseCache.set(id, cached);

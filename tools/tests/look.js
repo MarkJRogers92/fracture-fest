@@ -2,6 +2,7 @@
 //   shading  baked per-vertex shading on every course's static geometry, the rides, the rider and the crowd
 //   bevels   visible box props have rounded edges; triangles stay within 1.2x of 1.49-before; colliders unchanged
 //            (FF_RECORD=1 prints the numbers for BEFORE from a build without the bevels)
+//   contact  soft contact shadows under the rider, the ride, the characters and the props
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const http = require('node:http');
@@ -144,7 +145,66 @@ async function bevels(browser, errors) {
   await page.context().close();
 }
 
-const SECTIONS = { shading, bevels };
+async function contact(browser, errors) {
+  const page = await open(browser, seed(), errors, undefined, '?nointro&balanceSeed=contact');
+  // at aim on the plaza: patches for the rider, the ride and the props, the ride's flat on the ground under the cart
+  const aim = await page.evaluate(() => {
+    FF.manualFrames = true;
+    document.getElementById('startbtn').click(); FF.advance(0.3, 30, true);
+    const c = FF.Look.debug().contacts, ride = c.list.find(e => e.name === 'ride'), t = FF.cart.translation();
+    return { count: c.count, opacity: c.opacity, ride, cart: { x: t.x, z: t.z }, ground: ride && FF.course.groundAt(ride.x, ride.z) };
+  });
+  assert.ok(aim.count >= 6, `plaza contacts ${aim.count}`);
+  assert.equal(aim.opacity, 0.55, 'performance opacity');
+  assert.ok(aim.ride, 'ride patch');
+  assert.ok(Math.abs(aim.ride.y - aim.ground) < 0.05, `ride patch ${aim.ride.y.toFixed(3)} vs ground ${aim.ground.toFixed(3)}`);
+  assert.ok(Math.hypot(aim.ride.x - aim.cart.x, aim.ride.z - aim.cart.z) < 0.1, 'ride patch under the cart at aim');
+  // through a run: the ride's patch follows the cart; nothing more than 2.5 m up shows a patch
+  const runInfo = await page.evaluate(() => {
+    let worst = 0, high = 0, n = 0;
+    FF.key('Space'); for (let i = 0; i < 90 && FF.G.charge < 0.9; i++) FF.advance(1 / 30, 30, false); FF.key('Space', 'keyup');
+    for (let i = 0; i < 600 && FF.G.state !== 'report'; i++) {
+      FF.advance(1 / 30, 30, false);
+      const c = FF.Look.debug().contacts;
+      if (FF.G.state === 'rolling') { const r = c.list.find(e => e.name === 'ride'), t = FF.cart.translation(); worst = Math.max(worst, Math.hypot(r.x - t.x, r.z - t.z)); n++; }
+      for (const e of c.list) if (e.height > 2.5 && e.opacity > 0) high++;
+    }
+    return { worst, high, n };
+  });
+  assert.ok(runInfo.n > 5, `rolling frames ${runInfo.n}`);
+  assert.ok(runInfo.worst < 0.1, `ride patch strayed ${runInfo.worst.toFixed(3)} m from the cart`);
+  assert.equal(runInfo.high, 0, 'patches shown for objects above 2.5 m');
+  // a probe lifted 3 m shows no patch; on the ground it shows the full opacity
+  const probe = await page.evaluate(() => {
+    const o = new FF.THREE.Object3D(); FF.scene.add(o);
+    const g = FF.course.groundAt(0, 4); o.position.set(0, g + 3, 4); o.updateMatrixWorld();
+    FF.Look.contact.add(o, 0.5, 'probe'); FF.advance(0, 60, false); FF.Look.update(1 / 60);
+    const up = FF.Look.debug().contacts.list.find(e => e.name === 'probe').opacity;
+    o.position.y = g; o.updateMatrixWorld(); FF.Look.update(1 / 60);
+    const down = FF.Look.debug().contacts.list.find(e => e.name === 'probe').opacity;
+    FF.Look.contact.remove(o); FF.scene.remove(o);
+    return { up, down };
+  });
+  assert.equal(probe.up, 0, 'probe 3 m up');
+  assert.ok(probe.down > 0.5, `probe on the ground ${probe.down}`);
+  // one draw call for every patch
+  const calls = await page.evaluate(() => {
+    const draw = () => { FF.renderer.info.reset(); FF.renderer.info.autoReset = false; FF.renderer.render(FF.scene, FF.camera); const n = FF.renderer.info.render.calls; FF.renderer.info.autoReset = true; return n; };
+    const on = draw(); FF.Look.contactMesh.visible = false; const off = draw(); FF.Look.contactMesh.visible = true;
+    return on - off;
+  });
+  assert.equal(calls, 1, `contact draw calls ${calls}`);
+  // the count holds after visiting every course twice
+  await page.evaluate(() => FF.key('Escape'));
+  const first = aim.count;
+  for (const round of [1, 2]) for (const id of [...COURSES.slice(1), 'plaza']) await goCourse(page, id);
+  const again = await page.evaluate(() => { FF.chooseRide('cart'); FF.Look.update(1 / 60); return FF.Look.debug().contacts.count; });
+  assert.equal(again, first, `plaza contacts after two rounds: ${again}, first ${first}`);
+  console.log(`  plaza ${first} contacts, ride patch ${runInfo.worst.toFixed(3)} m off at worst, 1 draw call`);
+  await page.context().close();
+}
+
+const SECTIONS = { shading, bevels, contact };
 (async () => {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   url = `http://127.0.0.1:${server.address().port}/index.html?nointro`;

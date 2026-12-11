@@ -8,6 +8,7 @@ const Attendant = (() => {
   const HEIGHT = 1.8, SPOT = { x: 5.6, z: 7.5 }, JOG = 3.2, WAVE_RATE = 1.6, CALL_SHOWN = 4.5;
   const root = new THREE.Group();
   root.visible = false; scene.add(root);
+  Look.contact.add(root, 0.38, 'attendant', { rest: 0 });   // a soft shadow at the feet
   let model = null, mixer = null, actions = {}, loading = null, playing = 'idle', yaw = 0, clock = 0;
   // task: 'post' (waving you in), 'send' (the wave off), 'watch', 'jog' (to the pit edge), 'call' (on the phone)
   let shown = false, task = 'post', taskAt = 0, placed = false, sentRun = null, calledRun = null, lastState = null, nextWave = 0, downAt = 0;

@@ -104,5 +104,77 @@ const Look = (() => {
     return bevelBox(w, h, d, Math.min(r ?? m * 0.08, 0.05, m * 0.45));
   }
 
-  return { bake, shaded: shadedMat, shadeGroup, box, set course(id) { course = id; }, debug: () => ({ shaded, bevelled: { ...bevelled } }) };
+  // ---- soft contact shadows: a dark blur on the ground under things that touch it, all in one draw call. They fill
+  // the gap where shadow maps are off (the phone setting) and soften the contact where they are on.
+  const MAX_CONTACTS = 96, FADE_H = 2.5;
+  const entries = [];
+  let mesh = null, shown = 0, baseOpacity = 0.3;
+  const v = new THREE.Vector3(), m4 = new THREE.Matrix4(), q0 = new THREE.Quaternion(), s3 = new THREE.Vector3(), p3 = new THREE.Vector3();
+  function makeMesh() {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.45, 'rgba(255,255,255,0.6)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+    const tex = new THREE.CanvasTexture(c);
+    const mat = new THREE.MeshBasicMaterial({ color: 0x1b140f, alphaMap: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const shade = new THREE.InstancedBufferAttribute(new Float32Array(MAX_CONTACTS), 1);
+    mat.onBeforeCompile = sh => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aShade;\nvarying float vShade;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShade = aShade;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vShade;')
+        .replace('#include <alphamap_fragment>', '#include <alphamap_fragment>\ndiffuseColor.a *= vShade;');
+    };
+    mat.customProgramCacheKey = () => 'lookContact';
+    const geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    geo.setAttribute('aShade', shade);
+    mesh = new THREE.InstancedMesh(geo, mat, MAX_CONTACTS);
+    mesh.name = 'contact-shadows'; mesh.frustumCulled = false; mesh.renderOrder = 1; mesh.count = 0;
+    mesh.castShadow = mesh.receiveShadow = false;
+    scene.add(mesh);
+  }
+  const contact = {
+    // radius in metres, or a function returning it; rest = height of the object's origin above its own base
+    // (measured from its bounds when left out); course = the course id it belongs to (left out: everywhere)
+    add(obj, radius, name = '', { rest, course: courseId = '', when = null } = {}) {
+      if (rest === undefined || radius == null) {
+        const b = new THREE.Box3().setFromObject(obj), o = obj.getWorldPosition(new THREE.Vector3());
+        if (rest === undefined) rest = b.isEmpty() ? 0 : Math.max(0, o.y - b.min.y);
+        if (radius == null) radius = b.isEmpty() ? 0.4 : Math.max(b.max.x - b.min.x, b.max.z - b.min.z) * 0.58;
+      }
+      const e = { obj, radius, name, rest, course: courseId, when, x: 0, y: 0, z: 0, height: 0, opacity: 0 };
+      entries.push(e); return e;
+    },
+    remove(obj) { for (let i = entries.length - 1; i >= 0; i--) if (entries[i].obj === obj) entries.splice(i, 1); },
+    clear(courseId) { for (let i = entries.length - 1; i >= 0; i--) if (entries[i].course && entries[i].course === courseId) entries.splice(i, 1); },
+  };
+  const live = o => { for (; o; o = o.parent) { if (!o.visible) return false; if (o === scene) return true; } return false; };
+  const active = e => (!e.course || e.course === activeCourse.id) && (!e.when || e.when()) && live(e.obj);
+  function update() {
+    if (!mesh) makeMesh();
+    baseOpacity = settings.quality === 'performance' ? 0.55 : 0.3;
+    const shade = mesh.geometry.attributes.aShade;
+    let i = 0; shown = 0;
+    for (const e of entries) {
+      if (!active(e)) continue;
+      e.obj.getWorldPosition(v);
+      const ground = groundAt(v.x, v.z), h = v.y - e.rest - ground, k = clamp(1 - h / FADE_H, 0, 1);
+      e.x = v.x; e.y = ground; e.z = v.z; e.height = h; e.opacity = baseOpacity * k;
+      if (i >= MAX_CONTACTS || k <= 0) continue;
+      const r = (typeof e.radius === 'function' ? e.radius() : e.radius) * 2 * (0.55 + 0.45 * k);
+      m4.compose(p3.set(v.x, ground + 0.015, v.z), q0, s3.set(r, 1, r));
+      mesh.setMatrixAt(i, m4); shade.setX(i, k); i++; shown++;
+    }
+    mesh.count = i; mesh.instanceMatrix.needsUpdate = true; shade.needsUpdate = true;
+    mesh.material.opacity = baseOpacity;
+  }
+  function contactDebug() {
+    const list = entries.filter(active).map(e => ({ name: e.name, x: e.x, y: e.y, z: e.z, height: e.height, opacity: e.opacity }));
+    return { count: list.length, shown, opacity: baseOpacity, list };
+  }
+
+  return {
+    bake, shaded: shadedMat, shadeGroup, box, contact, update, set course(id) { course = id; },
+    get contactMesh() { return mesh; },
+    debug: () => ({ shaded, bevelled: { ...bevelled }, contacts: contactDebug() }),
+  };
 })();

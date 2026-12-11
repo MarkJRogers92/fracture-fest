@@ -38,6 +38,7 @@ const Guard = (() => {
   const SPOTS = { plaza: [2.9, 3.4], 'loading-dock': [2.8, 3.2], garage: [2.5, 3.0] };
   const root = new THREE.Group();
   root.visible = false; scene.add(root);
+  Look.contact.add(root, 0.38, 'guard', { rest: 0 });   // a soft shadow at the feet
   let model = null, mixer = null, actions = {}, loading = null, playing = 'idle', yaw = 0, clock = 0;
   // task: 'post' (on watch), 'shout' (the whistle), 'chase' (after the cart), 'stomp' (gave up), 'glare' (watching)
   let shown = false, task = 'post', taskAt = 0, placedFor = null, chasedRun = null, lastState = null;
