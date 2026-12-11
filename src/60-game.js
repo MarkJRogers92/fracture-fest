@@ -1021,9 +1021,11 @@ function recordRun(score, bill) {
 function achievementsHTML(earned) {
   return earned.map(a => {
     const item = a.unlocks ? Wardrobe.ITEMS[a.unlocks] : null;
-    return `<p class="trial-tip achievement-note"><strong>Achievement</strong> · ${a.name}${item ? ` · unlocks ${item.name} in the Wardrobe` : ''}${item && item.price === null ? ` <button type="button" class="quiet report-wear" data-wear="${a.unlocks}">Wear it</button>` : ''}</p>`;
+    return `<p class="achievement-note"><strong>Achievement</strong> · ${a.name}${item ? ` · unlocks ${item.name}` : ''}${item && item.price === null ? ` <button type="button" class="quiet report-wear" data-wear="${a.unlocks}">Wear it</button>` : ''}</p>`;
   }).join('');
 }
+// the report's rank card carries the run's achievements, so they read as one block
+const withAchievements = (card, notes) => notes ? card.replace(/<\/section>\s*$/, `${notes}</section>`) : card;
 // Wear it (the pop-up, the report line, the Medical File): put the item on, then show it in the Wardrobe
 function wearUnlock(id) {
   const item = Wardrobe.ITEMS[id];
@@ -1089,10 +1091,9 @@ function showSafetyReport() {
     ${drill.html}
     ${result.objectivesHTML}
     ${landingHTML}
-    ${rank.html}${achieved}
+    ${withAchievements(rank.html, achieved)}
     ${result.claimedMilestones?.map(award => `<p class="trial-tip"><strong>${award.name}</strong> · +${fmt(award.credits)} credits</p>`).join('') ?? ''}
-    ${tip ? `<p class="trial-tip">${tip}</p>` : ''}
-    ${ghostSaved ? '<p class="trial-tip ghost-note"><strong>New ghost saved</strong> · Your next attempt here races this run.</p>' : ''}
+    ${tip || ghostSaved ? `<p class="trial-tip report-note">${[ghostSaved ? tip.replace(/\.$/, '') : tip, ghostSaved && 'New ghost saved'].filter(Boolean).join(' · ')}</p>` : ''}
     <div class="cols"><div class="xray">${skeletonSVG()}</div>
     <div class="inj"><h4>DIAGNOSES (${injuries.length})</h4>${rows || '<p>No injuries recorded.</p>'}</div></div>
     </div></div>`;
@@ -1168,9 +1169,8 @@ function showReport() {
     <div><div class="lbl">ESTIMATED BILL</div><div class="big" style="font-size:24px;color:#c0392b">$${fmt(bill)}</div></div>
     <div class="report-actions"><button class="btn" id="againbtn">Retry (R)</button>${Replay.reportButtons()}<button class="quiet" id="coursesbtn">Courses</button></div></div>
     ${career?.html ?? ''}
-    ${ghostSaved ? `<p class="trial-tip ghost-note"><strong>New ghost saved</strong> · ${ghostNote ? ghostNote + '. ' : ''}Your next attempt here races this run.</p>` : ghostNote ? `<p class="trial-tip ghost-note">${ghostNote}.</p>` : ''}
-    <p class="trial-tip">${runTip}${Replay.bailLink()}</p>
-    ${rank.html}${achieved}
+    <p class="trial-tip report-note">${[runTip.replace(/\.$/, ''), ghostNote, ghostSaved && 'New ghost saved'].filter(Boolean).join(' · ')}${Replay.bailLink()}</p>
+    ${withAchievements(rank.html, achieved)}
     ${unlockHTML}${dailyHTML}
     ${objectivesHTML}
     ${contract.html}

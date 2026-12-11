@@ -1,7 +1,7 @@
 // Acceptance test for the 1.49 menus. Sections (pick with argv, default all):
 //   title   the icon set; a lighter title screen that keeps every name for screen readers, fits a 720p desktop
 //           without scrolling and an iPhone 13 down to "Crash now"; the challenges chip by keyboard and controller
-//   shop    the Gear Shop and Wardrobe show one row's longer line at a time; prices show the coin, names keep "credits"
+//   shop    the Wardrobe shows one row's joke line at a time, Safety Gear keeps what each item protects; prices show the coin, names keep "credits"
 //   report  one merged note, the achievement inside the rank card, challenges as chips with progress, fewer words
 //   (FF_RECORD=1 prints the visible word counts, for WORDS_148 and REPORT_WORDS_148, from a 1.48 build)
 const assert = require('node:assert/strict');
@@ -151,11 +151,12 @@ async function shop(browser, errors) {
   const page = await open(browser, errors);
   const shown = () => page.evaluate(() => [...document.querySelectorAll('.gear-shop .desc')].filter(d => d.getClientRects().length).map(d => d.closest('[data-gear-card],[data-ward]')?.dataset.gearCard || d.closest('[data-ward]')?.dataset.ward));
   await page.click('#gearbtn');
+  await page.click('[data-gear-tab="safety"]');
   await page.waitForSelector('.gear-shop [data-gear-card]', { state: 'visible' });
-  assert.ok((await shown()).length <= 1, `one line at a time in Safety Gear (${await shown()})`);
-  const second = await page.evaluate(() => document.querySelectorAll('.gear-shop [data-gear-card]')[1].dataset.gearCard);
-  await page.focus(`.gear-shop [data-gear-card="${second}"] button`);
-  assert.deepEqual(await shown(), [second], 'the focused card shows its line');
+  // Safety Gear keeps every coverage line: it says what the item protects, and an unaffordable item's button cannot take focus
+  const coverage = await page.evaluate(() => [...document.querySelectorAll('.gear-shop [data-gear-card] h3 + p')].filter(p => p.getClientRects().length && p.textContent.trim()).length);
+  const cards = await page.evaluate(() => document.querySelectorAll('.gear-shop [data-gear-card]').length);
+  assert.equal(coverage, cards, 'every Safety Gear card says what it protects');
   const prices = await page.evaluate(() => [...document.querySelectorAll('.gear-shop [data-gear-card] button')].map(b => ({ coin: !!b.querySelector('use[href="#i-coin"]'), label: b.getAttribute('aria-label'), text: b.innerText })));
   for (const p of prices.filter(p => /Buy|Upgrade/.test(p.label))) {
     assert.ok(p.coin, `price shows the coin (${p.text})`);
@@ -170,7 +171,7 @@ async function shop(browser, errors) {
   assert.ok(cap.coin, 'wardrobe price shows the coin'); assert.match(cap.label, /60 credits/); assert.match(cap.text, /60/);
   const locked = await page.evaluate(() => { const b = document.querySelector('[data-ward="crown"] .ward-act'); return { lock: !!b.querySelector('use[href="#i-lock"]'), label: b.getAttribute('aria-label') }; });
   assert.ok(locked.lock, 'a locked item shows the lock'); assert.match(locked.label, /locked/);
-  console.log(`  shop: one line at a time, ${prices.length} gear prices with the coin`);
+  console.log(`  shop: ${cards} gear cards keep their coverage, ${prices.length} gear prices with the coin; Wardrobe one line at a time`);
   await page.context().close();
 }
 

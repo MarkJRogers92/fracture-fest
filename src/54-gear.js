@@ -138,7 +138,7 @@ const Gear = (() => {
       </fieldset>
       <p>Switch loadouts for free. Purchased gear works with every loadout.</p>
       <div class="gear-items">${itemList.map(([id, item]) => `<article class="gear-card" data-gear-card="${id}">
-        <div><h3>${item.name}</h3><p class="desc">${item.coverage}</p><p class="gear-effect"></p></div>
+        <div><h3>${item.name}</h3><p>${item.coverage}</p><p class="gear-effect"></p></div>
         <button type="button" class="quiet"></button>
       </article>`).join('')}</div>
       </section>
@@ -199,10 +199,10 @@ const Gear = (() => {
       .gear-shop .gear-card button:not(:disabled):hover { background: #d3f9f1; }
       .gear-shop .gear-card button:disabled { color: #a5afbd; background: #27343f; border-color: #415362; cursor: default; }
       .gear-shop .gear-close { min-height: 40px; }
-      /* 1.49: a row's longer line shows only while that row has focus, so the list scans as names and prices */
-      .gear-shop .desc { display: none; }
-      .gear-shop .gear-card:focus-within .desc, .gear-shop .ward-row:focus-within .desc,
-      .gear-shop:not(:has(.ward-row:focus-within)) .ward-row.trying .desc { display: block; }
+      /* 1.49: a Wardrobe row's joke line shows only on the row you are on or trying, so the list scans as names and prices
+         (Safety Gear keeps its lines: they say what each item protects) */
+      .gear-shop .ward-row .desc { display: none; }
+      .gear-shop .ward-row:focus-within .desc, .gear-shop:not(:has(.ward-row:focus-within)) .ward-row.trying .desc { display: block; }
       .gear-shop .gear-card button .ico, .ward-act .ico { width: 1em; height: 1em; margin: 0 2px 0 3px; vertical-align: -2px; }
       .gear-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 12px 0 0; padding: 3px; border-radius: 9px; background: #0d1820; }
       .gear-tabs button { min-height: 36px; border: 0; border-radius: 7px; color: #c2d0d9; background: transparent; font-weight: 800; font-size: 13px; }
