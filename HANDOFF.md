@@ -1,0 +1,188 @@
+# Fracture Fest: start here
+
+This is the single handoff for picking the project up cold. It covers the game, the code, the build, the tests, the assets, the release and publish routine, the rules, and what is open. Each release also has its own changelog (`HANDOFF-1.3.md` to `HANDOFF-1.53.md`), and `README.md` is the player guide. Where this file and the code disagree, the code is right.
+
+## 1. Where things stand
+
+| | |
+|---|---|
+| Current version | **1.53.0**: a background loop on every course, and the mall PA (`HANDOFF-1.53.md`) |
+| Branch | `claude/brave-babbage-ivkq4f` (all work is pushed here; there is no pull request) |
+| Live published version | **1.52.0** (version `1797017137-924a`). 1.53 is committed and pushed; it gets published as soon as its full test suite passes. |
+| Public link | https://claude.ai/artifact/S6uFHAoDfh7etndiHTkQL7 (artifact slug `cb476219-c51a-4213-866a-bbe0f991be28`, title "Fracture Fest", shared publicly) |
+| Test suite | 1.52: 0 failed. 1.53: running. |
+| ElevenLabs | Starter plan, 44,967 credits a month. 486 used this period (1.52: 64, 1.53: 422). |
+
+## 2. The game
+
+Fracture Fest is a slapstick physics game in the browser (three.js and Rapier). A rider sits in a ride at the top of a course. The player charges a launch, rolls down, bails at the lip and ragdolls into scenery. A hospital-style ER report then scores the damage, with X-ray bone breaks, a crowd and a complaining rider. The tone is cartoon, and the graphic impact effects have a milder setting. It targets desktop Chrome first, with touch controls and a standard gamepad on every screen. The longer-term aim is a paid release, probably on Steam.
+
+**Modes**
+- **Crash Arcade:** score damage. It has:
+  - bail timing and air tricks (flips, rolls, spins, doubles);
+  - a combo up to 8× and crowd hype up to ×1.4;
+  - bone fatigue: the same bone pays less each time;
+  - per-course challenges and stunt contracts;
+  - Called Shot: the ER asks you to land on a body part;
+  - mutators (Moon Day, Rocket Cart, Bouncy Castle, Glass Bones, Big Head, Bullet Time) and Set Dressing props.
+- **Safety Trials:** reach the crash mat with the least damage. Brake, tip your body in the air, and brace as the ring closes. It has landing judges, Bronze/Silver/Gold medals, Gear Shop credits, and stages that unlock in order.
+  - **Iron Patient:** survive Safety stages on one health bar, against a rising crosswind.
+  - **Daily Drill:** a daily Safety challenge, with a weekly board.
+- **Daily Shift:** the same Arcade course, mutators, set piece and target for everyone that day. It has streaks, a weekly board, and a friends board that works by shared codes, because the artifact host has no server.
+- **Career:** contracts in chapters, earning stars.
+- **Tutorial:** in two parts. **Rider Rank:** XP fed by every mode. **Rider Wardrobe:** outfits, including two Meshy showpieces. **Medical File:** lifetime stats and 16 achievements. **Save transfer:** export and import a save.
+
+**Courses** (`activeCourse.id`, source file):
+
+| Course | id | File |
+|---|---|---|
+| Civic Center Steps | `plaza` | `src/20-level.js` |
+| Freight Yard | `loading-dock` | `src/20-level.js` |
+| Drainpipe Skatepark | `skatepark` | `src/21-skatepark.js` |
+| Skyline Parkade | `garage` | `src/22-garage.js` |
+| Suds City Car Wash | `carwash` | `src/23-carwash.js` |
+| Mercy General Ramp (wheelchair only) | `ramp` | `src/24-ramp.js` |
+| Final Sale Mall (1.51) | `mall` | `src/25-mall.js`, `src/25a-glass.js` |
+
+A course descriptor is an entry in `COURSES`. It holds `id`, `name`, `start`, `lip`, `build`, `groundAt`, and optionally `step`, `update`, `reset`, `onHit`, `ride`, `bed` (the background loop, 1.53) and `enter` (called on arriving, 1.53).
+
+**Rides:** shopping cart, wheelchair, and three that Arcade stars unlock: kids' wagon (★4), office chair (★8) and hospital gurney (★12). Each of the three unlocked rides has its own roll sound, crash sound, complaint line and stunt contract.
+
+**Characters (Meshy GLBs):**
+- the Shaggy rider and The Patient (riders);
+- the medic (jogs over after a crash, gurney carry-off after a knockout);
+- the security guard (Steps, Freight Yard, Parkade and, since 1.52, the mall, where he chases down the escalator);
+- the Car Wash attendant;
+- five front-row fans;
+- two Wardrobe showpieces (crown and rocket pack).
+
+## 3. Code map
+
+`src/` files are concatenated in name order into one script by `tools/build.mjs`.
+
+| File | What |
+|---|---|
+| `00-head.html` | Page, CSS, HUD markup, boot/splash. Version is in `<meta name="application-version">`. |
+| `10-core.js` | Shared helpers, seeded randomness (`balanceSeed`), renderer setup |
+| `11-lighting.js`, `12-look.js`, `19-backdrop.js` | Time of day; baked shading, bevels and contact shadows for code-built geometry; horizon backdrop |
+| `20-level.js` … `25a-glass.js` | Courses (see above); `selectCourse` and the course cache are in `20-level.js` |
+| `30-rider.js`, `35-meshy-rider.js`, `36-vehicles.js`, `37-mutators.js` | Rider rig and classic model, Meshy skin, rides, mutators |
+| `40-physics.js` | Rapier world and bodies |
+| `50-injury.js` | Injuries, damage, and the synthesized audio (`AU`) |
+| `50b-sfx.js` | Recorded sounds (`SFX`): `play`, voice lines with captions, `rideRoll`, course `bed`, mall `announce` |
+| `54-gear.js`, `54b-wardrobe.js` | Safety gear and the Gear Shop; Wardrobe data |
+| `55-missions.js` … `55f-stats.js` | Challenges, stunt contracts, Daily Shift, friends board, unlocks, Career, Rider Rank, Medical File stats |
+| `56-safety.js` … `56i-attendant.js` | Safety Trials, Safety air skills, Iron Patient, crash mat, medic, Daily Drill, wind, guard, attendant |
+| `57-replay.js`, `57b-ghost.js` | Replay (scrub, best trick, clip and postcard export), ghosts |
+| `58-feedback.js` … `58e-toast.js` | Impact feedback, menu and controller navigation, X-ray scars, save transfer, achievement pop-up |
+| `59-aerial.js` … `59j-ambient.js` | Air control, tricks, trails, crowd, Meshy fans, tutorial, Called Shot, Set Dressing, camera, outfits, ambient motion |
+| `60-game.js` | HUD, game loop and state machine (`G.state`: `title`, `aim`, `ragdoll`, `settle`, …), menus, settings, and the `window.FF` test hook |
+
+**Save keys** (localStorage) are all `ff-*-v1` or `-v2`: settings, best, career, clock, course-records, daily, dressing, drill, friends, ghost, iron, mutators, paint, rank, ride, safety-gear, safety-judges, safety-records, stats, tutorial, wardrobe. Don't rename them; if a format changes, add a new version and migrate.
+
+## 4. Build
+
+- `npm ci`, then `npm run build` (or `./build.sh`). It writes two things:
+  - **`index.html`** (about 15 MB): one offline file with everything embedded (models, fonts, Rapier, and the sounds as base64 in `#sfx-data`). It opens straight from disk with no server and makes no network calls.
+  - **`dist/`**: the web build that gets published.
+    - `index.html` (about 256 KB) and `game.js` (1.6 MB);
+    - `rapier.wasm`;
+    - `models/*.json` plus a `*-0.jpg` texture per model;
+    - `sfx/*.mp3` (48 sounds).
+    - A `SHIPPED` list tells the page what exists. Characters load only on the courses that use them.
+- Sounds come from `assets/sfx/*.mp3` and models from `assets/*.glb`. Adding a file there is enough for the build to pick it up.
+- Don't rebuild while tests are running against `index.html`.
+
+## 5. Tests
+
+- Install: `npm ci --prefix tools/tests`. Chromium is preinstalled in the cloud sessions (`require('playwright')` works with `NODE_PATH=$(npm root -g)`).
+- One test: `NODE_PATH=$(npm root -g) node tools/tests/<name>.js` (most honour `FF_TEST_HTML` to point at another build).
+- Full suite (52 tests, about 20–25 minutes with 3 jobs; run it in the background):
+  `NODE_PATH=$(npm root -g) FF_TEST_OUT=<dir> FF_TEST_JOBS=3 bash tools/run-tests.sh`. The results are in `<dir>/summary.txt` (`name exit=0`) and per-test logs.
+  - `run-tests.sh` runs every `tools/tests/*.js` and `*.test.mjs` except six manual probes: padtest, reactmeasure, reacttest, reportshot, splash, titlecams.
+- Page hook for tests, `window.FF` (defined at the end of `src/60-game.js`):
+  - **Timing:** `FF.manualFrames = true` then `FF.advance(seconds, fps, render)` steps the game deterministically.
+  - **Input:** `FF.key('Space')` / `FF.key('Space', 'keyup')`.
+  - **Game state:** `FF.G` (state), `FF.course`, `FF.run`.
+  - **Systems:** `FF.SFX` (`recent`, `loaded()`, `bedPlaying()`, `announce()`), `FF.Mall`, `FF.Glass`, `FF.Guard`, `FF.Replay` and many more.
+  - **Audio in a test:** launch Chromium with `--autoplay-policy=no-user-gesture-required`, then `FF.AU.init?.(); FF.SFX.load()` and wait for `FF.SFX.loaded() >= 48`.
+  - Add `?nointro` to skip the splash, and `&balanceSeed=<name>` for repeatable physics.
+- Rules: **write the failing test first, then the change**; never weaken or skip a test to get green. If a test's intent must change, say why in the test and in the release notes.
+- **Performance:** `tools/perf-compare.js OLD.html NEW.html [course ...]` measures frame time mid-crash on an emulated iPhone 13 at the Performance setting. Drop round 0 and average rounds 1–3; software rendering is about ±20% noisy.
+  - Latest (1.53 vs 1.52): plaza 8.1 vs 8.9 ms, mall 6.9 vs 6.8 ms, with 267–271 and 350 draw calls.
+  - Budget: try to stay within **+10%** of the previous release.
+- **Screenshots:** check every visible change at desktop 1280×720 and iPhone 13. Look at them before saying anything about them.
+
+## 6. Assets and paid tools
+
+- **Meshy** (3D models): the `meshy-3d-agent` skills, via the Meshy CLI. The session's proxy injects the key for `api.meshy.ai`.
+- **ElevenLabs** (sounds and voices), through the ElevenLabs connector:
+  - Sound effects: `creative_generate_in_flow` with node type `sfx`, model `eleven_text_to_sound_v3`, flow `IdNt4s8wnPxLqk7cGaJs`. The real charge is about 8.3 credits a take (the estimate says 25).
+  - Speech: `creative_generate_speech`, model `eleven_v4`, flow `jyA2WQDCTVbqv4sVLwDf`. The mall PA voice is "Smooth Announcer" (`0xThYdh5DYteMBIMoqSq`). Cost depends on length: 21–40 credits a line.
+  - Generate two takes of each sound. Poll `creative_get_flow_run_status`, download the `content_url`s into a fresh folder, then pick and process with `tools/audio/` (see its README): measure, don't guess.
+- **Always quote the cost and get the user's yes before any paid generation.**
+- Sounds in the game (48), by prefix:
+  - `vo_*`: rider lines;
+  - `roll_*`, `hit_*`: ride sounds;
+  - `amb_*`, `mall_amb`: course loops;
+  - `pa_*`: mall PA;
+  - also crowd, impact and air sounds.
+
+## 7. Releasing and publishing
+
+For each release:
+1. Bump the version in `src/00-head.html` (meta `application-version`), `package.json` line 3, and `package-lock.json` lines 3 and 9.
+2. `README.md`: update the top link `[Version X release notes](HANDOFF-X.md)` and describe any player-facing change. The test list near the end describes each test.
+3. `HANDOFF-REVIEW.md`: "… to `HANDOFF-1.xx.md`".
+4. Write `HANDOFF-1.xx.md`. Follow the existing ones: what the player gets, how it is built, decisions, checks (speed, suite), cost, published.
+5. Build, run the full suite (0 failed), check speed and screenshots.
+6. Commit and push. Only add files explicitly (never `git add -A`). End commit messages with the two trailer lines used throughout the log (`Co-Authored-By: …` and `Claude-Session: …`).
+7. **Publish** with the claude-artifacts tools:
+   1. Load the schemas: ToolSearch `select:mcp__claude-artifacts__list_files,mcp__claude-artifacts__publish_files`.
+   2. Run `get_artifact` and `list_files` on the slug to get the live version.
+   3. Call `publish_files` with:
+      - `slug` and `base_version` = the live version;
+      - `shared_live: "public"` and `artifact_title: "Fracture Fest"`;
+      - mode patch;
+      - files: `dist/game.js` as `game.js`, `dist/index.html` as `index.html`, and each new or changed `dist/sfx/<name>.mp3` as `sfx/<name>.mp3` (likewise `models/…` if models changed).
+   4. Compare the sha256 in `list_files` with `sha256sum` of the local files.
+   5. Record the new version and the hashes in the release notes, then commit and push.
+
+## 8. Standing rules
+
+- Push only to `claude/brave-babbage-ivkq4f`. No pull request unless asked.
+- No AI model names or identifiers in commits, code or docs. Keep the user's personal details out of everything.
+- "Don't make anything look worse": every change should improve visuals or efficiency. Performance may go over budget if needed, but try to keep it within +10%.
+- The offline `index.html` must stay one file with no runtime network calls.
+- Paid generation (ElevenLabs, Meshy) only after quoting the cost and getting a yes.
+- Before ending a turn, leave a clean, pushed working tree; a stop hook checks this.
+
+## 9. Open ideas
+
+From the last suggestion round (1.53 did ideas 1 and 2):
+- **Security camera on phones.** It is off at the Performance setting, so phone players never see the guard chases. Try a cheaper feed (smaller, fewer updates), and keep it only if it stays within +10%.
+- **Faster first load.** The rider texture (`dist/models/rider-0.jpg`, 658 KB) is the biggest download after Rapier. Re-encode it to about 200 KB at the same on-screen sharpness, checking side-by-side screenshots.
+- **The guard gets the last word.** After an Arcade crash on a guarded course he walks over, whistles and writes a ticket, and the report gets a joke line (*Cited: unauthorised cart use, $0 fine*). It reuses his animations.
+- **Housekeeping from 1.50:** measure FXAA's cost on a real phone, but only if phones run hot or slow.
+- **The user's own phone check of the mall:** Safety stage 6 (the green band at the very start of the meter: does a gentle tap feel right?) and the first mall Daily Shift.
+
+## 10. Release history
+
+| Version | What |
+|---|---|
+| 1.2–1.12 | Foundations: three courses, then the Parkade (1.4–1.5), Car Wash, wheelchair ramp, air tricks, ghosts, mutators, Daily Shift, unlocks, Bullet Time, sound overhaul, skybox, hype, voice lines, best-trick replay, sun clock, Safety skills, Iron Patient (1.11), and first impressions plus Career and clip export (1.12). See `HANDOFF-1.3.md` to `HANDOFF-1.12.md`. |
+| 1.13–1.18 | The 1.12.1 review fixes: bail warning, held flips, visible landing, Called Shot, readable X-ray, Set Dressing, set-piece combos, postcard |
+| 1.19–1.23 | Safety reworked around the crash mat; Meshy fans; medic; Daily Drill; visible wind; The Patient; Windbreaker |
+| 1.24–1.26 | Crowd rebuild; security guard and camera; Car Wash attendant; gurney carry-off |
+| 1.27–1.34 | Safety clarity (steps, throw clear, one job per key, air skill, judges, Rider Rank), a polish pass, the 1.33 review, Safety targets |
+| 1.35–1.36 | The web build for outside visitors; faster first load |
+| 1.37–1.39 | Wagon, office chair and gurney with their own sounds and contracts; visual pass |
+| 1.40–1.42 | Stability, replay and rendering passes; merge of a parallel line of work |
+| 1.43–1.44 | Save transfer, Parkade camera fix, Called Shot odds; Daily Shift friends board |
+| 1.45–1.48 | Rider Wardrobe, Medical File and achievements, polish, outfit look and moving outfits |
+| 1.49–1.50 | A richer code-built look (baked shading, bevels, contact shadows, rim light) and lighter menus; three reviews merged |
+| 1.51 | Final Sale Mall: escalator, breakable glass, fountain, food court |
+| 1.52 | The mall cop chases down the escalator; mall sounds (glass, splash, loop, chime) |
+| 1.53 | A background loop on every course; mall PA announcements with captions |
+
+Designs and plans for the bigger features are in `docs/superpowers/specs/` and `docs/superpowers/plans/`.
