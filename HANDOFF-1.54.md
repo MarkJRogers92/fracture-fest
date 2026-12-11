@@ -40,6 +40,28 @@ The one real cost: on Parkade, the first 20 frames after impact average about 4 
 
 The slow burst predates this release and is worth its own look on a real phone. It arrives in plain ragdoll, before the X-ray, with no special effect running.
 
+## Suite and publish
+
+**Suite:** 55 tests, 0 failed, with 3 parallel jobs (`FF_TEST_JOBS=3 bash tools/run-tests.sh`), including the new `scouting.js`, `mall-frame.js` and `mall-water-motion.js`. `friends-board.js`, which timed out under load on the 1.53 run, passed this time.
+
+**Published:** version `1797030467-a242`, over 1.52.0 (`1797017137-924a`), as a patch of 13 files. Every other served file was already byte-identical to this build. The artifact serves 75 files, all matching `dist/`.
+
+| File | sha256 |
+| --- | --- |
+| `index.html` | `8daba7346d0645a52f8ccba13c9c9020fbc43c33551a647ae1e564e854ec635a` |
+| `game.js` | `ca9d836859bc5c38e4a535d0d87283c9f8ab60977651d438406fe47339eb6f54` |
+| `sfx/amb_carwash.mp3` | `d2f252c3743069a7d67601cbb2be9b4d02d2aa504a868df495ffdf5a7a1f44cc` |
+| `sfx/amb_garage.mp3` | `76c784c2e345d455bf8cfc4a95153dd1e4f2c3eabab04cd96239b48404b35d8f` |
+| `sfx/amb_plaza.mp3` | `43940f4bbbe74556e0170be3154b75556decfc71889a016f598a7895fba2a8a6` |
+| `sfx/amb_ramp.mp3` | `cf1a5b67d442cc06ee4e81a9a8914ae3f5afb646f033d8bbf61a8608609e7f31` |
+| `sfx/amb_skate.mp3` | `4c7a5906dc591e320273b249ebb831e12290d63956813cfa471d3d9cc00fdebc` |
+| `sfx/amb_yard.mp3` | `f305fdb497c68dd8d2cdb7801f966529944376cf2679e475e9855ff3a3e0e94d` |
+| `sfx/pa_aisle.mp3` | `76f0fb35e6aa1ae20991841eac90dfcc637535fcb1ba43bf9dec6bc4b45c5396` |
+| `sfx/pa_cart.mp3` | `001c4fdd6c6ec1415cad5ad529933921eea95d8b83b2eafba967477834b0e63e` |
+| `sfx/pa_escalator.mp3` | `873fa28036093f4d80e90e739e7c275edaf7d364601d341b10f509247694bc04` |
+| `sfx/pa_paramedic.mp3` | `427c4f6cd63a89bdbc0202dc4277e4d8b2104108e895b1e523e9b01e80d48fc9` |
+| `sfx/pa_sale.mp3` | `3973d3e2c432203cb911adab3ad5a642dd32f2154cc29f54730b88c625b40ce1` |
+
 ## Try it
 
 Open `index.html` in a current desktop Chrome browser. Select Final Sale Mall, then **Scout**. Move from the down escalator to the fountain and food court. Start from there, try a short launch and compare it with a full charge. Watch for the ring spreading from your actual splash point. After a glass break or splash, drag the replay across the hit in both directions. Switch to Safety Trials and scout the same course again for different advice.

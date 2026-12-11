@@ -8,9 +8,9 @@ This is the single handoff for picking the project up cold. It covers the game, 
 |---|---|
 | Current version | **1.54.0**: Course Scout, illustrated course buttons, a launch readout, the mall rebuilt and replay effects you can scrub (`HANDOFF-1.54.md`) |
 | Branch | `claude/brave-babbage-ivkq4f` (all work is pushed here; there is no pull request) |
-| Live published version | **1.52.0** (version `1797017137-924a`). 1.53 is committed and pushed; it gets published as soon as its full test suite passes. |
+| Live published version | **1.54.0** (version `1797030467-a242`), published December 11, 2026. It includes the 1.53 course loops and mall PA, which were never published on their own. |
 | Public link | https://claude.ai/artifact/S6uFHAoDfh7etndiHTkQL7 (artifact slug `cb476219-c51a-4213-866a-bbe0f991be28`, title "Fracture Fest", shared publicly) |
-| Test suite | 1.52: 0 failed. 1.53: running. |
+| Test suite | 1.54: 55 tests, 0 failed (3 parallel jobs). |
 | ElevenLabs | Starter plan, 44,967 credits a month. 486 used this period (1.52: 64, 1.53: 422). |
 
 ## 2. The game
