@@ -21,6 +21,8 @@ const Fans = (() => {
     box.setFromObject(model);
     model.position.y -= box.min.y;
     const base = new THREE.Group(); base.add(model);
+    // fans are cloned into the front row as the rider lands: warm the original now so the clones draw at once
+    Warm.keep(base);
     return { base, clips: Object.fromEntries(gltf.animations.map(clip => [clip.name, clip])) };
   }
 

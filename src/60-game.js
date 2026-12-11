@@ -890,6 +890,14 @@ function syncBodies(resetWheels = false) {
   for (const p of propBodies) { const t = p.b.translation(), r = p.b.rotation(); p.mesh.position.set(t.x, t.y, t.z); p.mesh.quaternion.set(r.x, r.y, r.z, r.w); }
   MeshyRider.sync();
 }
+// another course's cached set, left out of a warm-up until that course is chosen
+const otherCourse = o => o.parent === scene && Object.hasOwn(COURSES, o.name) && o !== courseGroup;
+// the X-ray look is warmed too; the warm-up leaves the cart as it found it
+Warm.look(on => { const cart = cartGroup.visible; setXray(on); cartGroup.visible = cart; });
+// a model that finished loading is warmed at the next quiet moment, never mid-run
+function warmWhenQuiet() {
+  if (Warm.pending && !Replay.active && ['title', 'aim', 'report'].includes(G.state)) Warm.run(otherCourse);
+}
 function setXray(on) {
   if (on === G.xrayOn) return; G.xrayOn = on;
   for (const k of ORDER) for (const m of RV[k].flesh) { m.material = on ? (m.userData.shell ? xrayMat : hiddenMat) : m.userData.mat; if (m.userData.cs === undefined) m.userData.cs = m.castShadow; m.castShadow = on ? false : m.userData.cs; }
@@ -1573,6 +1581,7 @@ function chooseCourse(id, force = false, persistRide = true) {
     Replay.reset();
     selectCourse(id); buildPhysics(); positionIdleRider(); activeCourse.enter?.();
     G.cam.snap = true;
+    Warm.run(otherCourse);
   }
   updateHudCourse();
   placeCheckpointMarker();
@@ -1922,6 +1931,7 @@ function bodySpeed(body) {
 }
 function update(dt) {
   if (pauseDialog.open || Gear.isOpen() || Stats.isOpen()) return;
+  warmWhenQuiet();
   Outfits.update(dt);
   if (Replay.active) { Replay.update(dt); Look.update(dt); return; }   // ground shadows follow the replayed pose
   if (G.state === 'report') return;
@@ -2039,7 +2049,7 @@ function update(dt) {
 requestAnimationFrame(frame);
 // ---------- splash: warm up shaders, then wait for a key so the title arrives with sound ----------
 await __bootStep(0.92, 'Warming up the shaders…');
-try { renderer.compile(scene, camera); composer.render(1 / 60); } catch (error) { console.warn('Shader warm-up skipped', error); }
+try { Warm.run(otherCourse); composer.render(1 / 60); } catch (error) { console.warn('Shader warm-up skipped', error); }
 window.__boot?.(1, 'Ready');
 {
   const splash = $('loading');

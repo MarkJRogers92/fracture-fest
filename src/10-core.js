@@ -31,6 +31,10 @@ function embeddedBytes(id) {
 const hasModel = id => !!(document.getElementById(id)?.textContent.trim() || SHIPPED?.models?.[id]);
 // parse a model with the caller's loader; null when the build left it out
 async function loadModel(loader, id) {
+  // the caller adds the model to the scene once it resolves: warm it at the next quiet moment
+  try { return await parseModel(loader, id); } finally { Warm.soon(); }
+}
+async function parseModel(loader, id) {
   const bytes = embeddedBytes(id);
   if (bytes) return loader.parseAsync(bytes, '');
   const url = SHIPPED?.models?.[id];

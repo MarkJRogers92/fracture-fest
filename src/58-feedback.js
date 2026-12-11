@@ -10,6 +10,10 @@ const Feedback = (() => {
   function createInstances(name, geometry, capacity, material = new THREE.MeshBasicMaterial()) {
     const instances = new THREE.InstancedMesh(geometry, material, capacity);
     instances.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    // Made now rather than on the first setColorAt: the colour buffer changes the shader, and the
+    // loading-screen warm-up must build the same one the crash will use.
+    instances.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3).fill(1), 3);
+    instances.instanceColor.setUsage(THREE.DynamicDrawUsage);
     instances.frustumCulled = false;
     instances.count = 0;
     instances.visible = false;
