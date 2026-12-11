@@ -248,13 +248,14 @@ function updateCamera(dt) {
     const t = cartBody.translation(); target.set(t.x + 0.3, t.y + 1.0, t.z + 1.6);
     yaw = 2.72; pitch = 0.38; dist = 6.2;
     if (activeCourse.id !== 'plaza') { target.z += 1.15; yaw = 2.84; pitch = 0.42; dist = 7.1; }
-    // dressing the set: look down at the slot being changed, then drift back to the cart
+    // landscape: aim a little lower, so the arrow and the dashes down the run fill the frame
     if (camera.aspect >= 0.85 && G.state === 'aim') target.y -= 0.38;
     // Portrait needs the rider and the line of travel in the same narrow frame.
     // Leave the Plaza eye offset to clear the wall behind the start.
     if (camera.aspect < 0.85 && activeCourse.id !== 'plaza') {
       yaw = Math.PI - 0.065; target.x = t.x; pitch = 0.33;
     }
+    // dressing the set: look down at the slot being changed, then drift back to the cart
     const slot = Dressing.view();
     if (slot) { target.set(slot.x, slot.y + 0.3, slot.z); yaw = 2.62; pitch = 0.72; dist = 7.4; }
     if (G.state === 'rolling') {

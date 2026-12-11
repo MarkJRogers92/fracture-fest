@@ -33,7 +33,7 @@ const Scout = (() => {
       [[-4.8, 4.3, 13.8], [0, 1.6, 23], 'Food court', 'Carry speed over the fountain to scatter chairs and smash the storefront.', 'The tables are beyond the target. Ease off if you get this far.'],
     ],
     ramp: [
-      [[-7, 9, 9], [0, 3.4, 0], 'Hospital entrance', 'Stay seated down both flights to reach the ambulance bay.', 'Hold the brake down the first flight. Stay between the rails.'],
+      [[-7, 9, 9], [0, 3.4, 0], 'Hospital entrance', 'Stay seated down both flights to reach the ambulance bay.', 'Hold the brake down both flights. Stay between the rails.'],
       [[5, 6, 11], [0, 1.4, 21], 'Rest landing', 'Straighten up on the flat stretch before the second descent.', 'Keep braking. Use the flat landing to straighten the chair.'],
       [[-5, 5, 29], [0, 1.2, 39], 'Ambulance bay', 'Bail at the foot of the ramp to fly into the bay.', 'Stop inside the green box before the ambulance.'],
     ],
