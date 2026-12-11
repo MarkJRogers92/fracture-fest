@@ -121,7 +121,7 @@ const Dressing = (() => {
     if (!cartParts) {
       const swap = new Map();
       const paint = cartGroup.userData.paint;
-      swap.set(paint.frame, std(0xb9c1c9, 0.34, 0.9));
+      swap.set(paint.frame, paint.frame.vertexColors ? Look.shaded(std(0xb9c1c9, 0.34, 0.9)) : std(0xb9c1c9, 0.34, 0.9));
       swap.set(paint.accent, std(0x2f67b0, 0.58, 0.05));
       cartParts = cartGroup.children.filter(c => c.isMesh || c.isInstancedMesh).map(c => {
         const copy = c.clone();

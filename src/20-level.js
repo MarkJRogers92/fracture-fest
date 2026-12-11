@@ -84,8 +84,8 @@ let FOOT = null;   // footprint boxes of the course being built, for the backdro
 function addStatic(geo, mat, { cast = true, receive = true, uv = 0 } = {}) {
   let g = geo.index ? geo.toNonIndexed() : geo;
   for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', ...(mat.vertexColors ? ['color'] : [])].includes(k)) g.deleteAttribute(k);
-  if (mat.vertexColors && !g.attributes.color) g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3));
   if (!g.attributes.normal) g.computeVertexNormals();
+  Look.bake(g); mat = Look.shaded(mat);   // baked base and underside shading; a shaded copy of the shared material
   if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
   if (uv) boxUV(g, uv);
   if (FOOT) { g.computeBoundingBox(); const b = g.boundingBox; FOOT.push([b.min.x, b.max.x, b.min.z, b.max.z]); }
@@ -96,7 +96,7 @@ function addStatic(geo, mat, { cast = true, receive = true, uv = 0 } = {}) {
 function flushStatic() {
   for (const b of buckets.values()) {
     const m = new THREE.Mesh(mergeGeometries(b.list), b.mat);
-    m.castShadow = b.cast; m.receiveShadow = b.receive; m.matrixAutoUpdate = false; m.updateMatrix();
+    m.castShadow = b.cast; m.receiveShadow = b.receive; m.matrixAutoUpdate = false; m.updateMatrix(); m.userData.static = true;
     courseGroup.add(m);
   }
   buckets.clear();

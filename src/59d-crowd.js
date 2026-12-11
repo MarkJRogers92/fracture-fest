@@ -12,7 +12,7 @@ const Crowd = (() => {
   // Each part is a few shapes merged into one geometry, so the whole crowd stays at six draw calls. A
   // per-vertex shade darkens the shoes against the trouser colour each spectator is given.
   const shade = (g, v) => { const n = g.attributes.position.count; g.setAttribute('color', new THREE.Float32BufferAttribute(new Array(n * 3).fill(v), 3)); return g; };
-  const merged = list => mergeGeometries(list.map(([g, v]) => shade(g.index ? g.toNonIndexed() : g, v)));
+  const merged = list => Look.bake(mergeGeometries(list.map(([g, v]) => shade(g.index ? g.toNonIndexed() : g, v))), { base: 0.25, reach: 0.4 });
   const geo = {
     legs: merged([
       [new THREE.BoxGeometry(0.13, 0.74, 0.16).translate(-0.075, 0.45, 0), 1],
@@ -101,9 +101,9 @@ const Crowd = (() => {
     }
     const n = out.length;
     if (!n) return { people: out, meshes: [] };
-    const mk = (g, count) => { const im = new THREE.InstancedMesh(g, mat, count); im.castShadow = true; im.frustumCulled = false; group.add(im); return im; };
-    const legs = mk(geo.legs, n), torso = mk(geo.torso, n), head = mk(geo.head, n), hair = mk(geo.hair, n);
-    const arms = mk(geo.arm, n * 2), hands = mk(geo.hand, n * 2);
+    const mk = (g, count, name) => { const im = new THREE.InstancedMesh(g, mat, count); im.name = 'crowd-' + name; im.castShadow = true; im.frustumCulled = false; group.add(im); return im; };
+    const legs = mk(geo.legs, n, 'legs'), torso = mk(geo.torso, n, 'torso'), head = mk(geo.head, n, 'head'), hair = mk(geo.hair, n, 'hair');
+    const arms = mk(geo.arm, n * 2, 'arms'), hands = mk(geo.hand, n * 2, 'hands');
     const c = new THREE.Color();
     out.forEach((s, i) => {
       const shirt = pick(SHIRTS), skin = pick(SKIN), sleeve = Math.random() < 0.65 ? shirt : skin;

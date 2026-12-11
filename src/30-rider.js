@@ -288,6 +288,7 @@ function buildRider() {
     B(sph(0.02, 10, 8), 'ankle-' + sd, g, 0, 0.055, -0.045);
   }
   const SHELL = new Set([CM.skin, CM.shirt, CM.denim, CM.shoe, CM.hair, CM.cap]);
+  for (const k of ORDER) Look.shadeGroup(RV[k].g, [CM.shirt]);   // the shirt darkens toward the waist and cuffs
   for (const k of ORDER) {
     const list = []; RV[k].g.traverse(o => { if (o.isMesh && !o.userData.bone) list.push(o); });
     for (const o of list) {
@@ -367,7 +368,7 @@ function setCartWheelPhase(phase) {
   }
   for (let x = -0.24; x <= 0.241; x += 0.06) bar(V3(x, 0.16, -0.3), V3(x, 0.16, 0.3), 0.004);
   bar(V3(-0.24, 0.16, -0.3), V3(0.24, 0.16, -0.3), 0.006); bar(V3(-0.24, 0.16, 0.3), V3(0.24, 0.16, 0.3), 0.006);
-  const frame = new THREE.Mesh(mergeGeometries(bars), chrome); frame.castShadow = true; frame.receiveShadow = true; cartGroup.add(frame);
+  const frame = new THREE.Mesh(mergeGeometries(bars), chrome); frame.name = 'cart-frame'; frame.castShadow = true; frame.receiveShadow = true; cartGroup.add(frame);
   const handle = new THREE.Mesh(new THREE.CapsuleGeometry(0.02, 0.62, 4, 12), plastic); handle.rotation.z = Math.PI / 2; handle.position.set(0, 1.02, -0.56); handle.castShadow = true; cartGroup.add(handle);
   for (const sx of [-1, 1]) { const ec = new THREE.Mesh(sph(0.027, 12, 8), plastic); ec.position.set(sx * 0.33, 1.02, -0.56); cartGroup.add(ec); }
   const rim = new THREE.Mesh(new RoundedBoxGeometry(0.66, 0.035, 0.035, 2, 0.012), plastic); rim.position.set(0, y1 + 0.012, zt); cartGroup.add(rim);
@@ -415,6 +416,7 @@ function setCartWheelPhase(phase) {
     instances.receiveShadow = true;
     cartGroup.add(instances);
   }
+  Look.shadeGroup(cartGroup, [chrome]);   // the frame darkens toward the wheels; repaints keep the same material
   setCartWheelPhase(0);
 }
 const CART_START = V3(-1.25, TOP_Y, -17);
