@@ -1,10 +1,26 @@
 # Fracture Fest 1.54.0 | Course Scout and Final Sale Mall
 
-**Review candidate, December 11, 2026.** This package contains a local branch. No changes have been pushed, merged into the development branch or published. The base is `c928b8fe2d9d730ab8fc4e119255dd120440d6b7` on `claude/brave-babbage-ivkq4f`, including the 1.53 course beds and mall PA. Its release notes still have status placeholders. Check the live build separately.
+**Released December 11, 2026.** 1.54 came in as an outside review candidate built on the 1.53 head (`c928b8f`). I reviewed it, integrated it onto `claude/brave-babbage-ivkq4f` with two small fixes, ran the full checks and published it. Because 1.53 was never published, this release also brings the 1.53 course loops and mall PA to the live game.
 
-## Request for Claude
+## Review and integration
 
-Review this branch against current development before integrating it. Pay particular attention to the bloom fix, the mobile camera framing, the launch advice in Safety Trials and the replay clock. Report any changes you'd keep, revise or drop and why. Preserve intervening work, confirm the version is still available and run the full project checks on the integrated build. You own the publication decision and any deployment under Mark's existing directions. This handoff does not authorize deployment.
+The candidate's base was exactly the branch head, so nothing newer needed preserving. It came as one commit (`e6c824b`) and fast-forwarded cleanly. Rebuilding from its source reproduced its committed `index.html` and `dist/` byte for byte.
+
+**Kept, and why:**
+- **Bloom fix.** The high-pass guard zeroes a NaN or infinite sample before the bloom blur can spread it into a black frame. The replaced line exists exactly once in the pinned three.js 0.187 shader. The distant trees now bake one normal per triangle instead of relying on screen-space flat shading, and look the same. `mall-frame.js` holds the case.
+- **Undefined smoothstep calls.** Five GLSL `smoothstep(a, b, x)` calls in the sky and grade shaders had `a > b`, which the GLSL spec leaves undefined. They are rewritten as `1 - smoothstep(b, a, x)`. The flare's on-screen fade called three's `MathUtils.smoothstep(x, min, max)` with its arguments in the wrong order, so the flare hardly ever faded near the screen edge. It does now.
+- **Camera framing.** In portrait, the aim camera now looks down the line of travel; in 1.53 it showed mostly floor. On the title, the camera cuts to a newly chosen course instead of flying through walls. It also keeps the guard out of the foreground on guarded courses. Before-and-after screenshots on desktop and iPhone 13 bear this out on every course I checked.
+- **Safety launch advice.** I checked every Safety tip in Scout against the stage definitions in `56-safety.js`. All but one matched (fixed below).
+- **Replay clock.** Glass spray, splash drops, the pool ripple and the escalator treads are now pure functions of time with their event lists stored on the run, so scrubbing works both ways. Live effects can't overwrite a replay, because `update()` returns early while a replay is open.
+- **Mall look and lighting.** The skylight glare that whited out the fountain in 1.53's aim view is gone, and the mall reads better at every angle I captured. The extra low-sun fill outdoors lifts shadows without washing out the sky.
+- **Glass panes drawn single-sided.** Safe: each pane is a thin box, so a front face points each way.
+
+**Changed:**
+- **The fountain froze on the title and in Scout.** The new water and streams ran on `G.simT`, which only advances during a run. The water now keeps its own clock, replays still drive it from their sim time, and reduced motion still holds it still. New test: `tools/tests/mall-water-motion.js` (failed first, then passed).
+- **Mercy Ramp Safety tip.** The tip said to brake down "the first flight", but the stage asks for both flights; it now says both.
+- **A camera comment.** The landscape aim offset had landed under the Set Dressing comment. The comment is back where it belongs.
+
+**Dropped:** nothing.
 
 ## Try it
 
@@ -26,35 +42,7 @@ Open `index.html` in a current desktop Chrome browser. Select Final Sale Mall, t
 | 25a-glass.js, 57-replay.js | Single-pass shard rendering and reversible effects |
 | 30-rider.js | Cart sign fit |
 
-## Bring the candidate into an existing clone
-
-The ZIP includes a source snapshot, built files and a small Git bundle under `handoff/`. Use the bundle from the existing repository with the 1.53 base available. The fetched branch is for review. It leaves your working branch untouched.
-
-```sh
-git fetch origin claude/brave-babbage-ivkq4f
-base=c928b8fe2d9d730ab8fc4e119255dd120440d6b7
-bundle=/absolute/path/to/handoff/review-1.54.bundle
-git cat-file -e "$base^{commit}"
-git bundle verify "$bundle"
-git fetch "$bundle" refs/heads/review/1.54:refs/heads/review/ff-1.54
-git diff --stat "$base" review/ff-1.54 -- src tools/tests
-git diff "$base" review/ff-1.54 -- src tools/tests
-git log --oneline "$base"..origin/claude/brave-babbage-ivkq4f
-git worktree add --detach ../ff-154-review review/ff-1.54
-cd ../ff-154-review
-npm ci
-npm ci --prefix tools/tests
-npm run build
-git status --short
-node --test tools/tests/*.test.mjs
-node tools/tests/scouting.js
-node tools/tests/mall-frame.js
-bash tools/run-tests.sh
-```
-
-Install Playwright Chromium or export `FF_CHROMIUM_PATH` to an existing Chromium executable first. In a shallow clone, deepen the development branch if the base is missing. If the branch has advanced, integrate the approved source and test changes on a new branch from its latest head. Rebuild the generated files from the integrated source. Avoid replacing newer game files with the ZIP snapshot.
-
-## What was checked
+## What the candidate checked
 
 The two new regression tests exercise different failures. `tools/tests/scouting.js` checks three distinct shots per course, wraparound, reduced motion, Escape and restored focus, simulated controller shoulders and Back, Safety advice, launching from Scout, charge readout and replay scrubbing. With a scripted glass break and splash, the test saw 57 shards and a ring age of 0.25 seconds, then zero shards and no ring before the hit, then the same 57 and 0.25 seconds after seeking forward.
 

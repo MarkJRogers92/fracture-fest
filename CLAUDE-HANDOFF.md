@@ -1,6 +1,6 @@
 # Fracture Fest 1.2 — Claude handoff
 
-**This document describes the historical 1.2 build.** For the current 1.54 review, start with [HANDOFF-1.54.md](HANDOFF-1.54.md).
+**This document describes the historical 1.2 build.** For the current project, start with [HANDOFF.md](HANDOFF.md).
 
 ## Original instructions for 1.2
 

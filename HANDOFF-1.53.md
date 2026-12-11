@@ -78,7 +78,7 @@ Five announcements read by an ElevenLabs announcer voice ("Smooth Announcer", el
 - **Caption placement measured on five devices** (iPhone 13, iPhone SE, Pixel 7, iPhone 13 landscape, iPad Mini). The caption clears the hint on all of them.
 - **Screenshots** on desktop 1280×720 and iPhone 13: title and run.
 - **Speed** (iPhone 13 emulation, Performance setting, frame time mid-crash, average of rounds 1–3, against 1.52): Civic Center Steps 8.1 ms (1.52: 8.9 ms) and Final Sale Mall 6.9 ms (1.52: 6.8 ms), with the same draw calls. The loops are audio only, so the frame cost is unchanged within software-rendering noise.
-- Suite: SUITE
+- **Suite:** 52 tests, 51 passed. `friends-board.js` timed out on a click while three tests shared the machine. Neither 1.53 change touches it, and alone it passes slowly on older builds too (1.51: 423 s). It was rerun on the integrated 1.54 build; see `HANDOFF-1.54.md`.
 
 ## Cost
 
@@ -86,4 +86,4 @@ ElevenLabs: 422 credits (12 loop takes at 8.3, and 10 speech takes at 21.5–40)
 
 ## Published
 
-PUBLISHED
+Not published on its own. A 1.54 review candidate arrived before the suite was cleared, and 1.53 went live inside 1.54 (see `HANDOFF-1.54.md`). That includes its six course loops and five PA lines.

@@ -4,11 +4,9 @@ This is the single handoff for picking the project up cold. It covers the game, 
 
 ## 1. Where things stand
 
-**Local review candidate 1.54.0** adds Course Scout, a new mall interior and time-based replay effects. See [HANDOFF-1.54.md](HANDOFF-1.54.md) for the review and integration steps. The table below records the incoming branch at the time of the handoff. Confirm live status separately.
-
 | | |
 |---|---|
-| Current version | **1.53.0**: a background loop on every course, and the mall PA (`HANDOFF-1.53.md`) |
+| Current version | **1.54.0**: Course Scout, illustrated course buttons, a launch readout, the mall rebuilt and replay effects you can scrub (`HANDOFF-1.54.md`) |
 | Branch | `claude/brave-babbage-ivkq4f` (all work is pushed here; there is no pull request) |
 | Live published version | **1.52.0** (version `1797017137-924a`). 1.53 is committed and pushed; it gets published as soon as its full test suite passes. |
 | Public link | https://claude.ai/artifact/S6uFHAoDfh7etndiHTkQL7 (artifact slug `cb476219-c51a-4213-866a-bbe0f991be28`, title "Fracture Fest", shared publicly) |
@@ -186,6 +184,6 @@ From the last suggestion round (1.53 did ideas 1 and 2):
 | 1.51 | Final Sale Mall: escalator, breakable glass, fountain, food court |
 | 1.52 | The mall cop chases down the escalator; mall sounds (glass, splash, loop, chime) |
 | 1.53 | A background loop on every course; mall PA announcements with captions |
-| 1.54 (review) | Three scouting views per course, illustrated selector, launch readout, mall art and replay fixes |
+| 1.54 | Course Scout (three live views per course), illustrated course buttons, a launch readout, the mall rebuilt, a bloom black-frame fix and replay effects you can scrub. It was an outside review candidate, integrated with two fixes. |
 
 Designs and plans for the bigger features are in `docs/superpowers/specs/` and `docs/superpowers/plans/`.
