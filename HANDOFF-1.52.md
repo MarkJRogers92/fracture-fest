@@ -53,8 +53,8 @@ Four recorded sound effects (ElevenLabs sound effects v3), each picked from two 
 
 **Speed.** iPhone 13 emulation, performance setting, during a crash at 0.9 charge, 1.52 against 1.51 on the mall, four interleaved rounds with round 0 dropped. Frame time 6.8 ms against 6.5 ms (+5%, inside the renderer's ±20% noise), with draw calls the same (350). The Parkade read 6.3 ms in the same run.
 
-**Full suite:** see below.
+**Full suite:** 51 tests (the 50 from 1.51 plus `mall-sounds.js`), 0 failed, on the release build.
 
 ## Published
 
-See below.
+Published to the public artifact (https://claude.ai/artifact/S6uFHAoDfh7etndiHTkQL7) as version `1797017137-924a`, over 1.51's `1797005618-192c`. Changed: `game.js` (sha256 `3f00d9db…`) and `index.html` (`61d7b073…`). Added: `sfx/glass.mp3`, `sfx/splash.mp3`, `sfx/mall_chime.mp3` and `sfx/mall_amb.mp3`. All six hashes were checked against the served files after publishing. Models and `rapier.wasm` are unchanged.
