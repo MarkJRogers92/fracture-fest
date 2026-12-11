@@ -1,5 +1,5 @@
 // ================= SAFETY CRASH MAT =================
-// Safety Trials on the plaza, the Freight Yard and the Car Wash lay a foam crash mat in the landing zone, in a different lane each attempt. Landing on it softens
+// Safety Trials on the plaza, the Freight Yard, the Car Wash and the mall lay a foam crash mat in the landing zone, in a different lane each attempt. Landing on it softens
 // every hit that lands on the foam, the bullseye most of all, so aiming, braking and air steering have a target
 // you can see. (The skatepark's green runoff, the Parkade's exit lane and the Mercy Ramp's drop-off box are
 // those stages' own targets.) The mat has no collider: it drapes over the ground (stair noses included) and swaps the surface
@@ -16,6 +16,8 @@ const SafetyMat = (() => {
     // the Car Wash is the final exam: the mat lies in the foam pit, at its front, middle or back, so charge (and
     // the brake) set the distance. The pit's foam is firmer in Safety, so the mat is still the soft spot.
     carwash: { x: 0, zs: [10.4, 12.6, 14.8], jz: 0.25, jx: 1.2, axis: 'z', names: ['at the front of the pit', 'mid-pit', 'at the back of the pit'], reach: [9.24, 9.33, 10.26, 11.12, 11.83, 12.83, 13.78, 14.49, 15.33, 18.02, 19.34] },
+    // the mall's mat floats in the fountain, left or right of the jet (only two lanes fit inside the rim)
+    mall: { x: 0, z: MALL_FOUNTAIN.z, jz: 0.2, lane: 1.65, lanes: [-1, 1], reach: MALL_REACH },
   };
   const W = 2.3, L = 3.0, BULL = 0.62, LIFT = 0.05;
   const SURF_MAT = { name: 'Crash mat', hard: 0.55, foam: true };
@@ -87,7 +89,7 @@ const SafetyMat = (() => {
     attempt++;
     // never the same lane twice running, so each attempt asks for a different line
     if (lane == null) {
-      const lanes = [-1, 0, 1].filter(l => l !== lastLane);
+      const lanes = (stage.lanes ?? [-1, 0, 1]).filter(l => l !== lastLane);
       lane = lanes[Math.floor(r() * lanes.length)];
     }
     lastLane = lane;

@@ -32,6 +32,7 @@ const CalledShot = (() => {
     garage: { tailbone: 'long', knees: 'long' },
     carwash: { knees: 'never' },
     ramp: { knees: 'long' },
+    mall: {},
   };
   const oddsFor = (course, part) => ODDS[course]?.[part] ?? 'even';
   // Head and back were left out: from a seated launch they almost never land first (1 in 60 tries of ten

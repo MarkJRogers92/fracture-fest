@@ -36,7 +36,7 @@ async function main() {
       throw new Error('Game initialization failed: ' + [status.trim(), ...errors].join(' '), { cause });
     }
 
-    const courses = ['plaza', 'loading-dock', 'skatepark', 'garage', 'carwash', 'ramp'];
+    const courses = ['plaza', 'loading-dock', 'skatepark', 'garage', 'carwash', 'mall', 'ramp'];
     const cases = [];
     for (const mode of ['arcade', 'safety']) {
       for (const ride of ['cart', 'wheelchair']) {
@@ -45,7 +45,7 @@ async function main() {
         }
       }
     }
-    assert.equal(cases.length, 22);
+    assert.equal(cases.length, 26);
     const today = await page.evaluate(() => FF.Daily.plan());
     cases.push({ mode: 'arcade', ride: 'cart', course: today.course, daily: true });
     for (const scenario of cases) {

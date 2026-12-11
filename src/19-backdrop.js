@@ -14,6 +14,7 @@ const Backdrop = (() => {
     skatepark: { palette: 'green', hills: 22, mtn: 140, city: { a: Math.PI / 2 + 0.55, spread: 0.4, r: [220, 280], n: 18, h: [12, 45] } },
     garage: { palette: 'urban', hills: 12, mtn: 110, city: { a: Math.PI / 2, spread: 1.15, r: [170, 250], n: 60, h: [20, 95] } },
     carwash: { palette: 'desert', hills: 18, mtn: 150 },
+    mall: { palette: 'urban', hills: 14, mtn: 120, city: { a: Math.PI / 2, spread: 0.9, r: [170, 240], n: 44, h: [18, 80] } },
     ramp: { palette: 'green', hills: 18, mtn: 120, city: { a: Math.PI / 2, spread: 0.8, r: [180, 250], n: 30, h: [10, 40] } },
   };
   const OUTER = 560;

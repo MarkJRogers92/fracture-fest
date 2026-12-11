@@ -112,7 +112,8 @@ const Medic = (() => {
 
   // the far corner of the mat, on the side nearer the middle of the stage, facing back up the run. On the plaza
   // the stairs are split by the centre rail, so she watches from the other half, level with the mat.
-  const SPOTS = { plaza: mat => [0.62, mat.z + 0.3] };
+  // In the mall she stands on the floor outside the fountain rim, beside the mat.
+  const SPOTS = { plaza: mat => [0.62, mat.z + 0.3], mall: mat => [Math.sign(mat.x || 1) * (MALL_FOUNTAIN.r + 0.75), mat.z + 0.6] };
   function place(mat) {
     const side = mat.x > 0.05 ? -1 : 1;
     const [x, z] = SPOTS[mat.course]?.(mat) ?? [mat.x + side * (SafetyMat.W / 2 + 0.5), mat.z + SafetyMat.L / 2 - 0.2];

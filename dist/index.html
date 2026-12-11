@@ -232,26 +232,27 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
   #safety-dashboard{left:10px;top:84px;min-width:0;width:160px;padding:6px}
   #safety-dashboard>div:first-child{gap:5px}
 }
-#course-picker{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
-.course{background:rgba(12,18,32,.83);border:1px solid #596575;border-radius:9px;color:#fff;cursor:pointer;padding:10px 9px;text-align:left}
+#course-picker{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.course{background:rgba(12,18,32,.83);border:1px solid #596575;border-radius:9px;color:#fff;cursor:pointer;padding:5px 6px 6px;text-align:left}
 .course strong,.course small{display:block}
-.course strong{line-height:1.15}
+.course strong{line-height:1.1}
 .course[data-course=plaza]{--route:#9eb3d4}
 .course[data-course=loading-dock]{--route:#e3a465}
 .course[data-course=skatepark]{--route:#87e3ba}
 .course[data-course=garage]{--route:#c9a6ff}
 .course[data-course=carwash]{--route:#6fe3ff}
+.course[data-course=mall]{--route:#ff8fa3}
 .course[data-course=ramp]{--route:#5aa2ff}
 .course.ride-only{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:8px 10px}
 .course.ride-only small{margin-top:0}
-.course>.ico{display:block;width:22px;height:22px;color:var(--route);margin-bottom:6px}
+.course>.ico{display:block;width:18px;height:18px;color:var(--route);margin-bottom:3px}
 .course.ride-only>.ico{display:inline-block;margin:0}
 /* the detail line shows once, under the grid, for the selected course (a locked trial still says what opens it) */
 .course small{display:none}
 .course:disabled small{display:block}
 .course:disabled small .ico{width:11px;height:11px;vertical-align:-1px}
 #course-detail{margin:7px 2px 0;font-size:12px;color:#c8d0db;min-height:1.3em}
-.course strong{font-size:13px}
+.course strong{font-size:12.5px}
 .course small{font-size:11px;color:#c8d0db;margin-top:4px}
 .course[aria-pressed=true]{border-color:#ffd23f;box-shadow:inset 0 -3px #ffd23f;background:#242739}
 #mutator-picker{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:8px}
@@ -321,7 +322,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 /* a laptop-height screen: tighten the menu so the Daily Shift card clears the start row */
 @media(max-height:780px) and (min-width:621px){
   #title h1{font-size:clamp(40px,4.8vw,62px)}
-  .course{padding:8px 8px}
+  .course{padding:5px 6px 6px}
   .course small{line-height:1.25}
   #title .tagline{margin:10px 0 10px}
 }
@@ -714,6 +715,7 @@ canvas#c{touch-action:none}
   <symbol id="i-course-skatepark" viewBox="0 0 24 24"><path d="M3 5v3a9 9 0 0 0 18 0V5M2 5h3M19 5h3"/></symbol>
   <symbol id="i-course-garage" viewBox="0 0 24 24"><path d="M3 10l9-6 9 6v10H3z"/><path d="M7 20v-6h10v6M7 17h10"/></symbol>
   <symbol id="i-course-carwash" viewBox="0 0 24 24"><path d="M4 17l2-5h12l2 5v3H4zM7 20v1.5M17 20v1.5"/><path d="M8 8c0-1.5 1-2.5 1-3.5M12 8c0-1.5 1-2.5 1-3.5M16 8c0-1.5 1-2.5 1-3.5"/></symbol>
+  <symbol id="i-course-mall" viewBox="0 0 24 24"><path d="M3 21h18M5 21V9h14v12"/><path d="M8 21l8-8M3 9l9-5 9 5"/><path d="M15 17.5c1-1 2-1 3 0"/></symbol>
   <symbol id="i-course-ramp" viewBox="0 0 24 24"><path d="M3 20L21 11v9z"/><path d="M8 3.5v6M5 6.5h6"/></symbol>
 </svg>
 <main id="title" class="hidden" inert>
@@ -740,6 +742,7 @@ canvas#c{touch-action:none}
         <button class="course" type="button" data-course="skatepark" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#i-course-skatepark"/></svg><strong>Drainpipe Skatepark</strong><small>Roll-in · Rails · Runoff</small></button>
         <button class="course" type="button" data-course="garage" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#i-course-garage"/></svg><strong>Skyline Parkade</strong><small>Ramps · Pillars · Car alarms</small></button>
         <button class="course" type="button" data-course="carwash" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#i-course-carwash"/></svg><strong>Suds City Car Wash</strong><small>Ski jump · Foam pit · Brushes</small></button>
+        <button class="course" type="button" data-course="mall" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#i-course-mall"/></svg><strong>Final Sale Mall</strong><small>Escalator · Glass · Fountain</small></button>
         <button class="course ride-only" type="button" data-course="ramp" aria-pressed="false" hidden><svg class="ico" aria-hidden="true"><use href="#i-course-ramp"/></svg><strong>Mercy General Ramp</strong><small>Wheelchair only · Two flights · Ambulance bay</small></button>
       </div>
       <p id="course-detail" aria-live="polite"></p>

@@ -1,0 +1,214 @@
+// ================= BREAKABLE GLASS (Final Sale Mall) =================
+// A pane is a fixed prop: solid to a slow push, gone when the cart or the rider meets it fast. The break is decided
+// before the physics step, from the approach speed into the pane, so a hard hit carries on through instead of
+// bouncing off a sheet that is about to vanish. A broken pane hands out up to five chunks from a shared pool of
+// physics bodies (three panes' worth at most, so a big smash costs at most fifteen small bodies), and throws a spray
+// of shards. The spray is a pure function of time since the break: it lands, stays on the floor as debris, and a
+// replay shows it at whatever moment the slider is on. Chunks and panes are props, so the replay records them.
+const GLASS_SURF = { name: 'Glass', hard: 1.1, glass: true };
+const GLASS_SPEED = 4, GLASS_CHUNKED_MAX = 3, GLASS_SPRAY = 30;
+// SMASH points per pane (Arcade only), the big shop window worth the most; a rider part through a pane takes a light cut
+const GLASS_POINTS = 450, GLASS_WINDOW_POINTS = 1500, GLASS_CUT = 0.45;
+const Glass = (() => {
+  const PER_PANE = 5, POOL = PER_PANE * GLASS_CHUNKED_MAX, SPRAY_MAX = 320;
+  const panes = new Map(), pool = [];
+  let broken = [], chunked = 0, nextSlot = 0, sprayMesh = null, sprayCount = 0, mat = null, chunkMat = null;
+  const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _e = new THREE.Euler(), _v = new THREE.Vector3();
+  const materials = () => {
+    mat ??= phys(0xcfeeff, { roughness: 0.04, metalness: 0, transparent: true, opacity: 0.26, depthWrite: false, envMapIntensity: 1.6, side: THREE.DoubleSide });
+    chunkMat ??= phys(0xd8f3ff, { roughness: 0.05, transparent: true, opacity: 0.5, depthWrite: false, envMapIntensity: 1.8, side: THREE.DoubleSide });
+  };
+
+  // a pane: width along its local x, height along local y, thickness along local z (its normal). ry turns it about
+  // the vertical, rz tilts it in its own plane (a balustrade following the escalator's slope)
+  function pane({ key, x, y, z, w, h, ry = 0, rz = 0, thick = 0.03, area }) {
+    materials();
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, rz, 'YXZ'));
+    const tilt = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, rz));
+    const mesh = new THREE.Group();
+    const sheet = new THREE.Mesh(new THREE.BoxGeometry(w, h, thick), mat); sheet.rotation.z = rz; sheet.renderOrder = 2;
+    // a faint bright edge along the top, so the sheet reads as glass from any angle
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(w, 0.025, thick * 1.6), chunkMat); edge.position.y = h / 2; sheet.add(edge);
+    mesh.add(sheet); courseGroup.add(mesh);
+    const pr = { mesh, pos: V3(x, y, z), rotY: ry, surf: GLASS_SURF, fixed: true, glass: key,
+      colliders: [{ d: () => RAPIER.ColliderDesc.cuboid(w / 2, h / 2, thick / 2 + 0.01).setRotation({ x: tilt.x, y: tilt.y, z: tilt.z, w: tilt.w }), m: 1, friction: 0.3, rest: 0.05 }] };
+    PROPS.push(pr);
+    const ax = V3(1, 0, 0).applyQuaternion(q), ay = V3(0, 1, 0).applyQuaternion(q), az = V3(0, 0, 1).applyQuaternion(q);
+    panes.set(key, { key, c: V3(x, y, z), w, h, thick, q, ax, ay, az, area: area ?? w * h, pr, body: null, broken: false, t: 0, slots: [], spray: [] });
+  }
+
+  // the shared chunk pool: a few shard shapes and sizes, parked out of sight until a pane needs them
+  function chunkPool() {
+    materials();
+    for (let i = 0; i < POOL; i++) {
+      const s = 0.32 + (i % 5) * 0.09, shape = new THREE.Shape();
+      const k = i % 3;
+      if (k === 0) { shape.moveTo(-s / 2, -s / 2); shape.lineTo(s / 2, -s * 0.35); shape.lineTo(-s * 0.1, s / 2); }
+      else if (k === 1) { shape.moveTo(-s / 2, -s * 0.4); shape.lineTo(s / 2, -s / 2); shape.lineTo(s * 0.4, s * 0.3); shape.lineTo(-s * 0.3, s / 2); }
+      else { shape.moveTo(-s / 2, 0); shape.lineTo(0, -s / 2); shape.lineTo(s / 2, s * 0.1); shape.lineTo(s * 0.05, s / 2); }
+      shape.closePath();
+      const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.02, bevelEnabled: false }).translate(0, 0, -0.01);
+      const mesh = new THREE.Mesh(geo, chunkMat); mesh.visible = false; mesh.castShadow = false; courseGroup.add(mesh);
+      const pr = { mesh, pos: V3(0, -40 - i, 0), rotY: 0, surf: GLASS_SURF, glassChunk: i,
+        colliders: [{ d: () => RAPIER.ColliderDesc.cuboid(s * 0.36, s * 0.36, 0.012), m: 0.5, friction: 0.5, rest: 0.15 }] };
+      PROPS.push(pr);
+      pool.push({ pr, body: null, size: s, pane: null });
+    }
+  }
+
+  function initSpray() {
+    materials();
+    const geo = new THREE.TetrahedronGeometry(1, 0);
+    sprayMesh = new THREE.InstancedMesh(geo, chunkMat, SPRAY_MAX);
+    sprayMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); sprayMesh.frustumCulled = false; sprayMesh.castShadow = false; sprayMesh.count = 0;
+    courseGroup.add(sprayMesh);
+  }
+
+  // after every world rebuild (start, retry, course change): every pane whole and solid, every chunk parked
+  function reset() {
+    broken = []; chunked = 0; nextSlot = 0; sprayCount = 0;
+    for (const p of panes.values()) { p.broken = false; p.slots = []; p.spray = []; p.body = null; }
+    for (const c of pool) { c.body = null; c.pane = null; }
+    for (const pb of propBodies) {
+      if (pb.pr.glass) { const p = panes.get(pb.pr.glass); p.body = pb.b; pb.b.setEnabled(true); pb.mesh.visible = true; }
+      else if (pb.pr.glassChunk != null) { const c = pool[pb.pr.glassChunk]; c.body = pb.b; pb.b.setEnabled(false); pb.mesh.visible = false; }
+    }
+    if (sprayMesh) sprayMesh.count = 0;
+  }
+
+  // where a shard settles: a ballistic arc from its start until it meets the floor under it
+  function seedSpray(p, n, vel) {
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const lx = rand(-0.5, 0.5) * p.w, ly = rand(-0.5, 0.5) * p.h;
+      const s = p.c.clone().addScaledVector(p.ax, lx).addScaledVector(p.ay, ly);
+      const side = vel ? Math.sign(vel.x * p.az.x + vel.y * p.az.y + vel.z * p.az.z) || 1 : (Math.random() < 0.5 ? -1 : 1);
+      const v = V3(rand(-1.2, 1.2), rand(0.4, 2.6), rand(-1.2, 1.2)).addScaledVector(p.az, side * rand(1, 3.2));
+      if (vel) v.addScaledVector(_v.set(vel.x, vel.y, vel.z), rand(0.15, 0.4));
+      let tl = 0.6, g = 0;
+      for (let k = 0; k < 3; k++) {
+        const x = s.x + v.x * tl, z = s.z + v.z * tl;
+        g = groundAt(x, z); if (!Number.isFinite(g)) g = 0;
+        const a = -4.9, b = v.y, c = s.y - g - 0.01, d = b * b - 4 * a * c;
+        tl = d > 0 ? (-b - Math.sqrt(d)) / (2 * a) : 0.6;
+      }
+      out.push({ s, v, tl: Math.max(0.05, tl), size: rand(0.025, 0.07), spin: V3(rand(-14, 14), rand(-14, 14), rand(-14, 14)) });
+    }
+    return out;
+  }
+
+  function sound(big) {
+    if (!AU.ctx) return;
+    AU.burst('highpass', 3200, 0.6, big ? 1 : 0.8, 0.12);
+    AU.burst('bandpass', 5200, 2.5, 0.55, 0.28);
+    AU.tone('triangle', 4200, 2600, 0.12, 0.09);
+    for (const d of [60, 140, 230, 340]) setTimeout(() => AU.ctx && AU.burst('bandpass', rand(4200, 7600), 6, rand(0.18, 0.32), rand(0.05, 0.1)), d);
+  }
+
+  // break a pane: point is where it was struck, vel the striking body's velocity (both optional)
+  const label = key => key.startsWith('window') ? 'shop window' : key.startsWith('esc') ? 'escalator glass' : `${key} glass`;
+  function brk(key, point = null, vel = null, part = null) {
+    const p = panes.get(key);
+    if (!p || p.broken || !p.body) return false;
+    p.broken = true; p.t = G.simT; broken.push(key);
+    p.body.setEnabled(false); p.pr.mesh.visible = false;
+    if (chunked < GLASS_CHUNKED_MAX) {
+      chunked++;
+      // spread the chunks over the pane, biggest shards to the biggest panes
+      const cells = [[-0.3, 0.25], [0.3, 0.25], [0, 0], [-0.3, -0.25], [0.3, -0.25]];
+      for (let j = 0; j < PER_PANE && nextSlot < pool.length; j++) {
+        const c = pool[nextSlot++], [u, w] = cells[j];
+        const at = p.c.clone().addScaledVector(p.ax, u * p.w).addScaledVector(p.ay, w * p.h);
+        _q.copy(p.q).multiply(new THREE.Quaternion().setFromEuler(_e.set(rand(-0.3, 0.3), rand(-0.3, 0.3), rand(0, Math.PI * 2))));
+        const side = vel ? Math.sign(vel.x * p.az.x + vel.y * p.az.y + vel.z * p.az.z) || 1 : 1;
+        const lv = V3(rand(-0.8, 0.8), rand(0.2, 1.6), rand(-0.8, 0.8)).addScaledVector(p.az, side * rand(0.8, 2.4));
+        if (vel) lv.addScaledVector(_v.set(vel.x, vel.y, vel.z), rand(0.3, 0.6));
+        c.body.setEnabled(true);
+        c.body.setTranslation({ x: at.x, y: at.y, z: at.z }, true);
+        c.body.setRotation({ x: _q.x, y: _q.y, z: _q.z, w: _q.w }, true);
+        c.body.setLinvel({ x: lv.x, y: lv.y, z: lv.z }, true);
+        c.body.setAngvel({ x: rand(-8, 8), y: rand(-8, 8), z: rand(-8, 8) }, true);
+        c.pr.mesh.position.copy(at); c.pr.mesh.quaternion.copy(_q);
+        const scale = clamp(Math.sqrt(p.area) / 1.6, 1, 2.2); c.pr.mesh.scale.setScalar(scale);
+        c.pr.mesh.visible = true; c.pane = key; p.slots.push(c);
+      }
+    }
+    p.spray = seedSpray(p, Math.round(GLASS_SPRAY * clamp(p.area / 2, 1, 2.5)), vel);
+    if (RUN && !Replay.active) {
+      (RUN.glass ??= new Set()).add(key);
+      // a pane counts as a hit surface (a rider part's cut records it through onImpact instead)
+      RUN.surfaces.add(GLASS_SURF.name);
+      if (!part) RUN.hits[GLASS_SURF.name] = (RUN.hits[GLASS_SURF.name] || 0) + 1;
+      const what = label(key);
+      if (!isSafety()) {
+        const mult = comboMult(), pts = Math.round((key.startsWith('window') ? GLASS_WINDOW_POINTS : GLASS_POINTS) * mult * hypeMult());
+        RUN.score += pts; RUN.chain += 1; RUN.comboT = 1.8;
+        HUD.card('SMASH', what, '#9fe8ff', pts, mult);
+      }
+      if (point) spawnText(_p.set(point.x, point.y + 0.6, point.z).clone(), 'SMASH!', what, '#9fe8ff', true);
+    }
+    sound(p.area > 3);
+    return true;
+  }
+
+  // before each physics step: a body heading into a pane fast enough goes through it
+  const near = (p, t, v, r, h) => {
+    const dx = t.x - p.c.x, dy = t.y - p.c.y, dz = t.z - p.c.z;
+    const lx = dx * p.ax.x + dy * p.ax.y + dz * p.ax.z, ly = dx * p.ay.x + dy * p.ay.y + dz * p.ay.z, lz = dx * p.az.x + dy * p.az.y + dz * p.az.z;
+    const vn = v.x * p.az.x + v.y * p.az.y + v.z * p.az.z;
+    return Math.abs(vn) >= GLASS_SPEED && lz * vn < 0 && Math.abs(lx) < p.w / 2 + r * 0.5 && Math.abs(ly) < p.h / 2 + r * 0.5
+      && Math.abs(lz) < p.thick / 2 + r + Math.abs(vn) * h * 3;
+  };
+  function step(h) {
+    if (!panes.size || Replay.active || !RUN || !cartBody) return;
+    if (G.state !== 'rolling' && G.state !== 'ragdoll' && G.state !== 'settle') return;
+    const bodies = [[cartBody, 0.55, null]];
+    if (!G.riderAttached) for (const k of ORDER) bodies.push([RB[k], 0.18, k]);
+    for (const p of panes.values()) {
+      if (p.broken || !p.body) continue;
+      for (const [b, r, part] of bodies) {
+        const t = b.translation(), v = b.linvel();
+        if (!near(p, t, v, r, h)) continue;
+        brk(p.key, t, v, part);
+        b.setLinvel({ x: v.x * 0.82, y: v.y * 0.82, z: v.z * 0.82 }, true);   // the sheet takes a little speed with it
+        // going through it bare hurts a little (Safety too: the glass is no softer there)
+        if (part) onImpact(part, Math.abs(v.x * p.az.x + v.y * p.az.y + v.z * p.az.z) * GLASS_CUT, GLASS_SURF);
+        break;
+      }
+    }
+  }
+
+  // the spray, drawn from time since each break: the live clock, or the replay's
+  function update() {
+    if (!sprayMesh) return;
+    const t = Replay.active ? Replay.sim : G.simT;
+    let n = 0;
+    if (t != null) for (const key of broken) {
+      const p = panes.get(key);
+      if (t < p.t) continue;
+      const tau = t - p.t;
+      for (const s of p.spray) {
+        if (n >= SPRAY_MAX) break;
+        const f = Math.min(tau, s.tl);
+        _p.set(s.s.x + s.v.x * f, s.s.y + s.v.y * f - 4.9 * f * f, s.s.z + s.v.z * f);
+        _q.setFromEuler(_e.set(s.spin.x * f, s.spin.y * f, s.spin.z * f));
+        _m.compose(_p, _q, _s.setScalar(s.size)); sprayMesh.setMatrixAt(n++, _m);
+      }
+    }
+    sprayCount = n; sprayMesh.count = n;
+    if (n) sprayMesh.instanceMatrix.needsUpdate = true;
+  }
+
+  function info(key) {
+    const p = panes.get(key); if (!p) return null;
+    return {
+      x: p.c.x, y: p.c.y, z: p.c.z, visible: p.pr.mesh.visible, solid: Boolean(p.body?.isEnabled()),
+      chunks: p.slots.map(c => { const v = c.body.linvel(); return { visible: c.pr.mesh.visible, dynamic: c.body.isEnabled() && c.body.isDynamic(), speed: Math.hypot(v.x, v.y, v.z), collides: c.body.isEnabled() }; }),
+    };
+  }
+
+  return {
+    pane, chunkPool, initSpray, reset, step, update, info, break: brk,
+    get panes() { return [...panes.keys()]; }, get broken() { return broken.slice(); }, get chunked() { return chunked; }, get sprayCount() { return sprayCount; },
+  };
+})();

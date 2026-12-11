@@ -134,6 +134,7 @@ const Replay = (() => {
       node.quaternion.fromArray(p, start + 3).slerp(nextRotation.fromArray(q, start + 3), blend);
     });
     propBodies.forEach((prop, index) => { prop.mesh.visible = a.visibleProps[index]; });
+    playback.sim = mix(a.sim, b.sim);   // effects that are a pure function of sim time (the mall's glass spray) follow the slider
     Outfits.showHatOff(a.hatOff);
     playback.attached = a.attached !== false;   // the rider's ground shadow follows the recorded run, not the finished one
     if (Number.isFinite(a.wheelPhase) && Number.isFinite(b.wheelPhase)) setCartWheelPhase(mix(a.wheelPhase, b.wheelPhase));
@@ -716,6 +717,7 @@ const Replay = (() => {
 
   return { reset, record, markBailPress, impact, finish, key, update, close, seek: time => playback && seek(time), get span() { return playback ? [playback.low, playback.high] : null; }, saveClip, savePostcard, deliverFile: deliverClip, postcardCanvas: () => playback ? postcardCanvas() : null, get recording() { return Boolean(clip); },
     get active() { return Boolean(playback); },
+    get sim() { return playback?.sim ?? null; },
     get riderAttached() { return playback ? playback.attached !== false : G.riderAttached; },
     get playing() { return Boolean(playback?.playing); },
     reportButtons: () => latest ? '<button class="btn ff-replay-launch" id="replaybtn" type="button">Watch replay</button>'

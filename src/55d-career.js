@@ -21,6 +21,8 @@ const Career = (() => {
   const alarm = { label: 'Set off a car alarm', test: c => c.run.alarms.size > 0 };
   const sideHuck = { label: 'Perfect sideways bail', test: c => c.run.sideBail && c.run.huck };
   const brush = hit('Wash brush', 'Hit a wash brush');
+  const panes = n => ({ label: n === 1 ? 'Smash a pane of glass' : `Smash ${n} panes of glass`, test: c => (c.run.glass?.size ?? 0) >= n, progress: c => `${c.run.glass?.size ?? 0} of ${n}` });
+  const shopWindow = { label: 'Smash the shop window', test: c => [...(c.run.glass ?? [])].some(key => key.startsWith('window')) };
   const foam = { label: 'Reach the foam', test: c => c.run.surfaces.has('Foam pit') || c.run.surfaces.has('Foam cube') };
   const injuries = n => ({ label: `${n} diagnoses`, test: c => c.run.injuries.length >= n, progress: c => `${(c.run.injuries || []).length} of ${n}` });
   const condition = n => ({ label: `Finish at ${n}% condition`, test: c => c.safety && c.result.checkpointReached && c.condition >= n, progress: c => !c.safety ? '' : c.result?.checkpointReached ? `${c.condition ?? 0}%` : 'checkpoint missed' });
@@ -66,6 +68,9 @@ const Career = (() => {
     C(4, 'glass', 'Glass Bones', 'Everything breaks. Make it count.', 'arcade', 'carwash', 'cart', [breaks(4), breaks(8), both(breaks(8), score(45000))], ['glass']),
     C(4, 'iron-lung', 'Iron Lung', 'Reach the checkpoint. For full marks, finish with zero damage.', 'safety', 'skatepark', 'cart', [condition(80), condition(92), condition(100)]),
     C(4, 'big-one', 'The Big One', 'Clip a brush, reach the foam and score 55,000 course points.', 'arcade', 'carwash', 'cart', [brush, both(brush, foam), both(both(brush, foam), score(55000))]),
+    C(4, 'final-sale', 'Final Sale', 'Down the mall escalator and off the mezzanine. Everything must go.', 'arcade', 'mall', 'cart', [score(12000), score(26000), score(42000)]),
+    C(4, 'wishing-well', 'Wishing Well', 'Land on the crash mat in the fountain. The water is no softer than it looks.', 'safety', 'mall', 'cart', medals),
+    C(4, 'shopfitter', 'Shopfitter', 'Glass everywhere. Leave none of it standing.', 'arcade', 'mall', 'cart', [panes(1), panes(3), both(shopWindow, panes(3))]),
     C(4, 'chief', 'Chief of Medicine', 'Back where it started. Set the record the residents talk about.', 'arcade', 'plaza', 'cart', [score(35000), score(55000), score(80000)]),
     C(5, 'joyride', 'Joyride', 'A kids\' wagon off the loading dock. Steer as you bail to kick it over sideways.', 'arcade', 'loading-dock', 'wagon', [score(8000), sideHuck, both(sideHuck, box)]),
     C(5, 'hot-desk', 'Hot Desk', 'Bail from the office chair at the lip and it sends you spinning flat. Ride it all the way round.', 'arcade', 'plaza', 'chair', [huck, spin, spinFeet]),

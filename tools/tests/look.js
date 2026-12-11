@@ -22,7 +22,7 @@ const server = http.createServer((req, res) => {
 });
 let url;
 
-const COURSES = ['plaza', 'loading-dock', 'skatepark', 'garage', 'carwash', 'ramp'];
+const COURSES = ['plaza', 'loading-dock', 'skatepark', 'garage', 'carwash', 'mall', 'ramp'];
 const seed = ({ quality = 'performance', rider = 'classic' } = {}) => ({
   'ff-settings-v1': JSON.stringify({ quality, rider, motion: false }),
   'ff-rank-v1': JSON.stringify({ xp: 6000, trail: 'classic' }),

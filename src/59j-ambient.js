@@ -26,7 +26,7 @@ const Ambient = (() => {
   for (const k of ['leaf', 'hedge', 'leafA', 'leafB', 'leafC']) sway(Look.shaded(MAT[k]));
 
   // ---- particles: falling leaves on the leafy courses, slow dust motes on the concrete ones
-  const KIND = { plaza: 'leaf', skatepark: 'leaf', carwash: 'leaf', ramp: 'leaf', 'loading-dock': 'mote', garage: 'mote' };
+  const KIND = { plaza: 'leaf', skatepark: 'leaf', carwash: 'leaf', ramp: 'leaf', 'loading-dock': 'mote', garage: 'mote', mall: 'mote' };
   const LEAF = [0x7a9a3a, 0x9c8a34, 0xb0742e, 0x6b8f36, 0xc29a3c], MOTE = [0xf4ead2, 0xe8dcc0];
   // masks are drawn white on black: three.js reads an alpha map's green channel
   const mask = draw => { const cv = document.createElement('canvas'); cv.width = cv.height = 32; const c = cv.getContext('2d');

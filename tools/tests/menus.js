@@ -24,7 +24,7 @@ const WORDS_148 = Number(process.env.FF_WORDS_148 || 203);
 const REPORT_WORDS_148 = Number(process.env.FF_REPORT_WORDS_148 || 74);
 const ICONS = ['coin', 'lock', 'star', 'check', 'cross', 'trophy', 'info', 'calendar', 'flame',
   'ride-cart', 'ride-wheelchair', 'ride-wagon', 'ride-chair', 'ride-gurney',
-  'course-plaza', 'course-loading-dock', 'course-skatepark', 'course-garage', 'course-carwash', 'course-ramp'];
+  'course-plaza', 'course-loading-dock', 'course-skatepark', 'course-garage', 'course-carwash', 'course-mall', 'course-ramp'];
 // a played save: two stars (so the wagon is locked at 4), a Daily Shift best, credits to show
 const SEED = {
   'ff-settings-v1': JSON.stringify({ quality: 'performance', rider: 'classic', motion: true }),
@@ -84,7 +84,7 @@ async function title(browser, errors) {
   const count = await words(page);
   assert.ok(count <= WORDS_148 * 0.6, `title words ${count} vs 1.48's ${WORDS_148} (need <= ${Math.floor(WORDS_148 * 0.6)})`);
   const names = await page.evaluate(() => [...document.querySelectorAll('#course-picker .course')].map(b => ({ id: b.dataset.course, name: b.textContent, label: b.getAttribute('aria-label') || '', hidden: b.hidden })));
-  const FULL = { plaza: 'Civic Center Steps', 'loading-dock': 'Freight Yard', skatepark: 'Drainpipe Skatepark', garage: 'Skyline Parkade', carwash: 'Suds City Car Wash', ramp: 'Mercy General Ramp' };
+  const FULL = { plaza: 'Civic Center Steps', 'loading-dock': 'Freight Yard', skatepark: 'Drainpipe Skatepark', garage: 'Skyline Parkade', carwash: 'Suds City Car Wash', mall: 'Final Sale Mall', ramp: 'Mercy General Ramp' };
   for (const n of names) assert.ok((n.label || n.name).includes(FULL[n.id]), `${n.id} keeps its full name (${n.label || n.name})`);
   assert.equal((await page.textContent('#course-detail')).trim(), '24 steps · Rails · Planters', 'the plaza detail line');
   await page.click('[data-course="garage"]');

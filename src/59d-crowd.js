@@ -79,17 +79,19 @@ const Crowd = (() => {
     const z0 = course.lip - 3, z1 = course.lip + (course.crowdReach ?? 26);
     const meshes = []; group.traverse(o => { if (o.isMesh && o.visible) meshes.push(o); });
     const cap = settings.quality === 'performance' ? 40 : 72;
+    // three rows beside the landing; a course can set its own (the mall adds two along its upper-floor balconies)
+    const rows = course.crowdRows ?? [gap, gap + 0.95, gap + 1.9], rise = course.crowdRise ?? 4.5;
     for (let z = z0; z <= z1 && out.length < cap; z += 1.15) {
-      for (const sideSign of [-1, 1]) for (let row = 0; row < 3; row++) {
+      for (const sideSign of [-1, 1]) for (let row = 0; row < rows.length; row++) {
         if (Math.random() > 0.62) continue;
-        const x = sideSign * (gap + row * 0.95 + rand(-0.2, 0.2)), zz = z + rand(-0.35, 0.35);
+        const x = sideSign * (rows[row] + rand(-0.2, 0.2)), zz = z + rand(-0.35, 0.35);
         const ref = groundAt(0, zz);
         from.set(x, ref + 14, zz); ray.set(from, down); ray.far = 30;
         const hit = ray.intersectObjects(meshes, false)[0];
         if (!hit || !hit.face) continue;
         if (hit.object.material?.userData?.lookSway) continue;   // a tree crown or a hedge top is not a place to stand
         normal.copy(hit.face.normal).transformDirection(hit.object.matrixWorld);
-        if (normal.y < 0.93 || Math.abs(hit.point.y - ref) > 4.5) continue;
+        if (normal.y < 0.93 || Math.abs(hit.point.y - ref) > rise) continue;
         // only big surfaces (ground, decks, banks): never a car roof, a bench or a crate
         const sphere = hit.object.geometry.boundingSphere || (hit.object.geometry.computeBoundingSphere(), hit.object.geometry.boundingSphere);
         if (!hit.object.isInstancedMesh && sphere.radius * hit.object.matrixWorld.getMaxScaleOnAxis() < 3.5) continue;

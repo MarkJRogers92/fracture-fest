@@ -20,6 +20,7 @@ const Contracts = (() => {
   const sideHuck = { text: 'Perfect sideways bail (steer as you bail)', met: run => Boolean(run.sideBail && run.huck) };
   const thrown = m => ({ text: `Get thrown ${m} m before you touch down`, met: run => (run.throwDist ?? 0) >= m });
   const rideContract = c => ({ ...c, goals: [onRide(c.ride), ...c.goals] });
+  const FOOD_COURT = ['Food court table', 'Food court chair', 'Pretzel kiosk'];
 
   const courses = {
     plaza: [
@@ -72,6 +73,17 @@ const Contracts = (() => {
       ] },
       { id: 'soft-landing', name: 'Soft Landing', payout: 1500, goals: [
         trick('flip', 'Land a flip'), { text: 'Land it in the foam pit', met: run => (run.tricks || []).some(t => t.kinds.includes('flip')) && (run.surfaces.has('Foam pit') || run.surfaces.has('Foam cube')) },
+      ] },
+    ],
+    mall: [
+      { id: 'clearance-sale', name: 'Clearance Sale', payout: 1800, goals: [
+        { text: 'Smash a pane of glass', met: run => (run.glass?.size ?? 0) > 0 }, trick('', 'Land any air trick'),
+      ] },
+      { id: 'coin-toss', name: 'Coin Toss', payout: 1600, goals: [
+        trick('flip', 'Land a flip'), { text: 'Land it in the fountain', met: run => (run.tricks || []).some(t => t.kinds.includes('flip')) && run.surfaces.has('Fountain') },
+      ] },
+      { id: 'food-fight', name: 'Food Fight', payout: 1700, goals: [
+        { text: 'Hit food court props four times', met: run => FOOD_COURT.reduce((n, name) => n + (run.hits?.[name] ?? 0), 0) >= 4 }, flail(0.25),
       ] },
     ],
     ramp: [
@@ -215,5 +227,5 @@ const Contracts = (() => {
   `;
   document.head.append(style);
 
-  return { clearedCount: () => Object.keys(courses).reduce((n, id) => n + record(id).cleared.length, 0), selected: courseId => record(courseId).selected, info, previewHTML, bindPreview, cyclePreview, finish };
+  return { clearedCount: () => Object.keys(courses).reduce((n, id) => n + record(id).cleared.length, 0), selected: courseId => record(courseId).selected, list: courseId => definitions(courseId), info, previewHTML, bindPreview, cyclePreview, finish };
 })();

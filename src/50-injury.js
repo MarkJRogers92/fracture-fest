@@ -181,7 +181,7 @@ let RUN = null;
 function newRun() {
   RUN = {
     score: 0, chain: 0, comboT: 0, injuries: [], bones: {}, parts: {}, ribs: { L: new Set(), R: new Set() },
-    concussion: 0, headHits: 0, surfaces: new Set(), hits: {}, alarms: new Set(), tricks: [], partAwards: {}, firstHit: null, lastHit: {}, fractures: 0, bill: 0,
+    concussion: 0, headHits: 0, surfaces: new Set(), hits: {}, alarms: new Set(), glass: new Set(), tricks: [], partAwards: {}, firstHit: null, lastHit: {}, fractures: 0, bill: 0,
     maxAir: 0, hype: 0, airSteerSeconds: 0, airFlailSeconds: 0, lastContact: 0, name: pick(['Chad', 'Brock', 'Dale', 'Gus', 'Rusty', 'Lenny', 'Biff', 'Todd', 'Kyle', 'Moe']) + ' ' + pick(['McFall', 'Tumbleton', 'Crumple', "O'Shatter", 'Wobbleby', 'Thudd', 'Brakowski', 'Splatz']),
     admitted: new Date(),
   };

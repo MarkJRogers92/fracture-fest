@@ -25,6 +25,11 @@ const courseChallenges = {
     { id: 'brushes', name: 'Full Service', detail: 'Get scrubbed by the brushes four times.', test: run => (run.hits?.['Wash brush'] ?? 0) >= 4, progress: run => `${run.hits?.['Wash brush'] ?? 0} of 4` },
     { id: 'customer', name: 'Tip Jar', detail: "Hit the customer's freshly washed car.", test: run => run.surfaces.has("Customer's car") },
   ],
+  mall: [
+    { id: 'wish', name: 'Make a Wish', detail: 'Land in the fountain.', test: run => run.surfaces.has('Fountain') },
+    { id: 'window', name: 'Window Shopping', detail: 'Smash the big shop window.', test: run => [...(run.glass ?? [])].some(key => key.startsWith('window')) },
+    { id: 'aisle5', name: 'Clean-up on Aisle 5', detail: 'Break three panes of glass.', test: run => (run.glass?.size ?? 0) >= 3, progress: run => `${run.glass?.size ?? 0} of 3` },
+  ],
   ramp: [
     { id: 'ambulance', name: 'Call an Ambulance', detail: 'Hit the ambulance in the bay.', test: run => run.surfaces.has('Ambulance') },
     { id: 'iv', name: 'Drip Feed', detail: 'Knock over the IV pole.', test: run => run.surfaces.has('IV pole') },

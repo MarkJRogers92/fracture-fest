@@ -6,6 +6,7 @@ const Daily = (() => {
   const STORE_KEY = 'ff-daily-v1';
   // Rough course medians with no mutators, from the balance harness (charge 0.9, perfect bail).
   const BASE_TARGET = { plaza: 26000, 'loading-dock': 26000, skatepark: 22000, garage: 38000, carwash: 17000 };
+  const JOINED = { mall: '2026-12-12' };
   const MUT_FACTOR = { moon: 1.35, rocket: 1.1, bouncy: 1.2, glass: 1.25 };
   const SHIFT_NAMES = ['Graveyard Shift', 'Double Shift', 'Swing Shift', 'Early Bird', 'Overtime', 'Holiday Cover', 'Short-Staffed', 'Full Moon Rota'];
 
@@ -14,7 +15,9 @@ const Daily = (() => {
 
   function plan(date = dateKey()) {
     const r = seededRandom('fracture-fest:' + date);
-    const courses = Object.keys(COURSES).filter(id => !COURSES[id].ride);   // ride-only courses never come up, so every shift works on either ride
+    // ride-only courses never come up, so every shift works on either ride; a course joins the rotation from its
+    // first day, so the shifts already played (and the weekly board's targets for them) never change
+    const courses = Object.keys(COURSES).filter(id => !COURSES[id].ride && !(JOINED[id] > date));
     const course = courses[Math.floor(r() * courses.length)];
     const pool = Mutators.ORDER.filter(id => !Mutators.LIST[id].unlock);   // unlockables never appear, so every player can play every shift
     const count = r() < 0.55 ? 1 : 2;
