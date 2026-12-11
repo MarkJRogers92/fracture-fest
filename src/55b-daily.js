@@ -5,7 +5,7 @@
 const Daily = (() => {
   const STORE_KEY = 'ff-daily-v1';
   // Rough course medians with no mutators, from the balance harness (charge 0.9, perfect bail).
-  const BASE_TARGET = { plaza: 26000, 'loading-dock': 26000, skatepark: 22000, garage: 38000, carwash: 17000 };
+  const BASE_TARGET = { plaza: 26000, 'loading-dock': 26000, skatepark: 22000, garage: 38000, carwash: 17000, mall: 45000 };
   const JOINED = { mall: '2026-12-12' };
   const MUT_FACTOR = { moon: 1.35, rocket: 1.1, bouncy: 1.2, glass: 1.25 };
   const SHIFT_NAMES = ['Graveyard Shift', 'Double Shift', 'Swing Shift', 'Early Bird', 'Overtime', 'Holiday Cover', 'Short-Staffed', 'Full Moon Rota'];

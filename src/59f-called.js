@@ -14,6 +14,7 @@
 //   garage          4    5      0       0
 //   carwash         3    3      7       0
 //   ramp            6    3      3       1
+//   mall (1.51)     3    5      1       1
 // Rare parts were tried again with diagonals and full charge (26 more tries each): knees landed first on the
 // Steps, Freight Yard, Parkade and Ramp, tailbone on every course, but knees never on the Skatepark or Car Wash.
 // 2 in 10 or fewer is a LONG SHOT (×2, flat 3,000); 8 in 10 or more is a SAFE BET (×1.25, flat 750); a part that
@@ -32,7 +33,7 @@ const CalledShot = (() => {
     garage: { tailbone: 'long', knees: 'long' },
     carwash: { knees: 'never' },
     ramp: { knees: 'long' },
-    mall: {},
+    mall: { tailbone: 'long', knees: 'long' },
   };
   const oddsFor = (course, part) => ODDS[course]?.[part] ?? 'even';
   // Head and back were left out: from a seated launch they almost never land first (1 in 60 tries of ten

@@ -1,6 +1,6 @@
 // ================= SET DRESSING (Arcade and Daily Shift) =================
-// While aiming you can dress the set: three marked slots on Civic Center Steps, the Freight Yard and the Skyline
-// Parkade each take a mattress, a nested row of shopping carts, a wet floor, or nothing. Tab (LB/RB on a
+// While aiming you can dress the set: three marked slots on Civic Center Steps, the Freight Yard, the Skyline
+// Parkade and the Final Sale Mall each take a mattress, a nested row of shopping carts, a wet floor, or nothing. Tab (LB/RB on a
 // controller) picks a slot, ↑/↓ (the d-pad) picks the prop, and on a touch screen you tap the slot in the panel.
 // The layout stays put between retries, so only the launch changes. Each prop scores its own interaction:
 //   - Mattress: every bounce off it pops the rider back up and pays BOING ×n (600 × n, up to ×4; six bounces at most).
@@ -37,6 +37,14 @@ const Dressing = (() => {
       { id: 'kicker', name: 'Under the kicker', x: 0, z: 3.4 },
       { id: 'pit', name: 'Pit floor', x: 0, z: 11.2 },
       { id: 'exit', name: 'Pit exit', x: 0, z: 14.8 },
+    ],
+    // Final Sale Mall (42 launches): no-bail runs come down on the tile at z 3.4–5.5, hucks up to 0.2 charge land in
+    // the fountain (z 7.5–14.5), 0.4 hucks just past its rim at z 14.4, 0.55–0.85 hucks in the food court at z 17.5–20.
+    // The tile slot sits between the fountain rim and the first tables; the food court slot in the gap between three.
+    mall: [
+      { id: 'foot', name: 'Escalator foot', x: 0, z: 4.6 },
+      { id: 'tile', name: 'Tile floor', x: 0, z: 15.7 },
+      { id: 'food', name: 'Food court', x: -1.8, z: 19.4 },
     ],
   };
   const SURF_MATTRESS = { name: 'Mattress', hard: 0.22, dress: 'mattress' };

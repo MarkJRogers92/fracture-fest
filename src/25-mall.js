@@ -13,7 +13,7 @@ const MALL_FOUNTAIN = { x: 0, z: 11, r: 3.5, water: 0.4, rim: 0.6 };
 const MALL_FOOD = { z0: 15.5, z1: 24 };
 const MALL_WINDOW_Z = 27, MALL_WINDOW_HALF = 6, MALL_SHOP_H = 4.5;
 // Safety: where the rider first touches down for a launch at charge 0, 0.1 ... 1 (aimed straight, no air input)
-const MALL_REACH = [8.4, 9.0, 9.6, 10.2, 10.8, 11.4, 12.0, 12.6, 13.2, 13.8, 14.4];
+const MALL_REACH = [11.5, 11.88, 12.78, 13.46, 14.89, 15.87, 17.09, 17.12, 18.06, 20.11, 20.82];
 const MALL_UP_X = 6.3, MALL_UP_HALF = 1.2;          // the up-escalator alongside (scenery with a collider)
 
 const MALL_SURF = {

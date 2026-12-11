@@ -22,7 +22,7 @@ async function main() {
       localStorage.setItem('ff-settings-v1', JSON.stringify({ quality: 'performance', rider: 'classic', motion: true }));
       const bronze = { medal: 'Bronze', burden: 5 };
       localStorage.setItem('ff-safety-records-v1', JSON.stringify({
-        plaza: bronze, 'loading-dock': bronze, skatepark: bronze, garage: bronze,
+        plaza: bronze, 'loading-dock': bronze, skatepark: bronze, garage: bronze, carwash: bronze,
       }));
     });
     const file = path.resolve(process.env.FF_BUILD || path.join(__dirname, '../../index.html'));
