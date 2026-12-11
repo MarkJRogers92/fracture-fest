@@ -1,8 +1,10 @@
 # Fracture Fest: start here
 
-This is the single handoff for picking the project up cold. It covers the game, the code, the build, the tests, the assets, the release and publish routine, the rules, and what is open. Each release also has its own changelog (`HANDOFF-1.3.md` to `HANDOFF-1.53.md`), and `README.md` is the player guide. Where this file and the code disagree, the code is right.
+This is the single handoff for picking the project up cold. It covers the game, the code, the build, the tests, the assets, the release and publish routine, the rules, and what is open. Each release also has its own changelog (`HANDOFF-1.3.md` to `HANDOFF-1.54.md`), and `README.md` is the player guide. Where this file and the code disagree, the code is right.
 
 ## 1. Where things stand
+
+**Local review candidate 1.54.0** adds Course Scout, a new mall interior and time-based replay effects. See [HANDOFF-1.54.md](HANDOFF-1.54.md) for the review and integration steps. The table below records the incoming branch at the time of the handoff. Confirm live status separately.
 
 | | |
 |---|---|
@@ -184,5 +186,6 @@ From the last suggestion round (1.53 did ideas 1 and 2):
 | 1.51 | Final Sale Mall: escalator, breakable glass, fountain, food court |
 | 1.52 | The mall cop chases down the escalator; mall sounds (glass, splash, loop, chime) |
 | 1.53 | A background loop on every course; mall PA announcements with captions |
+| 1.54 (review) | Three scouting views per course, illustrated selector, launch readout, mall art and replay fixes |
 
 Designs and plans for the bigger features are in `docs/superpowers/specs/` and `docs/superpowers/plans/`.

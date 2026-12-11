@@ -1,0 +1,98 @@
+// Scout the actual course before launching. Keep the title simulation (crowd, ambience and PA)
+// running underneath the dialog. Cuts keep the camera out of walls between the three shots.
+const Scout = (() => {
+  const shots = {
+    plaza: [
+      [[6, 10, 10], [0, 3.5, -4], 'The steps', 'Two flights, 24 steps. Bail at the top step for the longest flight.', 'The top step launches you automatically. Aim for the beacon.'],
+      [[-3, 5, 7], [0, 2.7, -1], 'The handrail', 'Line up with the middle rail for a hard first hit.', 'Steer clear of the center rail on the way to the mat.'],
+      [[-6, 6, 5], [0, 0.8, 15], 'The plaza', 'Clear the last step to reach the bench, cans and bollards.', 'Watch the landing ring. Hold Brace as it turns green.'],
+    ],
+    'loading-dock': [
+      [[8, 10, 7], [0, 3.8, -5], 'Loading bay', 'Follow the lane markings to pick a landing before you launch.', 'Find the beacon before you charge. The dock edge launches you.'],
+      [[-5, 6, -4], [0, 1, 4], 'The drop', 'Bail on orange to carry your speed over the edge.', 'Let go in the green band. Make small corrections in the air.'],
+      [[7, 6, 1], [0, 1, 12], 'Freight line', 'Aim into loose cargo to start a chain of impacts.', 'Barrels and boxes can knock you off line. Brace near the mat.'],
+    ],
+    skatepark: [
+      [[-6, 8, 8], [0, 2.8, -4], 'Roll-in', 'The bank drops away under you. Bail near the lip for airtime.', 'Carry speed through the bowl. Save the brake for corrections.'],
+      [[-4, 5, -4], [1, 1, 5], 'Grind rail', 'Steer across the bowl for a shot at the rail.', 'Keep the rail off your line through the bowl.'],
+      [[5, 6, 10], [1, 1, 21], 'Runout', 'A long launch takes you toward the return bank.', 'Cross the green line past the bowl. Brace for the landing.'],
+    ],
+    garage: [
+      [[0, 11, -15], [0, 3, -1], 'Three lanes', 'Express jumps the gap. Level 4 takes you through the pillars.', 'Aim right into EXIT. Launch softly and hold the brake.'],
+      [[4, 9, 7], [0, 3, -4], 'Roof edge', 'The center kicker sends you over the parked cars.', 'Skip the kicker. Follow the ramp with speed bumps.'],
+      [[-1, 7, 6], [-5, 1, 16], 'Exit lane', 'The blue foam wall cushions a low-speed finish.', 'Keep braking through the green line. The foam wall is soft.'],
+    ],
+    carwash: [
+      [[-6, 9, -8], [0, 3.5, -16], 'Roof chute', 'Stay between the rails to build speed down the chute.', 'The kicker launches you. Use the green band for the mat.'],
+      [[6, 6, 0], [0, 1.2, 12], 'Foam pit', 'A medium launch puts you in the foam. More power clears the pit.', 'Aim for the mat among the cubes. The pit alone is no guarantee.'],
+      [[-1.6, 3.3, 9.5], [0, 2, 20], 'Wash tunnel', 'Reach the conveyor for a trip through the brushes.', 'If you reach the brushes, try less power on your next run.'],
+    ],
+    mall: [
+      [[-4.4, 9, -20], [0, 3.5, -4], 'Down escalator', 'The moving steps add speed. Glass panels break on a hard hit.', 'Start soft. The moving steps give you extra speed.'],
+      [[6, 5.2, 3.8], [0, 1.25, 11], 'Wishing fountain', 'A short launch reaches the water. The stone rim is much harder.', 'Steer to the mat beside the center jet. Brace on green.'],
+      [[-4.8, 4.3, 13.8], [0, 1.6, 23], 'Food court', 'Carry speed over the fountain to scatter chairs and smash the storefront.', 'The tables are beyond the target. Ease off if you get this far.'],
+    ],
+    ramp: [
+      [[-7, 9, 9], [0, 3.4, 0], 'Hospital entrance', 'Stay seated down both flights to reach the ambulance bay.', 'Hold the brake down the first flight. Stay between the rails.'],
+      [[5, 6, 11], [0, 1.4, 21], 'Rest landing', 'Straighten up on the flat stretch before the second descent.', 'Keep braking. Use the flat landing to straighten the chair.'],
+      [[-5, 5, 29], [0, 1.2, 39], 'Ambulance bay', 'Bail at the foot of the ramp to fly into the bay.', 'Stop inside the green box before the ambulance.'],
+    ],
+  };
+  const dialog = $('scout'), focus = new THREE.Vector3();
+  let index = 0, elapsed = 0;
+  function change(delta) {
+    const views = shots[activeCourse.id];
+    index = (index + delta + views.length) % views.length;
+    elapsed = 0;
+    const [, target, name, tip, safe] = views[index];
+    focus.fromArray(target);
+    $('scout-count').textContent = 'Course scout  /  0' + (index + 1) + ' of 03';
+    $('scout-title').textContent = activeCourse.name;
+    $('scout-name').textContent = name;
+    $('scout-tip').textContent = isSafety() ? safe : tip;
+    [...$('scout-steps').children].forEach((el, i) => el.classList.toggle('selected', i === index));
+  }
+  function open() {
+    if (G.state !== 'title' || Career.viewing || dialog.open) return;
+    index = 0; change(0);
+    $('scout-play').textContent = $('startbtn').textContent;
+    document.body.classList.add('scouting');
+    dialog.showModal();
+  }
+  function close(play = false) {
+    document.body.classList.remove('scouting');
+    dialog.close();
+    if (play) begin();
+    else $('scout-open').focus({ preventScroll: true });
+  }
+  function view(dt) {
+    elapsed += dt;
+    const [eye] = shots[activeCourse.id][index];
+    camera.position.fromArray(eye);
+    if (!settings.motion) camera.position.x += Math.sin(elapsed * 0.35) * 0.55;
+    camera.lookAt(focus);
+    const fov = camera.aspect < 0.85 ? 78 : 56;
+    if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
+    sky.position.copy(camera.position);
+    placeSunShadows(focus);
+  }
+  $('scout-open').onclick = open;
+  $('scout-close').onclick = () => close();
+  $('scout-play').onclick = () => close(true);
+  $('scout-next').onclick = () => change(1);
+  $('scout-prev').onclick = () => change(-1);
+  dialog.addEventListener('cancel', e => { e.preventDefault(); close(); });
+  dialog.addEventListener('keydown', e => {
+    e.stopPropagation();
+    if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') {
+      e.preventDefault(); change(e.code === 'ArrowRight' ? 1 : -1);
+    }
+  });
+  function pad(gamepad, pressed, just) {
+    if (just(1)) close();
+    else if (just(9)) close(true);
+    else if (just(4) || just(5)) change(just(5) ? 1 : -1);
+    else { UI.pad(gamepad, pressed, just); if (just(0)) UI.press(); }
+  }
+  return { get active() { return dialog.open; }, view, pad };
+})();

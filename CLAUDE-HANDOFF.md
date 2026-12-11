@@ -1,6 +1,8 @@
 # Fracture Fest 1.2 — Claude handoff
 
-## Start here
+**This document describes the historical 1.2 build.** For the current 1.54 review, start with [HANDOFF-1.54.md](HANDOFF-1.54.md).
+
+## Original instructions for 1.2
 
 Use **Fracture-Fest-Source.zip** as the starting point. Unzip it into an isolated directory, open the included `index.html` in Chrome, and play one Crash Arcade run and one Safety Trial before editing. The source archive is portable. It includes the exact playable build, source modules, build tools, and the supplied Shaggy rider model.
 

@@ -114,7 +114,11 @@ const Backdrop = (() => {
     const ni = list => mergeGeometries(list.map(g => g.index ? g.toNonIndexed() : g));
     const pine = ni([new THREE.ConeGeometry(1.5, 4.6, 7).translate(0, 3.5, 0), new THREE.CylinderGeometry(0.22, 0.3, 1.4, 5).translate(0, 0.7, 0)]);
     const round = ni([new THREE.IcosahedronGeometry(1.9, 1).translate(0, 3.4, 0), new THREE.CylinderGeometry(0.25, 0.32, 1.8, 5).translate(0, 0.9, 0)]);
-    const mat = new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true }); thinFog(mat);
+    // Both geometries are non-indexed. Bake one face normal per triangle once.
+    // Screen-space flat shading can get a zero cross product on subpixel foliage,
+    // producing invalid HDR values at the top of the mall bail view.
+    pine.computeVertexNormals(); round.computeVertexNormals();
+    const mat = new THREE.MeshStandardMaterial({ roughness: 0.95 }); thinFog(mat);
     const out = [];
     for (const [geo, share] of [[pine, 0.55], [round, 0.45]]) {
       const im = new THREE.InstancedMesh(geo, mat, Math.ceil(count * share)); let n = 0;

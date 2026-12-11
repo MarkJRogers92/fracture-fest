@@ -116,7 +116,7 @@ const skyMat = new THREE.ShaderMaterial({
     vec3 col = mix(hz, mid, smoothstep(-0.01,0.14+hazeK*0.1,h)); col = mix(col, top, smoothstep(0.1,0.7,h));
     col += sunColor*pow(s,6.)*hazeK*(1.-smoothstep(0.,0.45,h));          // warm haze on the sun side
     float cov = 0.;
-    col = mix(col, ground, smoothstep(0.0,-0.06,h));
+    col = mix(col, ground, (1.0-smoothstep(-0.06,0.0,h)));
     if (h > 0.0 && uCloud > 0.0) {
       vec2 uv = d.xz/(h+0.1);
       vec2 wind = vec2(uTime*0.006, uTime*0.0022);
@@ -127,8 +127,8 @@ const skyMat = new THREE.ShaderMaterial({
       float n2 = fbm(p + normalize(sunDir.xz + 1e-4)*0.09);
       float lit = clamp(0.62 + (n - n2)*5.5, 0., 1.);
       vec3 cc = mix(cloudDark, cloudLit, lit);
-      cc = mix(cc, hz*1.04, smoothstep(0.22, 0.0, h)*0.65);                      // far clouds sink into the haze
-      cc += sunColor*pow(s,5.)*0.6*smoothstep(0.74,0.5,n);                        // silver lining
+      cc = mix(cc, hz*1.04, (1.0 - smoothstep(0.0, 0.22, h))*0.65);                      // far clouds sink into the haze
+      cc += sunColor*pow(s,5.)*0.6*(1.0 - smoothstep(0.5,0.74,n));                        // silver lining
       float fade = smoothstep(0.0, 0.16, h);
       col = mix(col, cc, cov*fade*0.95*uCloud);
       float ci = fbm(vec2(uv.x*0.22, uv.y*1.6) + wind*1.8 + 40.);
@@ -156,7 +156,7 @@ function bakeEnv() {   // re-run whenever the sky changes (time of day)
   scene.environment = next.texture;
   envTarget?.dispose(); envTarget = next;
 }
-bakeEnv();
+// Lighting.course sets all sky uniforms and bakes the initial environment once.
 scene.environmentIntensity = 0.38;
 scene.fog = new THREE.FogExp2(FOG_COLOR, 0.0032);
 
@@ -258,12 +258,12 @@ const GradeShader = {
         float rad = k==0?0.035: k==1?0.06: k==2?0.022: k==3?0.1: k==4?0.045: 0.16;
         vec3 gc = k==0?vec3(0.45,0.9,0.55): k==1?vec3(1.0,0.62,0.32): k==2?vec3(0.6,0.7,1.0): k==3?vec3(0.5,0.45,1.0): k==4?vec3(1.0,0.85,0.4): vec3(0.35,0.6,0.9);
         float gd = length((vUv - (uSunUV + ax*t))*asp);
-        fc += gc*smoothstep(rad, rad*0.4, gd)*(k==5?0.035:0.07)*mix(1., uFlareTint.g+0.3, 0.3);
+        fc += gc*(1.-smoothstep(rad*0.4, rad, gd))*(k==5?0.035:0.07)*mix(1., uFlareTint.g+0.3, 0.3);
       }
       col += fc*fl;
       col = mix(col, col*0.95 + uFlareTint*0.05, fl*0.3);                                      // veiling glare
     }
-    float vig = smoothstep(0.95, 0.22, r);
+    float vig = 1.0 - smoothstep(0.22, 0.95, r);
     col *= mix(1., vig, uVig + uXray*0.35 + uSlow*0.25);
     col += uFlash*vec3(0.8,0.9,1.0);
     gl_FragColor = vec4(col,1.);
@@ -283,6 +283,12 @@ try {
   composer.addPass(gtao);
 } catch (e) { console.warn('GTAO unavailable', e); gtao = null; }
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.32, 0.55, 0.95);
+// Do this before the first downsample. One invalid HDR sample can contaminate all
+// five blur levels and black out the frame. Keep the normal highlight curve intact.
+const bright = bloom.materialHighPassFilter;
+bright.fragmentShader = bright.fragmentShader.replace('float v = luminance( texel.xyz );', `
+  if (any(isnan(texel)) || any(isinf(texel))) texel = vec4(0.);
+  float v = luminance( texel.xyz );`);
 composer.addPass(bloom);
 const grade = new ShaderPass(GradeShader);
 composer.addPass(grade);

@@ -11,20 +11,20 @@ const Lighting = (() => {
       exposure: 1, env: 0.38, glow: 0.22, lit: 0.07, shade: 0.55, flare: 0.6, tint: [1, 0.86, 0.68],
     },
     golden: {
-      dir: [-0.42, 0.3, 0.86], sun: 0xffb26a, sunI: 3.2, hemiSky: 0xb4c0d8, hemiGround: 0x8c6a4a, hemiI: 0.62,
+      dir: [-0.42, 0.3, 0.86], sun: 0xffb26a, sunI: 3.2, hemiSky: 0xb4c0d8, hemiGround: 0x8c6a4a, hemiI: 0.91,
       top: 0x23519e, mid: 0x7fa3d2, fog: 0xc4c6cc, fogSun: 0xeab88c, fogD: 0.0034, ground: 0xb6a284, haze: 0.6,
       sunColor: [1, 0.66, 0.36], cloudLit: [1.18, 0.98, 0.8], cloudDark: [0.52, 0.53, 0.66],
       exposure: 1.02, env: 0.4, glow: 0.38, lit: 0.1, shade: 0.55, flare: 1, tint: [1, 0.74, 0.46],
     },
     sunset: {
-      dir: [-0.55, 0.15, 0.82], sun: 0xff8e4e, sunI: 2.7, hemiSky: 0x9a9ccc, hemiGround: 0x7c5242, hemiI: 0.8,
+      dir: [-0.55, 0.15, 0.82], sun: 0xff8e4e, sunI: 2.7, hemiSky: 0xabb9ec, hemiGround: 0x896456, hemiI: 1.28,
       top: 0x1d2c6a, mid: 0x6e6fae, fog: 0xa898ae, fogSun: 0xf79a62, fogD: 0.0036, ground: 0x987868, haze: 1.05,
       sunColor: [1, 0.5, 0.24], cloudLit: [1.28, 0.74, 0.52], cloudDark: [0.4, 0.34, 0.5],
       exposure: 1.1, env: 0.46, glow: 0.48, lit: 0.3, shade: 0.45, flare: 1.15, tint: [1, 0.6, 0.34],
     },
     // blue hour: the sun sits on the horizon, the sky deepens and most of the city is lit
     dusk: {
-      dir: [-0.6, 0.055, 0.8], sun: 0xff7040, sunI: 1.5, hemiSky: 0x93a2cf, hemiGround: 0x716678, hemiI: 1.1,
+      dir: [-0.6, 0.055, 0.8], sun: 0xff7040, sunI: 1.5, hemiSky: 0x93a2cf, hemiGround: 0x716678, hemiI: 1.32,
       top: 0x0b1436, mid: 0x3a3d7c, fog: 0x585a80, fogSun: 0xd77a52, fogD: 0.0038, ground: 0x4c4658, haze: 1.2,
       sunColor: [1, 0.42, 0.2], cloudLit: [0.98, 0.56, 0.48], cloudDark: [0.2, 0.2, 0.32],
       exposure: 1.22, env: 0.55, glow: 0.62, lit: 0.62, shade: 0.18, flare: 0.85, tint: [1, 0.5, 0.3],
@@ -111,8 +111,12 @@ vec3 ffFogTint( vec3 fogC ) {
   function applyP(P, bake = true) {
     current = P;
     SUN_DIR.set(...P.dir).normalize();
-    sun.color.setHex(P.sun); sun.intensity = P.sunI;
-    hemi.color.setHex(P.hemiSky); hemi.groundColor.setHex(P.hemiGround); hemi.intensity = P.hemiI;
+    // The skylight has diffuse fill and a steeper key. Keep its reflection off the
+    // line from the upper deck to the fountain, including with shadows disabled.
+    const indoor = courseId === 'mall';
+    if (indoor) { SUN_DIR.x -= 0.22; SUN_DIR.y += 0.43; SUN_DIR.normalize(); }
+    sun.color.setHex(P.sun); sun.intensity = P.sunI * (indoor ? 0.64 : 1);
+    hemi.color.setHex(P.hemiSky); hemi.groundColor.setHex(P.hemiGround); hemi.intensity = P.hemiI + (indoor ? 0.56 : 0);
     const U = skyUniforms;
     U.top.value.setHex(P.top); U.mid.value.setHex(P.mid); U.horizon.value.setHex(P.fogSun); U.horizonAway.value.setHex(P.fog);
     U.ground.value.setHex(P.ground); U.hazeK.value = P.haze;
@@ -179,7 +183,7 @@ vec3 ffFogTint( vec3 fogC ) {
     sunScreen.copy(camera.position).addScaledVector(SUN_DIR, 400).project(camera);
     const facing = camDir.dot(SUN_DIR);
     const edge = Math.max(Math.abs(sunScreen.x), Math.abs(sunScreen.y));
-    const onScreen = facing > 0 && sunScreen.z < 1 ? THREE.MathUtils.smoothstep(1.12, 0.82, edge) : 0;
+    const onScreen = facing > 0 && sunScreen.z < 1 ? 1 - THREE.MathUtils.smoothstep(edge, 0.82, 1.12) : 0;
     U.uFlare.value = P.flare * onScreen;
     U.uSunUV.value.set(sunScreen.x * 0.5 + 0.5, sunScreen.y * 0.5 + 0.5);
   }

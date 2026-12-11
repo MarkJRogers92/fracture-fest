@@ -88,6 +88,10 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'applic
     for (const kind of ['game.js', 'rapier.wasm', 'models/rider.json', 'models/rider-0.jpg', 'models/fan-e-0.jpg', 'sfx/whoosh.mp3']) assert.ok(served.includes(kind), `${kind} was never requested`);
     assert.deepEqual(errors, []);
 
+    // Each scenario owns a separate WebGL context. Stop the previous scene before
+    // starting another so its render loop cannot starve the test that follows.
+    await page.close();
+
     // 1.47: a save that owns neither showpiece never downloads them; trying the crown on fetches the crown only
     served.length = 0;
     const clean = await browser.newPage({ viewport: { width: 1280, height: 720 } });
@@ -105,6 +109,8 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'applic
     assert.ok(served.includes('models/crown.json'), 'trying the crown on fetches crown.json');
     assert.ok(!served.includes('models/rocket-pack.json'), 'and not the rocket pack');
     assert.deepEqual(errors, []);
+
+    await clean.close();
 
     // 1.48: the medic, guard and attendant download only on the stages they stand on, and one that arrives mid-run
     // stays hidden until the next title or aim (no pop-in)

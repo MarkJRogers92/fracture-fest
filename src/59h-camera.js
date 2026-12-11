@@ -228,17 +228,20 @@ function settleView() {
   return { yaw: best.yaw, pitch, dist, clear: best.clear, sway, snap: best.yaw !== start || held };
 }
 function updateCamera(dt) {
+  if (Scout.active) { Scout.view(dt); return; }
   const C = G.cam; let target = _v2, yaw, pitch, dist, fov = 50;
   if (G.state === 'title') {
     // a three-quarter close-up of the rider waiting in the cart, set to the right of the menu panel
     G.titleT += dt;
     const c = cartBody.translation(), r = cartBody.rotation();
     _v.set(0, 0, 1).applyQuaternion(_q.set(r.x, r.y, r.z, r.w));
-    yaw = Math.atan2(_v.x, _v.z) + 0.78 + (settings.motion ? 0 : Math.sin(G.titleT * 0.12) * 0.16);
-    const wide = innerWidth / innerHeight > 1.15, side = wide ? 1.35 : 0;
+    // Keep the guard out of the near foreground, including at both ends of the idle pan.
+    const guarded = ['plaza', 'garage', 'loading-dock', 'mall'].includes(activeCourse.id);
+    yaw = Math.atan2(_v.x, _v.z) + (guarded ? 0.48 : 0.78) + (settings.motion ? 0 : Math.sin(G.titleT * 0.12) * 0.1);
+    const wide = innerWidth / innerHeight > 1.15, side = wide ? clamp(camera.aspect * 0.85, 1.25, 2.3) : 0;
     target.set(c.x, c.y + (wide ? 1.0 : 1.25), c.z);
     target.x -= Math.cos(yaw) * side; target.z += Math.sin(yaw) * side;
-    pitch = 0.2; dist = wide ? 5.6 : 7.4; fov = 46;
+    pitch = 0.18; dist = wide ? 4.7 : 7.4; fov = 46;
     const o = activeCourse.titleCamera?.(target);
     if (o) { yaw += o.yaw ?? 0; pitch = o.pitch ?? pitch; dist = o.dist ?? dist; }
   } else if (G.state === 'aim' || G.state === 'rolling') {
@@ -246,6 +249,12 @@ function updateCamera(dt) {
     yaw = 2.72; pitch = 0.38; dist = 6.2;
     if (activeCourse.id !== 'plaza') { target.z += 1.15; yaw = 2.84; pitch = 0.42; dist = 7.1; }
     // dressing the set: look down at the slot being changed, then drift back to the cart
+    if (camera.aspect >= 0.85 && G.state === 'aim') target.y -= 0.38;
+    // Portrait needs the rider and the line of travel in the same narrow frame.
+    // Leave the Plaza eye offset to clear the wall behind the start.
+    if (camera.aspect < 0.85 && activeCourse.id !== 'plaza') {
+      yaw = Math.PI - 0.065; target.x = t.x; pitch = 0.33;
+    }
     const slot = Dressing.view();
     if (slot) { target.set(slot.x, slot.y + 0.3, slot.z); yaw = 2.62; pitch = 0.72; dist = 7.4; }
     if (G.state === 'rolling') {
@@ -322,6 +331,11 @@ function updateCamera(dt) {
   yaw += C.userYaw; pitch = clamp(pitch + C.userPitch, 0.05, 1.2); dist *= C.zoom;
   // the chase camera trails a falling rider a little, so big tumbles have weight
   const k = cut ? 12 : G.state === 'title' ? 1.5 : G.state === 'ragdoll' ? 3.4 : 5;
+  // Cut to a newly loaded course instead of flying through its architecture.
+  if (C.snap || (G.state === 'title' && settings.motion)) {
+    C.snap = false;
+    C.tgt.copy(target); C.yaw = yaw; C.pitch = pitch; C.dist = dist; C.fov = fov;
+  }
   if (cut?.fresh) {
     cut.fresh = false;
     C.tgt.copy(target); C.yaw = yaw; C.pitch = pitch; C.dist = dist; C.fov = fov;
@@ -346,7 +360,7 @@ function updateCamera(dt) {
   // puts the Plaza start wall in front of the lens on a portrait display.
   const portraitApproach = camera.aspect < 0.85 && (G.state === 'aim' || G.state === 'rolling') && !Dressing.view();
   if (portraitApproach) {
-    chaseLook.lerp(RB.chest.translation(), 0.78);
+    chaseLook.lerp(RB.chest.translation(), activeCourse.id === 'plaza' ? 0.78 : 0.38);
   }
   if ((portraitApproach || G.state === 'ragdoll') && !cut) {
     const chest = RB.chest.translation();

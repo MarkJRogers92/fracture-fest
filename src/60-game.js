@@ -33,6 +33,7 @@ const HUD = {
     const meter = hint.querySelector('#meter');
     this.chargeFill = meter?.firstElementChild;
     this.chargeMarker = meter?.lastElementChild;
+    this.readout = hint.querySelector('.power-value');
     this.lastCharge = -1;
     this.bailMeter = hint.querySelector('#bail-meter');
   },
@@ -40,7 +41,8 @@ const HUD = {
     if (!this.chargeFill || this.lastCharge === value) return;
     this.lastCharge = value;
     const percent = value * 100 + '%';
-    this.chargeFill.style.width = percent;
+    this.chargeFill.style.transform = 'scaleX(' + value + ')';
+    if (this.readout) setHudText(this.readout, Math.round(value * 100) + '%');
     this.chargeMarker.style.left = `calc(${percent} - 2px)`;
   },
   pop(big, small) {
@@ -56,7 +58,7 @@ const G = {
   charge: 0, chargeDir: 1, charging: false, riderAttached: true, cartIgnoreT: 0, releaseT: 0, stillT: 0, endT: 0,
   shake: 0, focus: null, focusT: 0, shownScore: 0, painT: 0, xrayOn: false, lastClang: 0, titleT: 0,
   aimYaw: 0, keys: {}, xrayCool: 0, braceTime: 0, wantsBrace: false, wantsFlail: false, braced: false, braking: false, furthestZ: -Infinity,
-  cam: { tgt: V3(0, 3, -4), yaw: 0.9, pitch: 0.3, dist: 18, fov: 50, userYaw: 0, userPitch: 0, zoom: 1 },
+  cam: { snap: true, tgt: V3(0, 3, -4), yaw: 0.9, pitch: 0.3, dist: 18, fov: 50, userYaw: 0, userPitch: 0, zoom: 1 },
 };
 const prevVel = {};
 let mode = 'arcade';
@@ -188,16 +190,24 @@ function updateBrake(h) {
 }
 // ground arrow shown while aiming
 const aimArrow = (() => {
-  const sh = new THREE.Shape(); // tip toward -y so it points +z once laid flat
-  sh.moveTo(-0.16, 0); sh.lineTo(0.16, 0); sh.lineTo(0.16, -2.2); sh.lineTo(0.42, -2.2); sh.lineTo(0, -3.0); sh.lineTo(-0.42, -2.2); sh.lineTo(-0.16, -2.2); sh.closePath();
-  const m = new THREE.Mesh(new THREE.ShapeGeometry(sh), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.5, depthWrite: false, fog: false }));
-  m.rotation.x = -Math.PI / 2; m.position.z = 0.7; m.renderOrder = 5;
+  // One bordered decal. The dark edge keeps the arrow visible over pale tile and glare.
+  const map = makeTex(192, 512, ctx => {
+    ctx.beginPath();
+    for (const [x,y] of [[96,501],[9,360],[64,360],[64,18],[128,18],[128,360],[183,360]]) ctx.lineTo(x,y);
+    ctx.closePath();
+    ctx.lineWidth = 13; ctx.lineJoin = 'round'; ctx.strokeStyle = '#101829'; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.fill();
+    ctx.fillStyle = '#253147'; for (const y of [60,100,140]) ctx.fillRect(63, y, 66, 9);
+  });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 3.1),
+    new THREE.MeshBasicMaterial({ map, color: 0xffd23f, transparent: true, opacity: 0.92, depthWrite: false, fog: false }));
+  m.rotation.x = -Math.PI / 2; m.position.z = 2.2; m.renderOrder = 5;
   const g = new THREE.Group(); g.add(m); g.visible = false; scene.add(g); return g;
 })();
 const aimPipCount = 9;
 const aimPips = new THREE.InstancedMesh(
-  new THREE.PlaneGeometry(0.12, 0.36),
-  new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, transparent: true, opacity: 0.57, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
+  new THREE.PlaneGeometry(0.16, 0.36),
+  new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, transparent: true, opacity: 0.92, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
   aimPipCount
 );
 aimPips.frustumCulled = false;
@@ -208,11 +218,14 @@ function updateAimPips() {
   const course = activeCourse;
   const end = (course.lip - course.start.z - 0.45) / Math.cos(G.aimYaw);
   aimPips.material.color.setHex(isSafety() ? 0x9affbf : 0xffd451);
-  pipPose.rotation.set(-Math.PI / 2, 0, G.aimYaw);
+  const dx = Math.sin(G.aimYaw), dz = Math.cos(G.aimYaw);
   for (let i = 0; i < aimPipCount; i++) {
     const d = lerp(4.2, end, i / (aimPipCount - 1));
     const x = course.start.x + Math.sin(G.aimYaw) * d, z = course.start.z + Math.cos(G.aimYaw) * d;
-    pipPose.position.set(x, groundAt(x, z) + 0.025, z);
+    // Match the slope so neither end of the dash sinks into a ramp.
+    const slope = groundAt(x + dx * 0.18, z + dz * 0.18) - groundAt(x - dx * 0.18, z - dz * 0.18);
+    pipPose.rotation.set(-Math.PI / 2 - Math.atan2(slope, 0.36), G.aimYaw, 0, 'YXZ');
+    pipPose.position.set(x, groundAt(x, z) + 0.03, z);
     pipPose.updateMatrix();
     aimPips.setMatrixAt(i, pipPose.matrix);
   }
@@ -423,7 +436,7 @@ function startRun() {
   G.reportPending = false; G.slowCool = 0;
   pendingRumble = null; nextRumble = 0;
   Object.assign(G, { seatNudged: false, landPhase: '', settleView: null, flightHint: false, groundT: 0, huckFrom: null, bailTicks: 0, bailOpenCue: false, parkT: 0, state: 'aim', aimYaw: 0, xrayCool: 0, charge: 0, charging: false, slowT: 0, slowScale: 1, timeScale: 1, hitStop: 0, xrayT: 0, xray: 0, flash: 0, shake: 0, cartIgnoreT: 0, lastClang: -1, stillT: 0, endT: 0, focusT: 0, shownScore: 0, painT: 0 });
-  Object.assign(G.cam, { userYaw: 0, userPitch: 0, zoom: 1 });
+  Object.assign(G.cam, { snap: true, userYaw: 0, userPitch: 0, zoom: 1 });
   showLayer('report', false); $('hud').classList.remove('hidden');
   $('settingsbtn').hidden = false; $('pop').classList.remove('show');
   Object.assign(G, { braceTime: BRACE_LIMIT, braced: false, braking: false, furthestZ: activeCourse.start.z });
@@ -440,7 +453,7 @@ function startRun() {
   Iron.hud();
   HUD.hint(isSafety()
     ? safetyGuide(0, `${SafetyMat.current ? `Aim at the ✚ beacon · crash mat ${SafetyMat.side()}` : Safety.stage(activeCourse.id)?.aim ?? 'Aim down the run'}${drillOn() && Drill.active.wind ? ` · ${Drill.windText(Drill.active.wind)}` : ''}${safetyMeter()}<small class="key-hint">← / → aim &nbsp; · &nbsp; hold ${braceKey()}, let go in the green part of the meter</small>`)
-    : `Aim the ${Vehicles.current.noun} · Release when the meter is full<div id="meter" aria-hidden="true"><i></i><b></b></div><small class="key-hint">The meter swings while you hold &nbsp; · &nbsp; ← / → aim &nbsp; · &nbsp; Space or A</small>`);
+    : `Aim the ${Vehicles.current.noun} · Release to launch<div class="power-track"><div id="meter" aria-hidden="true"><i></i><b></b></div><span class="power-value" aria-hidden="true">0%</span></div><small class="key-hint">The meter swings while you hold &nbsp; · &nbsp; ← / → aim &nbsp; · &nbsp; Space or A</small>`);
 }
 
 function launch() {
@@ -1559,7 +1572,7 @@ function chooseCourse(id, force = false, persistRide = true) {
   if (id !== activeCourse.id) {
     Replay.reset();
     selectCourse(id); buildPhysics(); positionIdleRider(); activeCourse.enter?.();
-    G.cam.tgt.copy(activeCourse.previewTarget);
+    G.cam.snap = true;
   }
   updateHudCourse();
   placeCheckpointMarker();
@@ -1592,7 +1605,7 @@ function openCoursePicker(focus = false) {
   cancelInput(); quietBeds();
   newRun(); buildPhysics(); resetVisuals(); positionIdleRider(); activeCourse.reset?.();
   Object.assign(G, { state: 'title', xray: 0, xrayT: 0, flash: 0, shake: 0, focusT: 0, slowT: 0, slowScale: 1, timeScale: 1, hitStop: 0, titleT: 0 });
-  Object.assign(G.cam, { userYaw: 0, userPitch: 0, zoom: 1 });
+  Object.assign(G.cam, { snap: true, userYaw: 0, userPitch: 0, zoom: 1 });
   showLayer('report', false); $('hud').classList.add('hidden');
   $('huckCue').hidden = true; $('touch-controls').hidden = true; $('safety-dashboard').hidden = true;
   aimArrow.visible = false; aimPips.visible = false; huckStrip.visible = false;
@@ -1670,7 +1683,7 @@ function actionUp() {
   if (G.state === 'aim' && G.charging) { G.charging = false; launch(); }
 }
 addEventListener('keydown', e => {
-  if (G.splash) return;
+  if (G.splash || Scout.active) return;
   if (Tutorial.blocking()) {
     if (e.code === 'Escape') { e.preventDefault(); $('tut-later')?.click(); }
     else if (e.code === 'Tab') {
@@ -1767,6 +1780,7 @@ function pollGamepad() {
   if (pressed.some(Boolean)) G.padSeen = true;
   // splash: any button starts
   if (G.splash) { if (pressed.some((p, i) => p && !previousPad[i])) G.splashDismiss?.(); previousPad = pressed; return; }
+  if (Scout.active) { Scout.pad(pad, pressed, just); previousPad = pressed; return; }
   // menus: the d-pad and stick move focus, A presses, B backs out
   if (Gear.isOpen() || Stats.isOpen()) {
     UI.pad(pad, pressed, just);
@@ -1937,7 +1951,7 @@ function update(dt) {
       cartBody.setLinvel({ x: 0, y: 0, z: 0 }, true); cartBody.setAngvel({ x: 0, y: 0, z: 0 }, true);
       aimArrow.visible = true; aimArrow.position.set(activeCourse.start.x, activeCourse.start.y + 0.015, activeCourse.start.z); aimArrow.rotation.y = G.aimYaw;
       aimArrow.children[0].material.color.setHex(isSafety() ? 0x9affbf : 0xffd451);
-      aimArrow.children[0].material.opacity = settings.motion ? 0.5 : 0.42 + 0.12 * Math.sin(t * 5);
+      aimArrow.children[0].material.opacity = settings.motion ? 0.93 : 0.91 + 0.075 * Math.sin(t * 5);
       if (!aimPips.visible || st) updateAimPips();
       aimPips.visible = true;
     } else { aimArrow.visible = false; aimPips.visible = false; }

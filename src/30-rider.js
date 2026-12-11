@@ -377,7 +377,7 @@ function setCartWheelPhase(phase) {
   const cartPlate = makeTex(256, 112, (ctx, w, h) => {
     ctx.fillStyle = '#a73129'; ctx.fillRect(0, 0, w, h);
     ctx.lineWidth = 4; ctx.strokeStyle = '#ead2a8'; ctx.strokeRect(7, 7, w - 14, h - 14);
-    ctx.fillStyle = '#f2dbb5'; ctx.textAlign = 'center'; ctx.font = 'bold 45px Arial'; ctx.fillText('VALUE MART', w / 2, 62);
+    ctx.fillStyle = '#f2dbb5'; ctx.textAlign = 'center'; ctx.font = 'bold 45px Arial'; ctx.fillText('VALUE MART', w / 2, 62, w - 34);
     ctx.font = 'bold 21px Arial'; ctx.fillText('CART 206', w / 2, 89);
     ctx.beginPath(); ctx.arc(21, 20, 4, 0, Math.PI * 2); ctx.arc(w - 21, 20, 4, 0, Math.PI * 2); ctx.fill();
   });

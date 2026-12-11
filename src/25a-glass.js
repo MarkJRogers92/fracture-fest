@@ -12,11 +12,11 @@ const GLASS_POINTS = 450, GLASS_WINDOW_POINTS = 1500, GLASS_CUT = 0.45;
 const Glass = (() => {
   const PER_PANE = 5, POOL = PER_PANE * GLASS_CHUNKED_MAX, SPRAY_MAX = 320;
   const panes = new Map(), pool = [];
-  let broken = [], chunked = 0, nextSlot = 0, sprayMesh = null, sprayCount = 0, mat = null, chunkMat = null;
+  let broken = [], sprays = [], chunked = 0, nextSlot = 0, sprayMesh = null, sprayCount = 0, mat = null, chunkMat = null;
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _e = new THREE.Euler(), _v = new THREE.Vector3();
   const materials = () => {
-    mat ??= new THREE.MeshStandardMaterial({ color: 0xcfeeff, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.26, depthWrite: false, envMapIntensity: 1.6, side: THREE.DoubleSide });
-    chunkMat ??= new THREE.MeshStandardMaterial({ color: 0xd8f3ff, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.5, depthWrite: false, envMapIntensity: 1.8, side: THREE.DoubleSide });
+    mat ??= new THREE.MeshStandardMaterial({ color: 0xcfeeff, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.24, depthWrite: false, envMapIntensity: 1.12, side: THREE.FrontSide });
+    chunkMat ??= new THREE.MeshStandardMaterial({ color: 0xd8f3ff, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.5, depthWrite: false, envMapIntensity: 1.8, side: THREE.DoubleSide, forceSinglePass: true });
   };
 
   // a pane: width along its local x, height along local y, thickness along local z (its normal). ry turns it about
@@ -66,7 +66,7 @@ const Glass = (() => {
 
   // after every world rebuild (start, retry, course change): every pane whole and solid, every chunk parked
   function reset() {
-    broken = []; chunked = 0; nextSlot = 0; sprayCount = 0;
+    broken = []; sprays = []; chunked = 0; nextSlot = 0; sprayCount = 0;
     for (const p of panes.values()) { p.broken = false; p.slots = []; p.spray = []; p.body = null; }
     for (const c of pool) { c.body = null; c.pane = null; }
     for (const pb of propBodies) {
@@ -136,6 +136,7 @@ const Glass = (() => {
       }
     }
     p.spray = seedSpray(p, Math.round(GLASS_SPRAY * clamp(p.area / 2, 1, 2.5)), vel);
+    sprays.push({ t: p.t, spray: p.spray });
     if (RUN && !Replay.active) {
       (RUN.glass ??= new Set()).add(key);
       // a pane counts as a hit surface (a rider part's cut records it through onImpact instead)
@@ -181,12 +182,10 @@ const Glass = (() => {
   }
 
   // the spray, drawn from time since each break: the live clock, or the replay's
-  function update() {
+  function update(t = G.simT, events = sprays) {
     if (!sprayMesh) return;
-    const t = Replay.active ? Replay.sim : G.simT;
     let n = 0;
-    if (t != null) for (const key of broken) {
-      const p = panes.get(key);
+    if (t != null) for (const p of events) {
       if (t < p.t) continue;
       const tau = t - p.t;
       for (const s of p.spray) {
@@ -211,6 +210,6 @@ const Glass = (() => {
 
   return {
     pane, chunkPool, initSpray, reset, step, update, info, break: brk,
-    get panes() { return [...panes.keys()]; }, get broken() { return broken.slice(); }, get chunked() { return chunked; }, get sprayCount() { return sprayCount; },
+    get sprays() { return sprays; }, get panes() { return [...panes.keys()]; }, get broken() { return broken.slice(); }, get chunked() { return chunked; }, get sprayCount() { return sprayCount; },
   };
 })();

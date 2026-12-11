@@ -93,6 +93,7 @@ const Replay = (() => {
     recording = null;
     if (!run || run.frames.length < 2) return;
     run.end = run.frames.at(-1).time;
+    if (run.course === 'mall') run.mall = { bursts: Mall.bursts, sprays: Glass.sprays };
     if (run.bail) {
       const timing = RUN.bailTiming;
       run.bail.verdict = timing ? `${timing.s.toFixed(2)} s ${timing.early ? 'early' : 'late'}` : 'Perfect timing';
@@ -135,6 +136,12 @@ const Replay = (() => {
     });
     propBodies.forEach((prop, index) => { prop.mesh.visible = a.visibleProps[index]; });
     playback.sim = mix(a.sim, b.sim);   // effects that are a pure function of sim time (the mall's glass spray) follow the slider
+    if (activeCourse.id === 'mall') {
+      // Restoring the report uses the latest events even after watching a personal best.
+      const fx = a === playback.saved ? null : playback.run.mall;
+      Mall.animate(playback.sim, fx?.bursts);
+      Glass.update(playback.sim, fx?.sprays);
+    }
     Outfits.showHatOff(a.hatOff);
     playback.attached = a.attached !== false;   // the rider's ground shadow follows the recorded run, not the finished one
     if (Number.isFinite(a.wheelPhase) && Number.isFinite(b.wheelPhase)) setCartWheelPhase(mix(a.wheelPhase, b.wheelPhase));

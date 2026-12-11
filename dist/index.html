@@ -7,7 +7,7 @@
 <link rel="preload" href="models/rider.json" as="fetch" crossorigin>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fracture Fest</title>
-<meta name="application-version" content="1.53.0">
+<meta name="application-version" content="1.54.0">
 <meta name="claude:search" content="Fracture Fest is a 3D ragdoll physics crash game: launch a shopping cart or a hospital wheelchair down stairs, ramps, a parking garage and a car wash, bail at the edge and score points for every bruise and broken bone. It has a Crash Arcade with combos, air tricks, mutators and a daily challenge, and Safety Trials where you brake and brace to land softly. Cartoon city courses with an X-ray hit camera and an ER report card. Similar to stair-dismount and ragdoll stunt games.">
 <script>
   let reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -620,6 +620,83 @@ canvas#c{touch-action:none}
 .reduce-motion #loading.out,.reduce-motion #title button:hover,.reduce-motion button:active{transform:none}
 .reduce-motion .sl-crack{display:none}
 #touch-controls #touch-report{font-size:14px;padding-inline:12px}
+/* Illustrated course selector and live scouting camera. */
+#title .course{position:relative;padding:0;overflow:hidden;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;background:#101a2bf7;border-color:#657184}
+#title .course[hidden],#title .venue-line:has(#course-detail[hidden]){display:none}
+#title .course .venue{width:100%;height:38px;display:block;flex:none}
+#title .course strong{display:flex;align-items:center;flex:1;padding:5px 4px 6px;min-height:36px;font-size:12px;letter-spacing:-.02em}
+#title .course small{padding:0 5px 6px;margin:0;line-height:1.25}
+#title .course:disabled .venue{filter:grayscale(.9);opacity:.55}
+#title .course[aria-pressed=true]{border-color:#ffdc5a;color:#13192b;background:#ffda4a;box-shadow:0 0 0 1px #ffda4a}
+#title .course[aria-pressed=true]:after{content:'';position:absolute;right:4px;top:4px;width:8px;height:8px;background:#ffda4a;border-radius:50%;border:2px solid #151826}
+#title .course:not(:disabled):hover{border-color:white}
+#title .venue-line{display:flex;align-items:center;gap:6px;margin:4px 0}
+#title #course-detail{margin:0;flex:1;font-size:12px;line-height:1.25}
+#scout-open,#scout button{display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid #8796af;border-radius:8px;background:#111d31eb;color:#fff;font:800 13px Inter,system-ui;cursor:pointer;min-width:44px;min-height:44px;padding:0 15px}
+#scout-open{min-height:32px;padding:0 11px;font-size:12px}
+#scout-open svg{color:#ffd23f}
+#scout-open:hover,#scout button:hover{border-color:#fff;background:#2c3f5c}
+#scout-open:focus-visible,#scout button:focus-visible{outline:3px solid #ffda4a;outline-offset:2px}
+#scout[open]{display:flex;flex-direction:column;justify-content:space-between;gap:8px;padding:max(20px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));width:100%;height:100%;max-width:none;max-height:none;background:linear-gradient(#091023bc,transparent 24%,transparent 62%,#060b18ed);border:0;box-shadow:none;border-radius:0;color:white;overflow:auto}
+#scout::backdrop{background:transparent}
+body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
+#scout header,#scout footer,#scout nav,#scout-steps{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#scout header,#scout footer{text-shadow:0 2px 6px #000,0 1px 1px #000}
+#scout footer{align-items:flex-end}
+#scout h2,#scout p{margin:0}
+#scout small{font:800 11px Inter,system-ui;letter-spacing:.17em;text-transform:uppercase;color:#ffdd6b}
+#scout h2,#scout strong{font:400 clamp(19px,3vw,34px)/1.18 Bungee,system-ui}
+#scout strong{font-size:clamp(17px,2vw,26px);color:#ffdd6b}
+#scout p{font:600 15px/1.45 Inter,system-ui;max-width:52ch;margin-top:4px}
+#scout-steps{gap:4px}
+#scout-steps i{width:13px;height:5px;border-radius:1px;background:#bed1e4a6}
+#scout-steps .selected{background:#ffda4a}
+#scout #scout-prev,#scout #scout-next{font-size:27px;line-height:1;padding:0 0 3px}
+#scout #scout-play{color:#121827;background:#ffda4a;border-color:#ffe7a3}
+#scout #scout-play:hover{background:#fff0b2}
+@media(min-width:621px){
+  #title .course.ride-only{flex-direction:row;align-items:center;gap:4px}
+  #title .course.ride-only .venue{width:82px}
+  #title .course.ride-only small{padding:0 8px}
+  #title .course.ride-only[aria-pressed=true]:after{left:4px}
+}
+@media(max-width:760px){
+  #scout[open]{padding-inline:max(14px,env(safe-area-inset-left)) max(14px,env(safe-area-inset-right));background:linear-gradient(#091023db,transparent 21%,transparent 56%,#060b18 96%)}
+  #scout footer{align-items:stretch;flex-direction:column}
+  #scout nav{gap:7px}
+  #scout-play{margin-left:auto}
+  #scout p{font-size:14px}
+}
+@media(max-height:450px){
+  #scout[open]{padding-block:10px}
+  #scout footer{flex-direction:row;align-items:end}
+  #scout p{font-size:12px}
+  #scout-steps{display:none}
+}
+@media(max-width:620px){
+  #title .course .venue{height:36px}
+  #title .course strong{padding:4px 5px;font-size:11.5px;min-height:32px}
+  #title .course.ride-only strong:before{display:none}
+  #title .menu-actions{display:grid;grid-template-columns:1.4fr 1fr 1fr 1.1fr;gap:5px}
+  #title .menu-actions button{padding-inline:3px;font-size:11px;min-width:0;line-height:1.15}
+  #title .menu-actions #startbtn{font-size:12px}
+  #title #gearbtn{gap:3px;flex-wrap:wrap}
+  #title .tagline{font-size:13px;margin:12px 0}
+  #scout-open{min-height:44px}
+}
+/* Keep the score and launch instructions legible over pale concrete and glass. */
+#hud:before{content:'';position:absolute;inset:0 0 auto;height:115px;background:linear-gradient(#060f22a6,transparent)}
+#scorelbl,#logo small{opacity:1;text-shadow:0 2px 5px #000,0 1px 2px #000}
+#hint:not(:empty):before{content:'';position:absolute;inset:-7px -8px;z-index:-1;border:1px solid #c8deff45;background:#081225d9;border-radius:10px}
+#meter{background:#080f1d;border-color:#a7b5c9;border-radius:6px}
+#meter i{width:100%;transform:scaleX(0);transform-origin:left}
+.power-track{display:flex;align-items:center;gap:8px;width:min(100%,390px);margin:9px auto 0}
+.power-track #meter{flex:1;margin:0}
+.power-value{font-variant-numeric:tabular-nums;font-weight:800;font-size:13px;color:#ffde60;width:42px;text-align:right}
+@media(min-width:621px){#hint{width:min(490px,60vw)}}
+#meter:before{content:'';position:absolute;inset:0;z-index:2;background:repeating-linear-gradient(to right,transparent 0 calc(10% - 2px),#08102266 calc(10% - 2px) 10%);pointer-events:none}
+#meter b{box-shadow:0 0 5px #000}
+
 </style>
 </head>
 <body>
@@ -739,15 +816,57 @@ canvas#c{touch-action:none}
         <button type="button" data-ride="gurney" aria-pressed="false">Gurney</button>
       </div>
       <div id="course-picker" role="group" aria-label="Course">
-        <button class="course" type="button" data-course="plaza" aria-pressed="true"><svg class="ico" aria-hidden="true"><use href="#i-course-plaza"/></svg><strong>Civic Center Steps</strong><small>24 steps · Rails · Planters</small></button>
-        <button class="course" type="button" data-course="loading-dock" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#i-course-loading-dock"/></svg><strong>Freight Yard</strong><small>Loading drop · Barrels · Boxes</small></button>
-        <button class="course" type="button" data-course="skatepark" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#i-course-skatepark"/></svg><strong>Drainpipe Skatepark</strong><small>Roll-in · Rails · Runoff</small></button>
-        <button class="course" type="button" data-course="garage" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#i-course-garage"/></svg><strong>Skyline Parkade</strong><small>Ramps · Pillars · Car alarms</small></button>
-        <button class="course" type="button" data-course="carwash" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#i-course-carwash"/></svg><strong>Suds City Car Wash</strong><small>Ski jump · Foam pit · Brushes</small></button>
-        <button class="course" type="button" data-course="mall" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#i-course-mall"/></svg><strong>Final Sale Mall</strong><small>Escalator · Glass · Fountain</small></button>
-        <button class="course ride-only" type="button" data-course="ramp" aria-pressed="false" hidden><svg class="ico" aria-hidden="true"><use href="#i-course-ramp"/></svg><strong>Mercy General Ramp</strong><small>Wheelchair only · Two flights · Ambulance bay</small></button>
+        <button class="course" type="button" data-course="plaza" aria-pressed="true"><svg class="venue" viewBox="0 0 144 64" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <defs><linearGradient id="sky-plaza" x2="0" y2="1"><stop stop-color="#479ed8"/><stop offset="1" stop-color="#a6f7fa"/></linearGradient></defs>
+          <path fill="url(#sky-plaza)" d="M0 0h144v64H0z"/><circle cx="113" cy="19" r="13" fill="#fff3bd"/><path fill="#253653" d="M0 47h144v17H0zM20 46V22h22V11h59v11h23v25"/>
+<path fill="#ffd991" d="M18 21h108v4H18zm22-7L72 1l32 13v3H40zm5 6h54v4H45zm0 6h5v19h-5zm11 0h5v19h-5zm27 0h5v19h-5zm11 0h5v19h-5z"/>
+<path fill="#ea8058" d="M23 27h17v18H23zm81 0h17v18h-17zM66 27h12v18H66z"/>
+<path fill="#92d3c7" d="M40 46h64l21 18H19z"/>
+<path stroke="#234262" stroke-width="3" d="M34 50h76M29 55h86M21 62h102"/><path stroke="#fff7c6" stroke-width="2" d="M42 40 18 62m84-22 24 22M72 40v24"/>
+<path fill="#126060" d="M6 8-6 40H1l-7 14h26L14 40h5zm129 8-13 32h7l-6 10h27z"/></svg><strong>Civic Center Steps</strong><small>24 steps · Rails · Planters</small></button>
+        <button class="course" type="button" data-course="loading-dock" aria-pressed="false"><svg class="venue" viewBox="0 0 144 64" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <defs><linearGradient id="sky-loading-dock" x2="0" y2="1"><stop stop-color="#ec6247"/><stop offset="1" stop-color="#ffcd67"/></linearGradient></defs>
+          <path fill="url(#sky-loading-dock)" d="M0 0h144v64H0z"/><circle cx="26" cy="19" r="13" fill="#fff3bd"/><path d="M0 48h144v16H0zM90 8h5v43h-5zm-9 6 13-12 46 12v3H81z" fill="#3c2f48"/>
+<path d="M119 17v12m6-12v12" stroke="#3c2f48" stroke-width="2"/><path fill="#485574" d="M107 27h28v13h-28z"/>
+<path fill="#24233b" d="M0 22h49v34H0zM50 29h39v23H50z"/><path fill="#ed9354" d="M0 24h46v20H0zm53 8h34v16H53z"/>
+<path stroke="#963635" stroke-width="3" d="M3 26v16m6-16v16m6-16v16m6-16v16m6-16v16m6-16v16m6-16v16m20-7v11m7-11v11m7-11v11m7-11v11"/>
+<path fill="#19253b" d="M0 47h52v17H0zM93 47h51v17H93z"/><path stroke="#ffdc69" stroke-width="5" stroke-dasharray="7 5" d="M0 51h50m46 0h48"/></svg><strong>Freight Yard</strong><small>Loading drop · Barrels · Boxes</small></button>
+        <button class="course" type="button" data-course="skatepark" aria-pressed="false"><svg class="venue" viewBox="0 0 144 64" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <defs><linearGradient id="sky-skatepark" x2="0" y2="1"><stop stop-color="#7042b2"/><stop offset="1" stop-color="#ff8a87"/></linearGradient></defs>
+          <path fill="url(#sky-skatepark)" d="M0 0h144v64H0z"/><circle cx="26" cy="19" r="13" fill="#fff3bd"/><path fill="#3c396e" d="M0 43 23 22 45 38 66 30 91 44 117 25l27 13v26H0z"/>
+<path fill="#152742" stroke="#91f2ed" stroke-width="4" d="M-3 20h24q3 33 38 33h28q28 1 35-29h25v43H-3Z"/>
+<path stroke="#ffce70" stroke-width="3" d="M30 64V37h57v17M77 38v17"/><path stroke="#17233c" stroke-width="3" d="m107 50-6-36"/>
+<path fill="#17233c" d="M102 15Q86 4 82 20l17-4Q84 19 91 30l11-13 14 10q3-7-9-12l13-1q-6-9-16-3-4-14-13-8z"/></svg><strong>Drainpipe Skatepark</strong><small>Roll-in · Rails · Runoff</small></button>
+        <button class="course" type="button" data-course="garage" aria-pressed="false"><svg class="venue" viewBox="0 0 144 64" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <defs><linearGradient id="sky-garage" x2="0" y2="1"><stop stop-color="#505fc5"/><stop offset="1" stop-color="#ffa992"/></linearGradient></defs>
+          <path fill="url(#sky-garage)" d="M0 0h144v64H0z"/><circle cx="26" cy="19" r="13" fill="#fff3bd"/><path fill="#383658" d="M0 64V19h16v8h6V11h13v13h7v23h58V19h10V4h10v36h8V15h16v49"/>
+<path fill="#18233f" d="M0 33h72v31H0zm70 12 74-15v34H70z"/><path fill="#ffd989" d="M0 32h75v4H0zm0 12h76l68-15v5L76 49H0zm0 13h76l68-15v5L76 62H0z"/>
+<path fill="#75e5fc" d="M46 4h28v28H46z"/><path fill="#18233f" d="M54 27V9h9a6 6 0 010 12h-4v6zm5-10h4a2 2 0 000-4h-4z" fill-rule="evenodd"/>
+<path stroke="#ff7550" stroke-width="4" d="M8 39h19m54 1h12m-65 12h14m60-4h13"/></svg><strong>Skyline Parkade</strong><small>Ramps · Pillars · Car alarms</small></button>
+        <button class="course" type="button" data-course="carwash" aria-pressed="false"><svg class="venue" viewBox="0 0 144 64" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <defs><linearGradient id="sky-carwash" x2="0" y2="1"><stop stop-color="#106e9b"/><stop offset="1" stop-color="#70ecdf"/></linearGradient></defs>
+          <path fill="url(#sky-carwash)" d="M0 0h144v64H0z"/><circle cx="26" cy="19" r="13" fill="#fff3bd"/><path fill="#192b4e" d="M0 48h144v16H0zM20 18h104v42H20z"/><path stroke="#f7ecd2" fill="#ea5056" stroke-width="3" d="M14 9h116v13H14z"/>
+<path fill="#ffdc6a" d="M25 25h7v29h-7zm87 0h7v29h-7zM49 13h46v5H49z"/>
+<path stroke="#35c3d5" stroke-width="16" stroke-dasharray="4 2" d="M46 23v31m52-31v31"/>
+<path fill="#ff896b" d="M53 55v-9l5-3 4-8h20l4 8 5 3v9z"/><path fill="#1f304f" d="m64 37-3 6h22l-3-6z"/><path stroke="#fffcd8" stroke-width="3" d="M56 49h8m16 0h8"/>
+<g fill="#cef9ff"><circle cx="14" cy="51" r="9"/><circle cx="1" cy="43" r="10"/><circle cx="135" cy="57" r="14"/><circle cx="125" cy="42" r="6"/><circle cx="8" cy="26" r="3"/></g></svg><strong>Suds City Car Wash</strong><small>Ski jump · Foam pit · Brushes</small></button>
+        <button class="course" type="button" data-course="mall" aria-pressed="false"><svg class="venue" viewBox="0 0 144 64" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <defs><linearGradient id="sky-mall" x2="0" y2="1"><stop stop-color="#bf4397"/><stop offset="1" stop-color="#ffaa81"/></linearGradient></defs>
+          <path fill="url(#sky-mall)" d="M0 0h144v64H0z"/><circle cx="26" cy="19" r="13" fill="#fff3bd"/><path fill="#24224c" d="M0 64V13l49 10v30h46V23l49-10v51z"/>
+<path stroke="#64ffe2" stroke-width="4" d="M0 18l49 10m46 0 49-10M0 38l49 4m46 0 49-4"/>
+<path stroke="#ff67a8" stroke-width="7" d="M0 28l44 8m55 0 45-8"/>
+<path fill="none" stroke="#522963" stroke-width="3" d="M18 19Q72-11 126 19M44 23Q72-13 100 23M72 0v14"/>
+<ellipse cx="72" cy="56" rx="36" ry="7" fill="#faf1b0"/><ellipse cx="72" cy="54" rx="33" ry="5" fill="#35cee2"/>
+<path stroke="#b8fffe" stroke-width="3" fill="none" d="M72 54V24m0 26C48 12 46 43 47 52m25-2c24-38 26-7 25 2M72 48Q52 2 58 52m14-4Q92 2 86 52"/></svg><strong>Final Sale Mall</strong><small>Escalator · Glass · Fountain</small></button>
+        <button class="course ride-only" type="button" data-course="ramp" aria-pressed="false" hidden><svg class="venue" viewBox="0 0 144 64" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <defs><linearGradient id="sky-ramp" x2="0" y2="1"><stop stop-color="#418bb8"/><stop offset="1" stop-color="#fff8be"/></linearGradient></defs>
+          <path fill="url(#sky-ramp)" d="M0 0h144v64H0z"/><circle cx="26" cy="19" r="13" fill="#fff3bd"/><path fill="#2b3859" d="M0 24h144v40H0zM42 4h60v28H42z"/><path fill="#99e1f5" d="M4 30h136v7H4zm0 12h136v7H4z"/>
+<path fill="#f3f5ef" d="M57 6h30v35H57z"/><path fill="#dc354b" d="M68 10h8v8h7v8h-7v8h-8v-8h-7v-8h7z"/>
+<path stroke="#fbd07a" stroke-width="5" d="M0 62 58 50h30l56 12"/></svg><strong>Mercy General Ramp</strong><small>Wheelchair only · Two flights · Ambulance bay</small></button>
       </div>
-      <p id="course-detail" aria-live="polite"></p>
+      <div class="venue-line"><p id="course-detail" aria-live="polite"></p>
+        <button type="button" id="scout-open" aria-haspopup="dialog"><svg viewBox="0 0 24 18" width="19" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 9Q12-6 23 9Q12 24 1 9Z"/><circle cx="12" cy="9" r="3"/></svg>Scout</button>
+      </div>
       <details class="rider-options">
         <summary>Rider options<span id="rider-rank-chip"></span></summary>
         <div id="rank-badge"></div>
@@ -765,6 +884,18 @@ canvas#c{touch-action:none}
     </div>
   </div>
 </main>
+<dialog id="scout" aria-labelledby="scout-title">
+  <header><div><small id="scout-count"></small><h2 id="scout-title"></h2></div><button type="button" id="scout-close" autofocus>Back</button></header>
+  <footer>
+    <div aria-live="polite" aria-atomic="true"><strong id="scout-name"></strong><p id="scout-tip"></p></div>
+    <nav aria-label="Course views">
+      <button type="button" id="scout-prev" aria-label="Previous view">‹</button>
+      <div id="scout-steps" aria-hidden="true"><i></i><i></i><i></i></div>
+      <button type="button" id="scout-next" aria-label="Next view">›</button>
+      <button type="button" id="scout-play">Crash now</button>
+    </nav>
+  </footer>
+</dialog>
 <button inert id="settingsbtn" class="quiet" type="button">Settings</button>
 <dialog id="pause" aria-labelledby="pause-title">
   <h2 id="pause-title">Paused</h2>
