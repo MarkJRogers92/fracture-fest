@@ -1,0 +1,73 @@
+# Fracture Fest 1.50 | The 1.49 reviews, merged
+
+1.50 takes three independent reviews of 1.49 and fixes what they found in the new look and the lighter menus. Every finding below was reproduced first, either from the reviewers' screenshots or with a failing check, and each fix has a check that failed before it and passes now. Nothing in 1.50 makes a screen look worse or run slower (see Checks).
+
+The reviews: two written findings (`REVIEW-1.49-findings.md`, called **A** and **C** here; C is the one inside `Fracture-Fest-1.49-review-and-screenshots.zip`) and a screenshot tour of desktop and iPhone at both quality settings (**S**). The review handoff they worked from is `REVIEW-1.49.md`.
+
+## What the player gets
+
+### The look
+
+- **Ground shadows are soft** (C). The contact patch texture was drawn white-on-white, so three.js read it as a hard disc. Patches now fade from the middle to the edge.
+- **Shadows sit on slopes and under parked carts** (C). A patch now tilts to match the ground under it, so it no longer cuts into ramps. The Mercy Ramp platform reports its real height, so the parked laundry cart's patch shows (it was hidden under the deck).
+- **Shadows follow a replay** (C). Watching a replay now moves the patches with the cart and rider, and shows the rider's own patch only once they leave the cart. Before, the patches stayed where the run had ended.
+- **Spectators stand on the ground** (C, S). Spectators could be placed on a tree crown. Placement now skips foliage, and each spectator has a small ground patch under their feet (A's M-10 asked for the same on the crowd). The patch cap went from 96 to 160 so the crowd cannot crowd out the rider's own patches.
+- **Leaves read as leaves and keep off the lens** (C, A M-8). The drifting particles are leaf-shaped (a pointed leaf with a stem; dust motes stay round) and a little smaller. A leaf closer than 1.2 m to the camera is not drawn, it shrinks out between 2.8 m and 1.2 m, and each new leaf grows in over half a second instead of popping in.
+- **Reduced motion is truly still** (A M-6, C). With Reduce motion on, the particles are written to the GPU only when the camera moves, not every frame.
+- **The car wash sign fits** (S, C). The marquee read "UDS CITY CAR WAS". Every car wash board now fits its lettering to 92% of its width.
+- **Every ride is shaded** (C). The wheelchair, wagon, office chair and gurney frames now darken toward their wheels, as the cart already did.
+- **Outfits catch the rim light** (C). Hats, back items and showpieces get the rider's sun-coloured edge (glass and fluid stay as they are).
+- **X-ray reads flat** (C). The rim light turns off during x-ray and comes back after.
+- **Lit windows at dusk** (C). Civic Center's own buildings stayed at daytime brightness at dusk, because they drew a shaded copy of the facade material that the clock never reached. The copies now follow the clock (0.22 at midday, 0.62 at dusk).
+
+### The menus
+
+- **Challenge chips explain themselves** (C). On the report, each challenge chip is a button. A tap, a click or keyboard focus shows what it asks for ("Trauma Ward: Finish with 20,000 points.") on a line under the chips; a second tap hides it.
+- **Locked rides keep their names** (A I-1). A locked ride shows the lock, its name and its star cost ("Wagon ★4"). The office chair shows "Chair" while locked. The title still fits a 1280×720 desktop without scrolling.
+- **The Daily row names today's set piece** (C), on a small line under the course and mutators.
+- **Escape in the Daily details folds them only** (C). It no longer opens Settings or closes an open Challenges list, and focus returns to the details button.
+- **Shoulder buttons change the contract only while Challenges is open** (C). Before, a controller shoulder press on the title could change the next run's contract without the player seeing it.
+- **No achievement pop-up over the phone report** (C, S). On a phone the report's rank card already says "Achievement · First Admission", so the pop-up that covered the report's header no longer shows there. Desktop keeps the pop-up.
+- **Wardrobe lines show on hover too** (A M-7), still one at a time.
+
+## Engine and test fixes
+
+- **Baking is idempotent** (A M-2). `Look.bake` marks a geometry it has baked and skips it the second time, so a geometry shared by two pieces is darkened once.
+- **Surface variation keys** (C). `macroVar`'s program key now includes every number its shader uses, so two settings that differ only in the fourth decimal can no longer share a compiled program.
+- **The rounded-edges triangle check repeats exactly** (S, which saw skatepark at 79,718 triangles against a 53,086 baseline). Two things moved the count between runs: the spectators' skinned bodies load about 9 seconds after a course, and the plaza's trees are scattered with `Math.random`. The check now counts built course geometry only (no skinned characters) on a page with a seeded `Math.random`. The pre-bevel baseline (`tools/tests/look-before.json`) was re-recorded the same way from the commit before the bevels (identical across two recordings). The new baseline is lower than the old one, so the +20% bound is tighter than before.
+- **`look.js` and `menus.js` honour `FF_CHROMIUM_PATH`** (A M-4), like the other browser tests.
+
+## Not taken, and why
+
+- **Hold the camera on the rider through the start of the bail** (C, improvement 5). The crash camera has been tuned over many releases (Parkade bus, pillars, the ambulance). Changing its timing is a feel change that needs its own playtest, not a review merge.
+- **Turn FXAA off on phones until a real iPhone is measured** (A I-2). No real phone is available here; on the software renderer FXAA cost nothing measurable, and turning it off brings back the jagged edges 1.49 removed. It stays on. A real-device measurement remains open.
+- **Lighter Parkade concrete, car wash chevrons, HUD backing tweaks** (S). Matters of taste with no defect behind them; each would change a look players already have.
+- **Static tree canopy shadows** (S). Optional, and it costs shadow-map time on the high setting; left for a later look pass.
+- **A shader-hook invariant test and the see-through prop clones** (A M-1, M-9). Both are latent: nothing is wrong today. The x-ray, facade and rim fixes above each have their own check.
+- **The phone title above Crash now** (C). Crash now and the course choice fit the first screen; the Daily row and Challenges are one short scroll below, as in 1.49. Fitting them all would mean shrinking the course buttons below a comfortable tap size.
+- **Report word metric** (A M-5). The report check counts the words between the totals and the diagnoses (the note, rank card, challenges and contract), not the whole report. That is what it always measured; it is named that way here.
+
+## How it is built
+
+- `src/12-look.js`: contact patches take a `floor` option and tilt to the ground's slope (recomputed only after an entry moves 2 cm); `MAX_CONTACTS` 160; the patch texture is white-to-black; `bake` skips a baked geometry; shaded copies of facade materials register with `Lighting`; `Look.xray` zeroes the rim tint.
+- `src/11-lighting.js`: `Lighting.registered(m)`.
+- `src/20-level.js`: `macroVar` key covers `scl * 4`.
+- `src/24-ramp.js`: `rampGroundAt` reports the platform deck.
+- `src/36-vehicles.js`: every ride's frame goes through `Look.shadeGroup`; the office chair has a short name.
+- `src/57-replay.js`, `src/60-game.js`: replay samples carry whether the rider is in the cart; `Look.update` runs during replay; the rider patch reads the replay's state.
+- `src/59d-crowd.js`: placement skips foliage; one ground patch per spectator.
+- `src/59i-outfits.js`: `rimItem` on built items, refits and showpieces.
+- `src/59j-ambient.js`: leaf and mote masks, near-camera fade, grow-in, still-camera skip under Reduce motion.
+- `src/23-carwash.js`: board lettering fits its width.
+- `src/55-missions.js`: report chips are buttons with a shared detail line.
+- `src/55b-daily.js`: set piece in the closed row; Escape folds the details.
+- `src/58e-toast.js` is unchanged; `recordRun` in `src/60-game.js` skips the pop-up under 560 px.
+- `src/54-gear.js`: hover shows a Wardrobe line.
+
+## Checks
+
+CHECKS_PLACEHOLDER
+
+## Published
+
+PUBLISHED_PLACEHOLDER
