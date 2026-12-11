@@ -1,6 +1,6 @@
 // Acceptance test for Safety targets (1.34): what the aim and the meter show matches where each stage needs you to go.
 // - On the crash-mat stages the meter's green band moves with the mat: a launch let go in the middle of the band
-//   touches down on the mat, whichever lane it is in.
+//   touches down on the mat, whichever lane it is in (the Final Sale Mall fountain included).
 // - The Parkade's band is a soft launch, full right aim runs the dots into the EXIT lane, and a soft launch aimed
 //   there with the brake held crosses the line with a medal.
 // - Stages you ride to a line say "Line", not "Landing", on the dashboard.
@@ -40,9 +40,10 @@ const { chromium } = require('playwright');
     }, [course, ride]);
 
     // the green band lands you on the mat, in every lane
-    for (const course of ['plaza', 'carwash']) {
+    // (the mall's two lanes sit either side of the fountain jet at the same distance, so its band stays put)
+    for (const course of ['plaza', 'carwash', 'mall']) {
       const seen = new Map();
-      for (const lane of [-1, 0, 1]) {
+      for (const lane of course === 'mall' ? [-1, 1] : [-1, 0, 1]) {
         await start(course);
         const run = await page.evaluate(lane => {
           const m = FF.SafetyMat.place(lane), s = FF.course.start;
@@ -60,7 +61,7 @@ const { chromium } = require('playwright');
         assert.ok(['bull', 'mat'].includes(run.land), `${course} lane ${lane}: a launch in the green band missed the mat (${run.land})`);
         seen.set(lane, run.lo);
       }
-      assert.ok(seen.get(1) - seen.get(-1) > 0.25, `${course}: the green band does not move with the mat (${[...seen.values()]})`);
+      if (course !== 'mall') assert.ok(seen.get(1) - seen.get(-1) > 0.25, `${course}: the green band does not move with the mat (${[...seen.values()]})`);
     }
 
     // the Parkade: a soft band, aim into EXIT, and the line says Line

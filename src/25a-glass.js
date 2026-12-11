@@ -15,8 +15,8 @@ const Glass = (() => {
   let broken = [], chunked = 0, nextSlot = 0, sprayMesh = null, sprayCount = 0, mat = null, chunkMat = null;
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _e = new THREE.Euler(), _v = new THREE.Vector3();
   const materials = () => {
-    mat ??= phys(0xcfeeff, { roughness: 0.04, metalness: 0, transparent: true, opacity: 0.26, depthWrite: false, envMapIntensity: 1.6, side: THREE.DoubleSide });
-    chunkMat ??= phys(0xd8f3ff, { roughness: 0.05, transparent: true, opacity: 0.5, depthWrite: false, envMapIntensity: 1.8, side: THREE.DoubleSide });
+    mat ??= new THREE.MeshStandardMaterial({ color: 0xcfeeff, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.26, depthWrite: false, envMapIntensity: 1.6, side: THREE.DoubleSide });
+    chunkMat ??= new THREE.MeshStandardMaterial({ color: 0xd8f3ff, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.5, depthWrite: false, envMapIntensity: 1.8, side: THREE.DoubleSide });
   };
 
   // a pane: width along its local x, height along local y, thickness along local z (its normal). ry turns it about

@@ -150,13 +150,16 @@ function buildMall() {
     const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = MAXANI;
     return t;
   })();
-  const tile = phys(0xffffff, { map: tileTex, roughness: 0.52, clearcoat: 0.18, clearcoatRoughness: 0.5, envMapIntensity: 0.8 });
+  // tile: a standard material (a faint clearcoat cost a second specular pass over the whole floor, which fills most of
+  // a phone screen, for a sheen the base lobe already gives)
+  const tile = new THREE.MeshStandardMaterial({ color: 0xffffff, map: tileTex, roughness: 0.52, metalness: 0, envMapIntensity: 0.8 });
   const plaster = std(0xe9e2d6, 0.9), plasterWarm = std(0xd8c7ad, 0.9), trim = std(0x3b3f47, 0.5, 0.4);
   const steel = std(0xc8ced6, 0.35, 0.9), darkSteel = std(0x2b2f36, 0.45, 0.6), treadMat = std(0x30343a, 0.6, 0.5);
   const stone = std(0xd9d2c4, 0.8), water = phys(0x3aa6c9, { roughness: 0.05, transparent: true, opacity: 0.78, clearcoat: 1, envMapIntensity: 1.6 });
   const gold = std(0xe6b450, 0.3, 0.9), wood = std(0xb0794a, 0.6), red = std(0xd23a3a, 0.5), teal = std(0x2fb7a6, 0.55), cream = std(0xf4efe4, 0.7);
-  const roofGlass = phys(0xcfe6f5, { roughness: 0.05, transparent: true, opacity: 0.18, depthWrite: false, envMapIntensity: 1.2 });
-  const railGlass = phys(0xd6f0ff, { roughness: 0.04, transparent: true, opacity: 0.22, depthWrite: false, envMapIntensity: 1.4 });
+  // clear glass: standard materials shade the same as physical ones at the default index of refraction, for less shader work
+  const roofGlass = new THREE.MeshStandardMaterial({ color: 0xcfe6f5, metalness: 0, roughness: 0.05, transparent: true, opacity: 0.18, depthWrite: false, envMapIntensity: 1.2 });
+  const railGlass = new THREE.MeshStandardMaterial({ color: 0xd6f0ff, metalness: 0, roughness: 0.04, transparent: true, opacity: 0.22, depthWrite: false, envMapIntensity: 1.4 });
   const leaf = std(0x4e8a3a, 0.85);
   const box = (x, y, z, w, h, d, mat, options) => addStatic(xf(propBox(w, h, d), x, y, z), mat, options);
   const text = (label, color, w, h, font, bg) => {
