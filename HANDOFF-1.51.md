@@ -62,7 +62,7 @@
 | `mall.js glass` | 14 panes; a hard hit breaks a pane and a soft one does not; at most three panes get chunks; Retry and a course change restore every pane; the replay shows the smash (57 shards) |
 | `mall.js content` | SMASH 450 / 1,500 with chain and hype; challenges and contracts pass and fail on built records; Daily from 2026-12-12 with a set, none before; Safety stage 6 unlock chain; four mats inside the basin on both sides of the jet; Career entries; Called Shot odds; ghost after a run |
 | `mall.js look` | 41 spectators (18 floor, 23 balcony), none in the run or on planters; 5 fans; 3 shop materials 0.22 → 0.62; 61 contact patches |
-| `look.js` | mall 55/55 shaded; 84 bevelled pieces, 43,162 triangles against 40,082 before bevels (+7.7%) |
+| `look.js` | mall 55/55 shaded; 84 bevelled pieces, 121,792 triangles against 119,104 without bevels (+2.3%; both counts include the hidden Set Dressing props, as on the other courses) |
 | `menus.js` | title fits 610/610 px at 1280×720 with six course buttons; iPhone 13 Crash now at 591/664 |
 | `regress.js` | 28 cases, including the mall in Arcade and Safety on the cart and the wheelchair |
 | `set-dressing.js`, `safety-targets.js`, `called-shot.js`, `careertest.js`, `daily-drill.js` | pass |
