@@ -8,9 +8,9 @@ This is the single handoff for picking the project up cold. It covers the game, 
 |---|---|
 | Current version | **1.56.0**: a lighter rider texture (658 KB to 222 KB, same look) and the guard's ticket after a crash (`HANDOFF-1.56.md`) |
 | Branch | `claude/brave-babbage-ivkq4f` (all work is pushed here; there is no pull request) |
-| Live published version | **1.55.0** (version `1797039946-bc59`), published December 12, 2026. |
+| Live published version | **1.56.0** (version `1797047635-1af3`), published December 12, 2026. |
 | Public link | https://claude.ai/artifact/S6uFHAoDfh7etndiHTkQL7 (artifact slug `cb476219-c51a-4213-866a-bbe0f991be28`, title "Fracture Fest", shared publicly) |
-| Test suite | 1.55: 56 tests, 0 failed (3 parallel jobs). |
+| Test suite | 1.56: 57 tests, 0 failed (3 parallel jobs). |
 | ElevenLabs | Starter plan, 44,967 credits a month. 486 used this period (1.52: 64, 1.53: 422). |
 
 ## 2. The game

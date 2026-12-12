@@ -90,9 +90,16 @@ On the four guarded courses (Civic Center Steps, Freight Yard, Skyline Parkade, 
 
 ## Suite and publish
 
-SUITE_TBD
+- **Full suite:** 57 tests, 0 failed (3 parallel jobs). That is the 56 from 1.55 plus the new `guard-ticket`.
+- **Screenshots:** desktop 1280×720 and iPhone 13 (see sections 1 and 2). Nothing looks worse; the rider looks the same and the guard's ticket is new.
 
-PUBLISH_TBD
+- **Published:** version `1797047635-1af3`, over `1797039946-bc59` (1.55), on December 12, 2026. It was a patch of 3 files; the other 72 files are unchanged from 1.55, including `models/rider.json` (its image is a separate file). The artifact still has 75 files and is still public.
+
+| File | sha256 (published = `dist/`) |
+|---|---|
+| index.html | `cdf9cae27242ad5713bf306f7fc6f2b73190749a233148c97b62d397a2e3142b` |
+| game.js | `551489b99be39d41b269c664bf304e119a7d2af256bea0a24c6b585e8794d88f` |
+| models/rider-0.jpg | `97f936bea64f79000f93552f9137ea17c974985cda429088d74624982c4d68d2` |
 
 ## Still to do (yours)
 
