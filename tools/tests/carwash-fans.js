@@ -127,6 +127,31 @@ const { chromium } = require('playwright');
     const back = await page.evaluate(() => { FF.key('KeyR'); FF.advance(0.3, 60, false); return { task: FF.Medic.task, visible: FF.Medic.visible }; });
     assert.deepEqual(back, { task: 'post', visible: false }, 'a retry did not send the medic away');
 
+    // Simulate a slow front-row download on a fresh course. The old crowd
+    // must stay put through the crash, with the new fans ready on retry.
+    const late = await page.evaluate(() => {
+      document.getElementById('coursesbtn').click();
+      const ready = Object.getOwnPropertyDescriptor(FF.Fans, 'ready');
+      Object.defineProperty(FF.Fans, 'ready', { configurable: true, value: false });
+      try {
+        document.querySelector('[data-course=skatepark]').click();
+        FF.advance(.1, 60, false);
+        document.getElementById('startbtn').click();
+        FF.advance(.3, 60, false);
+        FF.key('Space'); FF.advance(.2, 60, false); FF.key('Space', 'keyup');
+      } finally { Object.defineProperty(FF.Fans, 'ready', ready); }
+      const state = FF.G.state, course = FF.course.id;
+      FF.advance(.1, 60, false);
+      const midRun = FF.Crowd.fans.length;
+      FF.key('KeyR'); FF.key('KeyR', 'keyup'); FF.advance(.2, 60, false);
+      return { course, state, midRun, onRetry: FF.Crowd.fans.length };
+    });
+    console.log('late fans', late);
+    assert.equal(late.course, 'skatepark');
+    assert.equal(late.state, 'rolling');
+    assert.equal(late.midRun, 0, 'late fans popped in and requested their shader during a crash');
+    assert.ok(late.onRetry > 0, 'late fans stayed hidden on retry');
+
     assert.deepEqual(errors, []);
     console.log('PASS carwash-fans');
   } finally {

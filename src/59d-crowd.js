@@ -160,7 +160,10 @@ const Crowd = (() => {
     if (!courseGroup) return;
     if (courseGroup.userData.crowd === undefined) courseGroup.userData.crowd = place(courseGroup);
     current = courseGroup.userData.crowd;
-    if (current.fans === undefined && Fans.ready && current.people.length) current.fans = addFans(current, courseGroup);
+    // A late model download must not replace a whole row or compile its
+    // skinned material during a crash. Keep the existing crowd until aim.
+    if (current.fans === undefined && Fans.ready && current.people.length &&
+        (G.state === 'title' || G.state === 'aim')) current.fans = addFans(current, courseGroup);
     if (!current.people.length || Replay.active && !Replay.playing) return;
     moodT += dt;
     const time = performance.now() / 1000, still = settings.motion;
