@@ -1,4 +1,4 @@
-// ================= BREAKABLE GLASS (Final Sale Mall) =================
+// ================= BREAKABLE GLASS (mall + airport) =================
 // A pane is a fixed prop: solid to a slow push, gone when the cart or the rider meets it fast. The break is decided
 // before the physics step, from the approach speed into the pane, so a hard hit carries on through instead of
 // bouncing off a sheet that is about to vanish. A broken pane hands out up to five chunks from a shared pool of
@@ -9,7 +9,8 @@ const GLASS_SURF = { name: 'Glass', hard: 1.1, glass: true };
 const GLASS_SPEED = 4, GLASS_CHUNKED_MAX = 3, GLASS_SPRAY = 30;
 // SMASH points per pane (Arcade only), the big shop window worth the most; a rider part through a pane takes a light cut
 const GLASS_POINTS = 450, GLASS_WINDOW_POINTS = 1500, GLASS_CUT = 0.45;
-const Glass = (() => {
+// Courses are cached. Keep the pane registry, chunk pool and event stream local to their scene.
+function createGlass(wallLabel = 'shop window', wallKey = 'window') {
   const PER_PANE = 5, POOL = PER_PANE * GLASS_CHUNKED_MAX, SPRAY_MAX = 320;
   const panes = new Map(), pool = [];
   let broken = [], sprays = [], chunked = 0, nextSlot = 0, sprayMesh = null, sprayCount = 0, mat = null, chunkMat = null;
@@ -35,6 +36,7 @@ const Glass = (() => {
     PROPS.push(pr);
     const ax = V3(1, 0, 0).applyQuaternion(q), ay = V3(0, 1, 0).applyQuaternion(q), az = V3(0, 0, 1).applyQuaternion(q);
     panes.set(key, { key, c: V3(x, y, z), w, h, thick, q, ax, ay, az, area: area ?? w * h, pr, body: null, broken: false, t: 0, slots: [], spray: [] });
+    return sheet;  // applied safety markings go away with their own pane
   }
 
   // the shared chunk pool: a few shard shapes and sizes, parked out of sight until a pane needs them
@@ -108,7 +110,7 @@ const Glass = (() => {
   }
 
   // break a pane: point is where it was struck, vel the striking body's velocity (both optional)
-  const label = key => key.startsWith('window') ? 'shop window' : key.startsWith('esc') ? 'escalator glass' : `${key} glass`;
+  const label = key => key.startsWith(wallKey) ? wallLabel : key.startsWith('esc') ? 'escalator glass' : `${key} glass`;
   function brk(key, point = null, vel = null, part = null) {
     const p = panes.get(key);
     if (!p || p.broken || !p.body) return false;
@@ -144,7 +146,7 @@ const Glass = (() => {
       if (!part) RUN.hits[GLASS_SURF.name] = (RUN.hits[GLASS_SURF.name] || 0) + 1;
       const what = label(key);
       if (!isSafety()) {
-        const mult = comboMult(), pts = Math.round((key.startsWith('window') ? GLASS_WINDOW_POINTS : GLASS_POINTS) * mult * hypeMult());
+        const mult = comboMult(), pts = Math.round((key.startsWith(wallKey) ? GLASS_WINDOW_POINTS : GLASS_POINTS) * mult * hypeMult());
         RUN.score += pts; RUN.chain += 1; RUN.comboT = 1.8;
         HUD.card('SMASH', what, '#9fe8ff', pts, mult);
       }
@@ -212,4 +214,5 @@ const Glass = (() => {
     pane, chunkPool, initSpray, reset, step, update, info, break: brk,
     get sprays() { return sprays; }, get panes() { return [...panes.keys()]; }, get broken() { return broken.slice(); }, get chunked() { return chunked; }, get sprayCount() { return sprayCount; },
   };
-})();
+}
+const Glass = createGlass();

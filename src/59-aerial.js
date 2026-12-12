@@ -160,6 +160,14 @@ const Aerial = (() => {
     air.tip = false;
     if (!air.airborne) return;
     flew = true;
+    if (wantsFlail && Circuit.has('laugh') && !RUN.secondWind && RB.chest.linvel().y < 0) {
+      RUN.secondWind = true;
+      for (const k of ORDER) {
+        const b = RB[k], mass = b.mass();
+        b.applyImpulse({x: 1.8 * mass * Math.sin(yaw), y: 4.6 * mass, z: 1.8 * mass * Math.cos(yaw)}, true);
+      }
+      HUD.pop('LAST LAUGH', 'Second lift');
+    }
 
     // A brace steadies the torso even after steering energy is spent.
     if (air.brace) {
@@ -187,7 +195,7 @@ const Aerial = (() => {
     air.side = side / Math.max(1, magnitude);
     air.lean = lean / Math.max(1, magnitude);
     const c = Math.cos(yaw), s = Math.sin(yaw);
-    const drive = (isSafety() ? 7.2 * Gear.airControl() : 8.2) * (trick ? 0.5 : 1);
+    const drive = (isSafety() ? 7.2 * Gear.airControl() : Circuit.has('flyer') ? 11.5 : 8.2) * (trick ? 0.5 : 1);
     const ix = (-c * air.side + s * air.lean * 0.84) * drive * applied;
     const iz = (s * air.side + c * air.lean * 0.84) * drive * applied;
     if (steer > 0.1) {

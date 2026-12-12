@@ -10,7 +10,7 @@ const { pathToFileURL } = require('node:url');
 const { chromium, devices } = require('playwright');
 
 const BEDS = [['cart', 'plaza', 'amb_plaza'], ['cart', 'loading-dock', 'amb_yard'], ['cart', 'skatepark', 'amb_skate'],
-  ['cart', 'garage', 'amb_garage'], ['cart', 'carwash', 'amb_carwash'], ['wheelchair', 'ramp', 'amb_ramp'], ['cart', 'mall', 'mall_amb']];
+  ['cart', 'garage', 'amb_garage'], ['cart', 'carwash', 'amb_carwash'], ['wheelchair', 'ramp', 'amb_ramp'], ['cart', 'airport', 'amb_airport'], ['cart', 'mall', 'mall_amb']];
 
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.FF_CHROMIUM_PATH, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
@@ -23,7 +23,7 @@ const BEDS = [['cart', 'plaza', 'amb_plaza'], ['cart', 'loading-dock', 'amb_yard
     await page.goto(pathToFileURL(path.resolve(process.env.FF_TEST_HTML || path.join(__dirname, '../../index.html'))).href + '?nointro&balanceSeed=course-sounds');
     await page.waitForFunction(() => window.FF, null, { timeout: 120000 });
     await page.evaluate(() => { FF.manualFrames = true; FF.AU.init?.(); FF.SFX.load(); });
-    await page.waitForFunction(() => FF.SFX.loaded() >= 48, null, { timeout: 60000 });
+    await page.waitForFunction(() => FF.SFX.loaded() >= 49, null, { timeout: 60000 });
 
     const beds = await page.evaluate(BEDS => {
       document.querySelector('[data-mode=arcade]').click();
@@ -104,7 +104,7 @@ const BEDS = [['cart', 'plaza', 'amb_plaza'], ['cart', 'loading-dock', 'amb_yard
     await pp.goto(page.url());
     await pp.waitForFunction(() => window.FF, null, { timeout: 120000 });
     await pp.evaluate(() => { FF.manualFrames = true; FF.AU.init?.(); FF.SFX.load(); });
-    await pp.waitForFunction(() => FF.SFX.loaded() >= 48, null, { timeout: 60000 });
+    await pp.waitForFunction(() => FF.SFX.loaded() >= 49, null, { timeout: 60000 });
     const ph = await listen(pp, true);
     console.log('phone', JSON.stringify(ph));
     assert.ok(ph.captions.length >= 2, 'no PA captions on the phone');

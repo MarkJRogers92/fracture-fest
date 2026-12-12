@@ -442,7 +442,7 @@ function startRun() {
   showLayer('report', false); $('hud').classList.remove('hidden');
   $('settingsbtn').hidden = false; $('pop').classList.remove('show');
   Object.assign(G, { braceTime: BRACE_LIMIT, braced: false, braking: false, furthestZ: activeCourse.start.z });
-  $('scorelbl').textContent = isSafety() ? 'RIDER CONDITION' : Circuit.active ? 'STOP '+Circuit.leg+'/3' : 'POINTS';
+  $('scorelbl').textContent = isSafety() ? 'RIDER CONDITION' : Circuit.active ? 'STOP '+Circuit.leg+'/'+Circuit.length : 'POINTS';
   updateSafetyGear();
   updateSafetyDashboard();
   updateBailCue(); updateTouchControls();
@@ -694,6 +694,7 @@ function handleForce(e) {
   const p1 = riderByHandle.get(h1), p2 = riderByHandle.get(h2);
   const F = e.totalForceMagnitude();
   if (p1 && p2) return;
+  Destruction.hit(h1, h2, F);
   if (p1 || p2) {
     const part = p1 || p2, other = p1 ? h2 : h1;
     if (G.riderAttached) return;
@@ -727,6 +728,7 @@ function handleForce(e) {
 function onImpact(part, dv, surf) {
   if (isSafety()) surf = SafetyMat.surface(RB[part].translation(), surf);
   RUN.lastHit[part] = G.simT;
+  if (Circuit.terminal) Circuit.impact(dv);
   const v = dv * surf.hard * Mutators.hit();
   (RUN.dbg || (RUN.dbg = [])).push(+v.toFixed(1));
   const t = RB[part].translation(), pos = V3(t.x, t.y, t.z);
@@ -849,6 +851,7 @@ function physicsStep(simDt) {
     }
     pending.clear();
     eq.drainContactForceEvents(handleForce);
+    Destruction.flush();
     CalledShot.step(h);  // open the multiplier before scoring this contact batch
     for (const [part, p] of pending) if (p.dv >= 2.0 && G.simT - (RUN.lastHit[part] ?? -1) > 0.12) onImpact(part, p.dv, p.surf);
     Tricks.step(h);
@@ -1155,11 +1158,14 @@ function showReport() {
   if (isSafety()) { showSafetyReport(); return; }
   const starsBefore = Unlocks.stars();
   const bon = arcadeBonuses(RUN, activeCourse.lipName);
+  if (Circuit.terminal) bon.push(...Circuit.bonuses(RUN));
   const baseTotal = RUN.score + bon.reduce((s, b) => s + b[2], 0);
   const contract = Contracts.finish(activeCourse.id, RUN, baseTotal);
   const total = baseTotal + (contract.bonus?.[2] ?? 0);
   const career = Career.finish({ safety: false, total: baseTotal, run: RUN });
-  const { best, previous, newBest, objectivesHTML } = finishCourseRun(activeCourse.id, RUN, baseTotal);
+  const { best, previous, newBest, objectivesHTML } = Circuit.terminal
+    ? { best: 0, previous: 0, newBest: false, objectivesHTML: '' }
+    : finishCourseRun(activeCourse.id, RUN, baseTotal);
   Replay.finish(baseTotal);
   const ghostBest = Ghost.best?.score;
   const ghostSaved = Ghost.finish(baseTotal);
@@ -1190,9 +1196,9 @@ function showReport() {
     <header><div><div class="sub">CIVIC GENERAL HOSPITAL<span class="form-no"> &nbsp;·&nbsp; FORM ER-206</span></div><h2>EMERGENCY DEPT. INTAKE</h2></div></header>
     <div class="meta"><div><b>PATIENT</b>${RUN.name}</div><div><b>ADMITTED</b>${t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div><div><b>COURSE</b>${activeCourse.name}${Mutators.label() ? `<small class="mutator-tag">${Mutators.label()}</small>` : ''}${RUN.dress ? '<small class="mutator-tag">Dressed set</small>' : ''}</div></div>
     <div class="totals"><div><div class="lbl">${courseFirst ? 'COURSE SCORE' : 'TOTAL SCORE'}</div><div class="big">${fmt(headlineScore)}</div>${contract.bonus ? `<small class="base-score">${courseFirst ? `Stunt payout +${fmt(contract.bonus[2])} · Total ${fmt(total)}` : `Course score ${fmt(baseTotal)}`}</small>` : ''}</div>
-    <div><div class="lbl">${newBest ? 'NEW COURSE BEST' : 'COURSE BEST'}</div><div class="big" style="font-size:24px">${fmt(best)}</div></div>
+    <div><div class="lbl">${Circuit.terminal ? 'TOUR TOTAL' : newBest ? 'NEW COURSE BEST' : 'COURSE BEST'}</div><div class="big" style="font-size:24px">${fmt(Circuit.terminal ? Circuit.result.sum : best)}</div></div>
     <div><div class="lbl">ESTIMATED BILL</div><div class="big" style="font-size:24px;color:#c0392b">$${fmt(bill)}</div></div>
-    <div class="report-actions">${Circuit.active ? '<button class="btn" id="tour-next" data-pad-default>'+(Circuit.leg===3?'New tour':'Pick boost')+'</button>' : ''}<button class="btn" id="againbtn">Retry (R)</button>${Replay.reportButtons()}<button class="quiet" id="coursesbtn">${Circuit.active?'Exit tour':'Courses'}</button></div></div>
+    <div class="report-actions">${Circuit.active ? '<button class="btn" id="tour-next" data-pad-default>'+(Circuit.leg===Circuit.length?'New tour':Circuit.terminal?'Pick perk':'Pick boost')+'</button>' : ''}<button class="btn" id="againbtn">Retry (R)</button>${Replay.reportButtons()}<button class="quiet" id="coursesbtn">${Circuit.active?'Exit tour':'Courses'}</button></div></div>
     ${circuitHTML}
     ${career?.html ?? ''}
     <p class="trial-tip report-note">${[runTip.replace(/\.$/, ''), ghostNote, ghostSaved && 'New ghost saved'].filter(Boolean).join(' · ')}${Replay.bailLink()}</p>
@@ -1392,6 +1398,7 @@ function openSettings(pane) {
   pauseFromTitle = G.state === 'title';
   showPausePane(typeof pane === 'string' ? pane : pauseFromTitle ? 'settings' : 'main');
   $('pm-tutorial').textContent = Tutorial.active ? 'Skip tutorial' : 'Play the tutorial';
+  Circuit.manifest();
   pauseDialog.showModal();
   UI.sound('open');
   focusPausePane();
@@ -1428,16 +1435,20 @@ function chooseMode(value, fromCareer = false) {
   const previous = !fromCareer && Career.viewing ? beforeCareer : null;
   if (!fromCareer) { Career.viewing = false; Career.leave(); }
   mode = value;
+  const latestTrial = () => [...courseButtons].reverse().find(button => {
+    const course = COURSES[button.dataset.course];
+    return (!course.ride || course.ride === Vehicles.current.id) && Safety.isUnlocked(course.id);
+  }).dataset.course;
+  // Changing rides refreshes the picker. Resolve an Arcade-only venue before
+  // that refresh or before restoring a pre-Career course in Safety.
+  if (isSafety() && !Safety.stage(activeCourse.id)) chooseCourse(latestTrial(), true, false);
   if (isSafety() && Vehicles.current.arcadeOnly) chooseRide('cart', false);
   if (previous) {
     beforeCareer = null;
     chooseRide(previous.ride, false);
-    chooseCourse(previous.course, true, false);
+    chooseCourse(isSafety() && !Safety.isUnlocked(previous.course) ? latestTrial() : previous.course, true, false);
   }
-  if (isSafety() && !Safety.isUnlocked(activeCourse.id)) {
-    const latest = [...courseButtons].reverse().find(button => (!COURSES[button.dataset.course].ride || COURSES[button.dataset.course].ride === Vehicles.current.id) && Safety.isUnlocked(button.dataset.course));
-    chooseCourse(latest.dataset.course);
-  }
+  if (isSafety() && !Safety.isUnlocked(activeCourse.id)) chooseCourse(latestTrial());
   else updateCoursePicker();
   updateSafetyGear();
   updateTouchControls();
@@ -1542,6 +1553,11 @@ function updateCoursePicker() {
   for (const button of courseButtons) {
     const only = COURSES[button.dataset.course].ride;
     button.hidden = Boolean(only && only !== Vehicles.current.id);
+    if (isSafety() && !Safety.stage(button.dataset.course)) {
+      button.hidden = button.disabled = true;
+      button.setAttribute('aria-pressed', false);
+      continue;
+    }
     const locked = isSafety() && !Safety.isUnlocked(button.dataset.course);
     button.disabled = locked;
     const label = button.querySelector('small');
@@ -2059,6 +2075,7 @@ function update(dt) {
   SafetyAir.drawRing(G.xrayOn); updateLandHint(); SafetyMat.update(dt, t); Medic.update(dt); Guard.update(dt); Attendant.update(dt); Wind.update(dt);
   Ghost.update();
   activeCourse.update?.(dt);
+  Destruction.update();
   if (['rolling', 'ragdoll', 'settle'].includes(G.state)) Replay.record(dt);
   if (G.reportPending) { G.reportPending = false; G.state = 'report'; showReport(); }
 }
@@ -2123,6 +2140,6 @@ window.__boot?.(1, 'Ready');
 const RIDE_CONTACT = { cart: 0.55, wheelchair: 0.45, wagon: 0.6, chair: 0.42, gurney: 0.8 };
 Look.contact.add(cartGroup, () => RIDE_CONTACT[Vehicles.current.id] ?? 0.55, 'ride');
 Look.contact.add(RV.pelvis.g, 0.34, 'rider', { rest: 0.12, when: () => !(Replay.active ? Replay.riderAttached : G.riderAttached) });
-window.FF = { THREE, Circuit, Warm, courseChallenges, Look, Ambient, MAT, macroVar, antialiasPass, icon, RV, Wardrobe, Outfits, chooseRide, Stats, Toast, setXray, setRiderStyle: rider => { settings.rider = rider; applySettings(); }, Rank, SaveFile, Friends, refreshTitle: () => updateCoursePicker(), get courseGroup() { return courseGroup; }, get STATIC() { return STATIC; }, setFace, get face() { return currentFace; }, CalledShot, Dressing, SafetyMat, Medic, Guard, Attendant, Fans, Drill, Wind, Scars, get texts() { return FX.texts; }, Tutorial, UI, Career, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails, Mall, Glass, MALL: { TOP: MALL_TOP, LIP: MALL_LIP, LIP_Y: MALL_LIP_Y, HALF: MALL_HALF, FOUNTAIN: MALL_FOUNTAIN, FOOD: MALL_FOOD, WINDOW_Z: MALL_WINDOW_Z } };
+window.FF = { THREE, Airport, Destruction, Circuit, Warm, courseChallenges, Look, Ambient, MAT, macroVar, antialiasPass, icon, RV, Wardrobe, Outfits, chooseRide, Stats, Toast, setXray, setRiderStyle: rider => { settings.rider = rider; applySettings(); }, Rank, SaveFile, Friends, refreshTitle: () => updateCoursePicker(), get courseGroup() { return courseGroup; }, get STATIC() { return STATIC; }, setFace, get face() { return currentFace; }, CalledShot, Dressing, SafetyMat, Medic, Guard, Attendant, Fans, Drill, Wind, Scars, get texts() { return FX.texts; }, Tutorial, UI, Career, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails, Mall, Glass, MALL: { TOP: MALL_TOP, LIP: MALL_LIP, LIP_Y: MALL_LIP_Y, HALF: MALL_HALF, FOUNTAIN: MALL_FOUNTAIN, FOOD: MALL_FOOD, WINDOW_Z: MALL_WINDOW_Z } };
 FF.advance = (sec, fps = 60, render = true) => { for (let i = 0; i < sec * fps; i++) { if (G.state === 'report' && !Replay.active) { if (Medic.busy) Medic.update(1 / fps); if (Attendant.busy) Attendant.update(1 / fps); if (Guard.busy) Guard.update(1 / fps); } update(1 / fps); } if (render) { composer.render(1 / fps); Guard.drawFeed(); } };
 FF.key = (code, type = 'keydown') => dispatchEvent(new KeyboardEvent(type, { code }));

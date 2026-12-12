@@ -1,0 +1,119 @@
+// The edited reel must use the same crash as the full replay, including frame stepping,
+// impact audio and the original pose on return. Run against the saved HTML or FF_TEST_HTML.
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+const { chromium } = require('playwright');
+
+(async () => {
+  const browser = await chromium.launch({ executablePath: process.env.FF_CHROMIUM_PATH || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.addInitScript(() => localStorage.setItem('ff-settings-v1', JSON.stringify({ quality: 'performance', rider: 'classic', motion: false })));
+    const url = pathToFileURL(path.resolve(process.env.FF_TEST_HTML || path.join(__dirname, '../../index.html')));
+    url.search = '?nointro&balanceSeed=bail-at-lip';
+    await page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 180000 });
+    await page.waitForFunction(() => window.FF, null, { timeout: 180000 });
+    const cut = await page.evaluate(() => {
+      FF.manualFrames = true;
+      const el = id => document.getElementById(id), click = id => el(id).click();
+      click('startbtn'); FF.advance(.4, 60, false);
+      FF.key('Space'); FF.advance(.4, 60, false); FF.G.charge = 1; FF.key('Space', 'keyup');
+      for (let i = 0; i < 900 && FF.G.state === 'rolling'; i++) {
+        FF.advance(1 / 120, 120, false);
+        if (!el('huckCue').hidden && !el('huckCue').classList.contains('bail-soon')) {
+          FF.key('Space'); FF.key('Space', 'keyup'); break;
+        }
+      }
+      for (let i = 0; i < 1800 && FF.G.state !== 'report'; i++) FF.advance(1 / 30, 30, false);
+      const { Replay, camera, RV } = FF;
+      const pose = () => ({ sim: Replay.sim, rider: RV.chest.g.position.toArray(), camera: camera.position.toArray(), fov: camera.fov });
+      FF.Medic.root.visible = true;
+      window.snapshotER = pose();
+      click('replaybtn');
+      if (FF.Medic.root.visible) throw new Error('Report-only responder visible in replay');
+      if (!el('replay-reel')) throw new Error('No Crash reel control');
+      const full = Replay.span[1];
+      click('replay-peak');
+      const original = pose(), originalT = +el('replay-time').value;
+      Replay.seek(originalT - .25); const before = Replay.sim;
+      click('replay-reel');
+      const active = Replay.playing && el('replay-reel').getAttribute('aria-pressed') === 'true';
+      const duration = Replay.span[1];
+      const cues = [...document.querySelectorAll('[data-moment]')].map(b => b.dataset.moment);
+      const hits = [], old = FF.AU.thud;
+      FF.AU.thud = v => hits.push(v);
+      Replay.update(duration + 1);
+      FF.AU.thud = old;
+      const stopped = !Replay.playing;
+      click('replay-peak');
+      const impact = pose(), at = +el('replay-time').value;
+      Replay.seek(at - .25); const ramp = Replay.sim;
+      click('replay-peak'); click('replay-prev'); click('replay-next');
+      const stepped = pose();
+      Replay.seek(0); click('replay-peak');
+      const repeated = pose();
+      FF.key('KeyV');
+      const normal = Replay.span[1]; click('replay-peak'); const back = pose();
+      FF.key('KeyV');
+      return { active, full, duration, cues, hits, stopped, original, impact, before, ramp, stepped, repeated, normal, back };
+    });
+    console.log('reel', cut.duration, 'from', cut.full, 'seconds', cut.cues);
+    assert.ok(cut.active && cut.stopped && cut.duration > 1 && cut.duration < cut.full);
+    assert.ok(cut.cues.includes('hit') && cut.cues.length >= 2 && cut.cues.length <= 4);
+    assert.ok(cut.hits.length > 0, 'impact sound missing');
+    assert.equal(cut.impact.sim, cut.original.sim);
+    assert.deepEqual(cut.impact.rider, cut.original.rider);
+    assert.ok(cut.impact.camera[1] < 1 && cut.impact.camera[1] > .15, 'ground angle on the plaza');
+    assert.ok(cut.ramp > cut.before + .02, 'deceleration into impact');
+    assert.deepEqual(cut.impact, cut.stepped);
+    assert.deepEqual(cut.impact, cut.repeated);
+    assert.deepEqual(cut.normal, cut.full);
+    assert.deepEqual(cut.original, cut.back);
+    for (const [width, height] of [[1280, 720], [390, 664], [320, 568], [844, 390]]) {
+      await page.setViewportSize({ width, height });
+      await page.waitForFunction(() => FF.camera.aspect === innerWidth / innerHeight);
+      const result = await page.evaluate(() => {
+        const { Replay, camera, RV } = FF;
+        let x = 0, y = 0;
+        for (let i = 0; i <= 100; i++) {
+          Replay.seek(Replay.span[1] * i / 100);
+          camera.updateMatrixWorld();
+          const p = RV.chest.g.position.clone().project(camera);
+          x = Math.max(x, Math.abs(p.x)); y = Math.max(y, Math.abs(p.y));
+        }
+        const header = document.querySelector('.replay-header'), consoleEl = document.querySelector('.replay-console');
+        const fits = [header, consoleEl].every(e => e.scrollWidth <= e.clientWidth + 1);
+        return { x, y, fits, space: consoleEl.getBoundingClientRect().top - header.getBoundingClientRect().bottom };
+      });
+      console.log(width, result);
+      assert.ok(result.x < .76 && result.y < .56, 'rider in frame');
+      assert.ok(result.fits && result.space > height * .32, 'room for the action');
+    }
+    const restored = await page.evaluate(() => {
+      document.getElementById('replay-back').click();
+      if (!FF.Medic.root.visible) throw new Error('Responder was not restored');
+      const { Replay, camera, RV } = FF;
+      return [window.snapshotER, { sim: Replay.sim, rider: RV.chest.g.position.toArray(), camera: camera.position.toArray(), fov: camera.fov }];
+    });
+    assert.deepEqual(restored[0], restored[1]);
+    const reduced = await page.evaluate(() => {
+      const el = id => document.getElementById(id);
+      el('motion').checked = true; el('motion').dispatchEvent(new Event('input'));
+      el('replaybtn').click(); el('replay-reel').click();
+      const view = el('replay-camera').value, shots = document.querySelectorAll('[data-moment]').length;
+      FF.Replay.seek(0);
+      const start = FF.Replay.sim;
+      FF.Replay.seek(FF.Replay.span[1]);
+      const elapsed = FF.Replay.sim - start;
+      el('replay-back').click();
+      return { view, shots, elapsed };
+    });
+    assert.equal(reduced.view, 'wide');
+    assert.ok(reduced.shots === 1 && reduced.elapsed > .2, 'single uninterrupted cut in reduced motion');
+    assert.deepEqual(errors, []);
+    console.log('PASS Crash Director • edit, timing, audio, camera, controls, restored pose');
+  } finally { await browser.close(); }
+})().catch(error => { console.error(error); process.exit(1); });

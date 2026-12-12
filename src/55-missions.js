@@ -25,6 +25,11 @@ const courseChallenges = {
     { id: 'brushes', name: 'Full Service', detail: 'Get scrubbed by the brushes four times.', test: run => (run.hits?.['Wash brush'] ?? 0) >= 4, progress: run => `${run.hits?.['Wash brush'] ?? 0} of 4` },
     { id: 'customer', name: 'Tip Jar', detail: "Hit the customer's freshly washed car.", test: run => run.surfaces.has("Customer's car") },
   ],
+  airport: [
+    { id: 'claim', name: 'Claim Ticket', detail: 'Hit a suitcase with the rider.', test: run => run.surfaces.has('Suitcase') },
+    { id: 'security', name: 'Fast Track', detail: 'Hit a security gate with the rider.', test: run => run.surfaces.has('Security gate') },
+    { id: 'terminal', name: 'Final Boarding', detail: 'Shatter the terminal glass.', test: run => run.glass.size > 0 },
+  ],
   mall: [
     { id: 'wish', name: 'Make a Wish', detail: 'Land in the fountain.', test: run => run.surfaces.has('Fountain') },
     { id: 'window', name: 'Window Shopping', detail: 'Smash the big shop window.', test: run => [...(run.glass ?? [])].some(key => key.startsWith('window')) },

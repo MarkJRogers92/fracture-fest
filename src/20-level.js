@@ -256,12 +256,27 @@ function lamp(x, y, z) {
 }
 function bench(x, y, z, ry) {
   const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; g.updateMatrixWorld();
-  const add = (geo, mat, px, py, pz, rx = 0) => { xf(geo, px, py, pz, rx); geo.applyMatrix4(g.matrixWorld); addStatic(geo, mat); };
+  // The landing bench can splinter. Keep its slats and supports in two batches
+  // separate from the scenery. The two unreachable benches stay in the static batch.
+  const parts = new Map();
+  const add = (geo, mat, px, py, pz, rx = 0) => {
+    xf(geo, px, py, pz, rx);
+    if (y !== 0) { geo.applyMatrix4(g.matrixWorld); addStatic(geo, mat); return; }
+    if (!parts.has(mat)) parts.set(mat, []);
+    parts.get(mat).push(Look.bake(geo.index ? geo.toNonIndexed() : geo));
+  };
   for (let i = 0; i < 4; i++) add(new RoundedBoxGeometry(1.8, 0.04, 0.1, 2, 0.015), MAT.wood, 0, 0.46, -0.18 + i * 0.12);
   for (let i = 0; i < 2; i++) add(new RoundedBoxGeometry(1.8, 0.1, 0.04, 2, 0.015), MAT.wood, 0, 0.66 + i * 0.13, -0.27, -0.15);
   for (const sx of [-0.8, 0.8]) { add(propBox(0.06, 0.46, 0.5), MAT.darkMetal, sx, 0.23, 0); add(propBox(0.06, 0.45, 0.06), MAT.darkMetal, sx, 0.68, -0.27, -0.15); }
   const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0));
   staticBox(x, y + 0.3, z, 0.9, 0.3, 0.3, SURF.bench, { x: q.x, y: q.y, z: q.z, w: q.w });
+  if (parts.size) {
+    const mesh = propMesh(group => {
+      for (const [mat, geos] of parts) group.add(new THREE.Mesh(mergeGeometries(geos), Look.shaded(mat)));
+    });
+    mesh.position.copy(g.position); mesh.quaternion.copy(g.quaternion);
+    STATIC.at(-1).fragile = { kind: 'bench', mesh, w: 1.8, h: 0.6, d: 0.54, color: 0xb4783b };
+  }
 }
 function planterBox(x, y, z, w, d) {
   addStatic(xf(new RoundedBoxGeometry(w, 0.6, d, 2, 0.04), x, y + 0.3, z), MAT.concWarm, { uv: 0.5 });
@@ -571,6 +586,7 @@ function buildPlazaProps() {
   for (const [x, y] of stack) {
     const m = propMesh(g => g.add(new THREE.Mesh(new RoundedBoxGeometry(0.5, 0.4, 0.42, 2, 0.02), boxMat)));
     addProp(m, V3(x - 0.3, y + 0.001, 15.8), layoutRange(-0.12, 0.12), [{ d: () => RAPIER.ColliderDesc.roundCuboid(0.23, 0.18, 0.19, 0.02), m: 2.2 }], SURF.box);
+    PROPS.at(-1).fragile = { kind: 'carton', w: 0.5, h: 0.4, d: 0.42 };
   }
 }
 
@@ -733,6 +749,7 @@ function buildDock() {
     const w = 0.71 * scale, h = 0.52 * scale, d = 0.65 * scale;
     const m = propMesh(g => g.add(new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 2, 0.024), cardboard)));
     addProp(m, V3(cx + x * scale, h * (layer + 0.5) + 0.005, z), layoutRange(-0.055, 0.055), [{ d: () => RAPIER.ColliderDesc.roundCuboid(w / 2 - 0.024, h / 2 - 0.024, d / 2 - 0.024, 0.024), m: 4.8 }], SURF.box);
+    PROPS.at(-1).fragile = { kind: 'carton', w, h, d };
   }
   const drum = yardDrum();
   for (const [x, z] of [[2.9, 8.6], [3.9, 9.5], [5.1, 11.8], [4.0, 17.2], [6.3, 18.6], [7.5, 20.1]]) {

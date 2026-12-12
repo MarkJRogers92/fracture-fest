@@ -246,7 +246,8 @@ function injure(part, v, contactSide) {
   }
   RUN.bones[key] = Math.max(RUN.bones[key] || 0, tier);
   if (tier >= 3) { RUN.fractures++; markBone(key, tier); }
-  award(part, key, name, detail, tier, base);
+  const insured = tier >= 3 && Circuit.has('fraud');
+  award(part, key, name, insured ? detail + ' · 2×' : detail, tier, insured ? 2 * base : base);
   // physical consequences
   if (tier >= 4 && bone.long) {
     kinkLimb(part, tier === 5 ? 0.5 : 0.3);

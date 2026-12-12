@@ -27,15 +27,20 @@ const Scout = (() => {
       [[6, 6, 0], [0, 1.2, 12], 'Foam pit', 'A medium launch puts you in the foam. More power clears the pit.', 'Aim for the mat among the cubes. The pit alone is no guarantee.'],
       [[-1.6, 3.3, 9.5], [0, 2, 20], 'Wash tunnel', 'Reach the conveyor for a trip through the brushes.', 'If you reach the brushes, try less power on your next run.'],
     ],
+    airport: [
+      [[-3.7,7.6,-14.5], [0,2.85,-1.75], 'Express belt', 'The belt adds speed. Bail on orange to clear the carousel.'],
+      [[6,5.6,5.8], [0,1.85,14.5], 'Baggage claim', 'Launch softly to hit the suitcases on the carousel.'],
+      [[-4.5,3.35,15.7], [0,2.1,24.5], 'Final call', 'Carry speed through the security gates to smash the glass wall.'],
+    ],
     mall: [
       [[-4.4, 9, -20], [0, 3.5, -4], 'Down escalator', 'The moving steps add speed. Glass panels break on a hard hit.', 'Start soft. The moving steps give you extra speed.'],
       [[6, 5.2, 3.8], [0, 1.25, 11], 'Wishing fountain', 'A short launch reaches the water. The stone rim is much harder.', 'Steer to the mat beside the center jet. Brace on green.'],
       [[-4.8, 4.3, 13.8], [0, 1.6, 23], 'Food court', 'Carry speed over the fountain to scatter chairs and smash the storefront.', 'The tables are beyond the target. Ease off if you get this far.'],
     ],
     ramp: [
-      [[-7, 9, 9], [0, 3.4, 0], 'Hospital entrance', 'Stay seated down both flights to reach the ambulance bay.', 'Hold the brake down both flights. Stay between the rails.'],
+      [[-7.3, 8.65, 10], [0, 5.4, -2.5], 'Hospital entrance', 'Stay seated down both flights to reach the ambulance bay.', 'Hold the brake down both flights. Stay between the rails.'],
       [[5, 6, 11], [0, 1.4, 21], 'Rest landing', 'Straighten up on the flat stretch before the second descent.', 'Keep braking. Use the flat landing to straighten the chair.'],
-      [[-5, 5, 29], [0, 1.2, 39], 'Ambulance bay', 'Bail at the foot of the ramp to fly into the bay.', 'Stop inside the green box before the ambulance.'],
+      [[-4.25, 4.35, 26.8], [0, 2.05, 40], 'Ambulance bay', 'Bail at the foot of the ramp to fly into the bay.', 'Stop inside the green box before the ambulance.'],
     ],
   };
   const dialog = $('scout'), focus = new THREE.Vector3();

@@ -30,7 +30,7 @@ const Lighting = (() => {
       exposure: 1.22, env: 0.55, glow: 0.62, lit: 0.62, shade: 0.18, flare: 0.85, tint: [1, 0.5, 0.3],
     },
   };
-  const AUTO = { plaza: 'day', 'loading-dock': 'golden', skatepark: 'sunset', garage: 'day', carwash: 'sunset', mall: 'day', ramp: 'golden' };
+  const AUTO = { plaza: 'day', 'loading-dock': 'golden', skatepark: 'sunset', garage: 'day', carwash: 'sunset', mall: 'day', airport: 'golden', ramp: 'golden' };
   const NAMES = { day: 'Midday', golden: 'Golden hour', sunset: 'Sunset', dusk: 'Dusk' };
   const CYCLE = ['day', 'golden', 'sunset', 'dusk'];
   const HEX = ['sun', 'hemiSky', 'hemiGround', 'top', 'mid', 'fog', 'fogSun', 'ground'];
@@ -113,7 +113,7 @@ vec3 ffFogTint( vec3 fogC ) {
     SUN_DIR.set(...P.dir).normalize();
     // The skylight has diffuse fill and a steeper key. Keep its reflection off the
     // line from the upper deck to the fountain, including with shadows disabled.
-    const indoor = courseId === 'mall';
+    const indoor = courseId === 'mall' || courseId === 'airport';
     if (indoor) { SUN_DIR.x -= 0.22; SUN_DIR.y += 0.43; SUN_DIR.normalize(); }
     sun.color.setHex(P.sun); sun.intensity = P.sunI * (indoor ? 0.64 : 1);
     hemi.color.setHex(P.hemiSky); hemi.groundColor.setHex(P.hemiGround); hemi.intensity = P.hemiI + (indoor ? 0.56 : 0);

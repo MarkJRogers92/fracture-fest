@@ -24,7 +24,7 @@ const path = require('node:path');
       document.getElementById('scout-open').click();
       return [FF.course.id, !!button.querySelector('svg.venue'), document.getElementById('scout').open];
     }, id);
-    for (const id of ['plaza', 'loading-dock', 'skatepark', 'garage', 'carwash', 'ramp', 'mall']) {
+    for (const id of ['plaza', 'loading-dock', 'skatepark', 'garage', 'carwash', 'ramp', 'airport', 'mall']) {
       assert.deepEqual(await select(id), [id, true, true]);
       const frames = await page.evaluate(() => {
         const rows = [];
@@ -48,7 +48,7 @@ const path = require('node:path');
       await page.keyboard.press('Escape');
       assert.deepEqual(await page.evaluate(() => [document.activeElement.id, !!document.querySelector('dialog[open]')]), ['scout-open', false]);
     }
-    console.log('21 views, wraparound, static camera, focus and Escape passed');
+    console.log('24 views, wraparound, static camera, focus and Escape passed');
     await page.evaluate(() => {
       FF.chooseRide('cart');
       document.querySelector('[data-mode="safety"]').click();

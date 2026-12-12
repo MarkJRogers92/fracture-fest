@@ -180,48 +180,48 @@ const CarWash = (() => {
 })();
 
 function buildCarWash() {
+  const art = washGraphics(), panel = art.panel;
+  const ink = std(0x122352, .50, .12), ice = std(0x71ffff, .36, .1, { emissive: 0x2af5fb, emissiveIntensity: .98 });
+  const rose = std(0xff5492, .36, .1, { emissive: 0xff226a, emissiveIntensity: 1.1 });
   const conc = std(0xc9c5bc, 0.92, 0, { map: TX.concrete, bumpMap: TX.concreteBump, bumpScale: 0.8 });
-  const apronMat = std(0x9fa3a6, 0.9, 0, { map: TX.concrete, bumpMap: TX.concreteBump, bumpScale: 0.6 });
+  const apronMat = std(0xa5adc0, .94, .03, { map: TX.concrete, bumpMap: TX.concreteBump, bumpScale: .4, roughnessMap: TX.concreteBump });
   const wetMat = phys(0x5d6872, { roughness: 0.18, metalness: 0.1, clearcoat: 0.8, clearcoatRoughness: 0.15, envMapIntensity: 1.3 });
-  const runMat = std(0xcdd5dd, 0.82, 0, { map: TX.concrete });
-  const steel = std(0xc8ced6, 0.35, 0.9), blue = std(0x1c8fd6, 0.45, 0.15), pink = std(0xff5fa8, 0.5, 0.05), yellow = std(0xffd23f, 0.5);
+
+  const steel = std(0xc8ced6, 0.35, 0.9), blue = std(0x1268ce, 0.45, 0.15, { emissive: 0x1356ae, emissiveIntensity: .4 }), pink = std(0xf33a84, 0.5, 0.05, { emissive: 0xe82977, emissiveIntensity: .44 }), yellow = std(0xffd23f, 0.5);
   const white = std(0xf6f7f8, 0.55), foamA = std(0xffffff, 0.95), foamB = std(0x9fe3ff, 0.9), foamC = std(0xffb3dc, 0.9);
   const box = (x, y, z, w, h, d, mat, options) => addStatic(xf(propBox(w, h, d), x, y, z), mat, options);
-  const text = (label, color, w, h, font, bg) => {
-    const c = document.createElement('canvas'); c.width = w; c.height = h;
-    const g = c.getContext('2d'); if (bg) { g.fillStyle = bg; g.fillRect(0, 0, w, h); }
-    g.fillStyle = color; g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle';
-    // a long name shrinks to fit its board rather than losing its first and last letters
-    const wide = g.measureText(label).width;
-    if (wide > w * 0.92) g.font = font.replace(/(\d+(?:\.\d+)?)px/, (_, px) => `${Math.floor(px * w * 0.92 / wide)}px`);
-    g.fillText(label, w / 2, h / 2 + 4);
-    c.dataset.label = label; c.dataset.fit = String(g.measureText(label).width / w);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = MAXANI;
-    return std(0xffffff, 0.7, 0, { map: t, transparent: !bg, alphaTest: bg ? 0 : 0.35 });
-  };
-  const sign = (label, x, y, z, w, h, color = '#ffffff', bg = null, ry = Math.PI, font = 'bold 92px sans-serif') =>
-    addStatic(xf(new THREE.PlaneGeometry(w, h), x, y, z, 0, ry, 0), text(label, color, 1024, Math.round(1024 * h / w), font, bg), { cast: false });
+  const trim = (x, y, z, w, h, d, mat) => addStatic(xf(new THREE.BoxGeometry(w, h, d), x, y, z), mat, { cast: false });
+  const onFloor = (x, y, z, w, d, mat) =>
+    addStatic(xf(new THREE.PlaneGeometry(w, d), x, y, z, -Math.PI / 2, 0, Math.PI), mat, { cast: false });
 
   // ---- ground: apron, lot and surroundings ----
-  box(0, -0.5, 18, 80, 1, 110, apronMat, { uv: 0.35, cast: false });
+  box(0, -0.5, 18, 80, 1, 110, apronMat, { uv: 0.18, cast: false });
   staticBox(0, -0.5, 18, 40, 0.5, 55, WASH_SURF.apron);
   for (let z = 2; z <= 8; z += 2) addStatic(xf(new THREE.PlaneGeometry(0.14, 1.2), 0, 0.006, z, -Math.PI / 2), yellow, { cast: false });
 
   // ---- the jump tower: deck, in-run and kicker ----
   const deckLen = WASH_RUN_START - WASH_DECK_START, deckMid = WASH_DECK_START + deckLen / 2;
-  box(0, WASH_TOP / 2, deckMid, 6.4, WASH_TOP, deckLen, conc, { uv: 0.4 });
+  // Let the deck meet the first strip of the ramp at -24.4. The collision
+  // slab extends under it but the top faces no longer overlap in the camera.
+  box(0, WASH_TOP / 2 - .01, deckMid - .2, 6.4, WASH_TOP - .02, deckLen - .4, conc, { uv: 0.4 });
+  onFloor(0, WASH_TOP, deckMid - .2, WASH_HALF * 2, deckLen - .4, art.deck);
   staticBox(0, WASH_TOP / 2, deckMid, 3.2, WASH_TOP / 2, deckLen / 2, WASH_SURF.deck);
   // the in-run's top surface is a sampled trimesh, so the art and the collider match exactly
-  parkSurface(-WASH_HALF, WASH_HALF, WASH_RUN_START - 0.4, WASH_LIP, 4, 44, (x, z) => washRunY(z), runMat, WASH_SURF.inrun);
+  parkSurface(-WASH_HALF, WASH_HALF, WASH_RUN_START - 0.4, WASH_LIP, 4, 44, (x, z) => washRunY(z), art.run, WASH_SURF.inrun, true);
   // side skirts of the in-run (art only) and a solid core under it
   for (const s of [-1, 1]) {
     const shape = new THREE.Shape(); shape.moveTo(WASH_RUN_START, 0);
     for (let i = 0; i <= 40; i++) { const z = lerp(WASH_RUN_START, WASH_LIP, i / 40); shape.lineTo(z, washRunY(z) - 0.02); }
     shape.lineTo(WASH_LIP, 0); shape.closePath();
-    addStatic(xf(new THREE.ExtrudeGeometry(shape, { depth: 0.18, bevelEnabled: false }), s * (WASH_HALF + 0.09) - 0.09, 0, 0, 0, -Math.PI / 2, 0), s > 0 ? blue : pink, { uv: 0.3 });
+    addStatic(xf(new THREE.ExtrudeGeometry(shape, { depth: 0.18, bevelEnabled: false }), s * (WASH_HALF + 0.09) + 0.09, 0, 0, 0, -Math.PI / 2, 0), s > 0 ? blue : pink, { uv: 0.3 });
   }
   staticBox(0, WASH_LIP_Y / 2 - 0.2, WASH_LIP + 0.15, WASH_HALF, WASH_LIP_Y / 2 - 0.2, 0.15, WASH_SURF.inrun);   // kicker face, just past and below the lip so carts leaving it don't clip it
-  sign('SUDS CITY', 0, 1.0, WASH_LIP + 0.01, 4.6, 1.2, '#ffffff', '#1c8fd6', 0);
+  trim(0, 1.08, .01, WASH_HALF * 2, 2.16, .11, ink);
+  panel('marquee', 0, 1.16, .08, 5.1, 1.05, 0);
+  for (const s of [-1, 1]) for (const z of [-21, -16, -11]) {
+    const h = washRunY(z + 1.5);
+    panel('wall', s * (WASH_HALF + .20), h / 2, z, 4.86, h * .82, s * Math.PI / 2);
+  }
   // chute rails follow the slope in short segments
   for (let i = 0; i < 12; i++) {
     const z0 = lerp(WASH_RUN_START - 0.4, WASH_LIP, i / 12), z1 = lerp(WASH_RUN_START - 0.4, WASH_LIP, (i + 1) / 12);
@@ -229,7 +229,7 @@ function buildCarWash() {
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(ang, 0, 0)), rot = { x: q.x, y: q.y, z: q.z, w: q.w };
     for (const s of [-1, 1]) {
       const x = s * (WASH_HALF + 0.06), ym = (y0 + y1) / 2 + 0.55, zm = (z0 + z1) / 2;
-      addStatic(xf(propBox(0.1, 0.1, len + 0.02), x, ym + 0.45, zm, ang), steel);
+      addStatic(xf(propBox(0.1, 0.1, len + 0.02), x, ym + 0.45, zm, ang), s > 0 ? ice : rose, { cast: false });
       addStatic(xf(propBox(0.06, 0.9, 0.06), x, ym, zm, ang), steel);
       staticBox(x, ym, zm, 0.06, 0.55, len / 2, WASH_SURF.rail, rot);
     }
@@ -237,15 +237,32 @@ function buildCarWash() {
   // deck parapets and start gate
   for (const s of [-1, 1]) { box(s * 3.1, WASH_TOP + 0.55, deckMid, 0.2, 1.1, deckLen, steel); staticBox(s * 3.1, WASH_TOP + 1.2, deckMid, 0.1, 1.2, deckLen / 2, WASH_SURF.rail); }
   box(0, WASH_TOP + 0.55, WASH_DECK_START + 0.1, 6.4, 1.1, 0.2, steel); staticBox(0, WASH_TOP + 0.55, WASH_DECK_START + 0.1, 3.2, 0.55, 0.1, WASH_SURF.rail);
-  for (const s of [-1, 1]) box(s * 2.7, WASH_TOP + 1.6, -26.5, 0.22, 3.2, 0.22, blue);
-  box(0, WASH_TOP + 3.2, -26.5, 5.6, 0.55, 0.3, blue);
-  sign('START', 0, WASH_TOP + 3.2, -26.33, 3.0, 0.5, '#ffd23f', null, 0, 'bold 80px sans-serif');
+  for (const s of [-1, 1]) {
+    const neon = s > 0 ? ice : rose;
+    box(s * 2.7, WASH_TOP + 1.6, -26.5, .22, 3.2, .22, ink);
+    trim(s * 2.7, WASH_TOP + 1.45, -26.63, .12, 2.82, .05, neon);
+    trim(s * 3.1, WASH_TOP + 1.13, deckMid, .23, .06, deckLen, neon);
+    panel('wall', s * 2.982, WASH_TOP + .54, deckMid, deckLen - .10, 1.02, -s * Math.PI / 2);
+  }
+  // The portrait chase camera passes through x=.36, y=8.88 at this gate.
+  // Leave the centre open between the cantilevered chevrons.
+  for (const s of [-1, 1]) {
+    box(s * 2.1, WASH_TOP + 3.2, -26.5, 1.46, .7, .31, ink);
+    panel(s > 0 ? 'left' : 'right', s * 2.1, WASH_TOP + 3.2, -26.676, 1.37, .63);
+    panel(s > 0 ? 'right' : 'left', s * 2.1, WASH_TOP + 3.2, -26.324, 1.37, .63, 0);
+  }
+  panel('wall', 0, WASH_TOP + .55, WASH_DECK_START + .22, 5.94, 1.04, 0);
+  trim(0, WASH_TOP + 1.13, WASH_DECK_START + .1, 6.28, .056, .22, ice);
   // scaffold legs under the in-run
   for (let z = -21; z <= -4; z += 3) for (const s of [-1, 1]) {
     const h = washRunY(z);
     addStatic(xf(new THREE.CylinderGeometry(0.09, 0.09, h, 8), s * 2.3, h / 2, z), steel);
   }
-  sign('NO SKIING', 3.0, WASH_TOP + 0.6, -27, 2.2, 0.5, '#c6262e', '#ffffff', -Math.PI / 2, 'bold 70px sans-serif');
+  // Low skyline behind the launch podium on the course picker.
+  for (const s of [-1, 1]) {
+    box(s * 11, 4, -43, 20, 8, 10, MAT.cityA, { uv: .15, cast: false });
+    box(s * 25, 6, -28, 15, 12, 18, MAT.cityC, { uv: .17, cast: false });
+  }
 
   // ---- foam-cube pit ----
   const pitMid = (WASH_PIT.z0 + WASH_PIT.z1) / 2, pitHalfZ = (WASH_PIT.z1 - WASH_PIT.z0) / 2;
@@ -257,58 +274,69 @@ function buildCarWash() {
   }
   for (const z of [WASH_PIT.z0 - 0.25, WASH_PIT.z1 + 0.25]) { box(0, 0.3, z, WASH_PIT.half * 2, 0.6, 0.5, pink); staticBox(0, 0.3, z, WASH_PIT.half, 0.3, 0.25, WASH_SURF.pitEdge); }
   const cubeMats = [foamA, foamB, foamC, yellow];
+  const cubeGeometry = new RoundedBoxGeometry(1, 1, 1, 1, .14);
   let n = 0;
   for (let x = -3.6; x <= 3.6; x += 1.2) for (let z = WASH_PIT.z0 + 0.7; z <= WASH_PIT.z1 - 0.6; z += 1.5) {
     if ((n++ % 3) === 2) continue;
     const mat = cubeMats[n % cubeMats.length], s = layoutRange(0.5, 0.62);
-    const m = propMesh(g => { g.add(new THREE.Mesh(new RoundedBoxGeometry(s, s, s, 2, 0.08), mat)); });
+    const m = propMesh(g => { const cube = new THREE.Mesh(cubeGeometry, mat); cube.scale.setScalar(s); g.add(cube); });
     addProp(m, V3(x + layoutRange(-0.2, 0.2), WASH_PIT.top + s / 2 + 0.01, z + layoutRange(-0.3, 0.3)), layoutRange(0, 6), [{ d: () => RAPIER.ColliderDesc.cuboid(s / 2, s / 2, s / 2), m: 1.2 }], WASH_SURF.cube);
     PROPS[PROPS.length - 1].matClear = true; m.userData.washCube = true;   // in Safety the cubes clear out of the crash mat's footprint
   }
-  sign('FOAM PIT', 0, 1.25, WASH_PIT.z0 - 0.52, 3.4, 0.6, '#ffffff', '#ff5fa8', 0, 'bold 80px sans-serif');
+  // Keep the pit sign off the flight path, on the actual padding.
+  panel('pit', 0, .31, WASH_PIT.z0 - .525, 3.6, .45);
+  for (const s of [-1, 1]) {
+    trim(s * 4.75, .807, pitMid, .2, .024, 8.3, ice);
+    for (const z of [9.4, 11.6, 13.9, 16.1]) trim(s * 4.75, .40, z, .53, .805, .15, ink);
+    for (const i of [0, 1, 2]) trim(s * (2.2 + .8 * i), .30, WASH_PIT.z0 - .51, .42, .34, .04, ice);
+  }
 
   // ---- the wash tunnel: open-topped, with gantry arches, wet floor and spinning brushes ----
   const tLen = WASH_TUNNEL.z1 - WASH_TUNNEL.z0, tMid = (WASH_TUNNEL.z0 + WASH_TUNNEL.z1) / 2, H = 3.3;
-  box(0, 0.01, tMid, WASH_TUNNEL.half * 2, 0.02, tLen, wetMat, { cast: false });
+  onFloor(0, .016, tMid, WASH_TUNNEL.half * 2, tLen, art.conveyor);
   { const d = RAPIER.ColliderDesc.cuboid(WASH_TUNNEL.half, 0.05, tLen / 2).setTranslation(0, -0.05, tMid).setFriction(0.12); STATIC.push({ desc: d, surf: WASH_SURF.wet }); }
   for (const s of [-1, 1]) {
     const x = s * (WASH_TUNNEL.half + 0.08);
-    box(x, H / 2, tMid, 0.16, H, tLen, s > 0 ? blue : white, { uv: 0.5 });
-    box(x - s * 0.09, 1.1, tMid, 0.02, 0.3, tLen, yellow, { cast: false });
+    box(x, H / 2, tMid, .16, H, tLen, ink);
+    const light = s > 0 ? ice : rose;
+    for (const y of [.24, 2.95]) trim(s * 2.68, y, tMid, .05, .10, tLen - .21, light);
+    for (const y of [1.05, 1.28]) trim(s * 2.69, y, tMid, .04, .10, tLen - .24, blue);
+    for (let i = 0; i < 4; i++) {
+      const z = WASH_TUNNEL.z0 + (i + .5) * tLen / 4;
+      panel('wall', s * 2.875, H / 2, z, 3.04, 2.94, s * Math.PI / 2);
+    }
     staticBox(x, H / 2, tMid, 0.08, H / 2, tLen / 2, WASH_SURF.tunnel);
   }
   // Keep a clear line past the solid beams. The soft brushes below can fade out instead.
   for (let z = WASH_TUNNEL.z0; z <= WASH_TUNNEL.z1 + 0.01; z += tLen / 4) {
     box(0, H + 0.15, z, WASH_TUNNEL.half * 2 + 0.6, 0.3, 0.35, steel);
     for (const s of [-1, 1]) box(s * (WASH_TUNNEL.half + 0.2), H / 2 + 0.15, z, 0.3, H + 0.3, 0.35, steel);
+    for (const s of [-1, 1]) trim(s * 2.655, 1.65, z, .06, 3.23, .18, s > 0 ? ice : rose);
+    if (z > WASH_TUNNEL.z0) trim(0, H + .14, z - .185, 5.65, .12, .04, ice);
     staticBox(0, H + 0.15, z, WASH_TUNNEL.half + 0.3, 0.15, 0.17, WASH_SURF.gantry);
   }
   // entrance facade and the big sign
-  box(0, H + 1.25, WASH_TUNNEL.z0 - 0.1, 9, 1.9, 0.3, blue);
+  box(0, H + 1.25, WASH_TUNNEL.z0 - 0.1, 9, 1.9, 0.3, ink);
   staticBox(0, H + 1.25, WASH_TUNNEL.z0 - 0.1, 4.5, 0.95, 0.15, WASH_SURF.sign);
   for (const s of [-1, 1]) {
     // Stop the visible columns under the sign so their faces cannot fight it for depth.
     const height = H + 0.3;
-    box(s * 3.6, height / 2, WASH_TUNNEL.z0 - 0.1, 1.8, height, 0.3, white);
+    box(s * 3.6, height / 2, WASH_TUNNEL.z0 - .1, 1.8, height, .3, ink);
+    const neon = s > 0 ? ice : rose;
+    panel('post', s * 3.6, 1.84, WASH_TUNNEL.z0 - .28, 1.49, 3.41);
+    for (const x of [2.77, 4.43]) trim(s * x, 1.82, WASH_TUNNEL.z0 - .315, .09, 3.49, .18, neon);
+    box(s * 3.6, .15, WASH_TUNNEL.z0 - .12, 1.79, .30, .52, steel);
     staticBox(s * 3.6, (H + 2.2) / 2, WASH_TUNNEL.z0 - 0.1, 0.9, (H + 2.2) / 2, 0.15, WASH_SURF.sign);
   }
-  sign('SUDS CITY CAR WASH', 0, H + 1.3, WASH_TUNNEL.z0 - 0.27, 8.4, 1.1, '#ffffff', null, Math.PI, 'bold 104px sans-serif');
-  sign('ENTER ▸ BRUSHES SPINNING', 0, H + 0.55, WASH_TUNNEL.z0 - 0.27, 5.2, 0.36, '#ffd23f', null, Math.PI, 'bold 64px sans-serif');
-  // brushes: vertical pairs spin so their inner faces sweep down the tunnel; a top brush rolls over them
-  const stripMat = [blue, pink, yellow];
+  panel('marquee', 0, H + 1.26, WASH_TUNNEL.z0 - .31, 8.79, 1.68);
+  panel('stage', 0, H + 1.22, WASH_TUNNEL.z0 + .088, 8.72, 1.42, 0);
+  for (const [dy, light] of [[.36, rose], [2.16, ice]]) trim(0, H + dy, WASH_TUNNEL.z0 - .34, 8.94, .082, .13, light);
+  // Four upright rollers share one geometry. Their mounts stay fixed.
+  const fabric = std(0xffffff, .75, .03, { vertexColors: true, emissive: 0x301727 });
+  const sideRoller = washBrushGeometry(.92, 2.6, false);
   const brush = (key, x, y, z, axis, radius, height, speed) => {
-    const m = propMesh(g => {
-      const core = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, height + 0.2, 10), steel);
-      g.add(core);
-      for (let i = 0; i < 18; i++) {
-        const a = (i / 18) * Math.PI * 2;
-        const strip = new THREE.Mesh(new THREE.BoxGeometry(0.06, height, radius - 0.12), stripMat[i % 3]);
-        strip.position.set(Math.cos(a) * (radius + 0.12) / 2, 0, Math.sin(a) * (radius + 0.12) / 2);
-        strip.rotation.y = -a + Math.PI / 2;
-        g.add(strip);
-      }
-      if (axis === 'x') g.children.forEach(c => { c.position.applyAxisAngle(V3(0, 0, 1), Math.PI / 2); c.rotateOnWorldAxis(V3(0, 0, 1), Math.PI / 2); });
-    });
+    const shape = axis === 'x' ? washBrushGeometry(radius, height, true) : sideRoller;
+    const m = propMesh(g => g.add(new THREE.Mesh(shape, fabric)));
     const col = axis === 'x'
       ? () => RAPIER.ColliderDesc.cylinder(height / 2, radius).setRotation({ x: 0, y: 0, z: Math.SQRT1_2, w: Math.SQRT1_2 })
       : () => RAPIER.ColliderDesc.cylinder(height / 2, radius);
@@ -317,7 +345,11 @@ function buildCarWash() {
     PROPS[PROPS.length - 1].seeThrough = Math.max(radius, height / 2) + 0.1;
     CarWash.register(key, axis, speed);
     // frame posts that hold each brush
-    if (axis === 'y') box(x, H + 0.05, z, 0.12, 0.25, 0.12, steel);
+    if (axis === 'y') {
+      box(x, H + .08, z, 2.44, .13, .24, steel);
+      box(x, H - .19, z, .52, .24, .48, ink);
+      trim(x, 2.86, z, .18, .33, .18, steel);
+    } else for (const side of [-1, 1]) box(side * 2.48, y, z, .46, .24, .24, steel);
   };
   brush('brush-1L', -1.45, 1.45, 21.5, 'y', 0.92, 2.6, -6.5);   // inner faces sweep toward +z: the brushes pull you through
   brush('brush-1R', 1.45, 1.45, 21.5, 'y', 0.92, 2.6, 6.5);
@@ -342,20 +374,58 @@ function buildCarWash() {
     const cx = 0, cz = 36.5;
     const body = std(0x1f6bd6, 0.18, 0.55);
     box(cx, 0.62, cz, 1.82, 0.62, 4.25, body);
-    box(cx, 1.15, cz - 0.15, 1.6, 0.5, 2.1, MAT.glass);
-    for (const sx of [-0.78, 0.78]) for (const sz of [-1.3, 1.32]) addStatic(xf(new THREE.CylinderGeometry(0.33, 0.33, 0.24, 18), cx + sx, 0.33, cz + sz, 0, 0, Math.PI / 2), std(0x17181b, 0.85));
+    // Rake both windshields into the roof, leaving the original roof collider.
+    const cabin = new THREE.BoxGeometry(1.61, .50, 2.27);
+    const glass = cabin.attributes.position;
+    for (let i = 0; i < glass.count; i++) if (glass.getY(i) > 0) {
+      glass.setX(i, glass.getX(i) * .89); glass.setZ(i, glass.getZ(i) * .68 - .04);
+    }
+    cabin.computeVertexNormals(); addStatic(xf(cabin, cx, 1.15, cz - .15), MAT.glass);
+    box(cx, 1.4, cz - .19, 1.47, .076, 1.60, body);
+    for (const s of [-1, 1]) {
+      addStatic(xf(new THREE.BoxGeometry(.045, .5, .089), cx + .761 * s, 1.15, cz - .18, 0, 0, .17 * s), body);
+      box(cx + .868 * s, .994, cz + .66, .205, .112, .2, body);
+      for (const dz of [-.81, .16]) trim(cx + .90 * s, .837, cz + dz, .044, .03, .18, steel);
+      trim(cx + .903 * s, .78, cz, .03, .047, 3.82, steel);
+      trim(cx + .64 * s, .78, cz - 2.134, .41, .17, .04, rose);
+      trim(cx + .64 * s, .78, cz + 2.134, .41, .16, .04, ice);
+      trim(cx, .53, cz + 2.14 * s, 1.73, .13, .11, steel);
+      trim(cx, .76, cz + 2.15 * s, .41, .19, .04, yellow);
+    }
+    for (const sx of [-0.78, 0.78]) for (const sz of [-1.3, 1.32]) addStatic(xf(new THREE.CylinderGeometry(0.33, 0.33, 0.24, 18), cx + sx, 0.33, cz + sz, 0, 0, Math.PI / 2), MAT.black);
+    for (const sx of [-.91, .91]) for (const sz of [-1.3, 1.32])
+      addStatic(xf(new THREE.CylinderGeometry(.19, .19, .045, 10), cx + sx, .33, cz + sz, 0, 0, Math.PI / 2), steel);
+    for (const sx of [-.93, .93]) for (const sz of [-1.3, 1.32])
+      addStatic(xf(new THREE.CylinderGeometry(.115, .115, .033, 8), cx + sx, .33, cz + sz, 0, 0, Math.PI / 2), ink);
     staticBox(cx, 0.62, cz, 0.9, 0.31, 2.12, WASH_SURF.customer);
     staticBox(cx, 1.15, cz - 0.15, 0.8, 0.25, 1.05, WASH_SURF.customer);
     for (let i = 0; i < 6; i++) addStatic(xf(blob(0.12, 1, 0.2), cx + rand(-0.6, 0.6), 1.42, cz + rand(-1, 0.7)), foamA, { cast: false });   // leftover suds
   }
   box(-5.5, 1.3, 35, 2.2, 2.6, 2.4, white); box(-5.5, 2.75, 35, 2.6, 0.3, 2.8, pink); staticBox(-5.5, 1.3, 35, 1.1, 1.3, 1.2, WASH_SURF.booth);
-  sign('PAY HERE', -5.5, 1.9, 33.78, 1.8, 0.45, '#ffffff', '#ff5fa8', Math.PI, 'bold 78px sans-serif');
-  for (const x of [-9, 9]) for (const z of [4, 10, 16]) {
-    addStatic(xf(new THREE.CylinderGeometry(0.14, 0.18, 1.6, 12), x, 0.8, z), yellow); addStatic(xf(new THREE.TorusGeometry(0.3, 0.05, 8, 20), x, 1.5, z + 0.25, 0, 0, 0), MAT.black);
-    staticCyl(x, 0.8, z, 0.8, 0.18, WASH_SURF.vacuum);
+  trim(-5.5, .19, 35, 2.26, .33, 2.46, ink);
+  trim(-5.5, 2.62, 35, 2.64, .06, 2.82, ice);
+  for (const d of [-1, 1]) {
+    trim(-5.5 + d * 1.133, .82, 35, .07, .093, 2.02, ink);
+    panel('cash', -5.5 + d * 1.13, 2.32, 35, 2.0, .46, d * Math.PI / 2);
   }
-  sign('VACUUM', -9, 2.2, 3.85, 1.4, 0.36, '#ffffff', '#1c8fd6', Math.PI, 'bold 70px sans-serif');
-  sign('VACUUM', 9, 2.2, 3.85, 1.4, 0.36, '#ffffff', '#1c8fd6', Math.PI, 'bold 70px sans-serif');
+  panel('cash', -5.5, 2.32, 33.77, 1.98, .46);
+  panel('glass', -5.5, 1.45, 33.77, 1.85, 1.16);
+  for (const side of [-1, 1]) panel('glass', -5.5 + side * 1.12, 1.45, 35, 1.91, 1.16, side * Math.PI / 2);
+  trim(-5.5, .83, 33.66, 1.91, .093, .34, ink);
+  for (const x of [-9, 9]) for (const z of [4, 10, 16]) {
+    addStatic(xf(new THREE.CylinderGeometry(.14, .18, 1.6, 12), x, .8, z), steel);
+    box(x, .87, z, .50, 1.17, .41, x > 0 ? blue : pink);
+    trim(x, 1.07, z - .22, .31, .27, .06, ink);
+    trim(x, 1.1, z - .26, .21, .04, .03, ice);
+    const hose = new THREE.CatmullRomCurve3([[0, 1.6, 0], [.56, 1.68, 0], [.83, .7, .08], [.56, .25, .19], [.28, 1, .15]].map(([dx, y, dz]) => V3(x + Math.sign(x) * dx, y, z + dz)));
+    addStatic(new THREE.TubeGeometry(hose, 14, .057, 5), MAT.black);
+    staticCyl(x, .8, z, .8, .18, WASH_SURF.vacuum);
+    if (z === 4) {
+      trim(x, 1.9, z, .078, .67, .078, steel);
+      box(x, 2.2, z, 1.54, .54, .12, ink);
+      panel('vac', x, 2.2, z - .081, 1.46, .5);
+    }
+  }
   // perimeter
   for (const s of [-1, 1]) { box(s * 14, 0.5, 12, 0.3, 1, 60, conc); staticBox(s * 14, 0.5, 12, 0.15, 0.5, 30, WASH_SURF.tunnel); }
   box(0, 0.5, 42, 28, 1, 0.3, conc); staticBox(0, 0.5, 42, 14, 0.5, 0.15, WASH_SURF.tunnel);
@@ -394,24 +464,24 @@ function buildCarWash() {
     addStatic(xf(new THREE.CylinderGeometry(0.28, 0.34, top, 14), px, top / 2, pz), steel);
     box(px, top + 1.1, pz, 6.0, 2.9, 0.4, blue);
     box(px, top - 0.45, pz, 6.2, 0.22, 0.5, yellow);
-    const c = document.createElement('canvas'); c.width = 1024; c.height = 496;
-    const g = c.getContext('2d');
-    g.fillStyle = '#1c8fd6'; g.fillRect(0, 0, 1024, 496);
-    for (let i = 0; i < 26; i++) { g.fillStyle = `rgba(255,255,255,${0.12 + (i % 3) * 0.08})`; g.beginPath(); g.arc((i * 397) % 1024, 40 + (i * 173) % 420, 14 + (i * 7) % 38, 0, Math.PI * 2); g.fill(); }
-    g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillStyle = '#ffffff'; g.font = 'bold 150px sans-serif'; g.fillText('SUDS CITY', 512, 170);
-    g.fillStyle = '#ffd23f'; g.font = 'bold 96px sans-serif'; g.fillText('$5 EXPRESS WASH', 512, 350);
-    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = MAXANI;
-    const face = std(0xffffff, 0.6, 0, { map: tex });
-    for (const ry of [0, Math.PI]) addStatic(xf(new THREE.PlaneGeometry(5.8, 2.8), px + Math.sin(ry) * 0.21, top + 1.1, pz + Math.cos(ry) * 0.21, 0, ry, 0), face, { cast: false });
+    for (const s of [-1, 1]) panel('pole', px, top + 1.1, pz + s * .23, 5.8, 2.8, s > 0 ? 0 : Math.PI);
+    trim(px, top + 2.59, pz, 6.2, .12, .55, ice);
+    for (const s of [-1, 1]) trim(px + 2.99 * s, top + 1.08, pz, .14, 2.97, .52, rose);
   }
   // strip-mall fronts with awnings on the near faces of the side blocks
-  const awnings = [std(0xff5fa8, 0.7), std(0x2fb7a6, 0.7), std(0xffa230, 0.7), std(0x7a62d9, 0.7)];
+  const awnings = [yellow, blue, pink, white];
   for (const sx of [-1, 1]) for (let i = 0; i < 4; i++) {
     const z = -1 + i * 6.6 + (sx > 0 ? 4 : 0), fx = sx * 22 - sx * 0.05;
-    box(fx - sx * 0.3, 1.5, z, 0.25, 2.6, 4.6, MAT.glass, { cast: false });
-    box(fx - sx * 0.9, 3.05, z, 1.6, 0.14, 5.0, awnings[(i + (sx > 0 ? 2 : 0)) % 4], { cast: false });
-    box(fx - sx * 0.12, 3.75, z, 0.12, 0.9, 5.2, white, { cast: false });
+    const iShop = (i + (sx > 0 ? 2 : 0)) % 4;
+    panel('glass', fx - sx * .28, 1.5, z, 5.1, 2.8, -sx * Math.PI / 2);
+    trim(fx - sx * .88, 3.05, z, 1.62, .14, 5.27, awnings[iShop]);
+    trim(fx - sx * 1.63, 2.97, z, .12, .26, 5.31, awnings[iShop]);
+    panel('shop' + iShop, fx - sx * .15, 3.81, z, 5.26, 1.25, -sx * Math.PI / 2);
+    for (const side of [-1, 1]) {
+      trim(fx - sx * .22, 1.5, z + 2.59 * side, .24, 2.91, .17, ink);
+      trim(fx - sx * .36, .27, z + 1.26 * side, .07, .35, 2.51, awnings[iShop]);
+    }
+    for (let j = -3; j <= 3; j++) trim(fx - sx * 1.71, 2.96, z + j * .73, .03, .19, .34, ink);
   }
   // an inflatable tube man, waving at traffic
   {
@@ -432,10 +502,24 @@ function buildCarWash() {
   // palms and a strip-mall skyline
   const palm = (x, z, s) => {
     const h = 5 * s;
-    for (let i = 0; i < 6; i++) addStatic(xf(new THREE.CylinderGeometry(0.16 * s, 0.2 * s, h / 6 + 0.05, 8), x + Math.sin(i * 0.4) * 0.15 * s, h / 12 + (i * h) / 6, z), MAT.bark, { cast: i < 3 });
-    for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2; addStatic(xf(new THREE.ConeGeometry(0.35 * s, 2.6 * s, 4), x + Math.cos(a) * 1.1 * s, h + 0.1, z + Math.sin(a) * 1.1 * s, Math.cos(a) * 1.25, 0, -Math.sin(a) * 1.25 + Math.PI / 2 * 0), MAT.leafB); }
+    addStatic(xf(new THREE.CylinderGeometry(.126 * s, .219 * s, h, 8), x, h / 2, z), MAT.bark);
+    // A curved, folded profile reads as a frond against the sunset.
+    for (let i = 0; i < 11; i++) {
+      const leaf = new THREE.BufferGeometry(), pos = [], ix = [];
+      for (let j = 0; j <= 6; j++) {
+        const t = j / 6, r = 2.35 * t, w = Math.sin(t * Math.PI) * .45;
+        const y = 2.3 * t - (i % 2 ? 2.95 : 1.86) * t * t;
+        pos.push(r, y, -w, r, y + .38 * w, 0, r, y, w);
+        const b = j * 3;
+        if (j) for (const k of [b, b + 1]) ix.push(k - 3, k - 2, k, k, k - 2, k + 1);
+      }
+      leaf.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      leaf.setIndex(ix); leaf.computeVertexNormals();
+      addStatic(xf(leaf, x, h, z, 0, i * Math.PI * 2 / 11 + x, 0, s, s, s), fronds, { cast: false });
+    }
   };
-  for (const [x, z, s] of [[-16.5, -6, 1.1], [16.5, -2, 1.0], [-17, 18, 1.2], [17, 24, 1.1], [-16, 38, 1.0], [16.5, 40, 1.2]]) palm(x, z, s);
+  const fronds = std(0x40a364, .81, 0, { side: THREE.DoubleSide, emissive: 0x063c36 });
+  for (const [x, z, s] of [[-16.5, -6, 1.1], [16.5, -2, 1.0], [-17, 18, 1.2], [17, 24, 1.1], [-16, 38, 1.0], [16.5, 40, 1.2], [-10, -33, 1.42], [11, -33, 1.57], [13.1, -19, 1.3], [-13.2, -18, 1]]) palm(x, z, s);
   for (const [x, z, w, h, d, m] of [[-30, 10, 16, 9, 30, MAT.cityC], [30, 14, 16, 11, 26, MAT.cityA], [0, 62, 40, 14, 12, MAT.cityB], [-40, 50, 18, 22, 14, MAT.cityD], [42, 54, 16, 26, 14, MAT.cityD]]) box(x, h / 2, z, w, h, d, m, { uv: 0.16, cast: false });
 }
 

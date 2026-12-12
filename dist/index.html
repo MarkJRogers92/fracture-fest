@@ -7,7 +7,7 @@
 <link rel="preload" href="models/rider.json" as="fetch" crossorigin>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fracture Fest</title>
-<meta name="application-version" content="1.57.0">
+<meta name="application-version" content="1.60.0">
 <meta name="claude:search" content="Fracture Fest is a 3D ragdoll physics crash game: launch a shopping cart or a hospital wheelchair down stairs, ramps, a parking garage and a car wash, bail at the edge and score points for every bruise and broken bone. It has a Crash Arcade with combos, air tricks, mutators and a daily challenge, and Safety Trials where you brake and brace to land softly. Cartoon city courses with an X-ray hit camera and an ER report card. Similar to stair-dismount and ragdoll stunt games.">
 <script>
   let reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -781,6 +781,76 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
  .tour-score{font-size:11px;padding:9px}
  .tour-split b{font-size:12px}
 }
+#tv-manifest{border:1px solid #426c79;border-radius:8px;padding:10px 12px;background:#0d2533;font:600 12px/1.35 Inter,system-ui}
+#tv-manifest strong{color:#77f5cf;letter-spacing:.02em}
+#tv-manifest div{margin-top:4px}
+#tv-manifest b{color:#ffdf75;margin-right:3px}
+@media(max-height:750px){
+  #circuit:has(#tv-start) header{padding:10px 0}
+  #circuit:has(#tv-start) .tour-rules{margin:10px 0}
+  #circuit:has(#tv-start) .tour-stops{margin-top:10px}
+  #circuit:has(#tv-start) .tour-stop svg{height:68px}
+  #circuit:has(#tv-start) .tv-classics{margin:13px 0 6px}
+  #circuit:has(#tv-start) footer{padding-top:10px}
+}
+/* A new departure on the Circuit board. */
+#title .course[data-course=airport]{--route:#ffc542}
+@media(min-width:621px){
+  #title .inner:has([data-course=airport]:not([hidden])){width:min(100%,610px)}
+  #course-picker:has([data-course=airport]:not([hidden])){grid-template-columns:repeat(7,minmax(0,1fr))}
+  #course-picker:has([data-course=airport]:not([hidden])):has([data-course=ramp]:not([hidden])){grid-template-columns:repeat(8,minmax(0,1fr))}
+  #course-picker:has([data-course=airport]:not([hidden])) .ride-only{grid-column:auto;flex-direction:column;gap:0;align-items:stretch}
+  #course-picker:has([data-course=airport]:not([hidden])) .ride-only .venue{width:100%}
+}
+@media(max-width:620px){
+  #course-picker:has([data-course=airport]:not([hidden])){grid-template-columns:repeat(4,minmax(0,1fr))}
+  #course-picker:has([data-course=airport]:not([hidden])) .course strong{font-size:clamp(10px,2.8vw,12px);overflow-wrap:anywhere;justify-content:center;text-align:center;min-height:30px;padding-inline:2px}
+  #course-picker:has([data-course=ramp][hidden]) [data-course=airport]{grid-column:span 2}
+}
+#tv-start{display:flex;width:100%;align-items:center;position:relative;overflow:hidden;padding:0;border:1px solid #ffd76c;background:#ffda55;color:#102037;text-align:left;border-radius:10px;cursor:pointer;box-shadow:0 3px #a96327}
+#tv-start .tv-art{width:34%;flex:none;clip-path:polygon(0 0,100% 0,86% 100%,0 100%);align-self:stretch;position:relative}
+#tv-start svg{position:absolute;inset:0;width:100%;height:100%}
+#tv-start>span:nth-child(2){font:700 13px/1.35 Inter,system-ui;padding:14px 7px;flex:1}
+#tv-start strong{display:block;font:clamp(18px,3.5vw,26px)/1 Bungee,system-ui;letter-spacing:-.04em;margin:4px 0}
+#circuit #tv-start small{color:#6a3907}
+#tv-start b{padding-inline:14px;font:800 28px/2 system-ui;border-left:2px dashed #b67322}
+#tv-start:hover{background:#ffed98}
+#circuit .tv-classics{margin:20px 0 8px}
+.tv-perks,.tv-destinations{display:flex;gap:10px}
+.tv-perk,.tv-destinations button{flex:1;min-width:0;border-radius:10px;background:#1b3045;border:1px solid #617d94;overflow:hidden;text-align:left;color:#f3f7ff;font:600 14px/1.32 Inter,system-ui;padding:0 0 15px}
+.tv-destinations svg{display:block;width:100%;height:115px}
+.tv-perk{--ink:#8af0d4;display:flex;flex-direction:column;align-items:start;border-color:var(--ink);padding:13px 0 17px;background:linear-gradient(140deg,#14463f,#152336 72%)}
+.tv-perk[data-tier="1"]{--ink:#c7beff;background:linear-gradient(140deg,#493782,#152336 72%)}
+.tv-perk[data-tier="2"]{--ink:#ffdc66;background:linear-gradient(140deg,#7b4722,#251e2e 72%)}
+#circuit .tv-perk small,.tv-perk svg,.tv-perk strong{color:var(--ink)}
+.tv-perk svg{width:60px;height:60px;margin:0 14px 12px;filter:drop-shadow(0 3px #0c162588)}
+.tv-perk span,.tv-destinations span{display:block;padding:0 15px}
+.tv-perk strong,.tv-destinations strong{font:400 18px/1.1 Bungee,system-ui;display:block;margin:5px 0 8px}
+.tv-perk em{display:block;margin-top:10px;border-top:1px dashed #ffffff60;padding-top:7px;color:#ffe59a;font:800 12px/1.35 Inter,system-ui}
+.tv-destinations span{padding-top:14px}
+.tv-destinations b,.tv-footer{color:#ffdc66}
+#circuit .tv-destinations button+button small{color:#ffab7c}
+.tv-footer{border-top:1px dashed #7085a3;padding-top:13px;margin-top:18px;font:700 14px/1.3 Inter,system-ui}
+.tv-perk:hover,.tv-destinations button:hover{box-shadow:inset 0 0 0 2px white;border-color:white}
+.tv-inventory{font-weight:600;color:#93ede1;margin-bottom:6px}
+.tour-splits.tv-splits{grid-template-columns:repeat(auto-fit,minmax(82px,1fr))}
+@media(max-width:600px){
+  #tv-start .tv-art{width:26%}
+  #tv-start .tv-art svg{height:100%}
+  #tv-start b{font-size:19px;padding-inline:7px}
+  #tv-start>span:nth-child(2){font-size:11px;padding-block:10px}
+  #tv-start strong{font-size:clamp(14px,4vw,20px)}
+  #circuit #tv-start small{font-size:10px}
+  .tv-perks,.tv-destinations{flex-direction:column}
+  .tv-perk,.tv-destinations button{flex:auto;flex-direction:row;align-items:center;padding:12px 0;font-size:13px}
+  .tv-perk span,.tv-destinations span{padding:0 10px 0 0}
+  .tv-perk svg{width:42px;height:42px;flex:none;margin:0 13px}
+  .tv-perk strong,.tv-destinations strong{font-size:15px;margin:1px 0 3px}
+  .tv-destinations button{display:flex;gap:12px;padding:0}
+  .tv-destinations span{padding-block:10px}
+  .tv-destinations svg{width:31%;flex:none}
+  .tv-footer{font-size:13px}
+}
 </style>
 </head>
 <body>
@@ -878,6 +948,7 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
   <symbol id="i-course-skatepark" viewBox="0 0 24 24"><path d="M3 5v3a9 9 0 0 0 18 0V5M2 5h3M19 5h3"/></symbol>
   <symbol id="i-course-garage" viewBox="0 0 24 24"><path d="M3 10l9-6 9 6v10H3z"/><path d="M7 20v-6h10v6M7 17h10"/></symbol>
   <symbol id="i-course-carwash" viewBox="0 0 24 24"><path d="M4 17l2-5h12l2 5v3H4zM7 20v1.5M17 20v1.5"/><path d="M8 8c0-1.5 1-2.5 1-3.5M12 8c0-1.5 1-2.5 1-3.5M16 8c0-1.5 1-2.5 1-3.5"/></symbol>
+  <symbol id="i-course-airport" viewBox="0 0 24 24"><path d="M10 11 3 15v-3l7-6V4q2-4 4 0v2l7 6v3l-7-4v6l3 3v1l-5-1-5 1v-1l3-3Z"/></symbol>
   <symbol id="i-course-mall" viewBox="0 0 24 24"><path d="M3 21h18M5 21V9h14v12"/><path d="M8 21l8-8M3 9l9-5 9 5"/><path d="M15 17.5c1-1 2-1 3 0"/></symbol>
   <symbol id="i-course-ramp" viewBox="0 0 24 24"><path d="M3 20L21 11v9z"/><path d="M8 3.5v6M5 6.5h6"/></symbol>
 </svg>
@@ -958,6 +1029,14 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
 <path fill="none" stroke="#522963" stroke-width="3" d="M18 19Q72-11 126 19M44 23Q72-13 100 23M72 0v14"/>
 <ellipse cx="72" cy="56" rx="36" ry="7" fill="#faf1b0"/><ellipse cx="72" cy="54" rx="33" ry="5" fill="#35cee2"/>
 <path stroke="#b8fffe" stroke-width="3" fill="none" d="M72 54V24m0 26C48 12 46 43 47 52m25-2c24-38 26-7 25 2M72 48Q52 2 58 52m14-4Q92 2 86 52"/></svg><strong>Final Sale Mall</strong><small>Escalator · Glass · Fountain</small></button>
+        <button class="course" type="button" data-course="airport" aria-pressed="false" aria-label="Airport Baggage Claim"><svg class="venue" viewBox="0 0 144 64" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <defs><linearGradient id="sky-airport" x2="0" y2="1"><stop stop-color="#495ab4"/><stop offset=".52" stop-color="#ff8374"/><stop offset="1" stop-color="#ffe684"/></linearGradient></defs>
+          <path fill="url(#sky-airport)" d="M0 0h144v64H0z"/><circle cx="91" cy="35" r="21" fill="#fff5b2"/>
+          <path fill="#924867" d="M0 42q29-16 65-5l79-5v21H0Z"/><path fill="#172339" d="M0 43h144v22H0zM24 45V25h-3l-5-9h12v-5h2v5h12l-5 9h-3v20zM114 42V29h30v15z"/>
+          <path stroke="#80e7ec" stroke-width="3" d="M20 19h18m79 14h27"/>
+          <g transform="rotate(-16 75 21)"><path fill="#132540" d="M44 19h30L60 6h9l23 13h11q9 0 12 6L47 27l-9-17h5zM82 24 61 36h9l26-11z"/></g>
+          <path fill="#ffd33e" d="M0 48h144v4H0z"/><path stroke="#ffde9e" stroke-dasharray="8 9" stroke-width="3" d="M-2 58h148"/>
+          <g transform="translate(89 37)"><path stroke="#182638" stroke-width="3" fill="none" d="M7 0v-5h9v5"/><rect x="0" width="23" height="17" rx="3" fill="#ef5039"/><path stroke="#ffc273" stroke-width="3" d="M6 0v17M17 0v17"/></g></svg><strong>Baggage Claim</strong><small>Airport · Conveyors · Security gates</small></button>
         <button class="course ride-only" type="button" data-course="ramp" aria-pressed="false" hidden><svg class="venue" viewBox="0 0 144 64" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
           <defs><linearGradient id="sky-ramp" x2="0" y2="1"><stop stop-color="#418bb8"/><stop offset="1" stop-color="#fff8be"/></linearGradient></defs>
           <path fill="url(#sky-ramp)" d="M0 0h144v64H0z"/><circle cx="26" cy="19" r="13" fill="#fff3bd"/><path fill="#2b3859" d="M0 24h144v40H0zM42 4h60v28H42z"/><path fill="#99e1f5" d="M4 30h136v7H4zm0 12h136v7H4z"/>
@@ -1002,6 +1081,7 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
   <h2 id="pause-title">Paused</h2>
   <div class="pause-pane" id="pause-main">
     <button class="btn pm-main" id="resume" type="button" data-pad-default>Resume</button>
+    <div id="tv-manifest" hidden></div>
     <button class="pm" id="pm-restart" type="button">Restart run <small>R</small></button>
     <button class="pm" id="pm-settings" type="button">Settings</button>
     <button class="pm" id="pm-controls" type="button">Controls</button>
@@ -1062,7 +1142,7 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
   </div>
 </div>
 <div id="report" class="hidden" inert></div>
-<script>window.__ffFiles = {"rapier":"rapier.wasm","models":{"meshy-rider-glb":"models/rider.json","meshy-medic-glb":"models/medic.json","meshy-patient-glb":"models/patient.json","meshy-guard-glb":"models/guard.json","meshy-attendant-glb":"models/attendant.json","meshy-crown-glb":"models/crown.json","meshy-rocket-glb":"models/rocket-pack.json","meshy-fan-a-glb":"models/fan-a.json","meshy-fan-b-glb":"models/fan-b.json","meshy-fan-c-glb":"models/fan-c.json","meshy-fan-d-glb":"models/fan-d.json","meshy-fan-e-glb":"models/fan-e.json"},"sfx":["amb_carwash","amb_garage","amb_plaza","amb_ramp","amb_skate","amb_yard","bench","birds","bullet","car","cart","cheer","crack1","crack2","fall","foam","glass","hit_chair","hit_gurney","hit_wagon","mall_amb","mall_chime","oof","ooh","pa_aisle","pa_cart","pa_escalator","pa_paramedic","pa_sale","ribs","roll_chair","roll_gurney","roll_wagon","scream","slam","splash","vo_arm","vo_back","vo_breathe","vo_chair","vo_gurney","vo_head","vo_leg","vo_meant","vo_okay","vo_ow","vo_wagon","whoosh"]};</script>
+<script>window.__ffFiles = {"rapier":"rapier.wasm","models":{"meshy-rider-glb":"models/rider.json","meshy-medic-glb":"models/medic.json","meshy-patient-glb":"models/patient.json","meshy-guard-glb":"models/guard.json","meshy-attendant-glb":"models/attendant.json","meshy-crown-glb":"models/crown.json","meshy-rocket-glb":"models/rocket-pack.json","meshy-fan-a-glb":"models/fan-a.json","meshy-fan-b-glb":"models/fan-b.json","meshy-fan-c-glb":"models/fan-c.json","meshy-fan-d-glb":"models/fan-d.json","meshy-fan-e-glb":"models/fan-e.json"},"sfx":["amb_airport","amb_carwash","amb_garage","amb_plaza","amb_ramp","amb_skate","amb_yard","bench","birds","bullet","car","cart","cheer","crack1","crack2","fall","foam","glass","hit_chair","hit_gurney","hit_wagon","mall_amb","mall_chime","oof","ooh","pa_aisle","pa_cart","pa_escalator","pa_paramedic","pa_sale","ribs","roll_chair","roll_gurney","roll_wagon","scream","slam","splash","vo_arm","vo_back","vo_breathe","vo_chair","vo_gurney","vo_head","vo_leg","vo_meant","vo_okay","vo_ow","vo_wagon","whoosh"]};</script>
 <script type="module" src="game.js"></script>
 <!--
 Three.js

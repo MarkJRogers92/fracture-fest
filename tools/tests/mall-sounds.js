@@ -19,7 +19,7 @@ const { chromium } = require('playwright');
     await page.goto(pathToFileURL(path.resolve(process.env.FF_TEST_HTML || path.join(__dirname, '../../index.html'))).href + '?nointro&balanceSeed=mall-sounds');
     await page.waitForFunction(() => window.FF, null, { timeout: 120000 });
     await page.evaluate(() => { FF.manualFrames = true; FF.AU.init?.(); FF.SFX.load(); });
-    await page.waitForFunction(() => FF.SFX.loaded() >= 48, null, { timeout: 60000 });
+    await page.waitForFunction(() => FF.SFX.loaded() >= 49, null, { timeout: 60000 });
 
     const r = await page.evaluate(() => {
       const out = {};

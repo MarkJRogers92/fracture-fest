@@ -10,7 +10,7 @@ const { pathToFileURL } = require('node:url');
 const path = require('node:path');
 
 const html = process.env.FF_TEST_HTML || path.resolve(__dirname, '../../index.html');
-const COURSES = ['plaza', 'skatepark', 'garage', 'carwash', 'ramp', 'loading-dock', 'mall'];
+const COURSES = ['plaza', 'skatepark', 'garage', 'carwash', 'ramp', 'loading-dock', 'mall', 'airport'];
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.FF_CHROMIUM_PATH || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const errors = [], report = [];

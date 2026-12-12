@@ -578,6 +578,16 @@ async function signs(browser, errors) {
     console.log(`  ${id}: ${art.faces} panels in one draw`);
   }
   await goCourse(page, 'carwash');
+  const wash = await page.evaluate(() => {
+    let atlas=0, brushes=0;
+    const shapes = new Set();
+    FF.courseGroup.traverse(o=>{
+      if (o.material?.map?.image?.dataset?.venue==='wash') atlas++;
+      if (o.geometry?.name==='wash-brush') { brushes++; shapes.add(o.geometry); }
+    });
+    return [atlas,brushes,shapes.size];
+  });
+  assert.deepEqual(wash,[1,5,2],'one sign sheet and five brushes sharing two geometries');
   const boards = await page.evaluate(() => {
     const out = []; const seen = new Set();
     FF.courseGroup.traverse(o => { for (const m of [o.material].flat()) { const img = m?.map?.image; if (img?.dataset?.label && !seen.has(img)) { seen.add(img); out.push({ label: img.dataset.label, fit: +img.dataset.fit }); } } });

@@ -75,6 +75,17 @@ const Contracts = (() => {
         trick('flip', 'Land a flip'), { text: 'Land it in the foam pit', met: run => (run.tricks || []).some(t => t.kinds.includes('flip')) && (run.surfaces.has('Foam pit') || run.surfaces.has('Foam cube')) },
       ] },
     ],
+    airport: [
+      { id: 'carousel', name: 'Round Trip', payout: 1800, goals: [
+        guide(0.25), surface('Carousel', 'Land on the carousel'),
+      ] },
+      { id: 'flyby', name: 'Red Eye', payout: 2100, goals: [
+        perfectBail, trick('', 'Land any air trick'),
+      ] },
+      { id: 'departure', name: 'Early Departure', payout: 2600, goals: [
+        perfectBail, { text: 'Smash the terminal glass', met: run => run.glass.size > 0 },
+      ] },
+    ],
     mall: [
       { id: 'clearance-sale', name: 'Clearance Sale', payout: 1800, goals: [
         { text: 'Smash a pane of glass', met: run => (run.glass?.size ?? 0) > 0 }, trick('', 'Land any air trick'),

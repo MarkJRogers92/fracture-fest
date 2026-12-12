@@ -236,7 +236,7 @@ function updateCamera(dt) {
     const c = cartBody.translation(), r = cartBody.rotation();
     _v.set(0, 0, 1).applyQuaternion(_q.set(r.x, r.y, r.z, r.w));
     // Keep the guard out of the near foreground, including at both ends of the idle pan.
-    const guarded = ['plaza', 'garage', 'loading-dock', 'mall'].includes(activeCourse.id);
+    const guarded = ['plaza', 'garage', 'loading-dock', 'mall', 'airport'].includes(activeCourse.id);
     yaw = Math.atan2(_v.x, _v.z) + (guarded ? 0.48 : 0.78) + (settings.motion ? 0 : Math.sin(G.titleT * 0.12) * 0.1);
     const wide = innerWidth / innerHeight > 1.15, side = wide ? clamp(camera.aspect * 0.85, 1.25, 2.3) : 0;
     target.set(c.x, c.y + (wide ? 1.0 : 1.25), c.z);

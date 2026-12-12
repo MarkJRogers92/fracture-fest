@@ -24,6 +24,7 @@ function buildPhysics() {
   for (const s of STATIC) {
     s.desc.setCollisionGroups(groups(GRP.WORLD, 0xffff));
     const c = world.createCollider(s.desc); surfByHandle.set(c.handle, s.surf);
+    if (s.fragile) s.fragile.collider = c;
   }
   // ---- cart ----
   cartBody = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(start.x, start.y + 0.002, start.z).setCcdEnabled(true).setLinearDamping(0.04).setAngularDamping(Vehicles.current.angularDamping));
@@ -78,6 +79,7 @@ function buildPhysics() {
   // ---- props ----
   Dressing.ensure();   // a course's set-dressing props are added to its prop list the first time its world is built
   for (const pr of PROPS) {
+    if (pr.arcadeOnly && isSafety()) { pr.mesh.visible = false; continue; }
     if (pr.dress && !Dressing.wants(pr.dress)) continue;   // set-dressing props get a body only when placed
     if (pr.matClear) { pr.mesh.visible = !SafetyMat.covers(pr.pos); if (!pr.mesh.visible) continue; }
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, pr.rotY, 0));
@@ -93,6 +95,7 @@ function buildPhysics() {
     propBodies.push({ b, mesh: pr.mesh, kinematic: pr.kinematic, dress: pr.dress, pr });
   }
   Dressing.attach();   // ties the placed set-dressing props to their bodies
+  Destruction.reset();
 }
 
 function setRiderGroups(g) { for (const c of riderColliders) c.setCollisionGroups(g); }

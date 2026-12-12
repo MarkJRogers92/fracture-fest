@@ -49,61 +49,45 @@ const MercyRamp = (() => {
 })();
 
 function buildRamp() {
-  const conc = std(0xd8d4cb, 0.9, 0, { map: TX.concrete, bumpMap: TX.concreteBump, bumpScale: 0.8 });
-  // Bias the painted ramp surface toward the camera where it meets the platform's top.
-  const rampMat = std(0xb9c2c8, 0.85, 0, {
-    map: TX.concrete, bumpMap: TX.concreteBump, bumpScale: 0.5,
-    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4,
-  });
-  const steel = std(0xc8ced6, 0.35, 0.9), blue = std(0x2f6fd0, 0.5, 0.1), white = std(0xf4f5f2, 0.55), red = std(0xd8262e, 0.45, 0.1);
-  const green = std(0x3fbf6a, 0.7), yellow = std(0xffd23f, 0.5), brick = MAT.brick;
+  const { panel, flight } = mercyGraphics(), kit = mercyKit();
+  const { bar, draw, light, paint, prop, navy, ivory, teal, black, gold, red } = kit;
   const box = (x, y, z, w, h, d, mat, options) => addStatic(xf(propBox(w, h, d), x, y, z), mat, options);
-  const text = (label, color, w, h, font, bg) => {
-    const c = document.createElement('canvas'); c.width = w; c.height = h;
-    const g = c.getContext('2d'); if (bg) { g.fillStyle = bg; g.fillRect(0, 0, w, h); }
-    g.fillStyle = color; g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(label, w / 2, h / 2 + 4);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = MAXANI;
-    return std(0xffffff, 0.7, 0, { map: t, transparent: !bg, alphaTest: bg ? 0 : 0.35 });
-  };
-  const sign = (label, x, y, z, w, h, color = '#ffffff', bg = null, ry = Math.PI, font = 'bold 92px sans-serif') =>
-    addStatic(xf(new THREE.PlaneGeometry(w, h), x, y, z, 0, ry, 0), text(label, color, 1024, Math.round(1024 * h / w), font, bg), { cast: false });
 
-  // ---- ground and the ambulance bay ----
-  box(0, -0.5, 14, 70, 1, 90, MAT.asphalt, { uv: 0.3, cast: false });
+  // Extend just the asphalt artwork under the far hospital doors.
+  box(0, -0.5, 19, 70, 1, 100, MAT.asphalt, { uv: .3, cast: false });
   staticBox(0, -0.5, 14, 35, 0.5, 45, RAMP_SURF.bay);
-  box(0, 0.006, (RAMP_BAY.z0 + RAMP_BAY.z1) / 2, 5, 0.012, RAMP_BAY.z1 - RAMP_BAY.z0, green, { cast: false });
-  for (const s of [-1, 1]) box(s * 2.5, 0.012, (RAMP_BAY.z0 + RAMP_BAY.z1) / 2, 0.14, 0.012, RAMP_BAY.z1 - RAMP_BAY.z0, white, { cast: false });
-  addStatic(xf(new THREE.PlaneGeometry(4.4, 1.1), 0, 0.016, RAMP_BAY.z0 + 1.2, -Math.PI / 2, 0, Math.PI), text('DROP-OFF', '#ffffff', 1024, 256, 'bold 150px sans-serif'), { cast: false });
-  for (let z = 42; z <= 54; z += 3) box(0, 0.012, z, 0.16, 0.012, 1.6, yellow, { cast: false });
-  for (const s of [-1, 1]) for (let z = 36; z <= 56; z += 4) box(s * 7.5, 0.012, z, 4.2, 0.012, 0.14, white, { cast: false });
-
-  // ---- the hospital: facade, sliding doors and canopy behind the platform ----
-  const fz = RAMP_Z.platform - 0.3;
-  box(0, 7, fz - 4, 30, 14, 8, MAT.cityB, { uv: 0.16 });
+  panel('bay', 0, .013, (RAMP_BAY.z0 + RAMP_BAY.z1) / 2, 5, RAMP_BAY.z1 - RAMP_BAY.z0);
+  for (let z = 39.5; z <= 54; z += 3) paint(0, z, .16, 1.6, gold);
+  for (const s of [-1, 1]) {
+    for (let z = 35; z <= 56; z += 6) paint(s * 10.9, z, 6.2, .14, ivory);
+    for (const x of [3.15, 3.4]) paint(s * x, 14, .11, 36, gold);
+    for (let i = 0; i < 12; i++) paint(s * 3.12, 32 + i * .5, .95, .14, ivory, -s * .46, .019);
+    paint(s * 3.56, 35, .09, 6.18, ivory);
+  }
+  const fz = RAMP_Z.platform - .3;
+  mercyCampus(kit, panel, fz);
   staticBox(0, 7, fz - 4, 15, 7, 4, RAMP_SURF.wall);
-  box(0, RAMP_TOP + 1.3, fz + 0.02, 3.4, 2.6, 0.08, MAT.glass, { cast: false });
-  box(0, RAMP_TOP + 1.3, fz + 0.06, 0.06, 2.6, 0.06, steel, { cast: false });
-  // no canopy: the aim camera sits right above the doors
-  box(0, RAMP_TOP + 2.75, fz + 0.12, 4, 0.18, 0.24, white);
-  const cross = text('+', '#ffffff', 256, 256, 'bold 230px sans-serif', '#d8262e');
-  addStatic(xf(new THREE.PlaneGeometry(1.6, 1.6), -6.5, RAMP_TOP + 6.5, fz + 0.02), cross, { cast: false });
-  sign('MERCY GENERAL', 1.5, RAMP_TOP + 6.5, fz + 0.02, 8.5, 1.3, '#ffffff', '#2f6fd0', 0, 'bold 120px sans-serif');
-  sign('EMERGENCY ENTRANCE', 0, RAMP_TOP + 3.25, fz + 0.03, 4.6, 0.5, '#d8262e', '#ffffff', 0, 'bold 74px sans-serif');
 
   // ---- platform, both flights and the rest landing ----
   const platLen = RAMP_Z.flight1 - RAMP_Z.platform, platMid = RAMP_Z.platform + platLen / 2;
-  box(0, RAMP_TOP / 2, platMid, RAMP_HALF * 2 + 2.4, RAMP_TOP, platLen, conc, { uv: 0.4 });
+  box(0, RAMP_TOP / 2, platMid, RAMP_HALF * 2 + 2.4, RAMP_TOP, platLen, MAT.conc, { uv: 0.4 });
   staticBox(0, RAMP_TOP / 2, platMid, RAMP_HALF + 1.2, RAMP_TOP / 2, platLen / 2, RAMP_SURF.platform);
-  parkSurface(-RAMP_HALF, RAMP_HALF, RAMP_Z.flight1 - 0.4, RAMP_Z.foot, 4, 60, (x, z) => rampY(z), rampMat, RAMP_SURF.ramp);
-  // side walls of the ramp (art) follow the profile
+  parkSurface(-RAMP_HALF, RAMP_HALF, RAMP_Z.flight1 - 0.4, RAMP_Z.foot, 4, 60, (x, z) => rampY(z), flight, RAMP_SURF.ramp, true);
+  // Side walls follow the flight, extending out from the track.
   for (const s of [-1, 1]) {
     const shape = new THREE.Shape(); shape.moveTo(RAMP_Z.flight1, 0);
     for (let i = 0; i <= 60; i++) { const z = lerp(RAMP_Z.flight1, RAMP_Z.foot, i / 60); shape.lineTo(z, Math.max(0.02, rampY(z) - 0.02)); }
     shape.lineTo(RAMP_Z.foot, 0); shape.closePath();
-    addStatic(xf(new THREE.ExtrudeGeometry(shape, { depth: 0.22, bevelEnabled: false }), s * (RAMP_HALF + 0.11) - 0.11, 0, 0, 0, -Math.PI / 2, 0), brick, { uv: 0.4 });
+    addStatic(xf(new THREE.ExtrudeGeometry(shape, { depth: 0.22, bevelEnabled: false }), s * (RAMP_HALF + .11) + .11, 0, 0, 0, -Math.PI / 2, 0), MAT.conc, { uv: .4 });
+    // Keep the support rhythm visible when scouting the other side.
+    for (const z of [-3.8, 0, 4, 8, 12, 15, 19, 23, 27]) {
+      const h = Math.max(.18, rampY(z) - .2);
+      bar(s * (RAMP_HALF + .245), h / 2, z, .19, h, .32, navy);
+    }
+    bar(s * 1.57, RAMP_TOP + .008, platMid, .23, .016, platLen - .86, teal);
+    bar(s * 2.83, RAMP_TOP + .91, platMid, .16, .095, platLen, teal);
+    bar(s * 2.85, RAMP_TOP - .12, platMid, .19, .26, platLen, navy);
   }
-  // blue access stripes and the wheelchair symbol on the platform
-  for (const z of [RAMP_Z.flight1 + 0.4, RAMP_Z.landing + 0.2, RAMP_Z.flight2 - 0.2]) addStatic(xf(new THREE.PlaneGeometry(RAMP_HALF * 2 - 0.1, 0.22), 0, rampY(z) + 0.012, z, -Math.PI / 2), blue, { cast: false });
   { // the access symbol, drawn by hand so it never depends on a font having the glyph
     const c = document.createElement('canvas'); c.width = c.height = 256;
     const g = c.getContext('2d'); g.fillStyle = '#2f6fd0'; g.fillRect(0, 0, 256, 256);
@@ -123,40 +107,66 @@ function buildRamp() {
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(ang, 0, 0)), rot = { x: q.x, y: q.y, z: q.z, w: q.w };
     for (const s of [-1, 1]) {
       const x = s * (RAMP_HALF + 0.05), ym = (y0 + y1) / 2 + 0.5, zm = (z0 + z1) / 2;
-      addStatic(xf(new THREE.CylinderGeometry(0.035, 0.035, len + 0.02, 8), x, ym + 0.42, zm, ang + Math.PI / 2), steel);
-      addStatic(xf(new THREE.CylinderGeometry(0.03, 0.03, 0.9, 6), x, ym, zm), steel);
+      draw(xf(new THREE.CylinderGeometry(.05, .05, len + .012, 8, 1, i > 0 && i < SEGS - 1), x, ym + .42, zm, ang + Math.PI / 2), teal, true);
+      draw(xf(new THREE.BoxGeometry(.083, .067, len), x, ym - .014, zm, ang), 0xc9ced6);
+      draw(xf(new THREE.BoxGeometry(.15, .194, len + .009), x, ym - .43, zm, ang), navy);
+      bar(x, ym, zm, .079, .9, .078, navy, true);
+      light(x, ym + .291, zm, .1, .12, .1, 0xffecbe);
       staticBox(x, ym, zm, 0.06, 0.5, len / 2, RAMP_SURF.rail, rot);
     }
   }
-  for (const s of [-1, 1]) { box(s * (RAMP_HALF + 1.15), RAMP_TOP + 0.5, platMid, 0.12, 1, platLen, steel); staticBox(s * (RAMP_HALF + 1.15), RAMP_TOP + 0.5, platMid, 0.06, 0.5, platLen / 2, RAMP_SURF.rail); }
+  for (const s of [-1, 1]) {
+    bar(s * (RAMP_HALF + 1.15), RAMP_TOP + .41, platMid, .12, .82, platLen, navy, true);
+    staticBox(s * (RAMP_HALF + 1.15), RAMP_TOP + .5, platMid, .06, .5, platLen / 2, RAMP_SURF.rail);
+  }
 
   // ---- loose obstacles on the ramp ----
   { // wet floor sign: a yellow A-frame
-    const m = propMesh(g => {
-      for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.62, 0.02), yellow); p.position.set(0, 0, s * 0.1); p.rotation.x = s * 0.3; g.add(p); }
+    const m = prop((part, put) => {
+      for (const s of [-1, 1]) {
+        const strip = (y, x, w, h, d, c) => put(xf(new THREE.BoxGeometry(w, h, d), x, y, s * (.106 - .31 * y + d * .5), s * .3), c);
+        strip(0, 0, .42, .62, .02, gold);
+        for (const y of [.18, -.18]) strip(y, 0, .34, .039, .04, black);
+        strip(.063, 0, .04, .127, .04, black);
+        strip(-.061, 0, .04, .038, .04, black);
+      }
+      part(0, .318, 0, .24, .04, .07, black);
     });
     addProp(m, V3(-0.7, rampY(4) + 0.32, 4), 0.2, [{ d: () => RAPIER.ColliderDesc.cuboid(0.21, 0.31, 0.14), m: 2 }], RAMP_SURF.wetSign);
   }
   { // IV pole on a wheeled base
-    const m = propMesh(g => {
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.8, 8), steel); pole.position.y = 0.2; g.add(pole);
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.05, 5), steel); base.position.y = -0.68; g.add(base);
-      const bag = new THREE.Mesh(new RoundedBoxGeometry(0.16, 0.24, 0.05, 2, 0.02), std(0xdff4ff, 0.2, 0, { transparent: true, opacity: 0.75 })); bag.position.set(0.1, 0.95, 0); g.add(bag);
+    const m = prop((part, put) => {
+      put(xf(new THREE.CylinderGeometry(.024, .024, 1.8, 8), 0, .2, 0), ivory);
+      put(xf(new THREE.CylinderGeometry(.28, .28, .054, 5), 0, -.68, 0), navy);
+      part(0, 1.11, 0, .39, .035, .04, ivory);
+      part(.125, .952, 0, .17, .282, .082, 0x9fd7e4);
+      part(.125, .977, 0, .153, .105, .093, ivory);
+      part(.125, .994, 0, .133, .03, .108, teal);
+      part(0, .28, 0, .067, .29, .072, navy);
     });
     addProp(m, V3(0.8, rampY(21) + 0.72, 21), 0, [{ d: () => RAPIER.ColliderDesc.cylinder(0.7, 0.14), m: 4 }], RAMP_SURF.iv);
   }
   { // laundry cart parked by the ramp entrance, out of the riding line
-    const m = propMesh(g => {
-      const bin = new THREE.Mesh(Look.box(0.8, 0.6, 1.1), std(0x5d7fa8, 0.6)); g.add(bin);
-      const sheets = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.18, 1.0), white); sheets.position.y = 0.3; g.add(sheets);
+    const m = prop((part, put) => {
+      put(Look.box(.8, .515, 1.1), 0x376da6);
+      part(0, .229, 0, .845, .072, 1.138, navy);
+      part(0, -.238, 0, .809, .045, 1.116, teal);
+      for (let i = 0; i < 3; i++) put(Look.box(.695, .071, .94).translate(.018 * i, .274 + .072 * i, (i - 1) * .034), i === 1 ? 0x95d9da : ivory);
+      for (const x of [-.3, .3]) for (const z of [-.44, .44]) part(x, -.272, z, .079, .109, .12, black);
     });
     addProp(m, V3(2.25, RAMP_TOP + 0.32, -5.2), 0.15, [{ d: () => RAPIER.ColliderDesc.cuboid(0.4, 0.3, 0.55), m: 22 }], RAMP_SURF.laundry);
   }
   { // gurney waiting in the bay
-    const m = propMesh(g => {
-      const bed = new THREE.Mesh(Look.box(0.7, 0.1, 2.0), steel); g.add(bed);
-      const mattress = new THREE.Mesh(new RoundedBoxGeometry(0.66, 0.12, 1.9, 2, 0.04), white); mattress.position.y = 0.11; g.add(mattress);
-      for (const sx of [-0.3, 0.3]) for (const sz of [-0.85, 0.85]) { const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.7, 6), steel); leg.position.set(sx, -0.4, sz); g.add(leg); }
+    const m = prop((part, put) => {
+      // A folded transport stretcher sits just above the existing low
+      // collider at rest. Full-height legs previously sank into the road.
+      part(0, -.024, 0, .7, .104, 2, navy);
+      put(Look.box(.66, .127, 1.89).translate(0, .085, 0), 0x47bcca);
+      put(Look.box(.52, .11, .38).translate(0, .191, .67), ivory);
+      for (const sx of [-.32, .32]) {
+        part(sx, .091, 0, .044, .181, .99, gold);
+        for (const sz of [-.84, .84]) put(xf(new THREE.CylinderGeometry(.069, .069, .065, 8), sx, -.067, sz, 0, 0, Math.PI / 2), black);
+      }
     });
     addProp(m, V3(2.6, 0.82, 42), 0.3, [{ d: () => RAPIER.ColliderDesc.cuboid(0.35, 0.12, 1.0), m: 30 }], RAMP_SURF.gurney);
   }
@@ -164,36 +174,36 @@ function buildRamp() {
   // ---- the ambulance ----
   {
     const ax = 0, az = 47.5;
-    box(ax, 1.35, az + 0.6, 2.3, 2.3, 4.2, white);
-    box(ax, 1.0, az - 2.2, 2.2, 1.6, 1.6, white);
-    box(ax, 1.55, az - 2.95, 2.0, 0.6, 0.06, MAT.glass, { cast: false });
-    box(ax, 0.9, az + 0.6, 2.32, 0.28, 4.22, red, { cast: false });
-    box(ax, 2.58, az - 1.2, 1.4, 0.16, 0.3, red);
-    for (const sx of [-0.9, 0.9]) for (const sz of [-2.2, 1.6]) addStatic(xf(new THREE.CylinderGeometry(0.38, 0.38, 0.3, 18), ax + sx, 0.38, az + sz, 0, 0, Math.PI / 2), std(0x17181b, 0.85));
+    mercyMotorPool(kit, panel, ax, az);
     staticBox(ax, 1.35, az + 0.6, 1.15, 1.15, 2.1, RAMP_SURF.ambulance);
     staticBox(ax, 1.0, az - 2.2, 1.1, 0.8, 0.8, RAMP_SURF.ambulance);
-    sign('AMBULANCE', ax, 1.55, az - 3.0, 1.7, 0.3, '#d8262e', null, Math.PI, 'bold 110px sans-serif');
-    for (const s of [-1, 1]) sign('MERCY EMS', ax + s * 1.17, 1.65, az + 0.6, 2.6, 0.45, '#2f6fd0', null, s * Math.PI / 2, 'bold 100px sans-serif');
   }
 
-  // ---- planters, kerbs, a bench and the parking lot either side ----
+  // ---- planters and parking area ----
   for (const s of [-1, 1]) for (const z of [26, 34, 42]) {
-    box(s * 5, 0.4, z, 1.6, 0.8, 3, conc);
-    box(s * 5, 0.82, z, 1.4, 0.06, 2.8, MAT.soil, { cast: false });
-    for (let i = 0; i < 3; i++) addStatic(xf(blob(0.42, 1, 0.25), s * 5 + rand(-0.3, 0.3), 1.1, z - 0.9 + i * 0.9), MAT.hedge);
+    box(s * 5, .4, z, 1.6, .8, 3, MAT.conc, { uv: .42 });
+    bar(s * 5, .76, z, 1.66, .12, 3.06, navy);
+    bar(s * 5, .816, z, 1.45, .026, 2.82, 0x4c4234);
+    for (let i = 0; i < 3; i++) {
+      addStatic(xf(blob(.49, 1, .25), s * 5 + rand(-.3, .3), 1.04, z - .9 + i * .9), MAT.hedge);
+      const px = s * 4.57, pz = z - .86 + i * .93;
+      bar(px, .985, pz, .042, .336, .042, 0x54a547);
+      draw(xf(new THREE.IcosahedronGeometry(.167), px, 1.16, pz), i === 1 ? gold : red);
+      draw(xf(new THREE.IcosahedronGeometry(.11), px - s * .087, 1.19, pz - .14), i === 1 ? ivory : gold);
+    }
     staticBox(s * 5, 0.4, z, 0.8, 0.4, 1.5, RAMP_SURF.planter);
   }
   for (let i = 0; i < 6; i++) {
     const s = i % 2 ? 1 : -1, z = 38 + Math.floor(i / 2) * 6;
-    const body = std([0x8c2f39, 0x2e5c8a, 0xd9d6cc, 0x3c4a3d, 0x1d1f24, 0x9a8f7e][i], 0.3, 0.5);
-    box(s * 11, 0.62, z, 1.8, 0.62, 4.1, body); box(s * 11, 1.12, z - 0.1, 1.55, 0.45, 2.1, MAT.glass);
     staticBox(s * 11, 0.7, z, 0.9, 0.7, 2.05, RAMP_SURF.car);
   }
-  // backdrop: more hospital wings and the town
-  for (const [x, z, w, h, d, m] of [[-24, -10, 18, 18, 16, MAT.cityC], [24, -8, 18, 22, 14, MAT.cityA], [-30, 40, 14, 10, 30, MAT.cityD], [30, 44, 14, 12, 30, MAT.cityC], [0, 70, 50, 16, 10, MAT.cityB]]) box(x, h / 2, z, w, h, d, m, { uv: 0.16, cast: false });
   for (const [x, z] of [[-8, -2], [8, 2], [-9, 18], [9, 22]]) {
     addStatic(xf(new THREE.CylinderGeometry(0.16, 0.22, 3, 8), x, 1.5, z), MAT.bark);
-    addStatic(xf(blob(1.5, 2, 0.3), x, 3.8, z), MAT.leafA);
+    addStatic(xf(blob(1.56, 2, .23), x, 3.88, z), MAT.leafA);
+    for (const s of [-1, 1]) {
+      addStatic(xf(blob(1.18, 0, .157, 4 + s + z), x + s * 1.16, 3.22, z + s * .48), MAT.hedge);
+      draw(xf(new THREE.CylinderGeometry(.075, .13, 1.65, 6), x + s * .48, 2.52, z, 0, 0, -s * .68), 0x664936);
+    }
   }
 }
 

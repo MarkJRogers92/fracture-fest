@@ -23,8 +23,8 @@ const Replay = (() => {
       .map(material => material.userData.broken || 0);
   }
 
-  function snapshot(nodes, time, marks) {
-    const transforms = new Float32Array(nodes.length * 7);
+  function snapshot(nodes, time, marks, BufferType = Float32Array) {
+    const transforms = new BufferType(nodes.length * 7);
     nodes.forEach(({ position, quaternion }, index) => {
       const start = index * 7;
       position.toArray(transforms, start);
@@ -49,7 +49,7 @@ const Replay = (() => {
   // Real elapsed time is recorded, so slow motion and hit-stop play back at their original timing.
   function record(dt) {
     recording ??= {
-      course: activeCourse.id, safety: isSafety(), key: JSON.stringify([activeCourse.id, isSafety(), Vehicles.current.id, Mutators.suffix() + Dressing.suffix()]),
+      course: activeCourse.id, safety: isSafety(), key: JSON.stringify([activeCourse.id, isSafety(), Circuit.terminal, Vehicles.current.id, Mutators.suffix() + Dressing.suffix()]),
       time: 0, nodes: objects(), frames: [], impacts: [], peak: null, pendingHit: null, tricks: [],
       shirt: CM.shirt.color.getHex(), cap: CM.cap.color.getHex(),
     };
@@ -93,7 +93,9 @@ const Replay = (() => {
     recording = null;
     if (!run || run.frames.length < 2) return;
     run.end = run.frames.at(-1).time;
+    run.wreckage = Destruction.events;
     if (run.course === 'mall') run.mall = { bursts: Mall.bursts, sprays: Glass.sprays };
+    if (run.course === 'airport') run.airport = Airport.glass.sprays;
     if (run.bail) {
       const timing = RUN.bailTiming;
       run.bail.verdict = timing ? `${timing.s.toFixed(2)} s ${timing.early ? 'early' : 'late'}` : 'Perfect timing';
@@ -137,6 +139,9 @@ const Replay = (() => {
     });
     propBodies.forEach((prop, index) => { prop.mesh.visible = a.visibleProps[index]; });
     playback.sim = mix(a.sim, b.sim);   // effects that are a pure function of sim time (the mall's glass spray) follow the slider
+    if (a === playback.saved) Destruction.update();
+    else Destruction.update(playback.sim, playback.run.wreckage);
+    if (activeCourse.id === 'airport') Airport.animate(playback.sim, a === playback.saved ? undefined : playback.run.airport);
     if (activeCourse.id === 'mall') {
       // Restoring the report uses the latest events even after watching a personal best.
       const fx = a === playback.saved ? null : playback.run.mall;
@@ -168,12 +173,13 @@ const Replay = (() => {
       camera.lookAt(scratchTarget);
     }
     let fov = closeup ? 46 : wide ? 54 : mix(a.fov, b.fov);
+    if (a.shot?.eye && !wide) fov = frameCrashShot(a.shot, scratchTarget, playback.time);
     // Start each seek from the recorded pose. Rotate within the same line
     // of sight; moving the camera could put it inside intervening scenery.
-    if (a !== playback.saved && !wide && !closeup) {
+    else if (a !== playback.saved && !wide && !closeup) {
       clipRider.subVectors(RV.chest.g.position, camera.position).applyQuaternion(nextRotation.copy(camera.quaternion).invert());
       const shot = playback.run.apexShot;
-      const focus = shot && !settings.motion ? shot.strength * THREE.MathUtils.smoothstep(1 - Math.abs(playback.time - shot.time) / shot.width, 0, 1) : 0;
+      const focus = shot && !settings.motion ? shot.strength * THREE.MathUtils.smoothstep(1 - Math.abs(playback.originalTime - shot.time) / shot.width, 0, 1) : 0;
       fov *= 1 - 0.5 * focus;
       const h = -clipRider.z * Math.tan(fov * Math.PI / 360);
       if (h > 0.01) {
@@ -293,7 +299,10 @@ const Replay = (() => {
     overlay.id = 'ff-replay';
     overlay.hidden = true;
     overlay.setAttribute('aria-label', 'Crash replay');
-    overlay.innerHTML = `<div class="replay-header"><div><b>INSTANT REPLAY</b><span id="replay-mode"></span></div>
+    overlay.innerHTML = `<div class="replay-header"><div><b id="replay-title">INSTANT REPLAY</b><span id="replay-mode"></span></div>
+      <button id="replay-reel" type="button" aria-pressed="false" aria-keyshortcuts="V" title="Crash Director · automatic highlights (V)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M2 9h20v11a2 2 0 01-2 2H4a2 2 0 01-2-2zm8 3v7l6-3.5zM1 5l19-4 1 5-19 3z" fill-rule="evenodd"/><path d="M6 4l3 3m3-4l3 3" stroke="var(--slate)" stroke-width="2"/></svg>
+        Crash reel</button>
       <button id="replay-back" type="button">Back to ER</button></div>
       <div class="replay-console">
       <div class="replay-status">
@@ -359,6 +368,8 @@ const Replay = (() => {
       #ff-replay .replay-step svg{width:16px;fill:currentColor}
       #replay-moments,#replay-bail-jumps{flex:1}
       #replay-moments:empty,#replay-tools{display:none}
+      #ff-replay.reel #replay-tools{display:block;margin-left:auto}
+      #ff-replay.reel:not(.tools-open) #replay-desk{display:none}
       #ff-replay [data-moment]{flex:1;min-width:40px;padding-inline:2px;box-shadow:inset 0 -3px var(--cue);font-variant-numeric:tabular-nums}
       #ff-replay [data-moment] small{font-weight:600;margin-left:8px;color:var(--cue);font-size:12px}
       #ff-replay [data-moment]:is([aria-current=true],:hover){color:#081426;background:var(--cue);border-color:var(--cue)}
@@ -369,6 +380,13 @@ const Replay = (() => {
       #replay-bail-ticks i:last-child{left:var(--release);background:#7fe4ff}
       #ff-replay select{min-height:32px;padding:3px 6px;background:#243348;color:white;border:1px solid rgba(255,255,255,.24);border-radius:7px;font:700 13px Inter,system-ui,sans-serif}
       #ff-replay button{min-height:40px;padding:5px 10px;border:1px solid rgba(255,255,255,.24);border-radius:7px;background:#243348;color:white;font:700 13px Inter,system-ui,sans-serif;cursor:pointer;pointer-events:auto}
+      #ff-replay #replay-reel{display:flex;align-items:center;gap:6px;margin-left:auto;--slate:#13293a;border-color:#5ce6c3;color:#82ffe0;background:var(--slate)}
+      #ff-replay #replay-reel:is(:hover,[aria-pressed=true]){--slate:#70edcd;color:#0a2833}
+      #replay-reel svg{width:18px}
+      #ff-replay .replay-header>div{min-width:0}
+      #ff-replay .replay-header button{flex-shrink:0}
+      #ff-replay .replay-header b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      #replay-mode{display:block}
       #ff-replay button:hover,#ff-replay button[aria-pressed=true]{color:#151915;background:var(--yel);border-color:var(--yel)}
       #ff-replay button:focus-visible,#ff-replay select:focus-visible,#replay-time:focus-visible{outline:2px solid #7fe4ff;outline-offset:2px}
       #ff-replay .replay-timeline{flex:1;min-width:0;position:relative;padding-bottom:17px}
@@ -407,6 +425,10 @@ const Replay = (() => {
         #replay-air span{overflow:hidden;text-overflow:ellipsis}
       }
       @media(max-width:365px){
+        #ff-replay .replay-header{gap:4px}
+        #ff-replay .replay-header b{font-size:12px}
+        #ff-replay #replay-reel svg{display:none}
+        #replay-mode{font-size:11px}
         #ff-replay .replay-header,#ff-replay .replay-console{padding-inline:5px}
         #ff-replay .replay-console button{padding-inline:4px;font-size:11px}
         #ff-replay .replay-console select{padding-inline:2px}
@@ -419,6 +441,7 @@ const Replay = (() => {
     document.head.append(style);
     document.body.append(overlay);
     $('replay-back').onclick = close;
+    $('replay-reel').onclick = toggleReel;
     $('replay-play').onclick = togglePlay;
     $('replay-prev').onclick = () => stepFrame(-1);
     $('replay-next').onclick = () => stepFrame(1);
@@ -446,10 +469,11 @@ const Replay = (() => {
     if (!latest || playback) return;
     const nodes = objects(), ribMeshes = ribs();
     const decorations = [...decals, ...ORDER.flatMap(key => RV[key].limb?.extras || []), FX.stars,
-      ...FX.dust.map(fx => fx.s), ...FX.rings.map(fx => fx.m), ...FX.texts.map(fx => fx.s), FX.flash.s, ...Scars.meshes, Guard.ticket];   // the guard's ticket comes after the crash
+      ...FX.dust.map(fx => fx.s), ...FX.rings.map(fx => fx.m), ...FX.texts.map(fx => fx.s), FX.flash.s, ...Scars.meshes,
+      Medic.root, Medic.gurney, Attendant.root, Guard.root, Guard.ticket]; // don't leave the post-crash responders frozen in the shot
     playback = {
       nodes, trigger, ribs: ribMeshes, ribMaterials: ribMeshes.map(mesh => mesh.material),
-      saved: snapshot(nodes, 0, fractures()),
+      saved: snapshot(nodes, 0, fractures(), Float64Array), // restore the report's exact camera after watching
       shirt: CM.shirt.color.getHex(), cap: CM.cap.color.getHex(),
       decorations: decorations.map(mesh => ({ mesh, visible: mesh.visible })),
       bloom: [bloom.strength, bloom.threshold], speed: 1, wide: settings.motion,
@@ -467,12 +491,25 @@ const Replay = (() => {
     $('replay-play').focus({ preventScroll: true });
   }
 
+  function toggleReel() {
+    if (playback.run.original) select(playback.run.original, playback.beforeReel);
+    else {
+      playback.beforeReel = playback.mode;
+      select(playback.run, 'reel');
+    }
+  }
+
   function select(run, mode) {
     if (!run) return;
+    run = run.original ?? run;
+    if (mode === 'reel') run = makeCrashReel(run);
+    const reel = !!run.original;
+    controls.classList.toggle('reel', reel);
+    if (reel) tools(false);
     const highlight = mode === 'highlight', best = mode === 'trick' ? run.bestTrick : null;
     const bail = mode === 'bail' ? run.bail : null;
     if ((mode === 'trick' && !best) || (mode === 'bail' && bail?.release == null)) return;
-    Object.assign(playback, { run, bail, playing: true,
+    Object.assign(playback, { run, mode, bail, playing: true, shot: null,
       low: bail ? Math.max(0, bail.press - 0.75) : best ? Math.max(0, best.start - 0.25) : highlight ? Math.max(0, run.highlight - 1.5) : 0,
       high: bail ? Math.min(run.end, bail.release + 1) : best ? Math.min(run.end, best.time + 0.9) : highlight ? Math.min(run.end, run.highlight + 3.2) : run.end,
       closeup: !!best && !settings.motion, orbit: Math.random() * Math.PI * 2,
@@ -484,6 +521,8 @@ const Replay = (() => {
     CM.cap.color.set(run.cap);
     const bestLabel = !run.safety ? `${fmt(run.total)} pts` : `${run.frames.at(-1).score}% condition`;
     $('replay-mode').textContent = bail ? `Bail timing · ${bail.verdict}` : best ? `Best trick · ${best.name} · ${fmt(best.pts)} pts` : mode === 'best' ? `Session best · ${bestLabel}` : highlight ? 'Biggest hit' : 'Last run';
+    $('replay-title').textContent = reel ? 'CRASH DIRECTOR' : 'INSTANT REPLAY';
+    $('replay-reel').setAttribute('aria-pressed', String(reel));
     $('replay-trick').setAttribute('aria-pressed', String(!!best));
     $('replay-trick').hidden = !run.bestTrick;
     $('replay-bail').hidden = run.bail?.release == null;
@@ -541,9 +580,15 @@ const Replay = (() => {
     }
     playback.frameIndex = time >= frames[last].time ? last : first;
     const a = frames[playback.frameIndex];
-    const b = frames[last];
-    const xray = showFrame(a, b, a === b ? 0 : (time - a.time) / (b.time - a.time), wide);
-    Feedback.replay(run.impacts, time, settings.motion, xray);
+    const b = a.shot === frames[last].shot ? frames[last] : a;
+    const blend = a === b ? 0 : (time - a.time) / (b.time - a.time);
+    playback.originalTime = run.original ? lerp(a.originalTime, b.originalTime, blend) : time;
+    const xray = showFrame(a, b, blend, wide);
+    Feedback.replay((run.original ?? run).impacts, playback.originalTime, settings.motion, xray);
+    if (a.shot && !clip && a.shot !== playback.shot) {
+      playback.shot = a.shot;
+      setHudText($('replay-mode'), `${a.shot.number} / ${run.moments.length} · ${a.shot.kind}`);
+    }
     bloom.strength = 0.32 + grade.uniforms.uXray.value * 0.15;
     bloom.threshold = 0.95 + grade.uniforms.uXray.value * 3;
     const injury = run.injuries[a.diagnoses - 1];
@@ -551,8 +596,9 @@ const Replay = (() => {
     let caption = '';
     showAirControl(a.air);
     for (const jump of playback.jumps) {
-      const selected = !playing && Math.abs(time - jump.time) < 0.005;
-      if (selected && jump.description) caption = jump.description;
+      const atCue = !playing && Math.abs(time - jump.time) < 0.005;
+      const selected = a.shot ? a.shot.time === jump.time : atCue;
+      if (atCue && jump.description) caption = jump.description;
       if (jump.selected !== selected) {
         jump.selected = selected;
         jump.btn.setAttribute('aria-current', String(selected));
@@ -643,6 +689,7 @@ const Replay = (() => {
     while (clip === job) {
       const before = performance.now();
       seek(low + t * speed);
+      Look.update();
       composer.render(1 / 30);
       paintClipFrame(job, source);
       paintLabel(ctx, cv, label);
@@ -816,6 +863,7 @@ const Replay = (() => {
   function postcardCanvas() {
     const run = playback.run, source = renderer.domElement;
     seek(playback.time);
+    Look.update();
     composer.render(1 / 30);
     sceneDirty = false;
     const W = 1280, M = 34, photoW = W - 2 * M, photoH = Math.round(photoW * source.height / source.width), strip = 132;
@@ -876,6 +924,7 @@ const Replay = (() => {
     [bloom.strength, bloom.threshold] = saved.bloom;
     Feedback.reset();
     playback = null;
+    Look.update();
     showAirControl(null);
     controls.hidden = true;
     showLayer('report', true);
@@ -890,6 +939,7 @@ const Replay = (() => {
     else if ((event.code === 'Comma' || event.code === 'Period') && !event.ctrlKey && !event.altKey && !event.metaKey) {
       event.preventDefault(); stepFrame(event.code === 'Comma' ? -1 : 1);
     }
+    else if (event.code === 'KeyV' && !event.ctrlKey && !event.altKey && !event.metaKey) { event.preventDefault(); if (!event.repeat) toggleReel(); }
     else if (event.code === 'KeyC') { event.preventDefault(); if (!event.repeat) savePostcard(); }
     else if (event.code === 'KeyP' || (event.code === 'Space' && !event.target.matches?.('input,button,select'))) {
       event.preventDefault();

@@ -426,11 +426,6 @@ function buildMall() {
     staticBox(s * 7.6, 0.4, z, 0.8, 0.4, 1.3, MALL_SURF.planter);
     for (let i = 0; i < 3; i++) addStatic(xf(blob(layoutRange(0.45, 0.65), 1, 0.25), s * 7.6 + layoutRange(-0.3, 0.3), 1.0, z - 0.8 + i * 0.8), leaf);
   }
-  for (const s of [-1, 1]) {
-    box(s * 6.2, 0.45, 8.5, 0.6, 0.12, 2.2, wood); box(s * 6.2, 0.22, 8.5, 0.5, 0.44, 0.2, darkSteel);
-    staticBox(s * 6.2, 0.25, 8.5, 0.3, 0.25, 1.1, MALL_SURF.planter);
-  }
-
   // One vertex-coloured draw per rigid prop. Parts retain their local transforms
   // and the whole group is still moved by its original physics body and replay node.
   const furniture = std(0xffffff, 0.59, 0, { vertexColors: true });
@@ -449,6 +444,44 @@ function buildMall() {
       group.clear();
       group.add(new THREE.Mesh(mergeGeometries(parts), furniture));
     });
+  }
+
+  for (const s of [-1, 1]) {
+    const mesh = furnish(g => {
+      const seat = new THREE.Mesh(propBox(0.6, 0.12, 2.2), wood); seat.position.y = 0.45; g.add(seat);
+      const base = new THREE.Mesh(propBox(0.5, 0.44, 0.2), darkSteel); base.position.y = 0.22; g.add(base);
+    });
+    mesh.position.set(s * 6.2, 0, 8.5);
+    staticBox(s * 6.2, 0.25, 8.5, 0.3, 0.25, 1.1, MALL_SURF.planter);
+    STATIC.at(-1).fragile = { kind: 'bench', mesh, w: 2.2, h: 0.5, d: 0.6, ry: Math.PI / 2, color: 0xa86a40 };
+  }
+
+  // Clearance end caps, outside the food court seating and the set-dressing slots.
+  const sale = { name: 'Clearance display', hard: 0.5 };
+  for (const side of [-1, 1]) {
+    const m = furnish(g => {
+      const block = (x, y, z, w, h, d, mat) => {
+        const item = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+        item.position.set(x, y, z); g.add(item);
+      };
+      const trim = side > 0 ? red : teal;
+      block(0, 0, 0.26, 1.26, 1.55, 0.07, trim);
+      for (const edge of [-0.6, 0.6]) block(edge, -0.08, 0, 0.06, 1.39, 0.52, trim);
+      for (let i = 0; i < 4; i++) {
+        const y = i * 0.32 - 0.7;
+        block(0, y, -0.03, 1.2, 0.06, 0.55, cream);
+        for (let j = 0; j < 3; j++) {
+          const x = (j - 1) * 0.37, tint = [teal, red, gold][(j + i) % 3];
+          block(x, y + 0.14, -0.03, 0.33, 0.22, 0.38, tint);
+          block(x, y + 0.2, -0.03, 0.336, 0.015, 0.386, cream);
+          block(x, y + 0.107, -0.224, 0.135, 0.049, 0.012, cream);
+        }
+      }
+      block(0, 0.615, 0.172, 1.16, 0.13, 0.13, gold);
+    });
+    addProp(m, V3(side * 4.12, 0.775, 20.1), side * 0.24,
+      [{ d: () => RAPIER.ColliderDesc.cuboid(0.63, 0.775, 0.29), m: 10 }], sale);
+    Object.assign(PROPS.at(-1), { fixed: true, arcadeOnly: true, fragile: { kind: 'display', w: 1.26, h: 1.55, d: 0.59, color: side > 0 ? 0xda234d : 0x169589 } });
   }
 
   // ---- the food court: light tables and chairs that scatter, and the pretzel kiosk ----

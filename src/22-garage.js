@@ -121,21 +121,13 @@ const Garage = (() => {
 })();
 
 function buildGarage() {
-  const conc = std(0xb9b6ae, 0.92, 0, { map: TX.concrete, bumpMap: TX.concreteBump, bumpScale: 0.9 });
-  const deckMat = std(0x8f9294, 0.95, 0, { map: TX.concrete, bumpMap: TX.concreteBump, bumpScale: 0.5 });
+  const art = parkadeGraphics();
+  const conc = std(0xbfcddd, 0.92, 0, { map: TX.concrete, bumpMap: TX.concreteBump, bumpScale: 0.9 });
   const darkConc = std(0x5d6064, 0.95, 0, { map: TX.concrete });
-  const yellow = std(0xf0c233, 0.55), white = std(0xeeeeea, 0.6), blue = std(0x2d5fa8, 0.5);
-  const hazard = std(0x1d1d1f, 0.6), foamMat = std(0x2f7fd0, 0.85), foamStripe = std(0xf1f1ea, 0.85);
-  const tire = std(0x17181b, 0.85), chromeMat = std(0xb8c0c6, 0.3, 0.9), sodium = std(0xffe1a6, 0.3, 0, { emissive: 0xffb050, emissiveIntensity: 0.4 });
+  const yellow = std(0xf0c233, 0.55), blue = std(0x185490, 0.42);
+  const hazard = std(0x15263a, 0.55), foamMat = std(0x2f7fd0, 0.85), foamStripe = std(0xf1f1ea, 0.85);
+  const tire = std(0x17181b, 0.85), chromeMat = std(0xdbe5ed, 0.43, 0.48), sodium = std(0xffe1a6, 0.3, 0, { emissive: 0xffb050, emissiveIntensity: 0.4 });
   const box = (x, y, z, w, h, d, mat, options) => addStatic(xf(propBox(w, h, d), x, y, z), mat, options);
-  const paint = (x, y, z, w, d, mat, angle = 0) => addStatic(xf(new THREE.PlaneGeometry(w, d), x, y, z, -Math.PI / 2, 0, angle), mat, { cast: false });
-  const textMat = (text, color = '#f6efd8', w = 512, h = 128, font = 'bold 92px sans-serif', bg = null) => {
-    const c = document.createElement('canvas'); c.width = w; c.height = h;
-    const g = c.getContext('2d'); if (bg) { g.fillStyle = bg; g.fillRect(0, 0, w, h); }
-    g.fillStyle = color; g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, h / 2 + 4);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = MAXANI;
-    return std(0xffffff, 0.8, 0, { map: t, transparent: !bg, alphaTest: bg ? 0 : 0.35 });
-  };
   const slopeQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(GAR_SLOPE, 0, 0));
   const slopeRot = { x: slopeQ.x, y: slopeQ.y, z: slopeQ.z, w: slopeQ.w };
   const rampLen = Math.hypot(GAR_TOP, GAR_RAMP_END - GAR_LIP), rampMidZ = (GAR_LIP + GAR_RAMP_END) / 2;
@@ -145,7 +137,16 @@ function buildGarage() {
   const roofBase = GAR_TOP - 0.025;
   box(0, roofBase / 2, deckMid, GAR_DECK_HALF * 2, roofBase, deckLen, conc, { uv: 0.4 });
   staticBox(0, GAR_TOP / 2, deckMid, GAR_DECK_HALF, GAR_TOP / 2, deckLen / 2, GAR_SURF.deck);
-  paint(0, GAR_TOP + 0.004, deckMid, GAR_DECK_HALF * 2 - 0.1, deckLen - 0.1, deckMat);
+  // Notch the top at the kicker's footprint. There is no second road
+  // immediately under the curved lip to glitter through it at grazing angles.
+  const roof = (x,z,w,d) => {
+    const g = xf(new THREE.PlaneGeometry(w,d),x,GAR_TOP,z,-Math.PI/2);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) g.attributes.uv.setXY(i,.5+p.getX(i)/(2*GAR_DECK_HALF),(GAR_LIP-p.getZ(i))/deckLen);
+    addStatic(g,art.deck,{cast:false});
+  };
+  roof(0,deckMid-GAR_KICK_LEN/2,GAR_DECK_HALF*2,deckLen-GAR_KICK_LEN);
+  for (const s of [-1,1]) roof(s*(GAR_DECK_HALF+GAR_KICK_HALF)/2,GAR_LIP-GAR_KICK_LEN/2,GAR_DECK_HALF-GAR_KICK_HALF,GAR_KICK_LEN);
   // level bands and dark openings on the structure's flanks suggest the floors underneath
   for (const s of [-1, 1]) {
     for (const y of [1.55, 3.15]) box(s * (GAR_DECK_HALF + 0.02), y, deckMid, 0.06, 0.22, deckLen, darkConc);
@@ -155,20 +156,13 @@ function buildGarage() {
   box(0, GAR_TOP - 0.18, GAR_LIP + 0.03, GAR_KICK_HALF * 2 + 0.6, 0.36, 0.06, yellow);
   for (let x = -GAR_KICK_HALF; x < GAR_KICK_HALF; x += 0.6) box(x + 0.15, GAR_TOP - 0.18, GAR_LIP + 0.065, 0.24, 0.37, 0.02, hazard, { cast: false });
   for (const y of [1.55, 3.15]) box(0, y, GAR_LIP + 0.02, GAR_LANE_IN * 2, 0.22, 0.05, darkConc);
-  // stall lines, arrows and lane names on the deck
-  for (const s of [-1, 1]) for (let z = GAR_BACK + 1.5; z < -12; z += 2.6) paint(s * 7.2, GAR_TOP + 0.007, z, 2.6, 0.1, white);
-  paint(0, GAR_TOP + 0.007, -21, 6.8, 2.2, textMat('ROOF  P5', '#f2ead2'), Math.PI);
-  for (const [x, label, color] of [[-5.7, 'EXIT', '#9df0c4'], [0, 'EXPRESS', '#ffd76a'], [5.7, 'LEVEL 4', '#f2ead2']]) {
-    paint(x, GAR_TOP + 0.008, -11.6, 3.6, 0.9, textMat(label, color), Math.PI);
-    const arrow = new THREE.Shape(); arrow.moveTo(-0.16, 0); arrow.lineTo(0.16, 0); arrow.lineTo(0.16, -1.2); arrow.lineTo(0.42, -1.2); arrow.lineTo(0, -1.8); arrow.lineTo(-0.42, -1.2); arrow.lineTo(-0.16, -1.2); arrow.closePath();
-    addStatic(xf(new THREE.ShapeGeometry(arrow), x, GAR_TOP + 0.008, -10.6, -Math.PI / 2), std(color === '#f2ead2' ? 0xeeeae0 : new THREE.Color(color).getHex(), 0.6), { cast: false });
-  }
   // lane dividers: jersey barriers on the deck, then parapet walls down each ramp
   const jersey = (x, z0, z1) => {
     const len = z1 - z0, zm = (z0 + z1) / 2;
     addStatic(xf(new RoundedBoxGeometry(0.62, 0.26, len, 2, 0.05), x, GAR_TOP + 0.13, zm), conc, { uv: 0.5 });
     addStatic(xf(new RoundedBoxGeometry(0.26, 0.56, len, 2, 0.07), x, GAR_TOP + 0.5, zm), conc, { uv: 0.5 });
     box(x, GAR_TOP + 0.62, zm, 0.27, 0.1, len - 0.05, yellow);
+    for (let i=0;i<4;i++) box(x,GAR_TOP+.79,z0+.26+i*.55,.16,.04,.28,sodium,{cast:false});
     staticHull([x - 0.31, GAR_TOP, z0, x + 0.31, GAR_TOP, z0, x - 0.13, GAR_TOP + 0.8, z0, x + 0.13, GAR_TOP + 0.8, z0,
       x - 0.31, GAR_TOP, z1, x + 0.31, GAR_TOP, z1, x - 0.13, GAR_TOP + 0.8, z1, x + 0.13, GAR_TOP + 0.8, z1], GAR_SURF.parapet);
   };
@@ -181,14 +175,21 @@ function buildGarage() {
     staticBox(cx, GAR_TOP + 0.4, cz, 0.33, 0.4, 0.5, GAR_SURF.cushion);
   }
   // deck perimeter wall
-  // a 1 m wall topped with mesh fencing; the collider covers both so nobody leaves the roof sideways
-  const fence = std(0x7d868c, 0.5, 0.6, { transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide });
+  // a 1 m wall topped with glazing; the collider covers both so nobody leaves the roof sideways
+  // Lightly tinted safety glazing. Opaque rails and raised shoes define its edges.
+  const fence = std(0x47b1cb, .27, .17, { transparent:true, opacity:.21, depthWrite:false, side:THREE.DoubleSide });
+  fence.forceSinglePass = true;
   for (const s of [-1, 1]) {
     const x = s * (GAR_DECK_HALF - 0.15);
     box(x, GAR_TOP + 0.5, deckMid, 0.3, 1.0, deckLen, conc, { uv: 0.5 });
     staticBox(x, GAR_TOP + 1.2, deckMid, 0.15, 1.2, deckLen / 2, GAR_SURF.parapet);
     for (let z = GAR_BACK + 0.5; z <= GAR_LIP; z += 2.5) box(x, GAR_TOP + 1.7, z, 0.06, 1.4, 0.06, hazard);
-    box(x, GAR_TOP + 2.38, deckMid, 0.05, 0.05, deckLen, hazard);
+    box(x, GAR_TOP + 2.38, deckMid, .068,.068,deckLen,hazard);
+    box(x, GAR_TOP + 1, deckMid, .34,.11,deckLen,blue);
+    for (const z of [-16.75,-9.25]) {
+      box(x-s*.069,GAR_TOP+1.66,z,.05,.98,4.2,hazard);
+      art.sign('parking',x-s*.098,GAR_TOP+1.66,z,4.1,.85,-s*Math.PI/2);
+    }
     addStatic(xf(new THREE.PlaneGeometry(deckLen, 1.35), x, GAR_TOP + 1.68, deckMid, 0, Math.PI / 2, 0), fence, { cast: false });
   }
   box(0, GAR_TOP + 0.5, GAR_BACK + 0.15, GAR_DECK_HALF * 2, 1.0, 0.3, conc, { uv: 0.5 });
@@ -197,7 +198,8 @@ function buildGarage() {
   box(-6.6, GAR_TOP + 2.0, -23.6, 3.6, 4.0, 3.6, std(0x6d7a86, 0.8, 0, { map: TX.concrete }), { uv: 0.4 });
   box(-6.6, GAR_TOP + 4.1, -23.6, 3.9, 0.22, 3.9, hazard);
   box(-6.6, GAR_TOP + 1.1, -21.77, 1.2, 2.2, 0.06, MAT.window);
-  addStatic(xf(new THREE.PlaneGeometry(1.2, 1.2), -6.6, GAR_TOP + 3.1, -21.76), textMat('P', '#ffffff', 128, 128, 'bold 110px sans-serif', '#2d5fa8'), { cast: false });
+  art.sign('p5', -6.6, GAR_TOP + 3.1, -21.783, 1.18, 1.4, 0);
+  box(-6.6,GAR_TOP+2.35,-21.54,2.5,.12,.63,blue);
   staticBox(-6.6, GAR_TOP + 2.0, -23.6, 1.8, 2.0, 1.8, SURF.building);
   // sodium lamps
   for (const [x, z] of [[-8.6, -20], [8.6, -20], [-8.6, -12.5], [8.6, -12.5]]) {
@@ -219,14 +221,20 @@ function buildGarage() {
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-    addStatic(g, yellow, { cast: false });
+    // A single curved top eliminates the fight between the old extrusion,
+    // flat paint strips and the sloping kicker. The collider is unchanged.
+    const uv = [];
+    for (let r=0; r<=rows; r++) for (let c=0; c<=cols; c++) uv.push(1-c/cols,r/rows);
+    g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    addStatic(art.trimUV(g,'kicker'), art.signs, { cast:false });
     STATIC.push({ desc: RAPIER.ColliderDesc.trimesh(new Float32Array(pos), new Uint32Array(idx), RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES).setFriction(0.7), surf: GAR_SURF.kicker });
-    for (let i = 0; i < 5; i++) { const z = lerp(z0 + 0.4, GAR_LIP - 0.15, i / 4); paint(0, garageKickY(z) + 0.01, z, GAR_KICK_HALF * 2 - 0.2, 0.12, hazard); }
-    const side = new THREE.Shape(); side.moveTo(0, 0);
-    for (let i = 0; i <= 10; i++) { const u = i / 10; side.lineTo(u * GAR_KICK_LEN, GAR_KICK_H * u * u); }
-    side.lineTo(GAR_KICK_LEN, 0); side.closePath();
-    const sideGeo = new THREE.ExtrudeGeometry(side, { depth: GAR_KICK_HALF * 2, bevelEnabled: false });
-    addStatic(xf(sideGeo, GAR_KICK_HALF, GAR_TOP, z0, 0, -Math.PI / 2, 0), darkConc, { uv: 0.5 });
+    for (const s of [-1,1]) {
+      const shape = new THREE.Shape(); shape.moveTo(0,0);
+      for (let i=1; i<=rows; i++) { const u=i/rows; shape.lineTo(-s*u*GAR_KICK_LEN,GAR_KICK_H*u*u); }
+      shape.lineTo(-s*GAR_KICK_LEN,0); shape.closePath();
+      addStatic(xf(new THREE.ShapeGeometry(shape),s*GAR_KICK_HALF,GAR_TOP,z0,0,s*Math.PI/2),darkConc,{uv:.5});
+    }
+    addStatic(xf(new THREE.PlaneGeometry(GAR_KICK_HALF*2,GAR_KICK_H),0,GAR_TOP+GAR_KICK_H/2,GAR_LIP),hazard);
   }
 
   // ---- side ramps ----
@@ -246,9 +254,10 @@ function buildGarage() {
     for (const [ex, outer] of [[xi + s * 0.12, false], [xo + s * 0.12, true]]) {
       const y = GAR_TOP / 2 + 0.45 / Math.cos(GAR_SLOPE);
       addStatic(xf(propBox(0.24, 0.9, rampLen), ex, y, rampMidZ, GAR_SLOPE), conc, { uv: 0.5 });
-      // the outer edge carries the same mesh fence as the roof, so the ramps don't spill riders off the building
+      // the outer edge carries the same glazing as the roof, so the ramps don't spill riders off the building
       const hh = outer ? 1.15 : 0.45, yc = GAR_TOP / 2 + hh / Math.cos(GAR_SLOPE);
       staticBox(ex, yc, rampMidZ, 0.12, hh, rampLen / 2, GAR_SURF.parapet, slopeRot);
+      addStatic(xf(new THREE.BoxGeometry(.255,.12,rampLen-.12),ex,y+.36,rampMidZ,GAR_SLOPE), s>0 ? blue : hazard, {cast:false});
       if (outer) {
         addStatic(xf(new THREE.PlaneGeometry(rampLen, 1.35), ex, GAR_TOP / 2 + 1.6 / Math.cos(GAR_SLOPE), rampMidZ, GAR_SLOPE, Math.PI / 2, 0), fence, { cast: false });
         for (let z = GAR_LIP + 1; z < GAR_RAMP_END; z += 2.5) box(ex, garageRampY(z) + 1.6, z, 0.06, 1.4, 0.06, hazard);
@@ -272,7 +281,7 @@ function buildGarage() {
     addStatic(geo, yellow);
     for (let x = a.x + 0.4; x < b.x; x += 0.9) box(x, y + 0.395, z, 0.3, 0.02, 0.18, hazard, { cast: false });
   }
-  paint(-5.7, garageRampY(-3.8) + 0.03, -3.8, 2.6, 0.7, textMat('SLOW', '#ffffff'), Math.PI - 0.0);
+  art.slope('slow',-5.7,-3.8,3.3,.93);
 
   // pillar run (+x). Columns stand on the ramp and run down past the parapet line
   const pillarMat = std(0xc9c4b8, 0.9, 0, { map: TX.concrete });
@@ -280,18 +289,20 @@ function buildGarage() {
     const g = garageRampY(z), top = 3.6;
     box(x, (g - 0.6 + g + top) / 2, z, 0.6, top + 0.6, 0.6, pillarMat, { uv: 0.6 });
     for (let i = 0; i < 4; i++) box(x, g + 0.15 + i * 0.22, z, 0.62, 0.11, 0.62, i % 2 ? hazard : yellow, { cast: false });
+    box(x,g+2.49,z,.625,1.02,.625,blue,{cast:false});
+    art.sign('p4',x,g+2.5,z-.32,.578,.87);
+    box(x,g+3.58,z,.68,.11,.68,hazard);
+    box(x,g+3.44,z,.626,.085,.626,sodium,{cast:false});
     staticBox(x, (g - 0.6 + g + top) / 2, z, 0.3, (top + 0.6) / 2, 0.3, GAR_SURF.pillar);
   }
-  paint(5.7, garageRampY(-4.2) + 0.03, -4.2, 2.6, 0.7, textMat('MIND THE PILLARS', '#ffd76a', 1024, 128, 'bold 80px sans-serif'), Math.PI);
+  art.slope('pillars',5.7,-4.72,4.26,.95);
 
   // ---- ground level: lot, pit floor and surroundings ----
-  addStatic(xf(new THREE.PlaneGeometry(160, 150), 0, 0, 30, -Math.PI / 2), std(0x55595e, 0.96, 0, { map: TX.concrete, bumpMap: TX.concreteBump, bumpScale: 0.3 }), { cast: false, uv: 0.3 });
+  const tarmac = xf(new THREE.PlaneGeometry(160,150),0,0,30,-Math.PI/2);
+  const p = tarmac.attributes.position;
+  for (let i=0;i<p.count;i++) tarmac.attributes.uv.setXY(i,(p.getX(i)+22)/44,(42-p.getZ(i))/48);
+  addStatic(tarmac,art.lot,{cast:false});
   staticBox(0, -1, 30, 90, 1, 90, GAR_SURF.floor);
-  for (let i = 0; i < 26; i++) paint(rand(-16, 16), 0.006, rand(-4, 36), rand(0.4, 1.6), rand(1, 2.6), MAT.stain, rand(0, 6));
-  // stall lines on the lot
-  for (const x of [-17, -12.6, 12.6, 17]) for (let z = 4; z < 34; z += 2.7) paint(x, 0.007, z, 2.6, 0.1, white);
-  for (let x = -10; x <= 10; x += 2.6) paint(x, 0.007, 22.6, 0.1, 4.6, white);
-  paint(0, 0.008, 33, 9, 1.5, textMat('SHUTTLE', '#ffd76a'), Math.PI);
   // lot perimeter wall and low hedges
   for (const s of [-1, 1]) {
     box(s * 21, 0.5, 18, 0.35, 1.0, 46, conc, { uv: 0.5 });
@@ -312,11 +323,15 @@ function buildGarage() {
     box(x, 1.7, 14.6, 0.16, 3.4, 0.16, hazard);
     staticCyl(x, 1.7, 14.6, 1.7, 0.09, SURF.bollard);
   }
-  box(-5.72, 3.25, 14.6, 6.4, 0.5, 0.12, std(0x1d6b46, 0.6));
-  addStatic(xf(new THREE.PlaneGeometry(4.2, 0.46), -5.72, 3.25, 14.53, 0, Math.PI, 0), textMat('EXIT ▸ PAY ON FOOT', '#ffffff', 1024, 112, 'bold 74px sans-serif'), { cast: false });
+  box(-5.72,3.25,14.6,6.62,.63,.16,hazard);
+  art.sign('exit',-5.72,3.25,14.51,6.43,.59);
   box(-10.6, 1.3, 14.4, 2.2, 2.6, 2.4, std(0xe8e2d4, 0.7), { uv: 0.5 });
   box(-10.6, 2.7, 14.4, 2.6, 0.2, 2.8, blue);
   box(-9.49, 1.55, 14.4, 0.04, 1.0, 1.7, MAT.window, { cast: false });
+  box(-10.6,1.56,13.19,1.78,1.08,.045,MAT.window,{cast:false});
+  box(-10.6,.36,14.4,2.245,.7,2.43,blue);
+  art.sign('ticket',-10.6,2.36,13.18,2.12,.38);
+  box(-10.6,2.61,13.04,1.98,.09,.12,sodium,{cast:false});
   staticBox(-10.6, 1.3, 14.4, 1.1, 1.3, 1.2, GAR_SURF.booth);
 
   // ---- traffic drums at the bottom of the pillar run ----
@@ -330,17 +345,10 @@ function buildGarage() {
   }
 
   // ---- parked cars ----
-  const paints = [0xb32a2a, 0x2d5fa8, 0xe9e6dd, 0x2f6e4f, 0x1f2329, 0xd8a432, 0x7c4fa0, 0x9aa2aa];
+  const sedan = parkadeSedans(tire, chromeMat, sodium);
   function car(x, z, ry, color) {
     const grp = new THREE.Group(); grp.position.set(x, 0, z); grp.rotation.y = ry; grp.updateMatrixWorld();
-    const put = (geo, mat) => { geo.applyMatrix4(grp.matrixWorld); addStatic(geo, mat); };
-    const body = std(color, 0.35, 0.45);
-    put(xf(new RoundedBoxGeometry(1.82, 0.62, 4.25, 3, 0.14), 0, 0.62, 0), body);
-    const cab = new THREE.Shape(); cab.moveTo(-1.3, 0); cab.lineTo(1.05, 0); cab.lineTo(0.42, 0.5); cab.lineTo(-0.95, 0.5); cab.closePath();
-    put(xf(new THREE.ExtrudeGeometry(cab, { depth: 1.62, bevelEnabled: false }), 0.81, 0.92, 0, 0, -Math.PI / 2, 0), MAT.glass);
-    put(xf(new THREE.BoxGeometry(1.5, 0.05, 1.35), 0, 1.44, -0.27), body);
-    for (const sx of [-0.78, 0.78]) for (const sz of [-1.3, 1.32]) put(xf(new THREE.CylinderGeometry(0.33, 0.33, 0.24, 18), sx, 0.33, sz, 0, 0, Math.PI / 2), tire);
-    put(xf(new THREE.BoxGeometry(1.86, 0.12, 0.1), 0, 0.42, 2.12), chromeMat); put(xf(new THREE.BoxGeometry(1.86, 0.12, 0.1), 0, 0.42, -2.12), chromeMat);
+    for (const [mat,geo] of sedan(color)) addStatic(geo.applyMatrix4(grp.matrixWorld),mat);
     // lights are real meshes so the alarm can flash them
     const lights = [];
     for (const [z, col, base] of [[2.13, 0xfff4d0, 0.04], [-2.13, 0xff2a1a, 0.12]]) {
@@ -361,27 +369,12 @@ function buildGarage() {
     }
     staticHull(pts, surfGlass);
   }
-  car(-1.4, 7.4, 0.04, paints[0]); car(1.35, 8.3, -0.05, paints[1]);
-  car(-2.4, 18, Math.PI / 2, paints[2]); car(2.3, 17.6, Math.PI / 2 + 0.06, paints[3]);
-  car(5.2, 19.8, 0.1, paints[5]); car(7.9, 20.2, -0.04, paints[6]);
-  car(-14.8, 8, Math.PI / 2, paints[4]); car(-14.8, 13.4, Math.PI / 2, paints[7]); car(14.8, 10.7, -Math.PI / 2, paints[2]);
+  for (const stall of art.stalls) car(...stall);
 
   // ---- the moving car (kinematic prop, driven by Garage.step) ----
   {
-    const body = std(0xe8c22e, 0.32, 0.4);
     const mover = propMesh(g => {
-      const add = (geo, mat) => { const m = new THREE.Mesh(geo, mat); g.add(m); return m; };
-      add(xf(new RoundedBoxGeometry(1.82, 0.62, 4.25, 3, 0.14), 0, 0.62, 0), body);
-      const cab = new THREE.Shape(); cab.moveTo(-1.3, 0); cab.lineTo(1.05, 0); cab.lineTo(0.42, 0.5); cab.lineTo(-0.95, 0.5); cab.closePath();
-      add(xf(new THREE.ExtrudeGeometry(cab, { depth: 1.62, bevelEnabled: false }), 0.81, 0.92, 0, 0, -Math.PI / 2, 0), MAT.glass);
-      add(xf(new THREE.BoxGeometry(1.5, 0.05, 1.35), 0, 1.44, -0.27), body);
-      add(xf(new THREE.BoxGeometry(0.9, 0.22, 0.32), 0, 1.58, -0.2), std(0x1d1f22, 0.5));   // taxi-style roof sign
-      for (const sx of [-0.78, 0.78]) for (const sz of [-1.3, 1.32]) add(xf(new THREE.CylinderGeometry(0.33, 0.33, 0.24, 18), sx, 0.33, sz, 0, 0, Math.PI / 2), tire);
-      add(xf(new THREE.BoxGeometry(1.86, 0.12, 0.1), 0, 0.42, 2.12), chromeMat); add(xf(new THREE.BoxGeometry(1.86, 0.12, 0.1), 0, 0.42, -2.12), chromeMat);
-      for (const lx of [-0.62, 0.62]) {
-        add(xf(new THREE.BoxGeometry(0.34, 0.14, 0.04), lx, 0.74, 2.14), std(0xfff4d0, 0.3, 0, { emissive: 0xfff4d0, emissiveIntensity: 0.2 }));
-        add(xf(new THREE.BoxGeometry(0.34, 0.14, 0.04), lx, 0.74, -2.14), std(0x8a1810, 0.3, 0, { emissive: 0xff2a1a, emissiveIntensity: 0.14 }));
-      }
+      for (const [mat,geo] of sedan(0xffbc21,true)) g.add(new THREE.Mesh(geo,mat));
     });
     const [x, z, yaw] = Garage.startPose();
     const surf = { name: 'Moving car', hard: 1.1, metal: true, moving: true };
@@ -396,27 +389,44 @@ function buildGarage() {
   // ---- airport shuttle bus at the end of the express line ----
   {
     const bx = 0, bz = 28.2, L = 10, W = 2.5, H = 3.0;
-    const busWhite = std(0xf1f0ea, 0.45, 0.2), busBlue = std(0x1f5fb0, 0.45, 0.2);
-    box(bx, 0.45 + H / 2, bz, L, H, W, busWhite);
-    box(bx, 1.0, bz, L + 0.02, 0.32, W + 0.02, busBlue, { cast: false });
-    box(bx, 2.35, bz, L - 1.2, 0.95, W + 0.03, MAT.glass, { cast: false });
-    box(bx, 0.45 + H + 0.12, bz, L - 1, 0.25, W - 0.6, std(0xc9c8c0, 0.6));
-    for (const x of [-3.4, 3.4]) for (const s of [-1, 1]) addStatic(xf(new THREE.CylinderGeometry(0.48, 0.48, 0.3, 20), bx + x, 0.48, bz + s * (W / 2 - 0.1), Math.PI / 2), tire);
-    addStatic(xf(new THREE.PlaneGeometry(6.4, 0.62), bx, 1.55, bz - W / 2 - 0.02, 0, Math.PI, 0), textMat('AIRPORT SHUTTLE', '#1f5fb0', 1024, 100, 'bold 78px sans-serif'), { cast: false });
+    const busWhite = std(0xf1f0ea,.45,.2);
+    box(bx,.45+H/2,bz,L,H,W,busWhite);
+    box(bx,1.04,bz,L+.02,.39,W+.02,blue,{cast:false});
+    box(bx,2.39,bz,L+.03,1.24,W-.1,MAT.glass,{cast:false});
+    box(bx,.45+H+.12,bz,L-1,.25,W-.6,busWhite);
+    for (const x of [-3.6,0,3.6]) {
+      box(x,3.71,bz,1.16,.12,1.42,chromeMat);
+      for (let i=0;i<6;i++) box(x-.4+i*.16,3.785,bz,.085,.04,1.16,hazard,{cast:false});
+    }
+    for (const s of [-1,1]) {
+      art.sign('shuttle',bx,2.01,bz+s*(W/2+.024),9.88,2.77,s>0 ? 0 : Math.PI);
+      box(bx,.495,bz+s*(W/2+.018),L-.05,.13,.07,hazard);
+      for (const x of [-3.4,3.4]) {
+        addStatic(xf(new THREE.CylinderGeometry(.48,.48,.32,20),bx+x,.48,bz+s*(W/2-.09),Math.PI/2),tire);
+        addStatic(xf(new THREE.CylinderGeometry(.296,.296,.045,18),bx+x,.48,bz+s*(W/2+.087),Math.PI/2),chromeMat);
+        box(bx+x,.5,bz+s*(W/2+.12),.18,.18,.038,hazard);
+      }
+      for (const side of [-1,1]) box(bx+5*s,1.19,bz+.86*side,.065,.19,.46,sodium,{cast:false});
+    }
     staticBox(bx, 0.45 + H / 2, bz, L / 2, H / 2 + 0.45, W / 2, GAR_SURF.bus);
   }
 
   // ---- surroundings ----
   for (const [x, z, s] of [[-26, 4, 1.4], [-24, 20, 1.2], [-27, 34, 1.5], [25, 6, 1.3], [26, 22, 1.6], [24, 36, 1.1], [-12, 47, 1.3], [12, 48, 1.5]]) farTree(x, z, s);
+  parkadeSkywalk(box, art, {conc,blue,hazard,sodium});
   const tower = cityFacade(std(0x8996a6, 0.9, 0, { map: TX.windows }));
   for (const [x, z, w, h, d] of [[-32, -14, 14, 18, 14], [31, -10, 12, 24, 12], [-38, 22, 12, 14, 18], [38, 30, 14, 20, 16], [-14, 62, 18, 26, 12], [16, 66, 16, 32, 12], [44, 62, 18, 22, 14], [-46, 54, 16, 18, 14]]) {
-    box(x, h / 2, z, w, h, d, x % 2 ? tower : MAT.cityB, { uv: 0.16, cast: false });
+    const facade = x < 0 ? (z>40 ? MAT.cityC : tower) : (z>40 ? MAT.cityA : MAT.cityB);
+    box(x,h/2,z,w,h,d,facade,{uv:.087,cast:false});
+    for (let y=4.1; y<h; y+=8.1) box(x,y,z,w+.18,.27,d+.18,hazard,{cast:false});
+    box(x,h+.85,z,w*.63,1.7,d*.57,blue,{cast:false});
     box(x, h + 0.15, z, w + 0.3, 0.3, d + 0.3, hazard, { cast: false });
   }
-  for (const [x, z, w, h] of [[-60, 90, 20, 40], [-20, 110, 18, 55], [10, 104, 22, 48], [48, 96, 16, 36], [78, 70, 20, 30]]) box(x, h / 2, z, w, h, 12, MAT.cityD, { uv: 0.1, cast: false });
+  for (const [x, z, w, h] of [[-60, 90, 20, 40], [-20, 110, 18, 55], [10, 104, 22, 48], [48, 96, 16, 36], [78, 70, 20, 30]]) box(x, h / 2, z, w, h, 12, MAT.cityD, { uv: 0.07, cast: false });
 }
 
 COURSES.garage = {
+  crowdGap: 18,  // the spectator rows sit outside the parked cars, inside the lot wall
   crowdAvoid: [{ x0: -23, x1: 23, z0: 20.2, z1: 36.8 }],   // the moving car's loop round the lot
 
   id: 'garage', name: 'Skyline Parkade', start: V3(0, GAR_TOP, -19.6),
