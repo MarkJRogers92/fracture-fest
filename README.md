@@ -1,6 +1,6 @@
 # Fracture Fest
 
-[Version 1.54 release notes](HANDOFF-1.54.md)
+[Version 1.55 release notes](HANDOFF-1.55.md)
 
 Open **index.html** in a current desktop Chrome browser. After the splash screen, press any key (or tap, or press a controller button) to start. Choose **Crash Arcade**, **Safety Trials** or **Career**, select a course or contract and start your run. The built game runs offline with no installation or local server.
 

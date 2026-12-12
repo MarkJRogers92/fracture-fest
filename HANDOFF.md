@@ -1,12 +1,12 @@
 # Fracture Fest: start here
 
-This is the single handoff for picking the project up cold. It covers the game, the code, the build, the tests, the assets, the release and publish routine, the rules, and what is open. Each release also has its own changelog (`HANDOFF-1.3.md` to `HANDOFF-1.54.md`), and `README.md` is the player guide. Where this file and the code disagree, the code is right.
+This is the single handoff for picking the project up cold. It covers the game, the code, the build, the tests, the assets, the release and publish routine, the rules, and what is open. Each release also has its own changelog (`HANDOFF-1.3.md` to `HANDOFF-1.55.md`), and `README.md` is the player guide. Where this file and the code disagree, the code is right.
 
 ## 1. Where things stand
 
 | | |
 |---|---|
-| Current version | **1.54.0**: Course Scout, illustrated course buttons, a launch readout, the mall rebuilt and replay effects you can scrub (`HANDOFF-1.54.md`) |
+| Current version | **1.55.0**: no first-crash stalls (hidden effects and models are warmed on quiet screens) and an honest speed check (`HANDOFF-1.55.md`) |
 | Branch | `claude/brave-babbage-ivkq4f` (all work is pushed here; there is no pull request) |
 | Live published version | **1.54.0** (version `1797030467-a242`), published December 11, 2026. It includes the 1.53 course loops and mall PA, which were never published on their own. |
 | Public link | https://claude.ai/artifact/S6uFHAoDfh7etndiHTkQL7 (artifact slug `cb476219-c51a-4213-866a-bbe0f991be28`, title "Fracture Fest", shared publicly) |
@@ -104,12 +104,14 @@ A course descriptor is an entry in `COURSES`. It holds `id`, `name`, `start`, `l
   - **Timing:** `FF.manualFrames = true` then `FF.advance(seconds, fps, render)` steps the game deterministically.
   - **Input:** `FF.key('Space')` / `FF.key('Space', 'keyup')`.
   - **Game state:** `FF.G` (state), `FF.course`, `FF.run`.
-  - **Systems:** `FF.SFX` (`recent`, `loaded()`, `bedPlaying()`, `announce()`), `FF.Mall`, `FF.Glass`, `FF.Guard`, `FF.Replay` and many more.
+  - **Systems:** `FF.Warm` (`pending`), `FF.SFX` (`recent`, `loaded()`, `bedPlaying()`, `announce()`), `FF.Mall`, `FF.Glass`, `FF.Guard`, `FF.Replay` and many more.
   - **Audio in a test:** launch Chromium with `--autoplay-policy=no-user-gesture-required`, then `FF.AU.init?.(); FF.SFX.load()` and wait for `FF.SFX.loaded() >= 48`.
   - Add `?nointro` to skip the splash, and `&balanceSeed=<name>` for repeatable physics.
 - Rules: **write the failing test first, then the change**; never weaken or skip a test to get green. If a test's intent must change, say why in the test and in the release notes.
-- **Performance:** `tools/perf-compare.js OLD.html NEW.html [course ...]` measures frame time mid-crash on an emulated iPhone 13 at the Performance setting. Drop round 0 and average rounds 1–3; software rendering is about ±20% noisy.
-  - Latest (1.53 vs 1.52): plaza 8.1 vs 8.9 ms, mall 6.9 vs 6.8 ms, with 267–271 and 350 draw calls.
+- **Performance:** `tools/perf-compare.js OLD.html NEW.html [course ...]` measures frame time mid-crash on an emulated iPhone 13 at the Performance setting, one paint per frame. It prints the mean, p95, median and frames over 33 ms. Drop round 0, average rounds 1–3 and compare **means**; software rendering is about ±20% noisy.
+  - Never draw many frames in one go when timing: software rendering stalls without a paint between frames and reads as slow frames the game never has (the 1.54 "slow burst").
+  - First-use stalls (a shader built mid-run) are caught by `tools/tests/first-crash-warm.js`. Something new that stays hidden until a crash is warmed by `Warm` (`src/14-warm.js`); a template kept out of the scene needs `Warm.keep(template)`.
+  - LATEST_PERF
   - Budget: try to stay within **+10%** of the previous release.
 - **Screenshots:** check every visible change at desktop 1280×720 and iPhone 13. Look at them before saying anything about them.
 
@@ -185,5 +187,6 @@ From the last suggestion round (1.53 did ideas 1 and 2):
 | 1.52 | The mall cop chases down the escalator; mall sounds (glass, splash, loop, chime) |
 | 1.53 | A background loop on every course; mall PA announcements with captions |
 | 1.54 | Course Scout (three live views per course), illustrated course buttons, a launch readout, the mall rebuilt, a bloom black-frame fix and replay effects you can scrub. It was an outside review candidate, integrated with two fixes. |
+| 1.55 | Warm-up on quiet screens removes the first-crash shader stalls; `perf-compare.js` paints between frames and reports mean, p95 and slow frames |
 
 Designs and plans for the bigger features are in `docs/superpowers/specs/` and `docs/superpowers/plans/`.
