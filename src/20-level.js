@@ -406,34 +406,54 @@ function buildPlaza() {
   for (let i = 0; i < 9; i++) addStatic(xf(blob(rand(0.3, 0.45), 1, 0.2), -6 + i * 1.5, 0.85, 23.5, 0, 0, 0, 1, 0.75, 1), MAT.hedge);
 
   // --- civic center building ---
-  const BZ = -24;
+  const BZ = -24, civic = civicArt();
   addStatic(xf(new THREE.BoxGeometry(32, 9, 6), 0, TOP_Y + 4.5, BZ - 3), MAT.brick, { uv: 1 });
-  addStatic(xf(propBox(32.4, 0.9, 6.4), 0, TOP_Y + 0.45, BZ - 3), MAT.concWarm, { uv: 0.5 });
+  // The stone skirting ends at the jambs. It used to seal off the doors to waist height.
+  for (const s of [-1, 1]) addStatic(xf(propBox(13.9, 0.9, 6.4), 9.25 * s, TOP_Y + 0.45, BZ - 3), MAT.concWarm, { uv: 0.5 });
   addStatic(xf(propBox(32.4, 0.45, 6.4), 0, TOP_Y + 4.7, BZ - 3), MAT.concWarm, { uv: 0.5 });
   addStatic(xf(propBox(33, 0.6, 7), 0, TOP_Y + 9.2, BZ - 3), MAT.concWarm, { uv: 0.5 });
   addStatic(xf(new THREE.BoxGeometry(32.2, 0.2, 6.2), 0, TOP_Y + 9.6, BZ - 3), MAT.concWarm, { uv: 0.5 });
   staticBox(0, TOP_Y + 5, BZ - 3, 16.2, 5, 3.2, SURF.building);
   for (const row of [2.6, 6.9]) for (let x = -13.5; x <= 13.6; x += 3) {
     if (row < 4 && Math.abs(x) < 3) continue;
-    { const wg = new THREE.BoxGeometry(1.8, 2.3, 0.1), uv = wg.attributes.uv, o = pick([0, 0.08, 0.2, 0.3, 0.42, 0.5]);
-      for (let i = 0; i < uv.count; i++) uv.setY(i, o + uv.getY(i) * 0.5);
-      addStatic(xf(wg, x, TOP_Y + row, BZ + 0.02), MAT.window, { cast: false }); }
+    const bay = pick([0, 1, 2, 3, 2, 0]);  // keep one layout pick per bay
+    civic(x, TOP_Y + row, BZ + 0.07, 1.8, 2.3, [bay * 256, 432, 256, 300]);
     addStatic(xf(propBox(2.1, 0.12, 0.3), x, TOP_Y + row - 1.22, BZ + 0.12), MAT.concWarm, { uv: 0.5 });
     addStatic(xf(propBox(2.1, 0.2, 0.18), x, TOP_Y + row + 1.25, BZ + 0.06), MAT.concWarm, { uv: 0.5 });
     addStatic(xf(new THREE.BoxGeometry(0.05, 2.3, 0.05), x, TOP_Y + row, BZ + 0.09), MAT.darkMetal);
     addStatic(xf(new THREE.BoxGeometry(1.8, 0.05, 0.05), x, TOP_Y + row + 0.3, BZ + 0.09), MAT.darkMetal);
   }
-  addStatic(xf(new THREE.BoxGeometry(4.6, 3.1, 0.1), 0, TOP_Y + 1.55, BZ + 0.02), MAT.glass, { cast: false });
-  for (const x of [-2.3, -0.02, 2.3]) addStatic(xf(new THREE.BoxGeometry(0.08, 3.1, 0.12), x, TOP_Y + 1.55, BZ + 0.08), MAT.darkMetal);
-  addStatic(xf(new THREE.BoxGeometry(4.6, 0.1, 0.12), 0, TOP_Y + 3.1, BZ + 0.08), MAT.darkMetal);
+  civic(0, TOP_Y + 1.55, BZ + 0.07, 4.6, 3.1, [0, 0, 640, 432]);
+  const trim = (x, y, z, w, h, d, material = MAT.darkMetal) =>
+    addStatic(xf(new THREE.BoxGeometry(w, h, d), x, TOP_Y + y, BZ + z), material);
+  for (const x of [-2.3, -1.15, 0, 1.15, 2.3]) {
+    trim(x, 1.17, 0.1, 0.08, 2.34, 0.12);
+    if (Math.abs(x) === 1.15) for (const s of [-1, 1]) trim(x + s * 0.14, 1.05, 0.22, 0.04, 0.55, 0.09, MAT.steel);
+  }
+  trim(0, 2.34, 0.1, 4.66, 0.07, 0.12); trim(0, 3.1, 0.1, 4.66, 0.1, 0.12);
   addStatic(xf(new RoundedBoxGeometry(7, 0.28, 3.2, 2, 0.06), 0, TOP_Y + 3.45, BZ + 1.5), MAT.concWarm, { uv: 0.5 });
-  for (const x of [-3.1, 3.1]) { addStatic(xf(new THREE.CylinderGeometry(0.16, 0.18, 3.35, 18), x, TOP_Y + 1.68, BZ + 2.7), MAT.concWarm, { uv: 0.5 }); staticCyl(x, TOP_Y + 1.68, BZ + 2.7, 1.68, 0.18, SURF.building); }
-  addStatic(xf(new THREE.PlaneGeometry(8.6, 1.15), 0, TOP_Y + 4.1, BZ + 0.025), std(0x3a2a20, 0.6, 0.2), { cast: false }); // dark plaque behind the letters
-  addStatic(xf(new THREE.PlaneGeometry(8.2, 1.0), 0, TOP_Y + 4.1, BZ + 0.035), MAT.bronze, { cast: false });
+  trim(0, 3.45, 3.1, 7.02, 0.14, 0.06);
+  trim(0, 3.39, 3.133, 6.98, 0.04, 0.014, MAT.paint);
+  for (const x of [-3.1, 3.1]) {
+    addStatic(xf(new THREE.CylinderGeometry(0.16, 0.18, 3.35, 18), x, TOP_Y + 1.68, BZ + 2.7), MAT.concWarm, { uv: 0.5 });
+    staticCyl(x, TOP_Y + 1.68, BZ + 2.7, 1.68, 0.18, SURF.building);
+    for (const [h, r, d, m] of [[0.18, 0.26, 0.36, MAT.darkMetal], [0.38, 0.25, 0.06, MAT.paint],
+      [3.07, 0.22, 0.05, MAT.paint], [3.22, 0.25, 0.24, MAT.darkMetal]])
+      addStatic(xf(new THREE.CylinderGeometry(r, r, d, 12), x, TOP_Y + h, BZ + 2.7), m);
+    addStatic(xf(new THREE.BoxGeometry(1.5, .04, .22), x * .55, TOP_Y + 3.3, BZ + 2.5), MAT.lampGlass, { cast: false });
+    for (const off of [0, 6]) {
+      const px = x + Math.sign(x) * off;
+      civic(px, TOP_Y + 2.56, BZ + 0.32, 1.24, 2.98, [x < 0 ? 640 : 832, 0, 192, 432]);
+      for (const h of [1.05, 4.07]) trim(px, h, .25, 1.38, .08, .19, MAT.steel);
+    }
+  }
+  trim(0, 4.7, 0.25, 5.97, 0.82, 0.16);
+  addStatic(xf(new THREE.PlaneGeometry(5.8, .71), 0, TOP_Y + 4.7, BZ + 0.34), MAT.bronze, { cast: false });
   // flagpoles with waving flags
+  const finial = std(0xd9b04a, 0.3, 1);
   for (const x of [-7.5, 7.5]) {
     addStatic(xf(new THREE.CylinderGeometry(0.045, 0.07, 9, 10), x, TOP_Y + 4.5, BZ + 3.5), MAT.steel);
-    addStatic(xf(new THREE.SphereGeometry(0.1, 12, 8), x, TOP_Y + 9.05, BZ + 3.5), std(0xd9b04a, 0.3, 1));
+    addStatic(xf(new THREE.SphereGeometry(0.1, 12, 8), x, TOP_Y + 9.05, BZ + 3.5), finial);
     staticCyl(x, TOP_Y + 4.5, BZ + 3.5, 4.5, 0.07, SURF.rail);
     const fg = new THREE.PlaneGeometry(1.9, 1.15, 18, 8); fg.translate(0.95, 0, 0);
     const fm = new THREE.Mesh(fg, std(0xffffff, 0.85, 0, { map: TX.flag, side: THREE.DoubleSide }));
@@ -474,6 +494,8 @@ function buildPlaza() {
   for (let x = -90; x < 90; x += rand(4, 7)) farTree(x, rand(58.5, 61), rand(1.1, 1.5));
   for (let x = -90; x < 90; x += rand(5, 9)) if (Math.abs(x) > 24) farTree(x, rand(42, 46), rand(1.0, 1.3));
 
+  civicFair(civic);
+
   // --- terrace furniture ---
   for (const s of [-1, 1]) {
     planterBox(s * 6.5, TOP_Y, -10, 2.2, 1.4); planterBox(s * 11, TOP_Y, -15, 2.2, 1.4); planterBox(s * 6.5, TOP_Y, -18.5, 2.2, 1.4);
@@ -493,9 +515,10 @@ function buildPlaza() {
   addStatic(xf(hydrant, -3.6, 0, 10.6), MAT.red);
   addStatic(xf(new THREE.CylinderGeometry(0.05, 0.05, 0.36, 10), -3.6, 0.42, 10.6, 0, 0, Math.PI / 2), MAT.red);
   staticCyl(-3.6, 0.37, 10.6, 0.37, 0.15, SURF.hydrant);
+  const reflector = std(0xf2f2f2, 0.3, 0, { emissive: 0x555555 });
   for (let x = -3; x <= 3.01; x += 1.5) {
     addStatic(xf(new THREE.CylinderGeometry(0.13, 0.15, 0.85, 16), x, 0.425, 19.8), MAT.concWarm, { uv: 0.5 });
-    addStatic(xf(new THREE.CylinderGeometry(0.135, 0.135, 0.06, 16), x, 0.7, 19.8), std(0xf2f2f2, 0.3, 0, { emissive: 0x555555 }), { cast: false });
+    addStatic(xf(new THREE.CylinderGeometry(0.135, 0.135, 0.06, 16), x, 0.7, 19.8), reflector, { cast: false });
     staticCyl(x, 0.425, 19.8, 0.425, 0.15, SURF.bollard);
   }
 
@@ -556,14 +579,15 @@ const DOCK_WIDTH = 17, DOCK_BACK = -26;
 
 function buildDock() {
   const gray = std(0x718382, 0.88, 0, { map: TX.concrete });
-  const road = std(0x475257, 0.97, 0, { map: TX.concrete, bumpMap: TX.concreteBump, bumpScale: 0.27 });
-  const trim = std(0xd8733e, 0.66, 0.12);
-  const marine = std(0x387276, 0.62, 0.22);
+  const road = std(0x717f8e, 0.97, 0, { map: TX.concrete, bumpMap: TX.concreteBump, bumpScale: 0.27 });
+  const trim = std(0xd95e30, 0.66, 0.12);
+  const art = yardGraphics();
+  const marine = std(0x207887, 0.62, 0.18);
   const shadow = std(0x29363c, 0.86);
-  const mutedYellow = std(0xd1a54b, 0.77);
+  const mutedYellow = std(0xffb92f, 0.77, 0, { emissive: 0xdb7c10, emissiveIntensity: 0.16 });
   const chrome = std(0x88958f, 0.47, 0.45);
   const fenceMat = std(0x858f8e, 0.61, 0.3);
-  const concrete = std(0xacb4ae, 0.9, 0, { map: TX.concrete });
+  const concrete = std(0xaebcc8, 0.9, 0, { map: TX.concrete });
   const box = (x, y, z, w, h, d, mat, options) => addStatic(xf(propBox(w, h, d), x, y, z), mat, options);
   const paint = (x, y, z, w, d, mat, angle = 0) => addStatic(xf(new THREE.PlaneGeometry(w, d), x, y, z, -Math.PI / 2, 0, angle), mat, { cast: false });
 
@@ -579,15 +603,14 @@ function buildDock() {
     paint(x, TOP_Y + 0.005, -13.3, 0.075, 9, MAT.white);
     paint(x, TOP_Y + 0.006, -8.95, 0.4, 0.18, MAT.white);
   }
-  for (const [x, stock] of [[-4.95, 'PALLETS'], [0, 'CARTONS'], [4.95, 'DRUMS']]) {
-    const label = document.createElement('canvas');
-    label.width = 512; label.height = 128;
-    const ink = label.getContext('2d');
-    ink.fillStyle = '#ecd9a7'; ink.font = 'bold 86px sans-serif'; ink.textAlign = 'center';
-    ink.fillText(stock, 256, 94);
-    const texture = new THREE.CanvasTexture(label); texture.colorSpace = THREE.SRGBColorSpace;
-    const stencil = std(0xffffff, 0.86, 0, { map: texture, alphaTest: 0.4 });
-    addStatic(xf(new THREE.PlaneGeometry(2.55, 0.64), x, TOP_Y + 0.006, -10.5, -Math.PI / 2, 0, Math.PI), stencil, { cast: false });
+  // Mark the cargo lanes here and below the lip. High contrast gives a clean sightline at dusk.
+  for (const [i, x] of [-4.95, 0, 4.95].entries()) {
+    art.plate(art.lanes[i], x, TOP_Y + 0.014, -10.53, 3.33, 0.91, 0, true);
+    art.plate(art.lanes[i], x, 0.017, 3.38, 3.55, 1.0, 0, true);
+    for (const d of [-1, 1]) {
+      paint(x + d * 0.34, 0.013, 4.6, 0.76, 0.18, mutedYellow, d * 0.49);
+      paint(x + d * 0.34, 0.013, 5.25, 0.76, 0.18, mutedYellow, d * 0.49);
+    }
   }
   for (const x of [-8.35, 8.35]) {
     box(x, TOP_Y + 0.22, -15.4, 0.25, 0.42, 17.5, mutedYellow);
@@ -623,36 +646,36 @@ function buildDock() {
   box(0, TOP_Y + 3.95, -25.72, 35.6, 0.23, 0.40, shadow);
   staticBox(0, TOP_Y + 4.45, -31.3, 18, 4.45, 5.4, SURF.building);
   for (let x = -17.8; x <= 17.8; x += 0.46) box(x, TOP_Y + 7.23, -25.85, 0.065, 2.68, 0.15, chrome);
-  for (const x of [-12.2, -6.1, 0, 6.1, 12.2]) {
+  for (const [i, x] of [-12.2, -6.1, 0, 6.1, 12.2].entries()) {
     box(x, TOP_Y + 1.85, -25.72, 3.92, 3.7, 0.36, shadow);
     box(x, TOP_Y + 1.72, -25.51, 3.58, 3.4, 0.09, gray, { uv: 0.5 });
-    for (let y = 0.19; y < 3.4; y += 0.17) box(x, TOP_Y + y, -25.44, 3.56, 0.027, 0.04, chrome);
+    art.plate([i === 4 ? 0 : i * 256, ...art.dock.slice(1)], x, TOP_Y + 1.72, -25.44, 3.58, 3.4);
+    box(x, TOP_Y + 3.64, -25.31, 2.8, 0.1, 0.25, MAT.lampGlass, { cast: false });
+    for (const d of [-2.02, 2.02]) box(x + d, TOP_Y + 1.85, -25.47, 0.14, 3.7, 0.21, mutedYellow);
     for (const d of [-2.23, 2.23]) {
       box(x + d, TOP_Y + 0.46, -25.0, 0.145, 0.92, 0.15, mutedYellow);
     }
   }
-  const sign = document.createElement('canvas');
-  sign.width = 1024; sign.height = 200;
-  const ink = sign.getContext('2d');
-  ink.fillStyle = '#27383b'; ink.fillRect(0, 0, sign.width, sign.height);
-  ink.strokeStyle = '#c6a665'; ink.lineWidth = 4; ink.strokeRect(10, 10, 1004, 180);
-  ink.fillStyle = '#efe6cb'; ink.font = 'bold 88px sans-serif'; ink.textAlign = 'center';
-  ink.fillText('STRIKE LINE', 512, 108);
-  ink.fillStyle = '#edba70'; ink.font = '500 34px monospace'; ink.fillText('F R E I G H T   D E P O T   0 4', 512, 160);
-  const signage = new THREE.CanvasTexture(sign); signage.colorSpace = THREE.SRGBColorSpace;
-  addStatic(xf(new THREE.PlaneGeometry(8.6, 1.68), 0, TOP_Y + 4.85, -25.46), std(0xffffff, 0.78, 0, { map: signage }), { cast: false });
+  art.plate(art.mast, 0, TOP_Y + 4.85, -25.46, 8.6, 1.68);
+  art.plate(art.mast, 0, 2.43, Z0 + 0.055, 8.7, 1.72);
+  for (const x of [-5.4, 5.4]) {
+    art.plate(art.hazard, x, 2.43, Z0 + 0.055, 1.88, 1.12);
+    box(x, 0.49, Z0 + 0.035, 6.18, 0.74, 0.12, marine);
+  }
+  yardTerminal(art, { chrome, shadow, marine, mutedYellow });
 
   // A container stack frames each lane. Their height stays out of the main crash camera.
   const containerColors = [trim, marine, gray, mutedYellow];
   function container(x, y, z, w, d, mat, solid) {
-    const h = 2.5;
+    const h = 2.5, index = containerColors.indexOf(mat);
     box(x, y + h / 2, z, w, h, d, mat);
     for (const s of [-1, 1]) {
       for (const l of [-1, 1]) box(x + s * w / 2, y + h / 2 + l * 1.13, z, 0.15, 0.12, d + 0.12, shadow);
-      for (let p = -d / 2 + 0.3; p < d / 2 - 0.15; p += 0.33) box(x + s * w / 2, y + h / 2, z + p, 0.10, 2.18, 0.08, mat);
+      art.plate(art.sides[index], x + s * (w / 2 + 0.025), y + h / 2, z, d - 0.16, h - 0.33, s * Math.PI / 2);
       for (const corner of [-1, 1]) box(x + s * w / 2, y + h / 2, z + corner * d / 2, 0.18, h + 0.04, 0.20, shadow);
     }
-    for (const p of [-0.78, -0.28, 0.28, 0.78]) box(x + p * w / 2, y + h / 2, z - d / 2 - 0.03, 0.04, h * 0.8, 0.065, chrome);
+    art.plate(art.doors[index], x, y + h / 2, z - d / 2 - 0.025, w - 0.16, h - 0.08, Math.PI);
+    for (const p of [-0.82, -0.12, 0.12, 0.82]) box(x + p * w / 2, y + h / 2, z - d / 2 - 0.067, 0.048, h * 0.91, 0.063, chrome);
     if (solid) staticBox(x, y + h / 2, z, w / 2, h / 2, d / 2, SURF.building);
   }
   for (const s of [-1, 1]) {
@@ -679,6 +702,7 @@ function buildDock() {
     for (let p = -w / 2 + 3; p < w / 2 - 1; p += 5) box(x + p, h * 0.74, z - d / 2 - 0.03, 3.1, 1.15, 0.1, MAT.window, { cast: false });
   }
   for (const [x, z, h, r] of [[-9, 63, 19, 0.6], [-15, 67, 15, 0.63], [21, 69, 20, 1.05], [26, 68, 22, 0.77]]) {
+    box(x, h + 0.24, z, 0.27, 0.48, 0.27, art.pane, { cast: false });
     addStatic(xf(new THREE.CylinderGeometry(r * 0.84, r, h, 12), x, h / 2, z), shadow, { cast: false });
     addStatic(xf(new THREE.CylinderGeometry(r, r, 1.2, 12), x, h - 1.5, z), trim, { cast: false });
   }
@@ -703,23 +727,16 @@ function buildDock() {
       width / 2 + x, 0, z - 0.36, width / 2 + x, 0, z + 0.36, width / 2 + x, h, z - 0.12, width / 2 + x, h, z + 0.12], SURF.barrier);
   }
 
-  const cardboard = std(0xe8d2a9, 0.91, 0, { map: TX.cardboard });
+  const cardboard = std(0xffeac5, 0.91, 0, { map: TX.cardboard, emissiveMap: TX.cardboard, emissive: 0xffd291, emissiveIntensity: 0.17 });
   const stack = [[-0.78, 0], [0, 0], [0.78, 0], [-0.40, 1], [0.40, 1], [0, 2]];
   for (const [cx, z, scale] of [[0.15, 7.1, 1], [-0.7, 16.6, 1.15], [1.3, 22.9, 1.2]]) for (const [x, layer] of stack) {
     const w = 0.71 * scale, h = 0.52 * scale, d = 0.65 * scale;
     const m = propMesh(g => g.add(new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 2, 0.024), cardboard)));
     addProp(m, V3(cx + x * scale, h * (layer + 0.5) + 0.005, z), layoutRange(-0.055, 0.055), [{ d: () => RAPIER.ColliderDesc.roundCuboid(w / 2 - 0.024, h / 2 - 0.024, d / 2 - 0.024, 0.024), m: 4.8 }], SURF.box);
   }
+  const drum = yardDrum();
   for (const [x, z] of [[2.9, 8.6], [3.9, 9.5], [5.1, 11.8], [4.0, 17.2], [6.3, 18.6], [7.5, 20.1]]) {
-    const mesh = propMesh(g => {
-      g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.335, 0.335, 0.93, 22), marine));
-      for (const y of [-0.438, -0.22, 0.22, 0.438]) {
-        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.334, 0.030, 8, 22), y > 0.4 || y < -0.4 ? chrome : marine);
-        rim.rotation.x = Math.PI / 2; rim.position.y = y; g.add(rim);
-      }
-      const label = new THREE.Mesh(new THREE.CylinderGeometry(0.337, 0.337, 0.114, 22, 1, true), mutedYellow);
-      label.position.y = 0.065; g.add(label);
-    });
+    const mesh = propMesh(g => g.add(drum.clone()));
     addProp(mesh, V3(x, 0.475, z), 0, [{ d: () => RAPIER.ColliderDesc.cylinder(0.465, 0.36), m: 27 }], SURF.drums);
   }
 }

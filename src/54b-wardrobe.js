@@ -26,6 +26,7 @@ const Wardrobe = (() => {
 
   let owned = new Set(['navy']), equipped = EMPTY(), trying = {}, sessionOnly = false;
   const listeners = [];
+  let leavePeek = null;
 
   const isItem = id => typeof id === 'string' && Object.hasOwn(ITEMS, id);
   function unlocked(id) {
@@ -96,6 +97,7 @@ const Wardrobe = (() => {
     notify();
   }
   function endTryOn() {
+    leavePeek?.();
     if (!Object.keys(trying).length) return;
     trying = {};
     notify();
@@ -162,9 +164,18 @@ const Wardrobe = (() => {
     preview.addEventListener('click', event => {
       const shop = dialog(); if (!shop) return;
       event.stopPropagation();
+      leavePeek?.();
       shop.classList.add('peek');
-      const back = () => { shop.classList.remove('peek'); removeEventListener('pointerdown', back, true); removeEventListener('keydown', back, true); };
-      setTimeout(() => { addEventListener('pointerdown', back, true); addEventListener('keydown', back, true); });
+      const back = leavePeek = () => {
+        shop.classList.remove('peek');
+        removeEventListener('pointerdown', back, true);
+        removeEventListener('keydown', back, true);
+        leavePeek = null;
+      };
+      // The opening press already happened. Listen now so the next input
+      // works even if it arrives before a zero-delay timer would fire.
+      addEventListener('pointerdown', back, true);
+      addEventListener('keydown', back, true);
     });
     listeners.push(paint);
     paint();

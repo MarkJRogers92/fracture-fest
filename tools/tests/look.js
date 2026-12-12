@@ -8,6 +8,7 @@
 //   ambient  foliage sways, 40 leaves or motes drift near the camera, both stop with reduced motion; surface detail
 //   shadows  (1.50) the patch fades smoothly to its edge; the crowd stands on ground, never foliage, and casts patches;
 //            the Mercy Ramp laundry cart gets its patch; patches lie along smooth slopes; replay moves them with the run
+//   signs    civic and freight atlas batches, shared drum geometry and car wash lettering
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const http = require('node:http');
@@ -549,6 +550,33 @@ async function replayShadows(browser, errors) {
 async function signs(browser, errors) {
   // (1.50) every Suds City board's lettering fits inside its board
   const page = await open(browser, seed(), errors);
+  // A separate material per board would undo the draw-call savings. Check the
+  // actual merged meshes and all UVs, including the inset from the atlas edges.
+  for (const [id, venue] of [['plaza', 'civic'], ['loading-dock', 'freight']]) {
+    await goCourse(page, id);
+    const art = await page.evaluate(venue => {
+      const out = { draws: 0, faces: 0, inset: true, drums: 0, drumShapes: 0 };
+      const drums = new Set();
+      FF.courseGroup.traverse(o => {
+        if (!o.isMesh) return;
+        if (o.geometry.name === 'freight-drum') { out.drums++; drums.add(o.geometry); }
+        if (o.material.map?.image?.dataset?.venue !== venue) return;
+        out.draws++;
+        const uv = o.geometry.attributes.uv;
+        out.inset &&= uv.array.every(v => v > 0 && v < 1);
+        out.faces += (o.geometry.index?.count ?? uv.count) / 6;
+      });
+      out.drumShapes = drums.size;
+      return out;
+    }, venue);
+    assert.equal(art.draws, 1, id + ' sign atlas in one draw');
+    assert.ok(art.faces >= 20 && art.inset, id + ' panels fit inside the atlas');
+    if (id === 'loading-dock') {
+      assert.equal(art.drums, 6, 'six independent freight drums');
+      assert.equal(art.drumShapes, 1, 'the six drums share one geometry');
+    }
+    console.log(`  ${id}: ${art.faces} panels in one draw`);
+  }
   await goCourse(page, 'carwash');
   const boards = await page.evaluate(() => {
     const out = []; const seen = new Set();

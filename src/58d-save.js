@@ -49,7 +49,9 @@ const SaveFile = (() => {
     let total = 0;
     for (const [key, value] of entries) {
       if (!transferable(key) || typeof value !== 'string') return bad("That save holds data this game doesn't use.");
-      if (value.length >= MAX_VALUE) return bad('That save is too large to load.');
+      // All rides, courses and rulesets share one ghost key. Its aggregate is
+      // bounded by MAX_TOTAL below, while individual records keep their cap.
+      if (key !== 'ff-ghost-v1' && value.length >= MAX_VALUE) return bad('That save is too large to load.');
       total += key.length + value.length;
     }
     if (total >= MAX_TOTAL) return bad('That save is too large to load.');

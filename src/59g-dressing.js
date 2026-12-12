@@ -95,7 +95,7 @@ const Dressing = (() => {
   const panel = $('dress-panel'), controls = $('dress-controls'), toggle = $('dress-toggle');
   toggle.onclick = () => toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') !== 'true'));
 
-  const available = () => !!slotsFor(activeCourse.id) && !isSafety() && !Career.active && !Iron.active && !Tutorial.active;
+  const available = () => !!slotsFor(activeCourse.id) && !isSafety() && !Career.active && !Iron.active && !Tutorial.active && !Circuit.active;
   const dressed = () => available() && Object.values(layout()).some(p => p !== 'none');
   const suffix = () => dressed() ? '+dressed' : '';
 

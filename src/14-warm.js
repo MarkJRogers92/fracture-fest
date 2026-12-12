@@ -32,7 +32,7 @@ const Warm = (() => {
     if (now !== signature) { done = new WeakSet(); signature = now; }
     const undo = [], parked = [];
     const set = (o, key, value) => { if (o[key] !== value) { undo.push([o, key, o[key]]); o[key] = value; } };
-    let left = false;
+    let left = false, drew = false;
     for (const t of templates) if (!t.parent) { scene.add(t); parked.push(t); }
     try {
       target ??= new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType });
@@ -56,7 +56,9 @@ const Warm = (() => {
           const lit = [];
           if (draw.length) world.traverse(o => { if (o.isLight) lit.push(o); });
           for (let i = 0; i < draw.length && !left; i += 12) {
-            if (performance.now() - start > budget) { left = true; break; }
+            // Gathering hidden objects can consume the whole slice on slow devices.
+            // Always complete one batch so a busy scene cannot starve the queue.
+            if (drew && performance.now() - start > budget) { left = true; break; }
             const batch = draw.slice(i, i + 12), mark = undo.length;
             for (const l of lit) set(l.layers, 'mask', l.layers.mask | 1 << LAYER);
             for (const o of batch) {
@@ -68,6 +70,7 @@ const Warm = (() => {
             const previous = renderer.getRenderTarget();
             renderer.setRenderTarget(target);
             renderer.render(world, eye);
+            drew = true;
             renderer.setRenderTarget(previous);
             for (const o of batch) { for (const m of materials(o)) done.add(m); if (o.geometry) done.add(o.geometry); }
             while (undo.length > mark) { const [o, key, value] = undo.pop(); o[key] = value; }

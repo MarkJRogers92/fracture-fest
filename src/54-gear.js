@@ -122,6 +122,18 @@ const Gear = (() => {
     afterPurchase?.();
   }
 
+  // A dialog's close event is queued. A run or a second visit can already
+  // have started by then, so restore the saved outfit before giving up focus.
+  function endPreview() {
+    shop.classList.remove('peek');
+    if (typeof Wardrobe !== 'undefined') Wardrobe.endTryOn();
+  }
+  function closeShop() {
+    if (!shop?.open) return;
+    endPreview();
+    shop.close();
+  }
+
   function buildShop() {
     shop = document.createElement('dialog');
     shop.className = 'gear-shop';
@@ -166,13 +178,13 @@ const Gear = (() => {
         showTab(tabs[at].dataset.gearTab); tabs[at].focus();
       });
     }
-    shop.querySelector('.gear-close').addEventListener('click', () => shop.close());
+    shop.querySelector('.gear-close').addEventListener('click', closeShop);
+    shop.addEventListener('cancel', endPreview);
     shop.addEventListener('keydown', event => event.stopPropagation());
-    // anything tried on goes back to the saved outfit, however the shop closes
     shop.addEventListener('close', () => {
+      if (shop.open) return; // stale event from a previous visit
       afterPurchase = undefined;
-      shop.classList.remove('peek');
-      if (typeof Wardrobe !== 'undefined') Wardrobe.endTryOn();
+      endPreview(); // also handles a native close outside the controls
       if (typeof Outfits !== 'undefined') Outfits.apply();
     });
 
@@ -302,5 +314,5 @@ const Gear = (() => {
   // extra credits for skills and gauntlet progress, on top of reward()
   function grant(n) { if (!(n > 0)) return 0; readWallet(); credits += Math.round(n); saveWallet(); return Math.round(n); }
   return { level, mitigation, reward, grant, spend, settleCareer, open, balance: () => credits, airControl: () => kits[kit].air, airSlow: () => items.focus.factors[level('focus')], windResist: () => items.windbreaker.factors[level('windbreaker')],
-    kitName: () => kits[kit].name, isOpen: () => Boolean(shop?.open), close: () => shop?.open && shop.close(), tab: () => shop?.open ? tab : null };
+    kitName: () => kits[kit].name, isOpen: () => Boolean(shop?.open), close: closeShop, tab: () => shop?.open ? tab : null };
 })();

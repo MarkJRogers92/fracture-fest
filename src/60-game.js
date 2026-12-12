@@ -415,6 +415,7 @@ function resetVisuals() {
 }
 
 function startRun() {
+  Circuit.onStart();
   if (balanceSeed !== null) {
     runRandom = seededRandom(balanceSeed + ':run');
     G.simT = 0;
@@ -428,19 +429,20 @@ function startRun() {
   CalledShot.start(balanceSeed !== null ? seededRandom(balanceSeed + ':called') : Math.random);
   Dressing.start();
   const dayNote = Lighting.nextRun();
-  RUN.contractId = isSafety() ? '' : Contracts.selected(activeCourse.id);
+  RUN.contractId = isSafety() || Circuit.active ? '' : Contracts.selected(activeCourse.id);
   placeCheckpointMarker(); SafetyMat.next();   // before the world is built: the Car Wash's foam cubes clear out of the mat
   buildPhysics(); resetVisuals(); positionIdleRider(); Ghost.reset(); activeCourse.reset?.(); updateHudCourse();
   RV.head.g.scale.setScalar(Mutators.headScale());
   G.cut = null; G.fovKick = 0; G.react = null;
   G.reportPending = false; G.slowCool = 0;
+  aimPips.visible = false;   // A restart from aim needs a fresh guide even before the first steering input.
   pendingRumble = null; nextRumble = 0;
   Object.assign(G, { seatNudged: false, landPhase: '', settleView: null, flightHint: false, groundT: 0, huckFrom: null, bailTicks: 0, bailOpenCue: false, parkT: 0, state: 'aim', aimYaw: 0, xrayCool: 0, charge: 0, charging: false, slowT: 0, slowScale: 1, timeScale: 1, hitStop: 0, xrayT: 0, xray: 0, flash: 0, shake: 0, cartIgnoreT: 0, lastClang: -1, stillT: 0, endT: 0, focusT: 0, shownScore: 0, painT: 0 });
   Object.assign(G.cam, { snap: true, userYaw: 0, userPitch: 0, zoom: 1 });
   showLayer('report', false); $('hud').classList.remove('hidden');
   $('settingsbtn').hidden = false; $('pop').classList.remove('show');
   Object.assign(G, { braceTime: BRACE_LIMIT, braced: false, braking: false, furthestZ: activeCourse.start.z });
-  $('scorelbl').textContent = isSafety() ? 'RIDER CONDITION' : 'POINTS';
+  $('scorelbl').textContent = isSafety() ? 'RIDER CONDITION' : Circuit.active ? 'STOP '+Circuit.leg+'/3' : 'POINTS';
   updateSafetyGear();
   updateSafetyDashboard();
   updateBailCue(); updateTouchControls();
@@ -453,7 +455,7 @@ function startRun() {
   Iron.hud();
   HUD.hint(isSafety()
     ? safetyGuide(0, `${SafetyMat.current ? `Aim at the ✚ beacon · crash mat ${SafetyMat.side()}` : Safety.stage(activeCourse.id)?.aim ?? 'Aim down the run'}${drillOn() && Drill.active.wind ? ` · ${Drill.windText(Drill.active.wind)}` : ''}${safetyMeter()}<small class="key-hint">← / → aim &nbsp; · &nbsp; hold ${braceKey()}, let go in the green part of the meter</small>`)
-    : `Aim the ${Vehicles.current.noun} · Release to launch<div class="power-track"><div id="meter" aria-hidden="true"><i></i><b></b></div><span class="power-value" aria-hidden="true">0%</span></div><small class="key-hint">The meter swings while you hold &nbsp; · &nbsp; ← / → aim &nbsp; · &nbsp; Space or A</small>`);
+    : `${Circuit.active ? '<span class="tour-objective">'+Circuit.goalText()+'</span>' : 'Aim the '+Vehicles.current.noun} · Release to launch<div class="power-track"><div id="meter" aria-hidden="true"><i></i><b></b></div><span class="power-value" aria-hidden="true">0%</span></div><small class="key-hint">The meter swings while you hold &nbsp; · &nbsp; ← / → aim &nbsp; · &nbsp; Space or A</small>`);
 }
 
 function launch() {
@@ -1180,7 +1182,8 @@ function showReport() {
     ? `Early by ${RUN.bailTiming.s.toFixed(2)} s · wait until the ${activeCourse.lipName} strip turns orange for a perfect bail.`
     : `Late by ${RUN.bailTiming.s.toFixed(2)} s · bail as soon as the ${activeCourse.lipName} strip turns orange.`);
   const runTip = RUN.huck ? `Perfect bail · ${RUN.maxAir.toFixed(1)} s best airtime` : bailNote || `Bail when the ${activeCourse.lipName} strip turns orange for extra lift.`;
-  const courseFirst = Boolean(Career.active || Daily.active);
+  const circuitHTML = Circuit.finish(baseTotal);
+  const courseFirst = Boolean(Career.active || Daily.active || Circuit.active);
   const headlineScore = courseFirst ? baseTotal : total;
   const t = RUN.admitted;
   $('report').innerHTML = `<div class="board"><div class="clip"></div><div class="paper" tabindex="-1">
@@ -1189,7 +1192,8 @@ function showReport() {
     <div class="totals"><div><div class="lbl">${courseFirst ? 'COURSE SCORE' : 'TOTAL SCORE'}</div><div class="big">${fmt(headlineScore)}</div>${contract.bonus ? `<small class="base-score">${courseFirst ? `Stunt payout +${fmt(contract.bonus[2])} · Total ${fmt(total)}` : `Course score ${fmt(baseTotal)}`}</small>` : ''}</div>
     <div><div class="lbl">${newBest ? 'NEW COURSE BEST' : 'COURSE BEST'}</div><div class="big" style="font-size:24px">${fmt(best)}</div></div>
     <div><div class="lbl">ESTIMATED BILL</div><div class="big" style="font-size:24px;color:#c0392b">$${fmt(bill)}</div></div>
-    <div class="report-actions"><button class="btn" id="againbtn">Retry (R)</button>${Replay.reportButtons()}<button class="quiet" id="coursesbtn">Courses</button></div></div>
+    <div class="report-actions">${Circuit.active ? '<button class="btn" id="tour-next" data-pad-default>'+(Circuit.leg===3?'New tour':'Pick boost')+'</button>' : ''}<button class="btn" id="againbtn">Retry (R)</button>${Replay.reportButtons()}<button class="quiet" id="coursesbtn">${Circuit.active?'Exit tour':'Courses'}</button></div></div>
+    ${circuitHTML}
     ${career?.html ?? ''}
     <p class="trial-tip report-note">${[runTip.replace(/\.$/, ''), ghostNote, ghostSaved && 'New ghost saved'].filter(Boolean).join(' · ')}${Replay.bailLink()}</p>
     ${withAchievements(rank.html, achieved)}
@@ -1200,7 +1204,7 @@ function showReport() {
     <div class="inj"><h4>DIAGNOSES (${inj.length})</h4>${rows}${bon.length ? `<h4>STYLE BONUSES</h4>${bonRows}` : ''}${trickRows ? `<h4>AIR TRICKS (${(RUN.tricks || []).length})</h4>${trickRows}` : ''}${calledRow ? `<h4>CALLED SHOT</h4>${calledRow}` : ''}${dressRows ? `<h4>SET DRESSING</h4>${dressRows}` : ''}${citeRow ? `<h4>SECURITY</h4>${citeRow}` : ''}
     <div class="note">Dr's note: ${doctorNote()}</div></div></div>
     </div></div>`;
-  showReportLayer(); bindCareerReport(career);
+  showReportLayer(); bindCareerReport(career); Circuit.bind();
   const [verdict, tone] = arcadeVerdict(total, RUN.fractures);
   reportFlourish({ value: headlineScore, format: v => fmt(v), stamp: `<small>Condition</small>${verdict}`, tone, record: newBest && previous > 0 ? `New record! +${fmt(baseTotal - previous)}` : '' });
 }
@@ -1403,7 +1407,7 @@ $('help-back').onclick = () => (pauseFromTitle ? pauseDialog.close() : showPause
 $('pm-settings').onclick = () => showPausePane('settings');
 $('pm-controls').onclick = () => showPausePane('help');
 $('pm-restart').onclick = () => { pauseDialog.close(); startRun(); };
-$('pm-tutorial').onclick = () => { const skip = Tutorial.active; pauseDialog.close(); if (skip) Tutorial.finish(false); else Tutorial.start(true); };
+$('pm-tutorial').onclick = () => { const skip = Tutorial.active; pauseDialog.close(); Circuit.leave(); if (skip) Tutorial.finish(false); else Tutorial.start(true); };
 pauseDialog.addEventListener('cancel', event => { if (pausePane !== 'main' && !pauseFromTitle) { event.preventDefault(); pauseBack(); } });
 pauseDialog.addEventListener('close', () => { UI.sound('close'); if (isDriving()) canvas.focus({ preventScroll: true }); else if (G.state === 'title') UI.arrive($('title')); });
 $('exit-run').onclick = () => { pauseDialog.close(); openCoursePicker(true); };
@@ -1531,6 +1535,7 @@ function updateCoursePicker() {
   updateMutatorPicker();
   for (const button of modeButtons) button.setAttribute('aria-pressed', button.dataset.mode === (Career.viewing ? 'career' : mode));
   const career = Career.viewing;
+  $('circuitbtn').hidden = career || isSafety();
   $('career-board').hidden = !career;
   for (const id of ['ride-picker', 'course-picker', 'course-goals']) $(id).hidden = career;
   if (career) { $('mutator-picker').hidden = true; Career.render($('career-board')); }
@@ -1603,6 +1608,7 @@ $('course-picker').addEventListener('keydown', event => {
   cycleCourse(event.code === 'ArrowRight' ? 1 : -1).focus();
 });
 function openCoursePicker(focus = false) {
+  Circuit.leave();
   G.reportPending = false;
   Daily.end(); Iron.end(); Drill.end(); Iron.hud(); Career.leave();
   const previous = Tutorial.leave();
@@ -1693,7 +1699,7 @@ function actionUp() {
   if (G.state === 'aim' && G.charging) { G.charging = false; launch(); }
 }
 addEventListener('keydown', e => {
-  if (G.splash || Scout.active) return;
+  if (G.splash || Scout.active || Circuit.open) return;
   if (Tutorial.blocking()) {
     if (e.code === 'Escape') { e.preventDefault(); $('tut-later')?.click(); }
     else if (e.code === 'Tab') {
@@ -1749,7 +1755,10 @@ for (const button of document.querySelectorAll('[data-drive]')) {
     G.keys[code] = false;
     if (code === 'Space') {
       if (launchIfCharging) actionUp();
-      else { G.charging = false; G.actionHeld = false; G.wantsBrace = G.wantsFlail = false; }
+      else {
+        G.charging = false; G.actionHeld = false; G.wantsBrace = G.wantsFlail = false;
+        if (G.state === 'aim') G.charge = 0;
+      }
     }
   };
   button.onpointerup = e => release(e, true);
@@ -1781,7 +1790,10 @@ coarsePointer.addEventListener('change', updateTouchControls);
 function pollGamepad() {
   const pad = Array.from(navigator.getGamepads?.() || []).find(p => p?.mapping === 'standard');
   if (!pad) {
-    if (padOwnsCharge) { padOwnsCharge = false; G.charging = false; G.actionHeld = false; G.wantsBrace = G.wantsFlail = false; }
+    if (padOwnsCharge) {
+      padOwnsCharge = false; G.charging = false; G.actionHeld = false; G.wantsBrace = G.wantsFlail = false;
+      if (G.state === 'aim') G.charge = 0;
+    }
     padSteer = 0; padForward = 0; padBrake = false; previousPad = [];
     return;
   }
@@ -1790,6 +1802,7 @@ function pollGamepad() {
   if (pressed.some(Boolean)) G.padSeen = true;
   // splash: any button starts
   if (G.splash) { if (pressed.some((p, i) => p && !previousPad[i])) G.splashDismiss?.(); previousPad = pressed; return; }
+  if (Circuit.open) { Circuit.pad(pad, pressed, just); previousPad = pressed; return; }
   if (Scout.active) { Scout.pad(pad, pressed, just); previousPad = pressed; return; }
   // menus: the d-pad and stick move focus, A presses, B backs out
   if (Gear.isOpen() || Stats.isOpen()) {
@@ -2110,6 +2123,6 @@ window.__boot?.(1, 'Ready');
 const RIDE_CONTACT = { cart: 0.55, wheelchair: 0.45, wagon: 0.6, chair: 0.42, gurney: 0.8 };
 Look.contact.add(cartGroup, () => RIDE_CONTACT[Vehicles.current.id] ?? 0.55, 'ride');
 Look.contact.add(RV.pelvis.g, 0.34, 'rider', { rest: 0.12, when: () => !(Replay.active ? Replay.riderAttached : G.riderAttached) });
-window.FF = { THREE, Warm, courseChallenges, Look, Ambient, MAT, macroVar, antialiasPass, icon, RV, Wardrobe, Outfits, chooseRide, Stats, Toast, setXray, setRiderStyle: rider => { settings.rider = rider; applySettings(); }, Rank, SaveFile, Friends, refreshTitle: () => updateCoursePicker(), get courseGroup() { return courseGroup; }, get STATIC() { return STATIC; }, setFace, get face() { return currentFace; }, CalledShot, Dressing, SafetyMat, Medic, Guard, Attendant, Fans, Drill, Wind, Scars, get texts() { return FX.texts; }, Tutorial, UI, Career, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails, Mall, Glass, MALL: { TOP: MALL_TOP, LIP: MALL_LIP, LIP_Y: MALL_LIP_Y, HALF: MALL_HALF, FOUNTAIN: MALL_FOUNTAIN, FOOD: MALL_FOOD, WINDOW_Z: MALL_WINDOW_Z } };
+window.FF = { THREE, Circuit, Warm, courseChallenges, Look, Ambient, MAT, macroVar, antialiasPass, icon, RV, Wardrobe, Outfits, chooseRide, Stats, Toast, setXray, setRiderStyle: rider => { settings.rider = rider; applySettings(); }, Rank, SaveFile, Friends, refreshTitle: () => updateCoursePicker(), get courseGroup() { return courseGroup; }, get STATIC() { return STATIC; }, setFace, get face() { return currentFace; }, CalledShot, Dressing, SafetyMat, Medic, Guard, Attendant, Fans, Drill, Wind, Scars, get texts() { return FX.texts; }, Tutorial, UI, Career, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails, Mall, Glass, MALL: { TOP: MALL_TOP, LIP: MALL_LIP, LIP_Y: MALL_LIP_Y, HALF: MALL_HALF, FOUNTAIN: MALL_FOUNTAIN, FOOD: MALL_FOOD, WINDOW_Z: MALL_WINDOW_Z } };
 FF.advance = (sec, fps = 60, render = true) => { for (let i = 0; i < sec * fps; i++) { if (G.state === 'report' && !Replay.active) { if (Medic.busy) Medic.update(1 / fps); if (Attendant.busy) Attendant.update(1 / fps); if (Guard.busy) Guard.update(1 / fps); } update(1 / fps); } if (render) { composer.render(1 / fps); Guard.drawFeed(); } };
 FF.key = (code, type = 'keydown') => dispatchEvent(new KeyboardEvent(type, { code }));

@@ -77,7 +77,7 @@ const Replay = (() => {
 
   function impact(speed, surface, tier, effect) {
     if (!recording || speed < 3.2 || speed <= (recording.pendingHit?.speed ?? 0)) return;
-    recording.pendingHit = { speed, sound: surface.metal ? 'clang' : 'thud', tier, effect };
+    recording.pendingHit = { speed, surface: surface.name, sound: surface.metal ? 'clang' : 'thud', tier, effect };
   }
 
   // a landed air trick, so the report can replay the best one in slow motion
@@ -104,6 +104,7 @@ const Replay = (() => {
     const peakIndex = peakInjury ? run.injuries.indexOf(peakInjury) : -1;
     run.highlight = Math.min(run.end, run.peak?.time ?? run.frames.find(frame => frame.diagnoses > peakIndex)?.time ?? 0);
     run.bestTrick = run.tricks.reduce((best, t) => !best || t.pts > best.pts ? t : best, null);
+    run.moments = moments(run);
     delete run.nodes;
     latest = run;
     const key = run.key;
@@ -166,7 +167,21 @@ const Replay = (() => {
       if (Number.isFinite(floor)) camera.position.y = Math.max(camera.position.y, floor + 1.1);
       camera.lookAt(scratchTarget);
     }
-    const fov = closeup ? 46 : wide ? 54 : mix(a.fov, b.fov);
+    let fov = closeup ? 46 : wide ? 54 : mix(a.fov, b.fov);
+    // Start each seek from the recorded pose. Rotate within the same line
+    // of sight; moving the camera could put it inside intervening scenery.
+    if (a !== playback.saved && !wide && !closeup) {
+      clipRider.subVectors(RV.chest.g.position, camera.position).applyQuaternion(nextRotation.copy(camera.quaternion).invert());
+      const shot = playback.run.apexShot;
+      const focus = shot && !settings.motion ? shot.strength * THREE.MathUtils.smoothstep(1 - Math.abs(playback.time - shot.time) / shot.width, 0, 1) : 0;
+      fov *= 1 - 0.5 * focus;
+      const h = -clipRider.z * Math.tan(fov * Math.PI / 360);
+      if (h > 0.01) {
+        const w = h * camera.aspect * lerp(camera.aspect < 0.85 ? 0.34 : 0.52, 0.13, focus);
+        nextTarget.set(clamp(clipRider.x, -w, w), clamp(clipRider.y, -h * 0.12, h * 0.46), clipRider.z);
+        if (!nextTarget.equals(clipRider)) camera.quaternion.multiply(nextRotation.setFromUnitVectors(nextTarget.normalize(), clipRider.normalize()));
+      }
+    }
     if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
     sky.position.copy(camera.position);
     placeSunShadows(scratchTarget);
@@ -187,6 +202,92 @@ const Replay = (() => {
     return G.xrayOn;
   }
 
+  // Find poses in the actual recording. Slow motion and hit-stop decouple the
+  // replay clock from physics time. Store only the matching recording times.
+  function moments(run) {
+    const { frames } = run, marks = [];
+    const add = (frame, id, label, description, color) => {
+      if (frame) marks.push({ time: frame.time, id, label, description, color });
+    };
+    const release = frames.findIndex(f => !f.attached);
+    if (release >= 0) {
+      add(frames[release], 'release', run.bail ? 'Bail' : 'Lift', run.bail ? 'Bail · ' + run.bail.verdict : 'Rider leaves the seat', '#70dcff');
+      // The first flight only. Ignore later bounces and downhill tumbles.
+      const y = (2 + ORDER.indexOf('pelvis')) * 7 + 1;
+      let top = release, last = release;
+      for (let i = release + 1; i < frames.length && frames[i].air; i++) {
+        last = i;
+        if (frames[i].transforms[y] > frames[top].transforms[y]) top = i;
+      }
+      const rise = frames[top].transforms[y] - frames[release].transforms[y];
+      if (rise > 0.1) {
+        const { time, transforms: p, fov } = frames[top];
+        add(frames[top], 'apex', 'Apex', 'Apex · +' + rise.toFixed(1) + ' m', '#5de7b5');
+        // The live camera also frames the planned landing, leaving a tiny rider
+        // on long flights. Size the lens move once, independent of playback rate.
+        const width = Math.min(1.45, time - frames[release].time, frames[last].time - time);
+        const i = 7 * (2 + ORDER.indexOf('chest'));
+        const halfHeight = Math.hypot(p[i] - p[0], p[i+1] - p[1], p[i+2] - p[2]) * Math.tan(fov * Math.PI / 360);
+        const strength = THREE.MathUtils.smoothstep(halfHeight, 5.5, 8.5) * THREE.MathUtils.smoothstep(width, 0.5, 1.2);
+        if (strength) run.apexShot = { time, width, strength };
+      }
+    }
+    if (run.peak) add(frames.find(f => f.time >= run.peak.time) ?? frames.at(-1), 'hit', 'Hit', run.peak.surface ? 'Hit · ' + run.peak.surface : 'Strongest impact', '#ffac76');
+    const x = gradeKeys.indexOf('uXray');
+    const peak = frames.reduce((a, b) => a.grade[x] >= b.grade[x] ? a : b);
+    if (peak.grade[x] > 0.35) add(peak, 'xray', 'X-ray', 'Clearest X-ray frame', '#dfa9ff');
+    return marks.sort((a, b) => a.time - b.time);
+  }
+
+  function makeTimeline(percent) {
+    const { run, low, high, bail } = playback;
+    const row = $('replay-moments'), pulses = $('replay-pulses');
+    row.replaceChildren(); pulses.replaceChildren();
+    playback.jumps = [];
+    if (high <= low) return;
+    const bar = time => {
+      const mark = document.createElement('i');
+      mark.style.left = percent(time);
+      pulses.append(mark);
+      return mark;
+    };
+    for (const hit of run.impacts) if (hit.time >= low && hit.time <= high) {
+      bar(hit.time).style.height = (3 + 10 * hit.speed / run.peak.speed) + 'px';
+    }
+    if (bail) return;   // this view already has the dedicated press / release controls
+    for (const m of run.moments) if (m.time >= low && m.time <= high) {
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.dataset.moment = m.id;
+      btn.style.setProperty('--cue', m.color);
+      const at = (m.time - low).toFixed(2) + ' s';
+      btn.textContent = m.label;
+      const stamp = document.createElement('small');
+      stamp.textContent = at; btn.append(stamp);
+      btn.title = m.description + ' · ' + at;
+      btn.setAttribute('aria-label', btn.title);
+      btn.onclick = () => seek(m.time);
+      row.append(btn);
+      playback.jumps.push({ btn, time: m.time, description: m.id !== 'xray' && m.description });
+      if (m.id !== 'hit') {
+        const pin = bar(m.time); pin.className = 'pin'; pin.style.setProperty('--cue', m.color);
+      }
+    }
+  }
+
+  // Samples can be further apart than 1/30 s after a dropped frame. Step to
+  // real poses, stopping at clip limits even when a cut falls between poses.
+  function stepFrame(dir) {
+    const { run, frameIndex, time, low, high } = playback;
+    const i = dir > 0 ? frameIndex + 1 : frameIndex - (run.frames[frameIndex].time >= time ? 1 : 0);
+    seek(run.frames[i]?.time ?? (dir > 0 ? high : low));
+  }
+
+  function tools(open) {
+    controls.classList.toggle('tools-open', open);
+    $('replay-tools').setAttribute('aria-expanded', String(open));
+    $('replay-tools').textContent = open ? 'Less' : 'More';
+  }
+
   function createControls() {
     const overlay = document.createElement('section');
     overlay.id = 'ff-replay';
@@ -199,49 +300,79 @@ const Replay = (() => {
       <div id="replay-impact"></div>
       <div id="replay-air" hidden><span></span><meter min="0" max="1" value="0" aria-label="Air control reserve" title="Air control reserve"></meter></div>
       <span id="replay-clock"></span></div>
-      <div class="replay-timeline">
-      <input id="replay-time" type="range" min="0" step="0.01" aria-label="Replay position">
-      <div id="replay-cues">
-      <span id="replay-bail-ticks" aria-hidden="true" hidden><i></i><i></i></span>
-      <button id="replay-peak" type="button" aria-label="Seek to strongest impact" title="Strongest impact" hidden><i aria-hidden="true"></i></button></div>
+      <div class="replay-seek">
+        <button id="replay-prev" class="replay-step" type="button" title="Previous frame (,)" aria-label="Previous frame" aria-keyshortcuts=","><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2 3h2v12H2zm4 6 10-6v12z"/></svg></button>
+        <div class="replay-timeline">
+          <input id="replay-time" type="range" min="0" step="0.01" aria-label="Replay position">
+          <div id="replay-cues">
+            <div id="replay-pulses" aria-hidden="true"></div>
+            <span id="replay-bail-ticks" aria-hidden="true" hidden><i></i><i></i></span>
+            <button id="replay-peak" type="button" aria-label="Seek to strongest impact" title="Strongest impact" hidden><i aria-hidden="true"></i></button>
+          </div>
+        </div>
+        <button id="replay-next" class="replay-step" type="button" title="Next frame (.)" aria-label="Next frame" aria-keyshortcuts="."><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M14 3h2v12h-2zM2 3l10 6-10 6z"/></svg></button>
       </div>
       <div class="replay-transport">
-      <button id="replay-play" data-pad-default type="button">Pause</button>
-      <div id="replay-bail-jumps" hidden>
-      <button id="replay-press" type="button" aria-label="Jump to bail press">Press</button>
-      <button id="replay-release" type="button" aria-label="Jump to rider release">Release</button></div></div>
-      <div class="replay-actions"><button id="replay-full" type="button">Full run</button><button id="replay-bail" type="button" hidden>Bail timing</button><button id="replay-highlight" type="button">Biggest hit</button>
-      <button id="replay-best" type="button">Top run</button><button id="replay-trick" type="button">Best trick</button><button id="replay-clip" type="button" title="Record this replay to a video file">● Save clip</button>
-      <select class="replay-export-format" id="replay-format" aria-label="Clip format"><option value="view">Original</option><option value="portrait">Portrait 9:16</option></select>
-      <button id="replay-postcard" type="button" title="Save this moment as a postcard image (C)">Postcard</button></div>
-      <div class="replay-options">
-      <label for="replay-camera">Camera</label><select id="replay-camera"><option value="director">Director</option><option value="wide">Wide</option></select>
-      <label for="replay-speed">Speed</label><select id="replay-speed"><option value="1">1×</option><option value="0.5">½×</option><option value="0.25">¼×</option></select></div></div>`;
+        <button id="replay-play" data-pad-default type="button">Pause</button>
+        <div id="replay-moments" class="replay-actions" role="group" aria-label="Jump to a moment"></div>
+        <div id="replay-bail-jumps" class="replay-actions" hidden>
+          <button id="replay-press" type="button" aria-label="Jump to bail press">Press</button>
+          <button id="replay-release" type="button" aria-label="Jump to rider release">Release</button>
+        </div>
+        <button type="button" id="replay-tools" class="replay-actions" aria-expanded="false" aria-controls="replay-desk">More</button>
+      </div>
+      <div class="replay-actions" id="replay-desk">
+        <div class="replay-presets">
+          <button id="replay-full" type="button">Full run</button><button id="replay-bail" type="button" hidden>Bail timing</button>
+          <button id="replay-highlight" type="button">Biggest hit</button><button id="replay-best" type="button">Top run</button><button id="replay-trick" type="button">Best trick</button>
+          <div class="replay-options">
+            <label for="replay-camera">Camera</label><select id="replay-camera"><option value="director">Director</option><option value="wide">Wide</option></select>
+            <label for="replay-speed">Speed</label><select id="replay-speed"><option value="1">1×</option><option value="0.5">½×</option><option value="0.25">¼×</option></select>
+          </div>
+        </div>
+        <div class="replay-export">
+          <button id="replay-clip" type="button" title="Record this replay to a video file">● Save clip</button>
+          <select class="replay-export-format" id="replay-format" aria-label="Clip format"><option value="view">Original</option><option value="portrait">Portrait 9:16</option></select>
+          <button id="replay-postcard" type="button" title="Save this moment as a postcard image (C)">Postcard</button>
+        </div>
+      </div></div>`;
     const style = document.createElement('style');
     style.textContent = `#ff-replay{position:fixed;inset:0;z-index:25;pointer-events:none;font-size:13px;color:#fff}
       #ff-replay .replay-header,#ff-replay .replay-console{background:linear-gradient(150deg,#132037f5,#09121ef5);border:1px solid #42536b;border-radius:12px;box-shadow:0 8px 30px #0007}
-      #ff-replay .replay-header{position:absolute;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(700px,calc(100% - 24px));padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+      #ff-replay .replay-header{position:absolute;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(800px,calc(100% - 24px));padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px}
       #ff-replay b{font-family:Bungee,system-ui,sans-serif;font-weight:900;color:var(--yel);font-size:clamp(14px,4vw,19px);display:block}
       #replay-mode{font-weight:700;color:#dce7f1}
-      #ff-replay .replay-console{position:absolute;bottom:max(14px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(700px,calc(100% - 24px));max-height:calc(100dvh - 88px);overflow:auto;padding:10px 12px;pointer-events:auto}
-      body:has(#ff-replay:not([hidden])) :is(#hud,#cctv){visibility:hidden}
-      #ff-replay .replay-transport,#ff-replay .replay-actions,#replay-bail-jumps:not([hidden]){display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-      #ff-replay .replay-transport{margin:2px 0 8px}
-      #ff-replay .replay-actions{border-top:1px solid #ffffff22;padding-top:8px}
-      #ff-replay #replay-play{min-width:66px;background:var(--yel);border-color:var(--yel);color:#171b20}
+      #ff-replay .replay-console{position:absolute;bottom:max(14px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(800px,calc(100% - 24px));max-height:calc(100dvh - 88px);overflow:auto;padding:10px 12px;pointer-events:auto}
+      body:has(#ff-replay:not([hidden])) :is(#hud,#cctv,.ach-toast){visibility:hidden}
+      #ff-replay .replay-seek,#ff-replay .replay-transport,#replay-moments,#replay-bail-jumps,#ff-replay .replay-presets,#ff-replay .replay-export{display:flex;align-items:center;gap:6px}
+      #ff-replay .replay-transport{margin-top:4px}
+      #ff-replay .replay-presets,#ff-replay .replay-export{flex-wrap:wrap}
+      #ff-replay .replay-export{margin-top:6px}
+      .ff-no-save #ff-replay .replay-export{display:none}
+      #replay-desk{margin-top:8px;border-top:1px solid #ffffff22;padding-top:8px}
+      #ff-replay .replay-options{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-left:auto;color:#dce7f1;font-weight:700}
+      #ff-replay #replay-play{min-width:74px;background:var(--yel);border-color:var(--yel);color:#171b20}
       #ff-replay #replay-press{border-color:#ffd57c;color:#ffe5a8}
       #ff-replay #replay-release{border-color:#7fe4ff;color:#c4f5ff}
       #ff-replay :is(#replay-press,#replay-release):hover{color:#171b20}
-      #replay-bail-ticks i{position:absolute;top:2px;height:10px;width:3px;border-radius:1px;transform:translateX(-50%)}
+      #ff-replay .replay-step{flex:none;display:grid;place-items:center;width:44px;height:44px;padding:0}
+      #ff-replay .replay-step svg{width:16px;fill:currentColor}
+      #replay-moments,#replay-bail-jumps{flex:1}
+      #replay-moments:empty,#replay-tools{display:none}
+      #ff-replay [data-moment]{flex:1;min-width:40px;padding-inline:2px;box-shadow:inset 0 -3px var(--cue);font-variant-numeric:tabular-nums}
+      #ff-replay [data-moment] small{font-weight:600;margin-left:8px;color:var(--cue);font-size:12px}
+      #ff-replay [data-moment]:is([aria-current=true],:hover){color:#081426;background:var(--cue);border-color:var(--cue)}
+      #ff-replay [data-moment]:is([aria-current=true],:hover) small{color:inherit}
+      #replay-bail-ticks i,#replay-pulses i{position:absolute;bottom:3px;height:11px;width:3px;border-radius:2px;transform:translateX(-50%);background:#ff9961}
+      #replay-pulses i.pin{height:14px;width:4px;background:var(--cue)}
       #replay-bail-ticks i:first-child{left:var(--press);background:#ffd57c}
       #replay-bail-ticks i:last-child{left:var(--release);background:#7fe4ff}
-      #ff-replay .replay-options{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:7px;color:#dce7f1;font-weight:700}
       #ff-replay select{min-height:32px;padding:3px 6px;background:#243348;color:white;border:1px solid rgba(255,255,255,.24);border-radius:7px;font:700 13px Inter,system-ui,sans-serif}
       #ff-replay button{min-height:40px;padding:5px 10px;border:1px solid rgba(255,255,255,.24);border-radius:7px;background:#243348;color:white;font:700 13px Inter,system-ui,sans-serif;cursor:pointer;pointer-events:auto}
       #ff-replay button:hover,#ff-replay button[aria-pressed=true]{color:#151915;background:var(--yel);border-color:var(--yel)}
       #ff-replay button:focus-visible,#ff-replay select:focus-visible,#replay-time:focus-visible{outline:2px solid #7fe4ff;outline-offset:2px}
-      #ff-replay .replay-timeline{position:relative;padding-bottom:17px}
-      #replay-time{width:100%;height:20px;margin:0;accent-color:var(--yel);cursor:pointer}
+      #ff-replay .replay-timeline{flex:1;min-width:0;position:relative;padding-bottom:17px}
+      #replay-time{display:block;width:100%;height:25px;margin:0;accent-color:var(--yel);cursor:pointer}
       #replay-cues{position:absolute;bottom:0;left:8px;right:8px;height:20px;pointer-events:none}
       #ff-replay #replay-peak{position:absolute;top:0;left:var(--peak,50%);transform:translateX(-50%);border:0;background:transparent;min-height:0;width:30px;height:20px;padding:2px}
       #replay-peak i{display:inline-block;position:relative;top:-1px;width:8px;height:8px;transform:rotate(45deg);border-radius:1px;background:#ffbc79}
@@ -256,21 +387,47 @@ const Replay = (() => {
       #replay-impact{flex:1;min-width:0;color:#f7dfc8;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
       #replay-air{display:flex;align-items:center;gap:6px;flex:none;color:#9be8f0;font-weight:700;white-space:nowrap}
       #replay-air meter{width:42px;height:12px;accent-color:#9be8f0}
-      @media(max-width:420px){
-        #ff-replay button{padding:5px 7px;font-size:12px}
-        #replay-clock,#replay-air,#ff-replay .replay-options,#ff-replay select{font-size:11px}
-        #ff-replay #replay-play{min-width:52px}
+      @media(max-width:760px),(max-height:540px){
+        #ff-replay .replay-header,#ff-replay .replay-console{width:calc(100% - 16px - env(safe-area-inset-left) - env(safe-area-inset-right));padding:6px 8px}
+        #ff-replay .replay-header{top:max(6px,env(safe-area-inset-top))}
+        #ff-replay .replay-console{bottom:max(6px,env(safe-area-inset-bottom));max-height:calc(100dvh - 90px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+        #replay-tools{display:block;margin-left:auto}
+        #ff-replay:not(.tools-open) #replay-desk{display:none}
+        #ff-replay button,#ff-replay select{font-size:12px;min-height:44px;padding:4px 7px}
+        #ff-replay .replay-options{margin-left:0}
+        #ff-replay .replay-console :is(.replay-transport,#replay-moments,.replay-export){gap:4px}
+        #replay-clock,#replay-air,#ff-replay .replay-status,#ff-replay .replay-options,#ff-replay select{font-size:11px}
         #replay-air meter{width:32px}
+      }
+      @media(max-width:600px){
+        #ff-replay [data-moment] small{display:none}
+        #ff-replay #replay-play{min-width:54px}
+        #ff-replay .replay-status{gap:4px}
+        #ff-replay #replay-air{max-width:49%}
+        #replay-air span{overflow:hidden;text-overflow:ellipsis}
+      }
+      @media(max-width:365px){
+        #ff-replay .replay-header,#ff-replay .replay-console{padding-inline:5px}
+        #ff-replay .replay-console button{padding-inline:4px;font-size:11px}
+        #ff-replay .replay-console select{padding-inline:2px}
+        #ff-replay #replay-play{min-width:47px}
+      }
+      @media(max-height:540px) and (min-width:640px){
+        #ff-replay .replay-header>div{display:flex;gap:10px;align-items:center}
+        #ff-replay .replay-console:not(:has(#replay-clip.rec)){padding-block:4px}
       }`;
     document.head.append(style);
     document.body.append(overlay);
     $('replay-back').onclick = close;
     $('replay-play').onclick = togglePlay;
+    $('replay-prev').onclick = () => stepFrame(-1);
+    $('replay-next').onclick = () => stepFrame(1);
+    $('replay-tools').onclick = () => tools(!controls.classList.contains('tools-open'));
     $('replay-full').onclick = () => select(latest, 'full');
     $('replay-highlight').onclick = () => select(playback.run, 'highlight');
     $('replay-bail').onclick = () => select(playback.run, 'bail');
     $('replay-best').onclick = () => select(bestRuns.get(latest.key), 'best');
-    $('replay-trick').onclick = () => select(latest, 'trick');
+    $('replay-trick').onclick = () => select(playback.run, 'trick');
     $('replay-clip').onclick = () => clip ? stopClip(clip.phase !== 'recording') : saveClip();
     $('replay-postcard').onclick = () => savePostcard();
     $('replay-time').oninput = event => seek(+event.currentTarget.value);
@@ -328,7 +485,7 @@ const Replay = (() => {
     const bestLabel = !run.safety ? `${fmt(run.total)} pts` : `${run.frames.at(-1).score}% condition`;
     $('replay-mode').textContent = bail ? `Bail timing · ${bail.verdict}` : best ? `Best trick · ${best.name} · ${fmt(best.pts)} pts` : mode === 'best' ? `Session best · ${bestLabel}` : highlight ? 'Biggest hit' : 'Last run';
     $('replay-trick').setAttribute('aria-pressed', String(!!best));
-    $('replay-trick').hidden = !latest.bestTrick;
+    $('replay-trick').hidden = !run.bestTrick;
     $('replay-bail').hidden = run.bail?.release == null;
     $('replay-bail').setAttribute('aria-pressed', String(!!bail));
     $('replay-full').setAttribute('aria-pressed', String(mode === 'full'));
@@ -348,6 +505,7 @@ const Replay = (() => {
       bailTicks.style.setProperty('--press', percent(bail.press));
       bailTicks.style.setProperty('--release', percent(bail.release));
     }
+    makeTimeline(percent);
     seek(playback.low, false);
   }
 
@@ -381,7 +539,8 @@ const Replay = (() => {
       if (frames[middle].time <= time) first = middle;
       else last = middle;
     }
-    const a = time >= frames[last].time ? frames[last] : frames[first];
+    playback.frameIndex = time >= frames[last].time ? last : first;
+    const a = frames[playback.frameIndex];
     const b = frames[last];
     const xray = showFrame(a, b, a === b ? 0 : (time - a.time) / (b.time - a.time), wide);
     Feedback.replay(run.impacts, time, settings.motion, xray);
@@ -389,13 +548,27 @@ const Replay = (() => {
     bloom.threshold = 0.95 + grade.uniforms.uXray.value * 3;
     const injury = run.injuries[a.diagnoses - 1];
     const bail = playback.bail;
-    setHudText($('replay-impact'), bail ? (time < bail.press ? 'Approaching' : time < bail.release ? 'Bail pressed' : 'Rider released') : injury ? `${xray ? 'X-RAY · ' : ''}${injury.label} · ${injury.detail}` : '');
+    let caption = '';
     showAirControl(a.air);
+    for (const jump of playback.jumps) {
+      const selected = !playing && Math.abs(time - jump.time) < 0.005;
+      if (selected && jump.description) caption = jump.description;
+      if (jump.selected !== selected) {
+        jump.selected = selected;
+        jump.btn.setAttribute('aria-current', String(selected));
+      }
+    }
+    if (bail) caption = time < bail.press ? 'Approaching' : time < bail.release ? 'Bail pressed' : 'Rider released';
+    else if (!caption && injury) caption = `${xray ? 'X-RAY · ' : ''}${injury.label} · ${injury.detail}`;
+    setHudText($('replay-impact'), caption);
     $('replay-time').value = time;
-    setHudText($('replay-clock'), `${(time - low).toFixed(1)} / ${(high - low).toFixed(1)} s · ${run.safety ? a.score + '% condition' : fmt(a.score) + ' pts'}`);
+    setHudText($('replay-clock'), `${(time - low).toFixed(playing ? 1 : 2)} / ${(high - low).toFixed(1)} s · ${run.safety ? a.score + '% condition' : fmt(a.score) + ' pts'}`);
     setHudText($('replay-play'), playing ? 'Pause' : time >= high ? 'Replay' : 'Play');
     sceneDirty = true;
   }
+
+  // A paused replay does not get a normal frame after the canvas is resized.
+  addEventListener('resize', () => { if (playback && !clip && !playback.playing) draw(); });
 
   function update(dt) {
     if (!playback.playing) return;
@@ -429,6 +602,9 @@ const Replay = (() => {
     for (const el of controls.querySelectorAll('input, select, button')) {
       if (el.id !== 'replay-clip' && el.id !== 'replay-back') el.disabled = locked;
     }
+    // Keep the export controls reachable when recording via a controller on a phone.
+    // Preserve the drawer across segment changes and a return from the report.
+    if (locked && $('replay-tools').offsetWidth) tools(true);
     $('replay-clip').classList.toggle('rec', locked);
     $('replay-clip').disabled = false;
     $('replay-clip').textContent = locked ? 'Cancel preparation' : '● Save clip';
@@ -711,6 +887,9 @@ const Replay = (() => {
     if (!playback) return false;
     if (event.code === 'Escape') { event.preventDefault(); close(); }
     else if (clip) return true;
+    else if ((event.code === 'Comma' || event.code === 'Period') && !event.ctrlKey && !event.altKey && !event.metaKey) {
+      event.preventDefault(); stepFrame(event.code === 'Comma' ? -1 : 1);
+    }
     else if (event.code === 'KeyC') { event.preventDefault(); if (!event.repeat) savePostcard(); }
     else if (event.code === 'KeyP' || (event.code === 'Space' && !event.target.matches?.('input,button,select'))) {
       event.preventDefault();

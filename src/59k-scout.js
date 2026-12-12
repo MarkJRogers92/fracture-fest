@@ -10,7 +10,7 @@ const Scout = (() => {
     'loading-dock': [
       [[8, 10, 7], [0, 3.8, -5], 'Loading bay', 'Follow the lane markings to pick a landing before you launch.', 'Find the beacon before you charge. The dock edge launches you.'],
       [[-5, 6, -4], [0, 1, 4], 'The drop', 'Bail on orange to carry your speed over the edge.', 'Let go in the green band. Make small corrections in the air.'],
-      [[7, 6, 1], [0, 1, 12], 'Freight line', 'Aim into loose cargo to start a chain of impacts.', 'Barrels and boxes can knock you off line. Brace near the mat.'],
+      [[4, 5.3, 0.5], [0, 2.65, 14], 'Freight line', 'Aim into loose cargo to start a chain of impacts.', 'Barrels and boxes can knock you off line. Brace near the mat.'],
     ],
     skatepark: [
       [[-6, 8, 8], [0, 2.8, -4], 'Roll-in', 'The bank drops away under you. Bail near the lip for airtime.', 'Carry speed through the bowl. Save the brake for corrections.'],

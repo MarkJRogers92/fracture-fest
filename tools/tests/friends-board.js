@@ -1,7 +1,10 @@
-// Acceptance test for 1.44 Daily Shift friends board. Two browser contexts stand in for two players. Player A shares a
+// Acceptance test for 1.44 Daily Shift friends board. Two browser instances stand in for two players. Player A shares a
 // score code (choosing a nickname first, without the typed letters reaching the game); player B adds it, sees A on the
 // board and who to beat, passes A, takes A's newer code as an update, and removes A. Damaged, own, save, impossible and
 // newer-version codes are refused and leave B's friends list as it was.
+// 1.57: two live WebGL titles in the same headless browser can starve the
+// second player's shader compilation. Give each player a separate browser,
+// like two devices. Both scenes run, with the same timeouts and checks.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const http = require('node:http');
@@ -47,7 +50,9 @@ async function paste(page, code) {
 (async () => {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   url = `http://127.0.0.1:${server.address().port}/index.html?nointro`;
-  const browser = await chromium.launch({ executablePath: process.env.FF_CHROMIUM_PATH || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const launch = () => chromium.launch({ executablePath: process.env.FF_CHROMIUM_PATH || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const browser = await launch();
+  let second;
   const errors = [];
   try {
     // ---- player A: played today and yesterday; shares, choosing a nickname on the way ----
@@ -65,7 +70,8 @@ async function paste(page, code) {
     assert.equal(await a.evaluate(() => FF.Friends.nick()), 'Sparky');
 
     // ---- player B: played today with less; adds A ----
-    const b = await player(browser, [20000], errors);
+    second = await launch();
+    const b = await player(second, [20000], errors);
     assert.doesNotMatch(await card(b), /Friends board/, 'no board until a friend is added');
     await paste(b, '  ' + codeA.slice(0, 30) + '\n' + codeA.slice(30) + '  ');
     assert.match(await b.textContent('#fr-msg'), /^Sparky · \d days? this week · today 30,000$/);
@@ -132,5 +138,5 @@ async function paste(page, code) {
 
     assert.deepEqual(errors, []);
     console.log('friends-board: PASS');
-  } finally { await browser.close(); server.close(); }
+  } finally { await Promise.all([browser.close(), second?.close()]); server.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

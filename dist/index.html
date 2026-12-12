@@ -7,7 +7,7 @@
 <link rel="preload" href="models/rider.json" as="fetch" crossorigin>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fracture Fest</title>
-<meta name="application-version" content="1.56.0">
+<meta name="application-version" content="1.57.0">
 <meta name="claude:search" content="Fracture Fest is a 3D ragdoll physics crash game: launch a shopping cart or a hospital wheelchair down stairs, ramps, a parking garage and a car wash, bail at the edge and score points for every bruise and broken bone. It has a Crash Arcade with combos, air tricks, mutators and a daily challenge, and Safety Trials where you brake and brace to land softly. Cartoon city courses with an X-ray hit camera and an ER report card. Similar to stair-dismount and ragdoll stunt games.">
 <script>
   let reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -697,6 +697,90 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
 #meter:before{content:'';position:absolute;inset:0;z-index:2;background:repeating-linear-gradient(to right,transparent 0 calc(10% - 2px),#08102266 calc(10% - 2px) 10%);pointer-events:none}
 #meter b{box-shadow:0 0 5px #000}
 
+#title h1 span{position:relative}
+#title .title-cart{position:absolute;top:-.015em;left:2.57em;width:2.59em;height:1.01em;pointer-events:none;filter:drop-shadow(0 3px 0 #09102085)}
+#title.enter .title-cart{animation:cart-in .56s .12s cubic-bezier(.2,.8,.22,1.15) backwards}
+@keyframes cart-in{from{transform:translateX(-22px) rotate(-5deg);opacity:0}}
+@media(prefers-reduced-motion:reduce){#title.enter .title-cart{animation:none}}
+/* Ticket booth and pit stops */
+#mode-picker #circuitbtn{color:#9ef9e0;background:#103833;box-shadow:inset 0 0 0 1px #45aa9b}
+#mode-picker #circuitbtn:hover{background:#15524b}
+#circuitbtn svg{width:16px;height:16px;vertical-align:-3px;margin-right:5px}
+#circuit{pointer-events:auto;position:fixed;inset:0;margin:auto;width:min(682px,94vw);max-height:94vh;max-height:94dvh;overflow:auto;overscroll-behavior:contain;background:#101b30;color:#f9f9f2;border:1px solid #70869b;border-radius:18px;box-shadow:0 12px 55px #0009;padding:0 23px 24px;font:600 14px/1.38 Inter,system-ui}
+#circuit::backdrop{background:#020814b8}
+#circuit:before{content:'';display:block;background:repeating-conic-gradient(#f5f5ec 0 25%,#141e30 0 50%) 0 0/18px 18px;height:18px;margin-inline:-23px}
+#circuit header,#circuit footer,.tour-dest{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#circuit header{padding:22px 0 18px}
+#circuit small{display:block;text-transform:uppercase;font:800 11px/1.3 Inter,system-ui;color:#61ebc5;letter-spacing:.13em;margin-bottom:4px}
+#circuit h2{font:400 clamp(21px,5vw,36px)/1.14 Bungee,system-ui;letter-spacing:-.03em;margin:0;text-shadow:0 3px #1e5477}
+#circuit button{cursor:pointer;min-height:44px}
+#circuit button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#circuit .btn{font-size:16px;line-height:1.1;padding:10px 21px;white-space:nowrap}
+#circuit .tour-tabs,.tour-stops,.tour-splits,.tour-boosts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.tour-tabs button{font:800 14px/1.12 Inter,system-ui;background:#202e45;color:#e1eafa;border:1px solid #50657f;border-radius:7px}
+.tour-tabs button[aria-pressed=true]{color:#101626;background:#ffda54;border-color:#ffda54}
+.tour-tabs button:hover,.tour-boosts button:hover{border-color:white}
+.tour-stops{margin-top:17px}
+.tour-stop{overflow:hidden;border-radius:10px;position:relative;background:#f7f0d9;color:#121f30;box-shadow:0 3px #bdab86}
+.tour-stop>b{position:absolute;top:9px;left:9px;padding:3px 7px;border-radius:5px;background:#0d182ded;color:#ffde58;font:14px Bungee,system-ui}
+.tour-stop>div{padding:10px 13px 14px}
+.tour-stop strong,.tour-dest strong,.tour-dest span,.tour-stop span,.tour-stop em,.tour-boosts strong{display:block}
+.tour-stop strong{font:15px/1.13 Bungee,system-ui;min-height:38px}
+.tour-stop span{padding-top:7px;margin-top:6px;border-top:2px dashed #bcae8b;font-size:13px}
+.tour-stop em{font:800 14px Inter,system-ui;color:#007256}
+.tour-stop svg{display:block;width:100%;height:89px}
+.tour-rules{margin:20px 0 17px;color:#e1e9f8;font-size:14px}
+#circuit footer{border-top:1px solid #455775;padding-top:16px}
+#circuit footer strong{font-size:15px;font-weight:800;color:#ffe076}
+.tour-dest{justify-content:flex-start;background:#202e45;border-radius:10px;overflow:hidden;gap:15px}
+.tour-dest strong{font:17px/1.15 Bungee,system-ui}
+.tour-dest div{padding:9px 6px 9px 0}
+.tour-dest span{font-size:13px;color:#ffde62;margin-top:3px}
+.tour-dest svg{width:34%;height:95px;flex:none}
+.tour-boosts{grid-template-columns:repeat(2,minmax(0,1fr))}
+.tour-boosts button{display:flex;gap:13px;align-items:center;text-align:left;padding:16px;color:#ffdb52;background:linear-gradient(120deg,#4c3524,#261f25);border:1px solid #e89756;border-radius:10px}
+.tour-boosts button+button{color:#73ebdb;background:linear-gradient(120deg,#124641,#142737);border-color:#61bdb2}
+.tour-boosts svg{flex:none;width:55px}
+.tour-boosts span{font:600 14px/1.4 Inter,system-ui;color:#fff}
+.tour-boosts strong{font:17px/1.2 Bungee,system-ui;color:#ffdb52;margin-bottom:4px}
+.tour-boosts button+button strong{color:#73ebdb}
+.report-actions #tour-next{order:-3;color:#122437;background:#70f2c9;box-shadow:0 4px #258d78}
+.tour-score{font:800 12px/1.3 Inter,system-ui;color:#f4f6ef;border-radius:8px;padding:11px 15px;background:#13253a;margin:12px 0;text-align:left}
+.tour-score>div:first-child{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px;color:#7ae6ca;letter-spacing:.04em;text-transform:uppercase}
+.tour-score>div>b{font:19px/1 Bungee,system-ui;color:#ffdd61}
+.tour-splits{margin:8px 0}
+.tour-split{padding:5px 0;border-top:2px solid #536681;display:flex;flex-direction:column;justify-content:space-between;font-weight:600;color:#c7d4ec}
+.tour-split.now{border-color:#7ae6ca;color:#fff}
+.tour-split b{color:#ffdf72;font-size:15px;margin-top:3px}
+#hud .tour-objective{color:#ffdc58}
+@media(max-width:620px){
+ #mode-picker{width:100%}#mode-picker button{padding-inline:4px;font-size:clamp(10px,2.95vw,12px);flex:auto}
+ #circuitbtn svg{display:none}
+ #circuit{padding:0 13px 17px;border-radius:13px}
+ #circuit:before{margin-inline:-13px}
+ #circuit header{padding:14px 0}
+ #circuit h2{font-size:clamp(20px,6vw,26px)}
+ #circuit .tour-tabs{gap:5px}
+ #circuit .tour-tabs button{font-size:12px;padding:4px}
+ #circuit .btn{font-size:13px;padding-inline:11px}
+ #circuit footer strong{font-size:13px}
+ .tour-stops,.tour-boosts{grid-template-columns:1fr;gap:9px}
+ .tour-stops{margin-top:12px}
+ .tour-stop{display:flex;align-items:center}
+ .tour-stop svg{width:31%;height:72px;flex:none}
+ .tour-stop>div{padding:7px 9px}
+ .tour-stop strong{font-size:13px;min-height:0}
+ .tour-stop>b{top:4px;left:4px;font-size:11px;padding:2px 5px}
+ .tour-stop span{margin-top:4px;padding-top:3px;font-size:12px}
+ .tour-stop em{display:inline-block;margin-left:2px;font-size:12px}
+ .tour-rules{margin:13px 0;font-size:13px}
+ .tour-boosts button{padding:12px}
+ .tour-boosts svg{width:42px}
+ .tour-dest{gap:9px}
+ .tour-dest strong,.tour-boosts strong{font-size:14px}
+ .tour-score{font-size:11px;padding:9px}
+ .tour-split b{font-size:12px}
+}
 </style>
 </head>
 <body>
@@ -800,12 +884,28 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
 <main id="title" class="hidden" inert>
   <div class="inner">
     <div class="menu-content">
-      <h1>FRACTURE<span>FEST</span></h1>
+      <h1>FRACTURE<span>FEST<svg class="title-cart" viewBox="0 0 200 78" aria-hidden="true">
+        <path fill="#f0502a" d="M0 29h111v10H14zm22 18h88v7H33zm34 13h59v4H61z"/>
+        <path fill="#ffd844" d="M25 16h85v7H33zm20 14h68v5H51zM12 46h7v8h-7z"/>
+        <path fill="#ff5036" d="m126 51-26 2 12-13-22-17 30 4-3-18 23 17 32-19-5 16 28-2-15 12 18 9-25 3 5 13-23-10Z"/>
+        <path fill="#ffda43" d="m148 42-8-16 19 5 22-15-5 13 11-1-10 8 11 3-17 2-2 8Z"/>
+        <path d="M158 14l9-11m13 5 11-5m-5 15 12-2" stroke="#fff6d4" stroke-width="4"/>
+        <g transform="rotate(-13 130 40)" stroke="#101728" stroke-linejoin="round" stroke-linecap="round">
+          <path d="m107 21 2-12 14 1 1 14m7-1 4-13 16 5-4 13" fill="#55dbc5" stroke-width="4"/>
+          <path d="M85 10h14l12 45h45" stroke-width="11" fill="none"/><path d="M85 10h14l12 45h45" stroke-width="5" stroke="#fff" fill="none"/>
+          <path d="M100 20h66l-12 27h-46z" stroke-width="6" fill="#fff8dc"/>
+          <path d="M114 23l4 21m9-21 1 21m11-21-1 21m14-21-4 21m-40-9h50" stroke-width="3" stroke="#516481"/>
+          <path d="M101 20h65" stroke-width="8"/><path d="M101 20h65M84 10h11" stroke-width="5" stroke="#fa4d30"/>
+          <circle cx="118" cy="64" r="8.5" fill="#fff" stroke-width="5"/><circle cx="151" cy="64" r="8.5" fill="#fff" stroke-width="5"/>
+          <circle cx="118" cy="64" r="2"/><circle cx="151" cy="64" r="2"/>
+        </g>
+      </svg></span></h1>
       <p class="tagline" id="tagline">Shopping cart. Questionable judgment.</p>
       <div id="mode-picker" role="group" aria-label="Game mode">
         <button type="button" data-mode="arcade" aria-pressed="true">Crash Arcade</button>
         <button type="button" data-mode="safety" aria-pressed="false">Safety Trials</button>
         <button type="button" data-mode="career" aria-pressed="false">Career</button>
+        <button id="circuitbtn" type="button" aria-haspopup="dialog" aria-label="Crash Circuit"><svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path d="M1 1h2v18H1zM4 2h4v4H4zm8 0h4v4h-4zM8 6h4v4H8zm8 0h3v4h-3zM4 10h4v4H4zm8 0h4v4h-4z"/></svg>Circuit</button>
       </div>
       <div id="career-board" hidden></div>
       <div id="ride-picker" role="group" aria-label="Ride">
@@ -884,6 +984,7 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
     </div>
   </div>
 </main>
+<dialog id="circuit" aria-labelledby="tour-name"></dialog>
 <dialog id="scout" aria-labelledby="scout-title">
   <header><div><small id="scout-count"></small><h2 id="scout-title"></h2></div><button type="button" id="scout-close" autofocus>Back</button></header>
   <footer>

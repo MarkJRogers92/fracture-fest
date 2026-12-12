@@ -209,6 +209,20 @@ async function shopChecks(browser, errors) {
     await page.waitForFunction(() => !document.body.classList.contains('fitting'));
   }
 
+  // A controller can close and reopen before the browser delivers the first
+  // close event. The old visit must not cancel the second preview.
+  const quick = await page.evaluate(async () => {
+    const { Gear, Wardrobe } = FF;
+    Gear.open(null, 'wardrobe'); Wardrobe.tryOn('visor'); Gear.close();
+    const closed = Wardrobe.worn().hat;
+    Gear.open(null, 'wardrobe'); Wardrobe.tryOn('visor');
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const reopened = Wardrobe.worn().hat;
+    document.querySelector('.gear-shop .gear-close').click();
+    return [closed, reopened, Wardrobe.worn().hat];
+  });
+  assert.deepEqual(quick, ['cap', 'visor', 'cap'], 'closing and reopening restores only the first preview');
+
   // the purchase survives a reload
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.FF && FF.G.state === 'title' && FF.Outfits, null, { timeout: 180000 });
@@ -230,6 +244,17 @@ async function shopChecks(browser, errors) {
   await shot(phone, 'shop-wardrobe-phone-peek');
   await phone.mouse.click(195, 300);
   assert.equal(await phone.evaluate(() => document.querySelector('.gear-shop').classList.contains('peek')), false);
+  // A quick second tap or key can arrive before the browser's next timer.
+  const peek = await phone.evaluate(() => {
+    const shop = document.querySelector('.gear-shop'), button = document.querySelector('#ward-preview');
+    const states = [];
+    for (const e of [new PointerEvent('pointerdown'), new KeyboardEvent('keydown', { code:'KeyA' })]) {
+      button.click(); states.push(shop.classList.contains('peek'));
+      window.dispatchEvent(e); states.push(shop.classList.contains('peek'));
+    }
+    return states;
+  });
+  assert.deepEqual(peek, [true, false, true, false], 'a quick follow-up tap or key returns from preview');
   await phone.click('[data-gear-tab="safety"]');
   await shot(phone, 'shop-safety-phone');
   await phone.context().close();
@@ -312,7 +337,7 @@ async function gallery(browser, errors) {
 }
 
 async function main() {
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ executablePath: process.env.FF_CHROMIUM_PATH || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const errors = [];
   try {
     await riderChecks(browser, errors);

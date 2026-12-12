@@ -47,6 +47,28 @@ const { chromium } = require('playwright');
     await click('[data-mode="arcade"]');
     await click('#startbtn');
 
+    const reset = await page.evaluate(() => {
+      FF.advance(0.1, 60, false);
+      const dots = FF.scene.children.find(o => o.isInstancedMesh && o.geometry.type === 'PlaneGeometry' && o.count === 9);
+      const lastX = () => dots.instanceMatrix.array[16 * (dots.count - 1) + 12];
+      const straight = lastX();
+      FF.key('ArrowLeft'); FF.advance(0.3, 60, false); FF.key('ArrowLeft', 'keyup');
+      const steered = lastX();
+      FF.key('KeyR'); FF.key('KeyR', 'keyup'); FF.advance(0.1, 60, false);
+      const retried = lastX();
+      // Synthetic pointer events have no OS pointer to capture.
+      const button = document.getElementById('touch-action');
+      button.setPointerCapture = () => {};
+      button.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 9 }));
+      delete button.setPointerCapture;
+      FF.advance(0.2, 60, false);
+      const charging = FF.G.charge > 0;
+      button.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 9 }));
+      FF.advance(1/60, 60, false);
+      return { steered: steered !== straight, centered: FF.G.aimYaw === 0 && retried === straight, charging,
+        canceled: !FF.G.charging && FF.G.charge === 0 && document.querySelector('.power-value').textContent === '0%' };
+    });
+
     // Use the actual animation frame poll for the gamepad edges; FF.advance is physics only.
     const edge = (index, pressed) => page.evaluate(async ([i, down]) => {
       testPad.buttons[i].pressed = down;
@@ -55,6 +77,7 @@ const { chromium } = require('playwright');
     }, [index, pressed]);
     await edge(0, true);
     assert.equal(await page.evaluate(() => FF.G.charging), true);
+    assert.ok(await page.evaluate(() => FF.G.charge > 0));
     await page.evaluate(async () => {
       const pad = testPad;
       window.testPad = null;
@@ -63,6 +86,8 @@ const { chromium } = require('playwright');
       window.testPad = pad;
     });
     assert.deepEqual(await page.evaluate(() => [FF.G.state, FF.G.charging, FF.G.actionHeld]), ['aim', false, false]);
+    reset.disconnected = await page.evaluate(() => FF.G.charge === 0 && document.querySelector('.power-value').textContent === '0%');
+    assert.deepEqual(reset, { steered: true, centered: true, charging: true, canceled: true, disconnected: true });
     await page.evaluate(() => { FF.key('Space'); FF.G.charge = 0.8; FF.key('Space', 'keyup'); });
     assert.deepEqual(await edge(0, true), ['ragdoll', true, true]);
     assert.deepEqual(await edge(0, false), ['ragdoll', false, false]);

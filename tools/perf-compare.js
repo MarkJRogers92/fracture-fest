@@ -11,7 +11,7 @@ let html;
 const server = http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'text/html' }); fs.createReadStream(html).pipe(r); });
 (async () => {
   await new Promise(r => server.listen(0, '127.0.0.1', r));
-  const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const b = await chromium.launch({ executablePath: process.env.FF_CHROMIUM_PATH || undefined, args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const runs = courses.flatMap(c => [[newB, c], [oldB, c]]);
   for (let round = 0; round < 4; round++) for (const [file, course] of runs) {
     html = file;

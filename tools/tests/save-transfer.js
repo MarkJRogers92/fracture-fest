@@ -56,6 +56,24 @@ const storage = page => page.evaluate(() => Object.fromEntries(Object.keys(local
     // ---- device B: its own (empty) progress and settings ----
     const b = await device(browser, SETTINGS_B, errors);
     const before = await storage(b);
+    // One 8-second ghost in each mode on seven courses already exceeds the ordinary
+    // 512 KiB key limit. Exercise both transfer formats without filling device B.
+    const limits = await b.evaluate(() => {
+      const frames = btoa('\0'.repeat(160 * 14 * 7 * 2)), ghosts = {};
+      for (const course of ['plaza', 'loading-dock', 'skatepark', 'garage', 'carwash', 'mall', 'ramp']) {
+        for (const mode of ['arcade', 'safety']) {
+          const key = course + ':' + mode + (course === 'ramp' ? ':wheelchair' : '');
+          ghosts[key] = { v: 1, course, mode, rate: 20, bodies: 14, n: 160, score: 99, frames };
+        }
+      }
+      const bytes = JSON.stringify(ghosts), key = 'ff-ghost-v1';
+      const save = { ...FF.SaveFile.collect(), keys: { [key]: bytes } };
+      const intact = text => FF.SaveFile.decode(text).save?.keys[key] === bytes;
+      const tooLarge = keys => FF.SaveFile.decode(JSON.stringify({ ...save, keys })).reason?.includes('too large');
+      return { large: bytes.length > 512 * 1024, file: intact(JSON.stringify(save)), code: intact(FF.SaveFile.encode(save)),
+        ordinaryLimit: tooLarge({ 'ff-rank-v1': bytes }), totalLimit: tooLarge({ [key]: '0'.repeat(4 * 1024 * 1024 - 100), 'ff-rank-v1': '0'.repeat(100) }) };
+    });
+    assert.deepEqual(limits, { large: true, file: true, code: true, ordinaryLimit: true, totalLimit: true });
     await b.click('#settingsbtn');
     await b.click('#save-load');
     const decode = text => b.evaluate(text => FF.SaveFile.decode(text), text);

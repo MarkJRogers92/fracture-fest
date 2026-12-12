@@ -79,7 +79,7 @@ const Tutorial = (() => {
     if (active || (!force && progress() === 'done')) return false;
     returnTo = Career.viewing ? beforeCareer : { mode, ride: Vehicles.current.id, course: activeCourse.id };
     beforeCareer = null;
-    Daily.end(); Iron.end(); Career.leave(); Career.viewing = false;
+    Daily.end(); Iron.end(); Drill.end(); Career.leave(); Career.viewing = false;
     active = true;
     const target = progress() === 'safety' ? 'safety' : 'arcade';
     if (mode !== target) chooseMode(target);

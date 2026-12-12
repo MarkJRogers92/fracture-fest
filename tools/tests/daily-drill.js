@@ -3,6 +3,7 @@
 // - The Safety title screen shows today's drill card. Starting it picks the drill's stage, labels the HUD, and lays
 //   the mat in the drill's lane; a retry keeps the mat in exactly the same spot.
 // - The report shows a drill score and saves today's best. Leaving for the course picker ends the drill.
+// - Starting the Safety lesson from a paused drill must also end it.
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -19,7 +20,7 @@ const { chromium } = require('playwright');
       localStorage.setItem('ff-settings-v1', JSON.stringify({ quality: 'balanced', rider: 'classic', motion: false }));
       localStorage.setItem('ff-safety-records-v1', JSON.stringify({ plaza: { medal: 'Gold', burden: 0 }, 'loading-dock': { medal: 'Gold', burden: 0 }, skatepark: { medal: 'Gold', burden: 0 }, garage: { medal: 'Gold', burden: 0 } }));
     });
-    const url = pathToFileURL(path.resolve(__dirname, '../../index.html'));
+    const url = pathToFileURL(path.resolve(process.env.FF_BUILD || path.join(__dirname, '../../index.html')));
     url.search = '?nointro&balanceSeed=daily-drill';
     await page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForFunction(() => window.FF, null, { timeout: 120000 });
@@ -104,6 +105,18 @@ const { chromium } = require('playwright');
     assert.equal(left.active, null, 'the course picker did not end the drill');
     assert.doesNotMatch(left.hud, /Daily drill/);
     assert.ok(left.card, 'the drill card is gone from the Safety title screen');
+
+    const lesson = await page.evaluate(() => {
+      document.getElementById('drillbtn').click();
+      const started = !!FF.Drill.active;
+      localStorage.setItem('ff-tutorial-v1', 'safety');
+      document.getElementById('settingsbtn').click();
+      document.getElementById('pm-tutorial').click();
+      FF.advance(0.1, 60, false);
+      return { started, lesson: FF.Tutorial.active, mode: FF.mode, drill: FF.Drill.active,
+        wind: FF.Wind.current(), targetHidden: document.getElementById('iron-hud').hidden };
+    });
+    assert.deepEqual(lesson, { started: true, lesson: true, mode: 'safety', drill: null, wind: 0, targetHidden: true });
 
     assert.deepEqual(errors, []);
     console.log('PASS daily-drill');
