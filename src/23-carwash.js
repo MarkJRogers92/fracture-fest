@@ -334,6 +334,12 @@ function buildCarWash() {
   // Four upright rollers share one geometry. Their mounts stay fixed.
   const fabric = std(0xffffff, .75, .03, { vertexColors: true, emissive: 0x301727 });
   const sideRoller = washBrushGeometry(.92, 2.6, false);
+  // The first time the chase camera crosses a roller, its vertex-coloured
+  // fabric needs a transparent shader. Prepare that variant before launch.
+  const faded = fabric.clone();
+  faded.transparent = true;
+  faded.depthWrite = false;
+  Warm.keep(new THREE.Mesh(sideRoller, faded));
   const brush = (key, x, y, z, axis, radius, height, speed) => {
     const shape = axis === 'x' ? washBrushGeometry(radius, height, true) : sideRoller;
     const m = propMesh(g => g.add(new THREE.Mesh(shape, fabric)));
