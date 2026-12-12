@@ -8,9 +8,9 @@ This is the single handoff for picking the project up cold. It covers the game, 
 |---|---|
 | Current version | **1.55.0**: no first-crash stalls (hidden effects and models are warmed on quiet screens) and an honest speed check (`HANDOFF-1.55.md`) |
 | Branch | `claude/brave-babbage-ivkq4f` (all work is pushed here; there is no pull request) |
-| Live published version | **1.54.0** (version `1797030467-a242`), published December 11, 2026. It includes the 1.53 course loops and mall PA, which were never published on their own. |
+| Live published version | **1.55.0** (version `1797039946-bc59`), published December 12, 2026. |
 | Public link | https://claude.ai/artifact/S6uFHAoDfh7etndiHTkQL7 (artifact slug `cb476219-c51a-4213-866a-bbe0f991be28`, title "Fracture Fest", shared publicly) |
-| Test suite | 1.54: 55 tests, 0 failed (3 parallel jobs). |
+| Test suite | 1.55: 56 tests, 0 failed (3 parallel jobs). |
 | ElevenLabs | Starter plan, 44,967 credits a month. 486 used this period (1.52: 64, 1.53: 422). |
 
 ## 2. The game
@@ -97,7 +97,7 @@ A course descriptor is an entry in `COURSES`. It holds `id`, `name`, `start`, `l
 
 - Install: `npm ci --prefix tools/tests`. Chromium is preinstalled in the cloud sessions (`require('playwright')` works with `NODE_PATH=$(npm root -g)`).
 - One test: `NODE_PATH=$(npm root -g) node tools/tests/<name>.js` (most honour `FF_TEST_HTML` to point at another build).
-- Full suite (52 tests, about 20–25 minutes with 3 jobs; run it in the background):
+- Full suite (56 tests, about 25 minutes with 3 jobs; run it in the background):
   `NODE_PATH=$(npm root -g) FF_TEST_OUT=<dir> FF_TEST_JOBS=3 bash tools/run-tests.sh`. The results are in `<dir>/summary.txt` (`name exit=0`) and per-test logs.
   - `run-tests.sh` runs every `tools/tests/*.js` and `*.test.mjs` except six manual probes: padtest, reactmeasure, reacttest, reportshot, splash, titlecams.
 - Page hook for tests, `window.FF` (defined at the end of `src/60-game.js`):

@@ -58,4 +58,15 @@ The mean and p95 are steady from round to round (within 0.3 ms), and draw calls 
 
 ## Suite and publish
 
-SUITE_AND_PUBLISH
+- **Full suite:** 56 tests, 0 failed (3 parallel jobs). That is the 55 from 1.54 plus the new `first-crash-warm`.
+- **Screenshots:** desktop 1280×720 and iPhone 13, on the title, a mall X-ray crash and the screen after it, 1.54 against 1.55. They look the same apart from the things that are random on every load (the rider's shirt colour and the crash words). Scores, breaks, framing and menus are the same, so nothing looks worse.
+- **Published:** version `1797039946-bc59`, over `1797030467-a242` (1.54), on December 12, 2026. It was a patch of 2 files; the other 73 files are unchanged from 1.54. The artifact still has 75 files and is still public.
+
+| File | sha256 (published = `dist/`) |
+|---|---|
+| index.html | `1840bc62208af7f18fda84a2f5bfd74850c8016d9b40fb88013eaa460308599e` |
+| game.js | `ffdfa53bb06dd3618cada7e256cbb276be557c1e56070f053260efd883ed1f87` |
+
+## Still to do (yours)
+
+- A check on a real phone: a mall glass-break run, a Parkade crash, and the PA captions in portrait and landscape.
