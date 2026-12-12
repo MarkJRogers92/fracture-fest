@@ -10,16 +10,16 @@ const Tutorial = (() => {
     bail: { n: 2, title: 'Bail now!', body: k => `Press <kbd>${k.bail}</kbd> as the lip turns orange for extra height.`, slow: 0.04 },
     flip: { n: 3, title: 'Flip it', body: k => `Hold <kbd>${k.flail}</kbd> and ${k.steer} to flip or twist.`, slow: 0.06 },
     crash: { n: 4, title: 'Score the damage', body: () => 'Every break scores. Bigger hits, tricks and a loud crowd multiply it.' },
-    aim2: { n: 5, title: 'Safety Trials', body: k => `Aim for the blue crash mat. Hold <kbd>${k.charge}</kbd> and release to roll. No bailing here: press nothing, and you fly out at the top step.` },
+    aim2: { n: 5, title: 'Safety Trials', body: k => `Aim at the ✚ over the blue mat. Hold <kbd>${k.push}</kbd> and release in the gold band to roll the cart. The top step throws you out automatically.` },
     tip: { n: 6, title: 'Feet down', body: k => `You are tumbling forward. ${k.tip} to tip back and get your feet under you.`, slow: 0.07 },
     brace: { n: 7, title: 'Brace!', body: k => `The ring is closing on your landing. Hold <kbd>${k.brace}</kbd> now to brace.`, slow: 0.05 },
     done: { title: 'Certified reckless', body: () => 'Tutorial complete. Pick any course or try a contract.' },
   };
   function inputDevice() { return UI.padMode ? 'pad' : coarsePointer.matches ? 'touch' : 'keys'; }
   const prompts = {
-    pad: { charge: 'A', bail: 'A', flail: 'A', brace: 'A', brake: 'LT', steer: 'move the left stick', tip: 'Pull the left stick back' },
-    touch: { charge: 'Charge', bail: 'Bail', flail: 'Flail', brace: 'Brace', brake: 'Brake', steer: 'press a direction button', tip: 'Hold ↓' },
-    keys: { charge: 'Space', bail: 'Space', flail: 'Space', brace: 'Space', brake: 'Shift', steer: 'press an arrow key or WASD', tip: 'Hold <kbd>↓</kbd>' },
+    pad: { charge: 'A', push: 'A', bail: 'A', flail: 'A', brace: 'A', brake: 'LT', steer: 'move the left stick', tip: 'Pull the left stick back' },
+    touch: { charge: 'Charge', push: 'Push', bail: 'Bail', flail: 'Flail', brace: 'Brace', brake: 'Brake', steer: 'press a direction button', tip: 'Hold ↓' },
+    keys: { charge: 'Space', push: 'Space', bail: 'Space', flail: 'Space', brace: 'Space', brake: 'Shift', steer: 'press an arrow key or WASD', tip: 'Hold <kbd>↓</kbd>' },
   };
   let tipShown = false, active = false, step = '', device = '', scale = 1, shownT = 0, hideT = 0, card = null;
   let normalSpeed = false, trainingRules = false, returnTo = null;
@@ -81,7 +81,7 @@ const Tutorial = (() => {
     beforeCareer = null;
     Daily.end(); Iron.end(); Drill.end(); Career.leave(); Career.viewing = false;
     active = true;
-    const target = progress() === 'safety' ? 'safety' : 'arcade';
+    const target = isSafety() || progress() === 'safety' ? 'safety' : 'arcade';
     if (mode !== target) chooseMode(target);
     if (Vehicles.current.id !== 'cart') chooseRide('cart', false);
     if (activeCourse.id !== 'plaza') chooseCourse('plaza', true, false);

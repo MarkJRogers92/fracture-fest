@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fracture Fest</title>
-<meta name="application-version" content="1.70.0">
+<meta name="application-version" content="1.70.1">
 <meta name="claude:search" content="Fracture Fest is a 3D ragdoll physics crash game: launch a shopping cart or a hospital wheelchair down stairs, ramps, a parking garage and a car wash, bail at the edge and score points for every bruise and broken bone. It has a Crash Arcade with combos, air tricks, mutators and a daily challenge, and Safety Trials where you brake and brace to land softly. Cartoon city courses with an X-ray hit camera and an ER report card. Similar to stair-dismount and ragdoll stunt games.">
 <script>
   let reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -206,8 +206,27 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #safety-dashboard>div:first-child{display:flex;justify-content:space-between;gap:16px}
 #safety-condition{color:#a7f2cd}
 #safety-condition.over-limit{color:#ffb19e}
-.safety-hud #meter:after{content:"";position:absolute;inset-block:0;left:var(--sweet,55%);width:var(--sweet-w,10%);z-index:1;border-inline:3px solid #5dff95;background:#5dff9566;box-shadow:0 0 6px #5dff95}
-.safety-hud #meter i{background:linear-gradient(90deg,#7d8ca8,#dfe6f5)}
+/* Keep captions above the current Safety card, including wrapped text and tour goals. */
+#hud.safety-hud:has(#hint:not(.fade-out):not(:empty)) #voice-caption{bottom:calc(var(--safety-base,26px) + var(--guide-height,130px) + 15px)}
+#hud.safety-hud #hint{bottom:var(--safety-base,26px)}
+@media(pointer:coarse){#hud.safety-hud{--safety-base:120px}}
+@media(pointer:coarse) and (max-width:380px){#hud.safety-hud{--safety-base:134px}}
+@media(pointer:coarse) and (max-height:520px) and (min-width:621px){#hud.safety-hud{--safety-base:18px}}
+.safety-hud #meter:after{content:"";position:absolute;inset-block:0;left:var(--sweet,55%);width:var(--sweet-w,10%);z-index:1;box-sizing:border-box;border-inline:2px solid #ffcf47;background:#ffbb23a8;box-shadow:0 0 6px #ffcb48}
+.safety-hud #meter i{background:linear-gradient(90deg,#495b79,#96b6dc)}
+.safety-hud #meter b{z-index:3}
+.sg-detail{display:block;margin-top:5px;font-size:13px;font-weight:700;letter-spacing:0;color:#e2edff}
+.sg-detail b{white-space:nowrap;color:#ffd056}
+.sg-ok,#safety-dashboard.reached #safety-distance{color:#92ffd4}
+#safety-dashboard.reached{border-color:#92ffd4}
+#touch-controls.downhill #touch-brake{min-width:76px;font-size:15px;color:#132622;background:#91e9c6;border-color:#cefdec}
+#touch-controls.downhill #touch-brake:active{background:#fff4ae}
+#pause-help:not(.safe-help) #help-route,#pause-help.safe-help .arcade-key{display:none}
+@media(pointer:coarse){#pause-help.safe-help .help-table{display:none}}
+#help-route strong{display:block;color:#fff;font-size:15px;margin-bottom:5px}
+#help-route .help-medal{display:block;margin-top:8px;color:#ffe095}
+#help-route{font-weight:650;font-size:13px;line-height:1.45;color:#bdf8e5;margin:4px 0 10px}
+@media(max-width:620px),(max-height:480px){.sg-detail{font-size:12px}}
 .safety-hud .card .pts{display:none}
 .trial-tip{font-size:13px;line-height:1.45;margin:9px 0 15px}
 .tip-link{display:inline;margin:0 0 0 4px;padding:2px 0;border:0;background:none;color:#1f5fbf;font:800 13px/1.45 Inter,system-ui,sans-serif;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
@@ -902,11 +921,11 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
       'Bail when the lip turns orange for <b>extra air</b> and a perfect-bail bonus.',
       'Keep <b>Space</b> held after the bail and add an arrow to <b>flip</b>.',
       'Landing on your <b>head</b> pays big in Crash Arcade. In Safety Trials it ends careers.',
-      'In Safety Trials, the edge throws you into a forward tumble. Hold <b>↓</b> to tip back and land on your feet.',
+      'On mat courses, the edge throws you into a forward tumble. Hold <b>↓</b> to tip back and land on your feet.',
       'On a crash-mat stage, three judges score your landing. Bullseye, feet first and a perfect brace earn <b>straight 10s</b>.',
       'Every run earns <b>Rider Rank</b> XP. New ranks pay Gear credits and unlock trail colours.',
-      'In Safety Trials, brace when the ring turns <b>green</b> for a Perfect Brace. Too early and your arms tire.',
-      'Safety Trials: land on the <b>crash mat</b>. The bullseye is the softest spot.',
+      'If you fall in Safety Trials, brace when the ring turns <b>green</b> for a Perfect Brace. Too early and your arms tire.',
+      'Safety Trials start with a push. Release in the <b>gold band</b> to get rolling.',
       'The crowd gets louder the gnarlier you go. A full <b>Crowd</b> bar multiplies everything.',
       'Your best run is saved as a <b>ghost</b>. Beat it.',
       'Daily Shift: one course, one twist, the same for everyone today.',
@@ -1138,17 +1157,18 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
     <div class="pause-controls"><button class="btn back" id="settings-back" type="button" data-pad-default>Back</button></div>
   </div>
   <div class="pause-pane" id="pause-help" hidden>
+    <p id="help-route"></p>
     <table class="help-table">
       <thead><tr><th></th><th>Keyboard</th><th>Controller</th></tr></thead>
       <tbody>
-        <tr><td>Charge, launch</td><td><kbd>Space</kbd> hold, release</td><td><kbd>A</kbd> hold, release</td></tr>
+        <tr><td>Start rolling</td><td><kbd>Space</kbd> hold, release</td><td><kbd>A</kbd> hold, release</td></tr>
         <tr><td>Steer, guide</td><td><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></td><td>Left stick, d-pad</td></tr>
         <tr><td>Brake</td><td><kbd>Shift</kbd></td><td><kbd>LT</kbd></td></tr>
-        <tr><td>Bail</td><td><kbd>Space</kbd></td><td><kbd>A</kbd></td></tr>
-        <tr><td>Flip, twist</td><td>Hold <kbd>Space</kbd> + arrow</td><td>Hold <kbd>A</kbd> + stick</td></tr>
+        <tr class="arcade-key"><td>Bail</td><td><kbd>Space</kbd></td><td><kbd>A</kbd></td></tr>
+        <tr class="arcade-key"><td>Flip, twist</td><td>Hold <kbd>Space</kbd> + arrow</td><td>Hold <kbd>A</kbd> + stick</td></tr>
         <tr><td>Safety: line up in the air</td><td><kbd>←</kbd> <kbd>→</kbd></td><td>Left stick ← →</td></tr>
         <tr><td>Safety: tip your body</td><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Left stick ↑ ↓</td></tr>
-        <tr><td>Safety: brace on green</td><td>Hold <kbd>Space</kbd></td><td>Hold <kbd>A</kbd></td></tr>
+        <tr><td>Safety · brace on green ring</td><td>Hold <kbd>Space</kbd></td><td>Hold <kbd>A</kbd></td></tr>
         <tr><td>Retry</td><td><kbd>R</kbd></td><td><kbd>Y</kbd></td></tr>
         <tr><td>Pause</td><td><kbd>Esc</kbd> <kbd>P</kbd></td><td><kbd>Start</kbd></td></tr>
         <tr><td>Camera</td><td>Drag, scroll</td><td>Right stick</td></tr>

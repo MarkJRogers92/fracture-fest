@@ -1,5 +1,5 @@
 // Acceptance test for Safety targets (1.34): what the aim and the meter show matches where each stage needs you to go.
-// - On the crash-mat stages the meter's green band moves with the mat: a launch let go in the middle of the band
+// - On the crash-mat stages the meter's gold band moves with the mat: a launch let go in the middle of the band
 //   touches down on the mat, whichever lane it is in (the Final Sale Mall fountain included).
 // - The Parkade's band is a soft launch, full right aim runs the dots into the EXIT lane, and a soft launch aimed
 //   there with the brake held crosses the line with a medal.
@@ -28,7 +28,7 @@ const { chromium } = require('playwright');
     await page.waitForFunction(() => window.FF, null, { timeout: 120000 });
     await page.evaluate(() => { FF.manualFrames = true; });
 
-    // start a Safety run; returns the green band and the dashboard line
+    // start a Safety run; returns the gold band and the dashboard line
     const start = (course, ride = 'cart') => page.evaluate(([course, ride]) => {
       for (let i = 0; i < 4 && FF.G.state !== 'title'; i++) { document.getElementById('coursesbtn')?.click(); FF.advance(0.05, 60, false); }
       document.querySelector('[data-mode=safety]').click(); document.querySelector(`[data-ride=${ride}]`).click();
@@ -39,7 +39,7 @@ const { chromium } = require('playwright');
       return { lo, hi: lo + w, dash: document.getElementById('safety-distance').textContent, hint: document.getElementById('hint').innerText };
     }, [course, ride]);
 
-    // the green band lands you on the mat, in every lane
+    // the gold band lands you on the mat, in every lane
     // (the mall's two lanes sit either side of the fountain jet at the same distance, so its band stays put)
     for (const course of ['plaza', 'carwash', 'mall']) {
       const seen = new Map();
@@ -58,10 +58,10 @@ const { chromium } = require('playwright');
           return { lo: +lo.toFixed(2), hi: +hi.toFixed(2), land };
         }, lane);
         console.log(course, lane, JSON.stringify(run));
-        assert.ok(['bull', 'mat'].includes(run.land), `${course} lane ${lane}: a launch in the green band missed the mat (${run.land})`);
+        assert.ok(['bull', 'mat'].includes(run.land), `${course} lane ${lane}: a launch in the gold band missed the mat (${run.land})`);
         seen.set(lane, run.lo);
       }
-      if (course !== 'mall') assert.ok(seen.get(1) - seen.get(-1) > 0.25, `${course}: the green band does not move with the mat (${[...seen.values()]})`);
+      if (course !== 'mall') assert.ok(seen.get(1) - seen.get(-1) > 0.25, `${course}: the gold band does not move with the mat (${[...seen.values()]})`);
     }
 
     // the Parkade: a soft band, aim into EXIT, and the line says Line
@@ -69,7 +69,7 @@ const { chromium } = require('playwright');
     console.log('garage', JSON.stringify(garage));
     assert.ok(garage.lo < 0.15 && garage.hi <= 0.35, `the Parkade band is not a soft launch (${garage.lo}-${garage.hi})`);
     assert.match(garage.dash, /^Line \d+ m$/);
-    assert.match(garage.hint, /Aim right until the dots run into EXIT/);
+    assert.match(garage.hint, /Aim all the way right into EXIT/);
     const ride = await page.evaluate(() => {
       FF.key('ArrowRight'); FF.advance(1.2, 60, false); FF.key('ArrowRight', 'keyup');
       const aim = FF.G.aimYaw;

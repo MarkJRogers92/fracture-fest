@@ -61,6 +61,7 @@ const Drill = (() => {
     return `<section class="daily-shift drill${met ? ' met' : ''}" aria-label="Daily drill">
       <div><span class="daily-kicker">Daily drill · ${p.name}</span>
       <strong>${Safety.stage(course).name} · mat ${SafetyMat.laneName(course, p.lane)}</strong>
+      <small>Earn a medal to score · Condition + mat + brace</small>
       ${weekHTML()}
       <small>${p.wind ? `Wind ${p.wind > 0 ? '←' : '→'} ${Math.abs(p.wind).toFixed(1)} · ` : ''}Target ${p.target}${met ? '' : ` for +${reward(store.lastMet === yesterday() ? store.streak + 1 : 1)} credits`}${b ? ` · Best ${b}` : ''}${s ? ` · Streak ${s}` : ''}</small></div>
       <button class="quiet" type="button" id="drillbtn">${met ? 'Play again' : 'Start drill'}</button>
@@ -107,7 +108,7 @@ const Drill = (() => {
     for (const k of keys.slice(0, Math.max(0, keys.length - 60))) delete store.days[k];
     save();
     const s = streak(), credits = firstMet ? Gear.grant(reward(s)) : 0;
-    const how = result.passed ? parts.map(([name, v], i) => `${i ? '+ ' : ''}${name} ${v}`).join(' ') : 'trial not passed';
+    const how = result.passed ? parts.map(([name, v], i) => `${i ? '+ ' : ''}${name} ${v}`).join(' ') : 'No points until you earn a medal. Check the trial result below.';
     return { credits, html: `<section class="safety-trial drill-card${met ? ' met' : ''}"><h3>Daily drill · ${total} <span>${met ? (firstMet ? `Target met · +${credits} credits` : 'Cleared') : `Target ${p.target}`}</span></h3>
       <p>${how}</p><p>Today's best ${best(p.date)}${s ? ` · Streak ${s} day${s === 1 ? '' : 's'}` : ''} · ${metThisWeek()}/7 this week</p>${unlock ? '<p class="drill-unlock"><strong>New rider: The Patient</strong> · Pick him in Settings.</p>' : ''}</section>`, unlock };
   }

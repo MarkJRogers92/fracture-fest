@@ -201,7 +201,10 @@ const SafetyAir = (() => {
       const [name] = BRACES[pendingBrace.grade];
       // only for the run's first graded hit; later bounces stay quiet so they don't contradict the landing card
       if (S().landings || G.state !== 'ragdoll' || pendingBrace.grade !== S().brace) { pendingBrace = null; return; }
-      HUD.pop(name.toUpperCase(), pendingBrace.grade === 'early' ? 'hold it later, when the ring turns green' : pendingBrace.grade === 'none' ? 'brace when the ring turns green' : 'timed it');
+      // The foam wall can end an EXIT run without any airborne brace ring.
+      if (activeCourse.id === 'garage' && Safety.reached('garage', RUN, G.furthestZ)) {
+        HUD.pop('EXIT LINE CROSSED', 'checking rider damage');
+      } else HUD.pop(name.toUpperCase(), pendingBrace.grade === 'early' ? 'hold it later, when the ring turns green' : pendingBrace.grade === 'none' ? 'brace when the ring turns green' : 'timed it');
       pendingBrace = null;
     }
   }

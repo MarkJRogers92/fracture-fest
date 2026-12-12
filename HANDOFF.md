@@ -1,16 +1,16 @@
 # Fracture Fest: start here
 
-This is the single handoff for picking the project up cold. It covers the game, the code, the build, the tests, the assets, the release and publish routine, the rules, and what is open. Each release also has its own changelog (`HANDOFF-1.3.md` to `HANDOFF-1.70.md`), and `README.md` is the player guide. Where this file and the code disagree, the code is right.
+This is the single handoff for picking the project up cold. It covers the game, the code, the build, the tests, the assets, the release and publish routine, the rules, and what is open. Each release also has its own changelog (`HANDOFF-1.3.md` to `HANDOFF-1.70.1.md`), and `README.md` is the player guide. Where this file and the code disagree, the code is right.
 
 ## 1. Where things stand
 
 | | |
 |---|---|
-| Current version | **1.70.0** · Risk & Reward, published. See [release notes](HANDOFF-1.70.md). |
+| Current version | **1.70.1** · Safety guidance, local review candidate based on `5f3b77e`. See [release notes](HANDOFF-1.70.1.md). |
 | Release branch | `claude/brave-babbage-ivkq4f`. This is the integration target. `main` is behind. |
 | Last publication recorded here | **1.70.0** (version `1797106137-b64c`), published December 12, 2026. |
 | Public link | https://claude.ai/artifact/S6uFHAoDfh7etndiHTkQL7 (artifact slug `cb476219-c51a-4213-866a-bbe0f991be28`, title "Fracture Fest", shared publicly) |
-| Test suite | 69 scripts: 68 passed in the 3-job run; `first-crash-warm.js` failed under load and passed when run alone, so all 69 pass. See [1.70 integration](HANDOFF-1.70.md#integration-and-publish). |
+| Tests | 1.70.1 has [targeted checks](HANDOFF-1.70.1.md#verification). The last full run is recorded under [1.70 integration](HANDOFF-1.70.md#integration-and-publish). |
 | ElevenLabs | Starter plan, 44,967 credits a month. 486 used this period (1.52: 64, 1.53: 422). |
 
 ## 2. The game
@@ -29,7 +29,7 @@ Fracture Fest is a slapstick physics game in the browser (three.js and Rapier). 
   - Crash Director, an automatic reel with edited impact timing and camera positions;
   - Called Shot: the ER asks you to land on a body part;
   - mutators (Moon Day, Rocket Cart, Bouncy Castle, Glass Bones, Big Head, Bullet Time) and Set Dressing props.
-- **Safety Trials:** reach the crash mat with the least damage. Brake, tip your body in the air, and brace as the ring closes. It has landing judges, Bronze/Silver/Gold medals, Gear Shop credits, and stages that unlock in order.
+- **Safety Trials:** roll the vehicle with a push. Cross the lane target or land the rider on the mat, with low damage and no severe injury. It has landing judges, Bronze/Silver/Gold medals, Gear Shop credits, and stages that unlock in order.
   - **Critical Condition** uses branching routes, medical drafts and HP carried into an airport evacuation. The player can send the cart, save the rider and earn Zero Copay.
   - **Iron Patient:** survive Safety stages on one health bar, against a rising crosswind.
   - **Daily Drill:** a daily Safety challenge, with a weekly board.
@@ -105,7 +105,7 @@ A course descriptor is an entry in `COURSES`. It holds `id`, `name`, `start`, `l
 
 - Install: `npm ci --prefix tools/tests`. Chromium is preinstalled in the cloud sessions (`require('playwright')` works with `NODE_PATH=$(npm root -g)`).
 - One test: `NODE_PATH=$(npm root -g) node tools/tests/<name>.js` (most honour `FF_TEST_HTML` to point at another build).
-- Run all 69 test scripts in the background with
+- Run all 70 test scripts in the background with
   `NODE_PATH=$(npm root -g) FF_TEST_OUT=<dir> FF_TEST_JOBS=3 bash tools/run-tests.sh`. The results are in `<dir>/summary.txt` (`name exit=0`) and per-test logs.
   - `run-tests.sh` runs every `tools/tests/*.js` and `*.test.mjs` except six manual probes: padtest, reactmeasure, reacttest, reportshot, splash, titlecams.
 - Page hook for tests, `window.FF` (defined at the end of `src/60-game.js`):
@@ -181,7 +181,7 @@ Open after 1.70
 - **Phone checks.** Rotate a paused replay at the apex, step through the X-ray, and check a two-boost finale. Recheck the mall glass and PA captions, a Parkade crash and a full guard ticket on hardware.
 - **Security camera on phones.** It is off at the Performance setting, so phone players never see the guard chases. Try a cheaper feed (smaller, fewer updates), and keep it only if it stays within +10%.
 - **Housekeeping from 1.50:** measure FXAA's cost on a real phone, but only if phones run hot or slow.
-- **The user's own phone check of the mall:** Safety stage 6 (the green band at the very start of the meter: does a gentle tap feel right?) and the first mall Daily Shift.
+- **The user's own phone check of the mall:** Safety stage 6 (the gold band at the very start of the meter: does a gentle tap feel right?) and the first mall Daily Shift.
 
 ## 10. Release history
 
@@ -207,5 +207,6 @@ Open after 1.70
 | 1.57 | Crash Circuit (three-stop tours with stacked boosts), refreshed Civic Center, Freight Yard and Drainpipe, replay event jumps, frame steps and framing, input, save, tutorial and wardrobe fixes. An outside candidate, integrated unchanged after review. |
 | 1.60 | Terminal Velocity, Airport Baggage Claim, breakable props, Crash Director and refreshed Parkade, Car Wash and Mercy General. An outside candidate, integrated unchanged after review. |
 | 1.70 | Risk & Reward. An outside candidate, integrated unchanged after review. Critical Condition, Stunt Circuit, Stunt Book, medical drafts, loaded bails, poses and rebound. [Notes](HANDOFF-1.70.md) |
+| 1.70.1 | Safety guidance candidate. Course-specific controls, portrait EXIT framing and medal feedback. [Notes](HANDOFF-1.70.1.md) |
 
 Designs and plans for the bigger features are in `docs/superpowers/specs/` and `docs/superpowers/plans/`.

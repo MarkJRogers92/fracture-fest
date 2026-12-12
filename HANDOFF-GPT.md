@@ -1,4 +1,4 @@
-# Fracture Fest: handoff for an outside model (1.70)
+# Fracture Fest: handoff for an outside model (1.70.1 candidate)
 
 This is a briefing for another AI model or developer picking up Fracture Fest. It covers:
 
@@ -9,16 +9,16 @@ This is a briefing for another AI model or developer picking up Fracture Fest. I
 - what is open;
 - how to hand work back.
 
-`HANDOFF.md` is the full project handoff and `README.md` is the player guide. Each release has its own changelog, from `HANDOFF-1.3.md` to `HANDOFF-1.70.md`. Where any document disagrees with the code, the code is right.
+`HANDOFF.md` is the full project handoff and `README.md` is the player guide. Each release has its own changelog, from `HANDOFF-1.3.md` to `HANDOFF-1.70.1.md`. Where any document disagrees with the code, the code is right.
 
 ## 1. Where things stand
 
 | | |
 |---|---|
-| Version | **1.70.0**, published as version `1797106137-b64c` at https://claude.ai/artifact/S6uFHAoDfh7etndiHTkQL7 |
+| Version | **1.70.1** local candidate on `5f3b77e`. **1.70.0** was published as version `1797106137-b64c` at https://claude.ai/artifact/S6uFHAoDfh7etndiHTkQL7 |
 | Repository | `github.com/MarkJRogers92/fracture-fest`, branch `claude/brave-babbage-ivkq4f` (all work is here; `main` is behind) |
 | Base for your work | The branch head when you start. Write its commit hash down and say it in your handback. |
-| Test suite | 69 scripts: 68 passed in the 3-job run; `first-crash-warm.js` failed under load and passed when run alone, so all 69 pass. See [1.70 integration](HANDOFF-1.70.md#integration-and-publish). |
+| Tests | 1.70.1 has [targeted checks](HANDOFF-1.70.1.md#verification). The last full run is recorded under [1.70 integration](HANDOFF-1.70.md#integration-and-publish). |
 | Last speed check | 1.70 versus 1.60, mid-crash in iPhone 13 emulation. Civic Center Steps 7.83 ms (−0.4%), Airport Baggage Claim 7.40 ms (−1.3%) |
 
 ## 2. The game
@@ -28,7 +28,7 @@ Fracture Fest is a slapstick physics game in the browser. A rider sits in a shop
 - **Engine:** three.js 0.187, Rapier 0.21 (`@dimforge/rapier3d-compat`), esbuild. There is no framework; plain JS modules are concatenated in file-name order.
 - **Modes:**
   - **Crash Arcade:** score damage, with tricks, combos, hype, Called Shot, mutators and Set Dressing.
-  - **Safety Trials:** land on a crash mat with the least damage. It has judges, plus Iron Patient and the Daily Drill.
+  - **Safety Trials:** roll the cart or chair, then cross the marked line or land the rider on the mat within the injury limits. It has judges, plus Iron Patient and the Daily Drill.
   - **Daily Shift:** the same run for everyone that day, with a friends board that works by shared codes.
   - **Other:** Career, a tutorial, Rider Rank, Rider Wardrobe, the Medical File with achievements, save export and import, replays with clip and postcard export, and ghosts.
 - **Courses** (`id`, file):
@@ -103,7 +103,7 @@ Always rebuild before committing. A reviewer will check that rebuilding your sou
 - **One test:** `node tools/tests/<name>.js`. Most honour `FF_TEST_HTML=<path>` to test another build.
 - **Full suite:** `FF_TEST_JOBS=3 FF_TEST_OUT=<dir> bash tools/run-tests.sh`.
   - Run time varies with concurrency and the available GPU. Keep timing comparisons separate from the suite.
-  - It writes `<dir>/summary.txt` (`name exit=0` per test, then `DONE: 69 tests, 0 failed`) and a log per test.
+  - It writes `<dir>/summary.txt` (`name exit=0` per test, then `DONE: 70 tests, 0 failed`) and a log per test.
   - It runs every `tools/tests/*.js` and `*.test.mjs` except six manual probes: `padtest`, `reactmeasure`, `reacttest`, `reportshot`, `splash`, `titlecams`.
 - **WebGL in headless Chromium** needs `--use-angle=swiftshader --enable-unsafe-swiftshader`. The tests already pass these.
 - **Test hook (`window.FF`):**
@@ -154,6 +154,7 @@ Publishing to the live link is done by the owner's side, not by you.
   - **Guard's ticket:** on the four guarded courses, after the chase he walks over (`walk`), whistles (`whistle`, "TWEET!") and tosses a CITATION slip onto the rider (`write`, "CITED!"). The report gets a SECURITY row with a $0 fine. Its test is `tools/tests/guard-ticket.js`.
   - **Guard rules:** the guard never walks down steps or off a ledge; if the straight walk isn't flat he steps in from just out of view. On portrait phones he stands behind the rider so his pop-ups clear the HUD.
 - **1.57:** Crash Circuit (three-stop Arcade tours with stacked boosts, `src/59m-circuit.js`), refreshed Civic Center, Freight Yard and Drainpipe, replay event jumps and frame steps.
+- **1.70.1** (review candidate) clarifies Safety controls, goals, framing and results. See [the release notes](HANDOFF-1.70.1.md).
 - **1.70** (published) adds Critical Condition in Safety, Stunt Circuit, a persistent Stunt Book, loaded bails, poses, recovery and rebounds. See [the release notes](HANDOFF-1.70.md) and the two new `risk-` tests.
 - **1.60:**
   - **Terminal Velocity:** a five-stop Circuit tour with perk drafts and route choices (`src/59l-terminal.js`), ending at the new **Airport Baggage Claim** (`src/26-airport.js`, course id `airport`).

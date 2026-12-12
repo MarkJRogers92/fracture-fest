@@ -74,14 +74,14 @@ const Iron = (() => {
     if (!unlocked()) return `<section class="safety-trial iron-card"><h3>Iron Patient · Locked</h3><p>Medal at ${COURSES.plaza.name} to open the gauntlet.</p></section>`;
     const best = saved().best || 0;
     return `<section class="safety-trial iron-card"><div class="iron-row"><div><h3>Iron Patient · Gauntlet</h3>
-      <p>Every stage on one health bar${best ? ` · best ${best}` : ''}</p></div>
+      <p>Reach each target to advance. Miss and retry on the same health bar.${best ? ` · best ${best}` : ''}</p></div>
       <button class="btn iron-start" id="ironbtn" type="button">Start</button></div></section>`;
   }
 
   function reportHTML(r) {
     if (!r) return '';
     const head = r.over ? `Iron Patient over · ${r.total} stage${r.total === 1 ? '' : 's'}${r.newBest ? ' · New best' : ''}` :
-      r.cleared ? `Iron Patient · stage ${r.total} cleared` : 'Iron Patient · landing missed, go again';
+      r.cleared ? `Iron Patient · stage ${r.total} cleared` : 'Iron Patient · target missed, go again';
     const lines = [`Health ${r.before}% → <b>${r.after}%</b>${r.heal ? ` · clean run healed ${Math.round(r.heal / POOL * 100)}%` : ''}`];
     if (r.over) lines.push(`Best ${r.best} stages · +${r.credits} credits for stages cleared`);
     else lines.push(`Next: ${COURSES[course()].name} · lap ${r.nextLap}${r.wind ? ` · crosswind ${Math.abs(r.wind).toFixed(1)}` : ''}`);

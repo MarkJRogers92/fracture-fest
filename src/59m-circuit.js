@@ -93,8 +93,8 @@ const Circuit = (() => {
     const safe=kind==='care', record=records()[kind];
     const art=safe?'<path d="M17 5h18v12h12v18H35v12H17V35H5V17h12Z"/>':'<path d="m25 2 7 15 18 2-13 12 4 18-16-9-16 9 4-18L0 19l18-2Z"/>';
     const tips=safe?[
-      ['Keep one patient alive','Five stops on 100 HP. Miss the line and lose 14 extra HP. Gold heals 4. Reach airport arrivals alive to set a record.'],
-      ['Zero Copay','On a mat course, tap Space / A or Send cart during the approach. Wreck the cart and earn a medal for +5,000.'],
+      ['Keep one patient alive','Five stops on 100 HP. Miss the target and lose 14 extra HP. Gold heals 4. Reach airport arrivals alive to set a record.'],
+      ['Optional · Zero Copay','On mat courses, tap Space / A or Send cart while rolling. Wreck the cart and earn a medal for +5,000.'],
       ['Time your recovery','Tap Shift / LT or Recover in flight to steady the rider and soften hits for 0.65 s. Still hold Brace when the ring turns green.'],
     ]:[
       ['Choose a launch','Hold Shift / LT or Load for 0.2 s, then bail. Add ↑ for Superman, ↓ for Cannonball or a side for Sidewinder.'],
@@ -202,7 +202,7 @@ const Circuit = (() => {
     const target=RUN.safe?.target?.grade;
     RUN.copay=!!(RUN.cartWrecks&&a.passed);
     const rows=[
-      [a.passed?a.medal+' landing':a.checkpointReached?'Reached the line':'Missed the line',({Gold:7000,Silver:5000,Bronze:3000})[a.medal]??(a.checkpointReached?1000:0)],
+      [a.passed?a.medal+' medal':a.checkpointReached?'Target reached':'Target missed',({Gold:7000,Silver:5000,Bronze:3000})[a.medal]??(a.checkpointReached?1000:0)],
     ];
     if(Risk.onMat(RUN))rows.push([target==='bull'?'Bullseye':'On the mat',target==='bull'?4000:2000]);
     if(RUN.safe?.brace==='perfect')rows.push(['Perfect brace',2000]);
@@ -221,8 +221,9 @@ const Circuit = (() => {
       try{localStorage.setItem(KEY,JSON.stringify(data));status+=!old||sum>old.best?' · New best':' · Best '+fmt(data.care.best)}
       catch{status+=' · Unsaved'}
     }
-    const advice=!a.checkpointReached?'Reach the line or land on the mat. A miss costs 14 HP.':
-      !a.passed?'Brace as the ring turns green. Tap Recover in the air to cushion a hit.':
+    const advice=!a.checkpointReached?Safety.retry(activeCourse.id)+' Missing the target costs 14 HP.':
+      !a.passed&&!SafetyMat.current?Safety.retry(activeCourse.id):
+      !a.passed?`Tap ${safetyKey('Shift','LT','Recover')} in the air to cushion the hit. Hold ${braceKey()} on the green ring.`:
       RUN.copay?'Cart written off. Patient still under warranty.':
       SafetyMat.current?'Send the cart during the approach. Wreck it and earn a medal for Zero Copay.':'A Gold medal restores 4 HP.';
     Replay.finish(after.hp);

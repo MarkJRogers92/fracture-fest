@@ -10,6 +10,10 @@ const BODY_SHAPES = {
 };
 $('bodysvg').innerHTML = Object.entries(BODY_SHAPES).map(([k, s]) => s.replace('/>', ` id="bm-${k}" fill="rgba(255,255,255,.18)" stroke="rgba(255,255,255,.35)" stroke-width="1"/>`)).join('') +
   '<text x="88" y="178" font-size="9" fill="rgba(255,255,255,.5)" font-weight="800">L</text><text x="6" y="178" font-size="9" fill="rgba(255,255,255,.5)" font-weight="800">R</text>';
+// The Safety guide can wrap at any width. Only measure it when its size changes.
+new ResizeObserver(([entry]) => {
+  $('hud').style.setProperty('--guide-height', Math.ceil(entry.contentRect.height) + 'px');
+}).observe($('hint'));
 const HUD = {
   card(label, detail, color, pts, mult, airTrick=false) {
     if(Circuit.stunt && !airTrick)return;
@@ -150,7 +154,11 @@ function updateSafetyDashboard(burden) {
   const distance = Math.max(0, Math.ceil(stage.checkpoint - G.furthestZ));
   burden ??= Safety.burden(RUN);
   const word = flightStage() ? 'Landing' : 'Line';
-  setHudText($('safety-distance'), distance ? `${word} ${distance} m` : flightStage() ? 'Landing reached' : 'Line crossed');
+  const reached = Safety.reached(activeCourse.id, RUN, G.furthestZ);
+  setHudText($('safety-distance'), reached ? Safety.onMat(RUN) ? 'Mat reached' : 'Line crossed' :
+    RUN.outsideLine ? activeCourse.id === 'garage' ? 'Outside EXIT' : 'Outside line' : `${word} ${distance} m`);
+  dashboard.classList.toggle('reached', reached);
+  if (G.state === 'rolling') updateSafetyRide();
   setHudText($('safety-condition'), `${burden} / ${stage.budget} damage`);
   $('safety-condition').classList.toggle('over-limit', burden > stage.budget);
   dashboard.style.setProperty('--reserve', G.braceTime / BRACE_LIMIT);
@@ -299,36 +307,76 @@ const bailCue = $('huckCue'), bailLabel = $('huckLabel'), bailPrompt = $('huckPr
 function setHudText(node, text) {
   if (node.textContent !== text) node.textContent = text;
 }
-// Safety Trials walk you through each run in three steps, shown over the hint: launch, ride (stay seated: there is no
-// bail in Safety), land (brace as the ring turns green). One step is lit at a time, with one line on what to do.
+// A push starts the vehicle. Players never need to bail in Safety.
 function flightStage() { return SafetyMat.has(activeCourse.id); }
 const TUMBLE_TURN = 3.6, TUMBLE_PER_CHARGE = 1.4;
 const EDGE_LIFT = 0.8, EDGE_CART_KEEP = 0.55, EDGE_CART_DROP = 1.5, EDGE_CART_TIP = 3, EDGE_PIVOT = 7.3, EDGE_EASE = 0.45;
 function safetyGuide(step, body) {
-  const names = ['Launch', 'Ride', 'Land'];
+  const names = Safety.steps(activeCourse.id);
   const pills = names.map((name, i) => `<span class="${i < step ? 'done' : i === step ? 'on' : ''}">${i + 1} ${name}</span>`).join('<i></i>');
-  // the goal heads the guide while you line up: the rider on the mat, or the cart ridden to its target
-  const goal = step === 0 && (Circuit.care?Circuit.goalText():Safety.stage(activeCourse.id)?.goal);
-  return `${goal ? `<div class="sg-goal"><b>Goal</b>${goal}</div>` : ''}<div class="sg-steps" data-step="${step}">${pills}</div>${body}`;
+  const goal = step === 0 && Safety.stage(activeCourse.id).goal;
+  const bonus = step === 0 && Circuit.care ? `<small class="sg-detail">Bonus · ${Circuit.goalText()}</small>` : '';
+  return `${goal ? `<div class="sg-goal"><b>Goal</b>${goal}</div>` : ''}<div class="sg-steps" data-step="${step}">${pills}</div>${body}${bonus}`;
 }
-// The meter's green band is the launch power that suits this attempt: the charge that reaches the crash mat,
-// a gentle roll on the Parkade, a medium one elsewhere.
-function safetyMeter() {
-  const [lo, hi] = SafetyMat.power() ?? Safety.stage(activeCourse.id)?.power ?? [0.55, 0.65];
-  return `<div id="meter" aria-hidden="true" style="--sweet:${lo * 100}%;--sweet-w:${(hi - lo) * 100}%"><i></i><b></b></div>`;
+function safetyKey(key, pad, touch) { return G.padSeen ? pad : coarsePointer.matches ? touch : key; }
+function braceKey() { return safetyKey('Space', 'A', 'Brace'); }
+function pushKey() { return safetyKey('Space', 'A', 'Push'); }
+function brakeKey() { return safetyKey('Shift', 'LT', 'Brake'); }
+
+function updateSafetyAim() {
+  const id = activeCourse.id, stage = Safety.stage(id);
+  const linedUp = id === 'garage' && G.aimYaw <= -activeCourse.aimMax + 0.001;
+  const steering = linedUp && steerInput() > 0;
+  const push = pushKey(), cue = `${push}/${linedUp}/${steering}`;
+  if (RUN.aimCue === cue) return;
+  RUN.aimCue = cue;
+  const [lo, hi] = SafetyMat.power() ?? stage.power ?? [0.55, 0.65];
+  const aim = linedUp ? `<span class="sg-ok">✓ EXIT lined up${steering ? ' · Let go of ' + safetyKey('→','the stick','›') : ''}</span>` :
+    SafetyMat.current ? `Aim at the ✚ beacon · crash mat ${SafetyMat.side()}` : stage.aim;
+  const wind = drillOn() && Drill.active.wind ? ` · ${Drill.windText(Drill.active.wind)}` : '';
+  const range = `${Math.round(lo*100)}–${Math.round(hi*100)}%`;
+  HUD.hint(safetyGuide(0, `<div>${aim}${wind}</div>
+    <small class="sg-detail">Hold ${push} · Release at <b>${range}</b> to roll the ${Vehicles.current.noun}</small>
+    <div class="power-track"><div id="meter" aria-hidden="true" style="--sweet:${lo*100}%;--sweet-w:${(hi-lo)*100}%"><i></i><b></b></div><span class="power-value">0%</span></div>`));
 }
-function braceKey() { return coarsePointer.matches ? 'Brace' : 'Space'; }
-// The Land step, one instruction at a time: move over the mat with the arrows, then brace once the ring turns green.
+
+// Show the action that matters now. Crossing the line and qualifying for a medal are separate checks.
+function updateSafetyRide() {
+  const id = activeCourse.id, stage = Safety.stage(id);
+  const hit = Safety.reached(id, RUN, G.furthestZ);
+  const slow = id === 'garage' || id === 'ramp';
+  const held = slow && !!brakeInput();
+  const cue = `${pushKey()}/${held}/${hit}/${!!RUN.sendCart}`;
+  if (RUN.rideCue === cue) return;
+  RUN.rideCue = cue;
+  let action = stage.seat, detail = '';
+  if (slow) {
+    const target = id === 'garage' ? 'Roll across the green line in EXIT' : 'Roll into the green drop-off box';
+    action = held ? 'Braking · Keep holding ' + brakeKey() : 'Hold ' + brakeKey() + ' to slow down';
+    detail = hit ? (id === 'garage' ? '✓ EXIT line crossed' : '✓ Drop-off line crossed') : target;
+  } else if (flightStage()) {
+    detail = Circuit.care ? (RUN.sendCart ? 'Cart release set · Brace in the air' :
+      `Optional · Tap ${safetyKey('Space','A','Send cart')} to send the cart at the edge`) :
+      'You stay seated until the edge · no bailing in Safety';
+    if (Circuit.care) action = 'Ride to the edge. You fly out automatically.';
+  } else {
+    detail = hit ? '✓ Line crossed' : stage.cross;
+  }
+  HUD.hint(safetyGuide(hit ? 2 : 1, `<div>${action}</div><small class="sg-detail${hit ? ' sg-ok' : ''}">${detail}</small>`));
+}
+
 function landHint(phase) {
   if (phase === 'brace') return safetyGuide(2, `<div class="sg-now go">Hold <kbd>${braceKey()}</kbd> now</div>`);
-  const where = SafetyMat.current ? 'line up over the mat' : 'line up your landing';
-  const keys = coarsePointer.matches ? ['‹ ›', '↑ ↓'] : ['<kbd>←</kbd><kbd>→</kbd>', '<kbd>↑</kbd><kbd>↓</kbd>'];
-  return safetyGuide(2, `<div class="sg-now">${keys[0]} ${where} &nbsp;·&nbsp; ${keys[1]} feet down</div><small class="key-hint">then hold ${braceKey()} on the green ring</small>`);
+  const keys = safetyKey('← →', 'Stick ← →', '‹ ›');
+  const where = flightStage() ? `${keys} line up over the mat` :
+    phase === 'crossed' ? '✓ Line crossed' : `${keys} steer between the posts`;
+  return safetyGuide(2, `<div class="sg-now">${where} · ${safetyKey('↑ ↓', 'stick ↑ ↓', '↑ ↓')} feet down</div><small class="sg-detail">then hold ${braceKey()} on the green ring</small>`);
 }
 function updateLandHint() {
   if (!isSafety() || !G.flightHint || G.landPhase === 'brace') return;
   const ring = SafetyAir.ringState();
-  const phase = G.braced || (ring && ring !== 'wait') ? 'brace' : 'move';
+  const phase = G.braced || (ring && ring !== 'wait') ? 'brace' :
+    !flightStage() && Safety.reached(activeCourse.id, RUN, G.furthestZ) ? 'crossed' : 'move';
   if (phase !== G.landPhase) { G.landPhase = phase; HUD.hint(landHint(phase)); }
 }
 function updateBailCue() {
@@ -457,17 +505,15 @@ function startRun() {
   canvas.focus({ preventScroll: true });
   if (dayNote) HUD.pop(dayNote.toUpperCase(), 'the sun is back up');
   Iron.hud();
-  HUD.hint(isSafety()
-    ? safetyGuide(0, `${SafetyMat.current ? `Aim at the ✚ beacon · crash mat ${SafetyMat.side()}` : Safety.stage(activeCourse.id)?.aim ?? 'Aim down the run'}${drillOn() && Drill.active.wind ? ` · ${Drill.windText(Drill.active.wind)}` : ''}${safetyMeter()}<small class="key-hint">← / → aim &nbsp; · &nbsp; hold ${braceKey()}, let go in the green part of the meter</small>`)
-    : `${Circuit.active ? '<span class="tour-objective">'+Circuit.goalText()+'</span>' : 'Aim the '+Vehicles.current.noun} · Release to launch<div class="power-track"><div id="meter" aria-hidden="true"><i></i><b></b></div><span class="power-value" aria-hidden="true">0%</span></div><small class="key-hint">The meter swings while you hold &nbsp; · &nbsp; ← / → aim &nbsp; · &nbsp; Space or A</small>`);
+  if (isSafety()) updateSafetyAim();
+  else HUD.hint(`${Circuit.active ? '<span class="tour-objective">'+Circuit.goalText()+'</span>' : 'Aim the '+Vehicles.current.noun} · Release to launch<div class="power-track"><div id="meter" aria-hidden="true"><i></i><b></b></div><span class="power-value" aria-hidden="true">0%</span></div><small class="key-hint">The meter swings while you hold &nbsp; · &nbsp; ← / → aim &nbsp; · &nbsp; Space or A</small>`);
 }
 
 function launch() {
   const speed = (4.5 + G.charge * 9) * (Vehicles.current.speed ?? 1) * Mutators.launch();
   cartBody.setLinvel({ x: Math.sin(G.aimYaw) * speed, y: 0, z: Math.cos(G.aimYaw) * speed }, true);
   G.state = 'rolling'; G.releaseT = 0; G.huckFrom = null; G.bailQueued = null; G.bailTicks = 0; G.bailOpenCue = false; G.approachAccel = 0; G.approachT = null; AU.whoosh(); setFace('happy'); aimArrow.visible = false; aimPips.visible = false;
-  if (Circuit.care && flightStage()) HUD.hint(safetyGuide(1,`Tap ${coarsePointer.matches?'Send cart':'Space / A'} to wreck the cart<small class="key-hint">Steer clear · earn a medal for Zero Copay</small>`));
-  else if (isSafety()) HUD.hint(safetyGuide(1, `${Safety.stage(activeCourse.id)?.seat ?? 'Just ride.'}<small class="key-hint">← / → steer &nbsp; · &nbsp; ${coarsePointer.matches ? 'Brake' : 'Shift'} brake &nbsp; · &nbsp; no bailing in Safety</small>`));
+  if (isSafety()) updateSafetyRide();
   else HUD.hint(`Lean the ${Vehicles.current.noun} · Bail when the ${activeCourse.lipName} turns orange<div id="bail-meter" aria-hidden="true"><i></i></div><small class="key-hint">Space to bail &nbsp; · &nbsp; Hold ← / → to kick sideways</small>`);
   updateTouchControls();
   Replay.record(0);
@@ -562,8 +608,8 @@ function releaseRider(bail, cause = bail ? 'bail' : 'unknown') {
   // In Safety a throw starts a forward tumble, more of a turn for a harder launch: tip back (↓) to get your feet under you
   if (isSafety() && (edgeThrow || kickerPop || dockSpill)) Aerial.tumble(TUMBLE_TURN + TUMBLE_PER_CHARGE * G.charge);
   setFace('scared'); AU.whoosh(); SFX.fall();
-  G.landPhase = 'move';
-  HUD.hint(isSafety() ? landHint('move') :
+  G.landPhase = isSafety() && !flightStage() && Safety.reached(activeCourse.id, RUN, G.furthestZ) ? 'crossed' : 'move';
+  HUD.hint(isSafety() ? landHint(G.landPhase) :
     // the air card already lists the flip keys: the hint only adds what it leaves out
     RUN.style ? `<span class="air-sub">Arrows steer · ${coarsePointer.matches?'hold Pose':'Shift / LT'} + arrow to pose</span>` :
     (coarsePointer.matches ? '<span class="air-sub">Arrows alone steer your landing</span>' :
@@ -889,6 +935,7 @@ function physicsStep(simDt) {
       const chest = RB.chest.translation();
       const stage = Safety.stage(activeCourse.id);
       const inLane = Math.abs(chest.x - (stage.x ?? 0)) <= stage.width / 2;
+      if (chest.z >= stage.checkpoint && !inLane) RUN.outsideLine = true;
       if (chest.z < stage.checkpoint || (inLane && (!G.riderAttached || activeCourse.rideRamps))) {
         G.furthestZ = Math.max(G.furthestZ, chest.z);
       }
@@ -1099,7 +1146,7 @@ function showSafetyReport() {
   if (drill.unlock) applySettings();   // the new rider shows up in Settings at once
   const career = Career.finish({ safety: true, result, condition, run: RUN });
   const next = Career.active || drillOn() ? null : Safety.nextCourse(activeCourse.id);
-  const landingHTML = `<section class="safety-trial landing-card"><h3>Your landing${skillCredits ? ` · +${skillCredits} credits` : ''}</h3>
+  const landingHTML = `<section class="safety-trial landing-card"><h3>${flightStage() ? 'Your landing' : 'Rider protection'}${skillCredits ? ` · +${skillCredits} credits` : ''}</h3>
     <ul class="landing-grades">${SafetyAir.grades().map(([name, value, tone]) => `<li data-tone="${tone}"><span>${name}</span><b>${value}</b></li>`).join('')}</ul>
     ${skills.length ? `<p class="landing-skills">${skills.map(([name, credits]) => `<span>${name} <em>+${credits}</em></span>`).join('')}</p>` : ''}</section>`;
   const rank = Rank.award([...Rank.safetyParts(result, condition, RUN.safe?.judges, skillCredits), ...Rank.careerParts(career)]);
@@ -1109,13 +1156,11 @@ function showSafetyReport() {
   const injuries = [...RUN.injuries].sort((a, b) => b.tier - a.tier);
   const rows = injuries.map(injury => `<div class="row"><div class="dot" style="background:${TIER[injury.tier].color}"></div><div><span>${injury.label}</span><small>${injury.detail}</small></div></div>`).join('');
   const s = RUN.safe || {};
-  const tip = !result.checkpointReached ? 'More launch power, or less brake, to reach the line.' :
+  const tip = !result.passed || !flightStage() ? '' :
     s.brace === 'early' ? 'You braced too early. Wait for the ring to turn green.' :
-    s.brace === 'none' && (result.severe || !result.passed) ? `Hold ${braceKey()} when the ring turns green. It halves the hit.` :
     s.target?.grade === 'miss' ? 'Use ← → in the air to line up over the mat.' :
     s.pose === 'headDown' || s.pose === 'front' ? `You landed ${s.pose === 'headDown' ? 'head first' : 'on your front'}. Hold ↓ in the air to tip back onto your feet.` :
-    result.severe ? 'Gear can protect the parts you hit most often.' :
-    result.passed ? '' : 'Steer clear of the hardest surfaces.';
+    '';
   $('report').innerHTML = `<div class="board"><div class="clip"></div><div class="paper" tabindex="-1">
     <header><div><div class="sub">${activeCourse.name} · ${Gear.kitName()} kit</div><h2>SAFETY TRIAL RESULTS</h2></div></header>
     <div class="totals"><div><div class="lbl">RIDER CONDITION</div><div class="big">${condition}%</div></div>
@@ -1404,6 +1449,18 @@ let pausePane = 'main', pauseFromTitle = false;
 function showPausePane(name) {
   pausePane = name;
   for (const [id, pane] of [['pause-main', 'main'], ['pause-settings', 'settings'], ['pause-help', 'help']]) $(id).hidden = pane !== name;
+  if (name === 'help') {
+    $('pause-help').classList.toggle('safe-help', isSafety());
+    if (isSafety()) {
+      const stage = Safety.stage(activeCourse.id);
+      const approach = flightStage() ? 'Aim at the ✚ beacon.' : stage.aim + '.';
+      const ride = Circuit.care && flightStage() ? 'Optional · Send the cart before the edge for a shot at Zero Copay.' : stage.seat;
+      const finish = stage.cross ?? `Guide your rider onto the mat. Hold ${braceKey()} when the ring turns green.`;
+      $('help-route').innerHTML = `<strong>${stage.goal}</strong>
+        ${approach} Hold ${pushKey()} and release in the gold band to roll the ${Vehicles.current.noun}. ${ride} ${finish}
+        <span class="help-medal">Medal · ${stage.budget} damage max, no severe injuries.<br>Gold · 2 damage or less and no concussion.</span>`;
+    }
+  }
   $('pause-title').textContent = name === 'settings' ? 'Settings' : name === 'help' ? 'Controls' : 'Paused';
   $('settings-back').textContent = pauseFromTitle && name === 'settings' ? 'Done' : 'Back';
   if (pauseDialog.open) focusPausePane();
@@ -1416,7 +1473,7 @@ function openSettings(pane) {
   cancelInput(); quietBeds();
   pauseFromTitle = G.state === 'title';
   showPausePane(typeof pane === 'string' ? pane : pauseFromTitle ? 'settings' : 'main');
-  $('pm-tutorial').textContent = Tutorial.active ? 'Skip tutorial' : 'Play the tutorial';
+  $('pm-tutorial').textContent = Tutorial.active ? 'Skip tutorial' : isSafety() ? 'Safety lesson · Civic Steps' : 'Play the tutorial';
   Circuit.manifest();
   pauseDialog.showModal();
   UI.sound('open');
@@ -1689,7 +1746,11 @@ function begin() {
   startRun();
 }
 $('startbtn').onclick = begin;
-$('learnbtn').onclick = () => { enableGameAudio(); Tutorial.start(true); };
+$('learnbtn').onclick = () => {
+  enableGameAudio();
+  if (isSafety() && !Tutorial.pendingSafety()) openSettings('help');
+  else Tutorial.start(true);
+};
 function startIron() {
   Drill.end();
   Iron.begin();
@@ -1722,7 +1783,7 @@ function actionDown() {
   else if (Circuit.care && G.state==='rolling' && flightStage() && G.riderAttached){
     if(RUN.sendCart)return;
     RUN.sendCart=true;
-    HUD.hint(safetyGuide(1,'Cart ready · brace in flight'));
+    updateSafetyRide();
     HUD.pop('CART RELEASE SET','splits at the edge · brace in flight');
   }
   else if (isSafety() && G.state === 'rolling' && flightStage() && G.riderAttached) {
@@ -1788,6 +1849,7 @@ for (const button of document.querySelectorAll('[data-drive]')) {
     if (pauseDialog.open || !isDriving() || touchPresses.has(code)) return;
     touchPresses.set(code, e.pointerId);
     button.setPointerCapture(e.pointerId);
+    G.padSeen = false;
     G.keys[code] = true;
     if (code === 'Space') actionDown();
   };
@@ -1816,12 +1878,13 @@ function updateTouchControls() {
   $('touch-controls').classList.toggle('airborne', directions);
   $('touch-forward').hidden = !directions;
   $('touch-back').hidden = !directions;
+  const downhill = isSafety() && G.state === 'rolling' && ['garage','ramp'].includes(activeCourse.id);
+  $('touch-controls').classList.toggle('downhill', downhill);
   $('touch-brake').hidden = !(G.state==='rolling'&&(isSafety()||style) || falling&&(Circuit.care||style));
   $('touch-brake').textContent=falling ? Circuit.care?'Recover':RUN?.style?.window>0?'Bounce':'Pose' : isSafety()?'Brake':'Load';
-  $('touch-action').textContent = G.state === 'aim' ? 'Hold to charge' : isSafety() ? (G.state === 'rolling' && flightStage() ? Circuit.care?'Send cart':'Brace in the air' : 'Hold to brace') : G.state === 'rolling' ? 'Bail' : 'Hold to flail';
+  $('touch-action').textContent = G.state === 'aim' ? (isSafety() ? 'Push' : 'Hold to charge') : isSafety() ? (G.state === 'rolling' && flightStage() ? Circuit.care?'Send cart':'Brace in the air' : downhill ? 'Brace' : 'Hold to brace') : G.state === 'rolling' ? 'Bail' : 'Hold to flail';
   if (isSafety()) {
-    $('title-controls').innerHTML = coarsePointer.matches ? 'No bailing here. Launch at the beacon and press nothing: you fly out at the edge. Then ‹ › line you up, ↑ ↓ tip your feet down, and hold <kbd>Brace</kbd> when the ring turns green.' :
-      'No bailing here. Launch at the beacon and press nothing: you fly out at the edge. Then ← → line you up over the mat and ↑ ↓ tip your feet down. Hold <kbd>Space</kbd> when the ring turns green.';
+    $('title-controls').innerHTML = `Hold <kbd>${pushKey()}</kbd> and release to start rolling. Your rider stays seated until a drop or impact throws them out.`;
     return;
   }
   $('title-controls').innerHTML = coarsePointer.matches ? 'Hold <kbd>Charge</kbd> and release to launch. Press <kbd>Bail</kbd> and keep holding it, plus an arrow, to flip.' :
@@ -2014,6 +2077,7 @@ function update(dt) {
     if (G.state === 'aim') {
       const st = steerInput();
       if (st) G.aimYaw = clamp(G.aimYaw - st * dt * 0.7, -(activeCourse.aimMax ?? AIM_MAX), activeCourse.aimMax ?? AIM_MAX);
+      if (isSafety()) updateSafetyAim();
       const q = aimQuat(G.aimYaw);
       cartBody.setTranslation({ x: activeCourse.start.x, y: activeCourse.start.y + 0.002, z: activeCourse.start.z }, true); cartBody.setRotation(q, true);
       cartBody.setLinvel({ x: 0, y: 0, z: 0 }, true); cartBody.setAngvel({ x: 0, y: 0, z: 0 }, true);
@@ -2032,7 +2096,11 @@ function update(dt) {
       G.parkT = Math.hypot(v.x, v.y, v.z) < 0.45 && p.z > activeCourse.lip ? G.parkT + dt * G.timeScale : 0;
       if (G.parkT > 1) {
         RUN.parked = true; G.state = 'settle'; updateTouchControls(); G.endT = 0; G.titleT = 0;
-        HUD.pop('PARKED IT', isSafety() ? 'rider never left the seat' : 'the cart stopped. so did the fun');
+        if (isSafety()) {
+          const reached = Safety.reached(activeCourse.id, RUN, G.furthestZ);
+          HUD.pop(reached ? 'LINE CROSSED' : 'LINE MISSED', reached ? 'rider stayed seated' : 'finish between the posts');
+          $('hint').classList.add('fade-out');
+        } else HUD.pop('PARKED IT', 'the cart stopped. so did the fun');
       }
     }
     updateBailCue();

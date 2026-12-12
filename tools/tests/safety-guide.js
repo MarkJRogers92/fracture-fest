@@ -1,7 +1,7 @@
 // Acceptance test for 1.27 to 1.30: the Safety Trials step guide, the goal and the throw at the edge.
-// - The stage card in the menu lists the three steps: Launch, Ride (stay seated, no bailing), Land.
-// - In a run the hint lights one step at a time: Launch while aiming, Ride once the cart rolls (with the stage's own
-//   line), Land once the rider is thrown (hold brace as the ring turns green). The goal heads the Launch step.
+// - The stage card in the menu lists the three steps: Start, Ride (stay seated, no bailing), Land.
+// - In a run the hint lights one step at a time: Start while aiming, Ride once the cart rolls (with the stage's own
+//   line), Land once the rider is thrown (hold brace as the ring turns green). The goal heads the Start step.
 // - 1.28: on the Steps the rider is thrown clear of the cart at the edge, with a YOU'RE FLYING pop, and the rider
 //   and the cart part. Medium launches still land on the mat's lanes.
 // - On a stage that throws you (the crash-mat stages), Space on the approach does not start a brace: it shows a
@@ -66,9 +66,9 @@ const { chromium } = require('playwright');
     });
     console.log('plaza', JSON.stringify(plaza));
     assert.equal(plaza.card.length, 3, 'the stage card does not list three steps');
-    assert.match(plaza.card[0], /Launch/); assert.match(plaza.card[1], /Ride.*Just ride, press nothing/); assert.match(plaza.card[2], /Land.*brace as the ring turns green/i);
-    assert.match(plaza.cardGoal, /Goal\s*Land on the crash mat: your rider, not the cart/);
-    assert.equal(plaza.aim.step, '1 Launch');
+    assert.match(plaza.card[0], /Start/); assert.match(plaza.card[1], /Ride.*Just ride, press nothing/); assert.match(plaza.card[2], /Land.*brace as the ring turns green/i);
+    assert.match(plaza.cardGoal, /Goal\s*Land on the crash mat with your rider/);
+    assert.equal(plaza.aim.step, '1 Start');
     assert.match(plaza.aim.goal, /Goal\s*Land on the crash mat/);
     assert.equal(plaza.land.goal, false, 'the goal line stayed up in the air');
     assert.ok(plaza.land.thrown, 'the rider was not thrown clear at the edge');

@@ -9,7 +9,7 @@ const SafetyMat = (() => {
   // The plaza's half of the stairs is too narrow for side lanes (centre rail one side, cheek wall the other),
   // so its lanes run down the stairs instead: close in, the mid landing, or further down.
   // reach: where the rider first touches down for a launch at charge 0, 0.1 ... 1 (aimed straight, no air input),
-  // so the charge meter's green band can sit on the launch that reaches this attempt's mat.
+  // so the charge meter's gold band can sit on the launch that reaches this attempt's mat.
   const STAGES = {
     // At arrivals the belt limits how much speed the charge can add. Vary depth inside its measured range.
     airport: {x:0,z:8.74,jz:.03,lane:.19,axis:'z',reach:[8.4,8.65,9.02,10.13,11.4,11.45,11.85,14.12,14.36,14.89,15.03]},

@@ -43,7 +43,7 @@ const { chromium } = require('playwright');
       card: document.getElementById('course-goals').innerText,
     }));
     assert.ok(title.mat, 'no crash mat on the plaza title screen');
-    assert.match(title.card, /Reach the mat or the line/);
+    assert.match(title.card, /Mat or green line counts/);
     assert.match(title.card, /hold brace as the ring turns green/i);
     assert.match(title.card, /feet down/);
     assert.match(title.card, /Just ride, press nothing/);
@@ -91,6 +91,8 @@ const { chromium } = require('playwright');
       FF.advance(0.5, 30, false);
       const a = FF.Safety.assess('loading-dock', FF.run, FF.G.furthestZ);
       return {
+        objective: document.querySelector('#report .safety-trial dl dt')?.textContent,
+        status: document.getElementById('safety-distance').textContent,
         how, brace: FF.run.safe?.brace, target: FF.run.safe?.target?.grade, foam: FF.run.hits['Crash mat'] || 0,
         burden: a.burden, reached: a.checkpointReached, sawRing, sawNow, medic: [...medic], medicShown: FF.Medic.loaded && FF.Medic.visible,
         grades: [...document.querySelectorAll('.landing-grades li')].map(li => li.innerText.replace(/\s+/g, ' ').trim()),
@@ -118,6 +120,8 @@ const { chromium } = require('playwright');
     const onMat = Object.values(results).find(r => ['bull', 'mat'].includes(r.target));
     assert.ok(onMat, 'no run landed on the centre-lane mat');
     assert.ok(onMat.foam > 0, 'a mat landing recorded no foam hits');
+    assert.equal(onMat.objective, 'Mat');
+    assert.equal(onMat.status, 'Mat reached');
     assert.ok(onMat.reached, 'a mat landing did not count as reaching the landing');
     assert.match(onMat.skills, /Bullseye|On the mat/);
     // the medic reacts to the landing: a cheer for the bullseye, a thumbs up on the mat, a shrug for a miss

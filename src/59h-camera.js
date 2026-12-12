@@ -254,6 +254,15 @@ function updateCamera(dt) {
     // Leave the Plaza eye offset to clear the wall behind the start.
     if (camera.aspect < 0.85 && activeCourse.id !== 'plaza') {
       yaw = Math.PI - 0.065; target.x = t.x; pitch = 0.33;
+      // Frame both the rider and the painted EXIT lane on narrow screens. Ease back
+      // to the normal chase view by the time the wheels reach the slope.
+      if (isSafety() && activeCourse.id === 'garage') {
+        const deck = clamp((activeCourse.lip - t.z) / (activeCourse.lip - activeCourse.start.z), 0, 1);
+        yaw -= 0.31 * deck;
+        target.x -= 0.96 * deck;
+        dist += 1.45 * deck;
+        fov += clamp((0.7 - camera.aspect) * 40, 0, 15) * deck;
+      }
     }
     // dressing the set: look down at the slot being changed, then drift back to the cart
     const slot = Dressing.view();
