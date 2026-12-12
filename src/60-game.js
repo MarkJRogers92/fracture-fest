@@ -1173,7 +1173,8 @@ function showReport() {
     : '<div class="row"><div></div><div><span>No injuries recorded</span><small>Try more speed</small></div><div></div></div>';
   const bonRows = bon.map(b => `<div class="row"><div class="dot" style="background:#3a86ff"></div><div><span>${b[0]}</span><small>${b[1]}</small></div><div class="p">+${fmt(b[2])}</div></div>`).join('');
   const nearRow = RUN.nearMiss ? `<div class="row near-miss"><div class="dot" style="background:#9fb3cf"></div><div><span>So close · ${RUN.nearMiss.label}</span><small>a full turn needs about 92% · keep holding to touchdown</small></div><div class="p">+0</div></div>` : '';
-  const calledRow = CalledShot.reportRow(), dressRows = Dressing.reportRows();
+  const calledRow = CalledShot.reportRow(), dressRows = Dressing.reportRows(), cited = Guard.citation();
+  const citeRow = cited ? `<div class="row citation"><div class="dot" style="background:#ffd166"></div><div><span>Cited · ${cited[0]}</span><small>${cited[1]} · fine $0</small></div><div class="p">+0</div></div>` : '';
   const trickRows = (RUN.tricks || []).map(k => `<div class="row"><div class="dot" style="background:#7cf0ff"></div><div><span>${k.name}</span><small>${k.landing ? k.landing.toLowerCase().replace(/^./, c => c.toUpperCase()) + ' · ' : ''}${k.air.toFixed(1)} s of air</small></div><div class="p">+${fmt(k.pts)}</div></div>`).join('') + nearRow;
   const bailNote = RUN.bailTiming && (RUN.bailTiming.early
     ? `Early by ${RUN.bailTiming.s.toFixed(2)} s · wait until the ${activeCourse.lipName} strip turns orange for a perfect bail.`
@@ -1196,7 +1197,7 @@ function showReport() {
     ${objectivesHTML}
     ${contract.html}
     <div class="cols"><div class="xray">${skeletonSVG()}</div>
-    <div class="inj"><h4>DIAGNOSES (${inj.length})</h4>${rows}${bon.length ? `<h4>STYLE BONUSES</h4>${bonRows}` : ''}${trickRows ? `<h4>AIR TRICKS (${(RUN.tricks || []).length})</h4>${trickRows}` : ''}${calledRow ? `<h4>CALLED SHOT</h4>${calledRow}` : ''}${dressRows ? `<h4>SET DRESSING</h4>${dressRows}` : ''}
+    <div class="inj"><h4>DIAGNOSES (${inj.length})</h4>${rows}${bon.length ? `<h4>STYLE BONUSES</h4>${bonRows}` : ''}${trickRows ? `<h4>AIR TRICKS (${(RUN.tricks || []).length})</h4>${trickRows}` : ''}${calledRow ? `<h4>CALLED SHOT</h4>${calledRow}` : ''}${dressRows ? `<h4>SET DRESSING</h4>${dressRows}` : ''}${citeRow ? `<h4>SECURITY</h4>${citeRow}` : ''}
     <div class="note">Dr's note: ${doctorNote()}</div></div></div>
     </div></div>`;
   showReportLayer(); bindCareerReport(career);
@@ -1913,8 +1914,8 @@ function frame(now) {
   pollGamepad();
   if (!pauseDialog.open) Tutorial.update(dt);
   // the report freezes the scene, except while the medic is still on her way over or checking on the rider
-  // (and the car wash attendant, still jogging over to make his call)
-  const medicTail = G.state === 'report' && !Replay.active && !pauseDialog.open && !Gear.isOpen() && (Medic.busy || Attendant.busy);
+  // (and the car wash attendant, still jogging over to make his call, and the guard with his ticket)
+  const medicTail = G.state === 'report' && !Replay.active && !pauseDialog.open && !Gear.isOpen() && (Medic.busy || Attendant.busy || Guard.busy);
   // the Wardrobe tab: a fitting room on the title, or one redraw of the frozen scene when an outfit changes
   if (Gear.tab() === 'wardrobe' && !pauseDialog.open) {
     if (G.state === 'title' && G.riderAttached) { fittingRoom(dt); return; }
@@ -1922,7 +1923,7 @@ function frame(now) {
   }
   leaveFitting();
   if (pauseDialog.open || Gear.isOpen() || Stats.isOpen() || (G.state === 'report' && !Replay.playing && !sceneDirty && !medicTail)) return;
-  if (medicTail) { if (Medic.busy) Medic.update(dt); Attendant.update(dt); }
+  if (medicTail) { if (Medic.busy) Medic.update(dt); Attendant.update(dt); if (Guard.busy) Guard.update(dt); }
   update(dt); composer.render(dt); Guard.drawFeed(); sceneDirty = false;
 }
 function bodySpeed(body) {
@@ -1992,7 +1993,9 @@ function update(dt) {
       if (G.state === 'ragdoll' && G.painT <= 0 && currentFace === 'pain') setFace('scared');
     }
     if (G.state === 'settle') settleReaction(dt * G.timeScale);
-    const reporting = G.state === 'settle' && (G.endT += dt) > (G.react && G.react.kind !== 'ko' ? 1.8 : 1.1);
+    // the report waits a moment longer (a second at most) while the guard comes over to write his ticket
+    const settleFor = G.react && G.react.kind !== 'ko' ? 1.8 : 1.1;
+    const reporting = G.state === 'settle' && (G.endT += dt) > settleFor && !(Guard.citing && G.endT < settleFor + 1);
     if (reporting) G.reportPending = true;
     // HUD score + combo
     if (RUN) {
@@ -2108,5 +2111,5 @@ const RIDE_CONTACT = { cart: 0.55, wheelchair: 0.45, wagon: 0.6, chair: 0.42, gu
 Look.contact.add(cartGroup, () => RIDE_CONTACT[Vehicles.current.id] ?? 0.55, 'ride');
 Look.contact.add(RV.pelvis.g, 0.34, 'rider', { rest: 0.12, when: () => !(Replay.active ? Replay.riderAttached : G.riderAttached) });
 window.FF = { THREE, Warm, courseChallenges, Look, Ambient, MAT, macroVar, antialiasPass, icon, RV, Wardrobe, Outfits, chooseRide, Stats, Toast, setXray, setRiderStyle: rider => { settings.rider = rider; applySettings(); }, Rank, SaveFile, Friends, refreshTitle: () => updateCoursePicker(), get courseGroup() { return courseGroup; }, get STATIC() { return STATIC; }, setFace, get face() { return currentFace; }, CalledShot, Dressing, SafetyMat, Medic, Guard, Attendant, Fans, Drill, Wind, Scars, get texts() { return FX.texts; }, Tutorial, UI, Career, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails, Mall, Glass, MALL: { TOP: MALL_TOP, LIP: MALL_LIP, LIP_Y: MALL_LIP_Y, HALF: MALL_HALF, FOUNTAIN: MALL_FOUNTAIN, FOOD: MALL_FOOD, WINDOW_Z: MALL_WINDOW_Z } };
-FF.advance = (sec, fps = 60, render = true) => { for (let i = 0; i < sec * fps; i++) { if (G.state === 'report' && !Replay.active) { if (Medic.busy) Medic.update(1 / fps); if (Attendant.busy) Attendant.update(1 / fps); } update(1 / fps); } if (render) { composer.render(1 / fps); Guard.drawFeed(); } };
+FF.advance = (sec, fps = 60, render = true) => { for (let i = 0; i < sec * fps; i++) { if (G.state === 'report' && !Replay.active) { if (Medic.busy) Medic.update(1 / fps); if (Attendant.busy) Attendant.update(1 / fps); if (Guard.busy) Guard.update(1 / fps); } update(1 / fps); } if (render) { composer.render(1 / fps); Guard.drawFeed(); } };
 FF.key = (code, type = 'keydown') => dispatchEvent(new KeyboardEvent(type, { code }));

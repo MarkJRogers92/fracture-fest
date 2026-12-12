@@ -289,7 +289,7 @@ const Replay = (() => {
     if (!latest || playback) return;
     const nodes = objects(), ribMeshes = ribs();
     const decorations = [...decals, ...ORDER.flatMap(key => RV[key].limb?.extras || []), FX.stars,
-      ...FX.dust.map(fx => fx.s), ...FX.rings.map(fx => fx.m), ...FX.texts.map(fx => fx.s), FX.flash.s, ...Scars.meshes];
+      ...FX.dust.map(fx => fx.s), ...FX.rings.map(fx => fx.m), ...FX.texts.map(fx => fx.s), FX.flash.s, ...Scars.meshes, Guard.ticket];   // the guard's ticket comes after the crash
     playback = {
       nodes, trigger, ribs: ribMeshes, ribMaterials: ribMeshes.map(mesh => mesh.material),
       saved: snapshot(nodes, 0, fractures()),

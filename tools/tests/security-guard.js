@@ -9,6 +9,8 @@
 // - 1.52: the mall cop. On the Final Sale Mall he stands on the upper floor beside the escalator top and chases the
 //   cart down the escalator itself: he drops well below the deck, stays between the escalator's sides with his feet
 //   on the steps, and once he gives up the moving steps carry him on down.
+// - The deck, escalator and ride checks cover the chase (up to his stomp and glare). From 1.56 he then walks over to
+//   the rider to write a ticket, which tools/tests/guard-ticket.js checks.
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -44,19 +46,22 @@ const { chromium } = require('playwright');
         out.facing = Math.cos(yaw - Math.atan2(c.x - g.x, c.z - g.z));
         FF.key('Space'); FF.advance(1 / 60, 60, false); FF.G.charge = 0.7; FF.key('Space', 'keyup');
         const half = FF.MALL.HALF, ground = (x, z) => FF.course.groundAt(x, z);
-        let offStep = 0, wide = 0, stompZ = null;
+        let offStep = 0, wide = 0, stompZ = null, chaseZ = null;
+        let ticketing = false;   // once he sets off to write the ticket, the chase is over
+        const chasing = () => !(ticketing ||= ['walk', 'whistle', 'write'].includes(FF.Guard.task)) && ['shout', 'chase', 'stomp', 'glare'].includes(FF.Guard.task);
         const tasks = [], clips = new Set(); let minY = Infinity, hey = false, stompAt = null, feedFrom = null, feedTo = null, feedShown = true, xrayClear = true;
         for (let i = 0; i < 600; i++) {
           FF.advance(1 / 60, 60, false);
           if (tasks.at(-1) !== FF.Guard.task) tasks.push(FF.Guard.task);
-          clips.add(FF.Guard.playing); minY = Math.min(minY, g.y);
+          clips.add(FF.Guard.playing); if (chasing()) minY = Math.min(minY, g.y);
           hey ||= FF.texts.some(t => t.life > 0 && t.s.visible && Math.hypot(t.s.position.x - g.x, t.s.position.z - g.z) < 1.2 && t.s.position.y > g.y + 1.6);   // the comic word over his head
           if (stompAt === null && FF.Guard.task === 'stomp') { stompAt = i / 60; stompZ = g.z; }
+          if (stompAt !== null && chasing()) chaseZ = g.z;
           offStep = Math.max(offStep, Math.abs(g.y - ground(g.x, g.z)));             // feet on the floor or the steps
-          if (g.y < out.deckY - 0.1) wide = Math.max(wide, Math.abs(g.x) - (half - 0.3));   // below the deck: between the sides
+          if (chasing() && g.y < out.deckY - 0.1) wide = Math.max(wide, Math.abs(g.x) - (half - 0.3));   // below the deck: between the sides
           if (FF.Guard.feeding) { feedFrom ??= i / 60; feedTo = i / 60; if (i % 15 === 0) { FF.Guard.drawFeed(); const shown = document.getElementById('cctv')?.classList.contains('on'); if (FF.G.xray > 0.05) { if (shown) xrayClear = false; } else if (!shown) feedShown = false; } }
         }
-        out.offStep = offStep; out.wide = wide; out.rode = stompZ === null ? 0 : g.z - stompZ;
+        out.offStep = offStep; out.wide = wide; out.rode = stompZ === null ? 0 : chaseZ - stompZ;
         out.tasks = tasks; out.clips = [...clips]; out.drop = out.deckY - minY; out.hey = hey; out.stompAt = stompAt; FF.Guard.drawFeed(); out.feed = { from: feedFrom, to: feedTo, shown: feedShown, xrayClear, after: FF.Guard.feeding || document.getElementById('cctv').classList.contains('on') };
         FF.key('KeyR'); FF.advance(0.3, 60, false);
         out.back = { task: FF.Guard.task };
