@@ -1,100 +1,177 @@
-# Fracture Fest — handoff for an outside review (1.35)
+# Fracture Fest: handoff for an outside model (1.56)
 
-This is a briefing for another AI model or developer who will review Fracture Fest and make improvements. It covers what the game is, how it is built and tested, the rules the project follows, and where the open problems are. For player-facing detail, read `README.md`. Each release since 1.3 has its own changelog: `HANDOFF-1.3.md` to `HANDOFF-1.35.md`. Where any document disagrees with the code, the code is right.
+This is a briefing for another AI model or developer picking up Fracture Fest. It covers:
 
-## What it is
+- what the game is;
+- how to build and test it;
+- the rules the project follows;
+- what the last few releases changed;
+- what is open;
+- how to hand work back.
 
-An offline browser game. You ride a shopping cart (or a wheelchair) down a course, bail out at the lip and score points for the injuries. It is one HTML file with no server, no network calls and no install. The source modules are concatenated and bundled into `index.html` (about 13 MB), with fonts and the Meshy character models embedded as base64.
+`HANDOFF.md` is the full project handoff and `README.md` is the player guide. Each release has its own changelog, from `HANDOFF-1.3.md` to `HANDOFF-1.56.md`. Where any document disagrees with the code, the code is right.
 
-- **Engine:** three.js 0.187 for rendering, Rapier 0.21 (`@dimforge/rapier3d-compat`) for physics, esbuild for the bundle.
-- **Modes:**
-  - **Crash Arcade:** score points from injuries, tricks, props and combos.
-  - **Safety Trials:** the reverse. Land on a crash mat with the least damage, judged by three judges.
-  - **Career:** 24 contracts in four chapters, mixing both modes.
-  - **Extras:** Daily Shift, Daily Drill, Iron Patient, a guided tutorial, replays with clip and postcard export, ghosts, mutators, a Gear Shop and a Rider Rank that every mode feeds.
-- **Courses:** Civic Center Steps (`plaza`), Freight Yard (`loading-dock`), Drainpipe Skatepark (`skatepark`), Skyline Parkade (`garage`), Suds City Car Wash (`carwash`), and Mercy General Ramp (`ramp`), which is wheelchair only.
-- **Input:** keyboard, standard gamepad and touch, with a full phone layout.
+## 1. Where things stand
 
-## Quick start
-
-```sh
-npm install                      # three, rapier, fonts, esbuild
-(cd tools/tests && npm install)  # Playwright 1.62 for the tests
-node tools/build.mjs             # writes index.html
-open index.html                  # or serve the folder; both work
-```
-
-**Tests.** From 1.33 onward, the suite opens the built HTML directly. Install the test browser or set `FF_CHROMIUM_PATH` to a compatible Chromium executable.
-
-```sh
-npx --prefix tools/tests playwright install chromium
-tools/run-tests.sh   # about 30 minutes; results in tools/test-results/summary.txt
-```
-
-**Screenshot tour.** This captures every screen at a desktop size (1280 × 720) or an iPhone 13 size, and prints console errors:
-
-```sh
-node tools/tour.js desktop   # or phone; shots go to tools/tour-shots/
-```
-
-Headless Chromium needs `--use-angle=swiftshader --enable-unsafe-swiftshader` for WebGL. The test files already pass these flags.
-
-## Source map (`src/`, concatenated in file-name order)
-
-| Files | What they hold |
+| | |
 |---|---|
-| `00-head.html` | Page shell, all base CSS, HUD and menu markup, the splash and loading tips, the version `<meta>` |
-| `10-core.js`, `11-lighting.js`, `19-backdrop.js` | Renderer, post-processing, `$()` helper, settings, sky, sun clock, skyline |
-| `20-level.js` … `24-ramp.js` | Courses: geometry, colliders, props, per-course hooks (`camera`, `titleCamera`, `huckLift`, `bailLift`, `lipName`, …) |
-| `30-rider.js`, `35-meshy-rider.js`, `36-vehicles.js` | Ragdoll body (Rapier joints), Meshy skinned rider, cart and wheelchair |
-| `40-physics.js`, `50-injury.js`, `50b-sfx.js` | Physics world, injury model and scoring, sound |
-| `54-gear.js` … `55e-rank.js` | Gear Shop, challenges, contracts, Daily Shift, unlocks, Career, Rider Rank |
-| `56-safety.js` … `56i-attendant.js` | Safety Trials: stages, air control and judges, Iron Patient, crash mat, medic, Daily Drill, wind, guard, car wash attendant |
-| `57-replay.js`, `57b-ghost.js` | Replays, clip and postcard export, best-run ghost |
-| `58-feedback.js` … `58c-scars.js` | Hit feedback, menu and controller UI, surface scars |
-| `59-aerial.js` … `59g-dressing.js` | Air time, tricks, trails, crowd, Meshy fans, tutorial, Called Shot, Set Dressing |
-| `59h-camera.js` | Aim, tumble, impact and settle camera positions and sightline checks |
-| `60-game.js` | Game loop, state machine, bail and launch, HUD, reports and test hooks |
+| Version | **1.56.0**, published and live at https://claude.ai/artifact/S6uFHAoDfh7etndiHTkQL7 |
+| Repository | `github.com/MarkJRogers92/fracture-fest`, branch `claude/brave-babbage-ivkq4f` (all work is here; `main` is behind) |
+| Base for your work | The branch head when you start. Write its commit hash down and say it in your handback. |
+| Test suite | 57 tests, 0 failed |
+| Last speed check | 1.55, mid-crash on an emulated iPhone 13 (means): Civic Center Steps 8.0 ms, Freight Yard 7.9 ms |
 
-**Game states** (`G.state`): `title` → `aim` → `rolling` → `ragdoll` → `settle` → `report`. Release from the cart happens in `releaseRider()`. Since 1.31.1 a pressed bail locks in (`G.bailQueued`) and goes at the lip (`stepQueuedBail()`).
+## 2. The game
 
-**Save data** is in `localStorage`, under versioned keys: `ff-settings-v1`, `ff-best-v2`, `ff-course-records-v1`, `ff-career-v1`, `ff-rank-v1`, `ff-safety-records-v1`, `ff-safety-judges-v1`, `ff-safety-gear-v1`, `ff-daily-v1`, `ff-drill-v1`, `ff-iron-v1`, `ff-ghost-v1`, `ff-replay`, `ff-dressing-v1`, `ff-mutators-v1`, `ff-paint-v1`, `ff-ride-v1`, `ff-tutorial-v1` and `ff-clock-v1`. Change a save's shape only with a new key or a migration: players have saves going back to 1.3.
+Fracture Fest is a slapstick physics game in the browser. A rider sits in a shopping cart (or a wheelchair, wagon, office chair or gurney) at the top of a course. The player charges a launch, rolls down, bails at the lip and ragdolls into the scenery. A hospital-style ER report then scores the damage, with X-ray bone breaks, a crowd and a complaining rider. The tone is cartoon. It targets desktop Chrome first, with touch controls and a standard gamepad on every screen.
 
-## Test harness
+- **Engine:** three.js 0.187, Rapier 0.21 (`@dimforge/rapier3d-compat`), esbuild. There is no framework; plain JS modules are concatenated in file-name order.
+- **Modes:**
+  - **Crash Arcade:** score damage, with tricks, combos, hype, Called Shot, mutators and Set Dressing.
+  - **Safety Trials:** land on a crash mat with the least damage. It has judges, plus Iron Patient and the Daily Drill.
+  - **Daily Shift:** the same run for everyone that day, with a friends board that works by shared codes.
+  - **Other:** Career, a tutorial, Rider Rank, Rider Wardrobe, the Medical File with achievements, save export and import, replays with clip and postcard export, and ghosts.
+- **Courses** (`id`, file):
 
-`window.FF` exposes the game to Playwright. The most-used members are:
-- `FF.advance(seconds, fps, render)`: steps the simulation deterministically.
-- `FF.key(code, 'keydown'|'keyup')`: sends a key.
-- `FF.G`: game state.
-- `FF.RB`: ragdoll bodies.
-- `FF.cart`, `FF.course`, `FF.run` (the current run's record), `FF.camera`, `FF.courseGroup`.
-- Systems: `FF.Aerial`, `FF.SafetyAir`, `FF.SafetyMat`, `FF.Rank`, `FF.Career` and `FF.Dressing`, among others.
+  | Course | id | File |
+  |---|---|---|
+  | Civic Center Steps | `plaza` | `20-level.js` |
+  | Freight Yard | `loading-dock` | `20-level.js` |
+  | Drainpipe Skatepark | `skatepark` | `21-skatepark.js` |
+  | Skyline Parkade | `garage` | `22-garage.js` |
+  | Suds City Car Wash | `carwash` | `23-carwash.js` |
+  | Mercy General Ramp (wheelchair only) | `ramp` | `24-ramp.js` |
+  | Final Sale Mall | `mall` | `25-mall.js`, `25a-glass.js` |
 
-URL flags:
-- `?nointro` skips the splash.
-- `?balanceSeed=<text>` seeds the randomness, so runs repeat.
+- **Characters:** Meshy GLB models in `assets/*.glb`:
+  - the Shaggy rider and The Patient;
+  - a medic;
+  - a security guard;
+  - a Car Wash attendant;
+  - five fans;
+  - two Wardrobe items.
+- **Sounds:** 48 recorded sounds in `assets/sfx/*.mp3` (ElevenLabs), plus synthesized audio.
 
-Open the offline build, set `FF.manualFrames = true` to stop the live loop, and drive the simulation with `FF.advance`. The screenshot tour uses this mode so a slow screenshot cannot advance past a bail cue. CSS transitions and the report's count-up retain their normal clocks.
+## 3. Build
 
-## Rules this project follows
+```sh
+npm ci                            # three, rapier, fonts, esbuild
+npm ci --prefix tools/tests       # Playwright 1.62.1 for the tests
+npx --prefix tools/tests playwright install chromium   # or set FF_CHROMIUM_PATH
+npm run build                     # node tools/build.mjs
+```
 
-- **One offline file.** No network requests at runtime, no CDNs, no external fonts. New assets get embedded by `tools/build.mjs`.
-- **Polished and not dense.** The owner's standing request: on-screen text short and plain, one instruction at a time, no repeated hints, nothing stacked on top of anything else, on desktop or phone. Check every UI change at both sizes (`tools/tour.js`).
-- **Tests move with the code.** Every behaviour change gets an acceptance test or an update to one. Run the whole suite before a release, not only the tests near the change. Never weaken or skip a test to get a pass: if a test's assumption is out of date, fix the assumption and say so in the changelog.
-- **Each release writes a changelog** (`HANDOFF-x.y.md`). It covers what changed and why, with numbers where tuning changed (distances, timings), and the tests that changed. Bump the version in three places: `src/00-head.html` (`application-version`), `package.json` and `package-lock.json`. Update `README.md` when players would notice the change. Add a line to the header of `HANDOFF-REVIEW.md`.
-- **Make the smallest change that fixes the problem.** Keep per-course tuning in the course definition (e.g. `huckLift` and `bailLift` on the Car Wash) rather than special cases in `60-game.js`.
-- **Game content is original.** No recreating an existing game's names, characters, art or levels.
+The build writes two things, and **both are committed**:
 
-## Follow-up items
+- **`index.html`** (about 14.8 MB): one offline file with everything embedded (models, fonts, Rapier wasm, sounds as base64). It opens straight from disk with no server and makes **no network calls**.
+- **`dist/`**: the web build that gets published.
+  - `index.html` (about 270 KB) and `game.js` (1.7 MB);
+  - `rapier.wasm`;
+  - `models/<name>.json` plus a `<name>-0.jpg` texture each;
+  - `sfx/*.mp3`.
 
-The camera, Called Shot, phone HUD, dusk and title-screen findings from 1.32 are covered in [the 1.33 release notes](HANDOFF-1.33.md); the 1.33.1 review is in [HANDOFF-1.33.1.md](HANDOFF-1.33.1.md). Three questions remain.
+  The build pulls each model's images out to separate files. A `SHIPPED` list tells the page which files exist.
 
-- An earlier artifact host reported a review warning for the single embedded HTML. The original handoff did not establish the cause. Verify public access from a signed-out session when deploying this build.
-- `set-dressing.js` can lose its saved layout on an instant reload when the suite runs four tests at once (Chromium hands localStorage writes to the browser process late). It passes alone. A sturdier reload check would make the parallel suite reliable.
-- The fixed course-by-course Called Shot payout tiers predate contact-based judging. A broader balance study would be needed to recalibrate their odds. The current tests exercise each requested body part, the miss path and the score multiplier.
+Always rebuild before committing. A reviewer will check that rebuilding your source gives exactly your committed `index.html` and `dist/`, byte for byte. Don't rebuild while tests are running.
 
-## How to judge a change
+## 4. Code map (`src/`, concatenated in name order)
 
-- Run the suite (`tools/run-tests.sh`), and confirm every line in `summary.txt` says `exit=0`.
-- Run `node tools/tour.js desktop` and `node tools/tour.js phone`. Look at every shot for overlaps, cut-off text and walls in front of the rider, and confirm no console errors are printed.
-- For tuning changes, write a small probe that runs each course at a few launch strengths and prints distances or counts before and after. Put the numbers in the changelog.
+| Files | What |
+|---|---|
+| `00-head.html` | Page, all CSS, HUD and menu markup, splash. The version is `<meta name="application-version">`. |
+| `10-core.js`, `11-lighting.js`, `12-look.js`, `14-warm.js`, `19-backdrop.js` | Renderer, seeded randomness, lighting and sun clock, the baked look (shading, bevels, contact shadows), shader warm-up, skyline |
+| `20-level.js` … `25a-glass.js` | Courses. A course is an entry in `COURSES` with `id`, `name`, `start`, `lip`, `build`, `groundAt` and optional hooks (`step`, `update`, `reset`, `onHit`, `ride`, `bed`, `enter`, `camera`, …). |
+| `30-rider.js`, `35-meshy-rider.js`, `36-vehicles.js`, `37-mutators.js` | Ragdoll (Rapier joints), Meshy skin, rides, mutators |
+| `40-physics.js`, `50-injury.js`, `50b-sfx.js` | Physics world; injuries and scoring plus the synthesized audio (`AU`); recorded sounds (`SFX`) |
+| `54-gear.js` … `55f-stats.js` | Gear Shop, Wardrobe, challenges, Daily Shift, friends board, unlocks, Career, Rider Rank, stats |
+| `56-safety.js` … `56i-attendant.js` | Safety Trials, Iron Patient, crash mat, medic, Daily Drill, wind, **guard (`56h-guard.js`)**, attendant |
+| `57-replay.js`, `57b-ghost.js` | Replay and exports, ghosts |
+| `58-feedback.js` … `58e-toast.js` | Impact feedback, menus and controller navigation, scars, save transfer, achievement pop-up |
+| `59-aerial.js` … `59j-ambient.js` | Air control and tricks, crowd, fans, tutorial, Called Shot, Set Dressing, camera (`59h`), outfits, ambient motion |
+| `60-game.js` | Game loop, state machine, HUD, reports, settings and the `window.FF` test hook |
+
+**Run flow** (`G.state`): `title` → `aim` → `rolling` → `ragdoll` → `settle` → `report`.
+
+- **`ragdoll` to `settle`:** once the body has been still for 1.3 s (`G.stillT`).
+- **`settle` to `report`:** after 1.1 s, or 1.8 s with a reaction. A guard ticket can add up to 1 s more (1.56). A key press during `settle` skips straight to the report.
+- **Characters under the report:** while the report is up, `update()` returns early. Characters still busy (the medic, the attendant, the guard) keep updating through `medicTail` in the main loop.
+
+**Save data** is in `localStorage` under versioned `ff-*-v1`/`-v2` keys. Players have saves going back to 1.3, so never rename a key or change its shape in place. To change a format, add a new key and migrate.
+
+## 5. Tests
+
+- **One test:** `node tools/tests/<name>.js`. Most honour `FF_TEST_HTML=<path>` to test another build.
+- **Full suite:** `FF_TEST_JOBS=3 FF_TEST_OUT=<dir> bash tools/run-tests.sh`.
+  - It takes about 25 minutes with 3 jobs.
+  - It writes `<dir>/summary.txt` (`name exit=0` per test, then `DONE: 57 tests, 0 failed`) and a log per test.
+  - It runs every `tools/tests/*.js` and `*.test.mjs` except six manual probes: `padtest`, `reactmeasure`, `reacttest`, `reportshot`, `splash`, `titlecams`.
+- **WebGL in headless Chromium** needs `--use-angle=swiftshader --enable-unsafe-swiftshader`. The tests already pass these.
+- **Test hook (`window.FF`):**
+  - **Timing:** `FF.manualFrames = true`, then `FF.advance(seconds, fps, render)` steps the game deterministically.
+  - **Input:** `FF.key('Space')` / `FF.key('Space', 'keyup')`.
+  - **State:** `FF.G`, `FF.course`, `FF.cart`, `FF.run`, `FF.RB` (ragdoll bodies, e.g. `FF.RB.pelvis`), `FF.texts` (pop-up words).
+  - **Systems:** `FF.Guard`, `FF.Replay`, `FF.Warm`, `FF.SFX`, `FF.Mall`, `FF.Glass`, `FF.Gear` and more.
+  - **URL flags:** `?nointro` skips the splash; `&balanceSeed=<text>` makes the physics repeatable.
+- **Speed:** `node tools/perf-compare.js OLD.html NEW.html [course ...]` measures frame time mid-crash on an emulated iPhone 13 at the Performance setting.
+  - **Reading it:** drop round 0, average rounds 1–3 and compare **means**. Software rendering is about ±20% noisy.
+  - **Budget:** stay within **+10%** of the previous release.
+  - **Timing your own probe:** let the browser paint between frames. Drawing many frames in one go stalls software rendering and shows slow frames the game never has; this caused the false "slow burst" reported in 1.54.
+- **Shader stalls:** `tools/tests/first-crash-warm.js` fails if any shader is built during a course's first crash. Anything new that stays hidden until a crash is warmed by `Warm` (`src/14-warm.js`). A template kept out of the scene needs `Warm.keep(template)`.
+- **Screenshots:** `node tools/tour.js desktop` or `node tools/tour.js phone` captures every screen. Check every visible change at **desktop 1280×720 and iPhone 13**, and look at the images yourself.
+
+## 6. Rules
+
+- **One offline file.** No runtime network requests, CDNs or web fonts. New assets go in `assets/` and the build embeds them.
+- **Never make anything look worse.** Every change should improve how the game looks or how fast it runs.
+- **Short, plain on-screen text.** One instruction at a time, nothing stacked on top of anything else, on desktop or phone.
+- **Test first.** Write the failing test, watch it fail, then make the change. Run the **whole** suite before handing back, not just the tests near your change.
+- **Never weaken, skip or delete a test to get a pass.** If a test's assumption is genuinely out of date, narrow it so it keeps its original intent, say why in the test's header comment, and explain it in the changelog. 1.56 did this to `security-guard.js` (its chase checks now apply only while the guard is chasing).
+- **Smallest change that fixes the problem.** Per-course tuning belongs in the course descriptor, not in special cases in `60-game.js`.
+- **Original content only.** Don't recreate an existing game's names, characters, art or levels.
+- **No paid generation** (ElevenLabs, Meshy) without the owner quoting the cost and agreeing to it. Ask rather than add new generated assets.
+- **No AI model names** or identifiers in commits, code or docs, and no personal details of the owner.
+
+## 7. Each release
+
+1. Bump the version in `src/00-head.html` (`application-version`), `package.json` and `package-lock.json` (two places).
+2. Write `HANDOFF-1.xx.md` in the style of the recent ones, such as `HANDOFF-1.55.md` and `HANDOFF-1.56.md`. Cover:
+   - what the player gets;
+   - how it works;
+   - decisions and what was tried and dropped;
+   - numbers (sizes, timings, frame times before and after);
+   - tests added or changed;
+   - the suite result.
+3. Update the version link at the top of `README.md` and any player-facing text. Update the range in the header of `HANDOFF-REVIEW.md`. Update the "Where things stand", open ideas and history sections of `HANDOFF.md`.
+4. Rebuild, run the full suite (0 failed), check speed and screenshots.
+
+Publishing to the live link is done by the owner's side, not by you.
+
+## 8. Recent releases (read these notes before touching these areas)
+
+- **1.54:** Course Scout (three live views per course), illustrated course buttons, a launch readout, the mall rebuilt, a bloom black-frame fix, and replay effects you can scrub.
+- **1.55:** `Warm` draws hidden effects and models off screen on quiet screens, so the first crash builds no shaders. `perf-compare.js` paints between frames and reports the mean, p95 and slow frames.
+- **1.56:**
+  - **Rider texture:** now 1024 px (222 KB instead of 658 KB). `tools/replace-glb-image.py` swaps an image inside a `.glb`, and `web-build.js` fails if any `dist/models` image is over 256 KB.
+  - **Guard's ticket:** on the four guarded courses, after the chase he walks over (`walk`), whistles (`whistle`, "TWEET!") and tosses a CITATION slip onto the rider (`write`, "CITED!"). The report gets a SECURITY row with a $0 fine. Its test is `tools/tests/guard-ticket.js`.
+  - **Guard rules:** the guard never walks down steps or off a ledge; if the straight walk isn't flat he steps in from just out of view. On portrait phones he stands behind the rider so his pop-ups clear the HUD.
+
+## 9. Open ideas
+
+These are not yet agreed with the owner; propose before building.
+
+- **Security camera on phones.** The guard-chase camera is off at the Performance setting, so phone players never see the chases. Try a cheaper feed (smaller, updated less often) and keep it only if it stays within +10%.
+- **FXAA cost on a real phone.** Measure it only if phones run hot or slow.
+- **Known flake:** `set-dressing.js` can lose its saved layout on an instant reload when four tests run at once. It passes alone and with 3 jobs. A sturdier reload check would help.
+- **Not checked on a real phone yet** (the owner's job): the mall glass break, a Parkade crash, the PA captions in portrait and landscape, and a guarded run through to the ticket and the SECURITY row.
+
+## 10. Handing work back
+
+- **Base:** build on the branch head and name its commit hash.
+- **Delivery:** send either a git bundle of your branch, or a zip of the full tree plus a `handoff/` folder.
+- **Include:**
+  - a `HANDOFF-1.xx.md` written to the rules above;
+  - the rebuilt `index.html` and `dist/`;
+  - `summary.txt` from a full suite run;
+  - the screenshots you checked (desktop and iPhone 13), in a `handoff/` folder;
+  - speed figures from `perf-compare.js` against the previous build if your change could affect frame time.
+- **Be plain about gaps:** if you couldn't run something (the full suite, a real phone), say so plainly rather than implying it passed.
