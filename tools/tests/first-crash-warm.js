@@ -2,7 +2,8 @@
 // who step into the front row near the landing each built their shaders on the frame they first appeared, a 30-90 ms
 // stall at the most dramatic moment. Everything that can appear in a crash is now drawn once off screen while nothing
 // is moving: on the loading screen, on a course's first visit and when a model finishes loading.
-// This plays a first crash on every course and counts the shader programs built from launch to the end of the X-ray.
+// This plays the first crashes of a visit on every course (up to three, until one shows the X-ray) and counts the
+// shader programs built from launch to the end of the X-ray.
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 const { pathToFileURL } = require('node:url');
@@ -23,28 +24,32 @@ const COURSES = ['plaza', 'skatepark', 'garage', 'carwash', 'ramp', 'loading-doc
       });
       await page.goto(pathToFileURL(html).href + '?nointro&balanceSeed=warm', { timeout: 180000 });
       await page.waitForFunction(() => window.FF && FF.G.state === 'title', null, { timeout: 180000 });
-      // a full-power launch, so every course breaks a bone and shows the X-ray
       // pick the course, then let the title run as a player would see it while the models arrive
       await page.evaluate(c => document.querySelector(`[data-course="${c}"]`).click(), course);
       await page.waitForTimeout(4000);
       const r = await page.evaluate(async () => {
         const info = FF.renderer.info, frame = () => new Promise(done => requestAnimationFrame(() => done()));
+        const step = async () => { await frame(); FF.advance(1 / 60, 60, true); };
+        const built = [];
         FF.manualFrames = true;
         document.querySelector('[data-mode=arcade]').click(); FF.advance(0.05, 60, false);
         document.getElementById('startbtn').click(); FF.advance(0.4, 30, true);
-        const programs = info.programs.length, built = [];
-        FF.key('Space'); for (let i = 0; i < 90 && FF.G.charge < 0.99; i++) FF.advance(1 / 30, 30, true); FF.key('Space', 'keyup');
-        for (let i = 0; i < 900 && FF.G.state !== 'ragdoll'; i++) { await frame(); FF.advance(1 / 60, 60, true); }
-        let xray = 0;
-        for (let i = 0; i < 240; i++) {
-          const before = new Set(info.programs);
-          await frame(); FF.advance(1 / 60, 60, true);
-          for (const p of info.programs) if (!before.has(p)) built.push(`${p.name || p.cacheKey.split(',').slice(0, 2).join(',')} (frame ${i})`);
-          xray = Math.max(xray, FF.G.xray || 0);
+        // up to three crashes, until one breaks a bone and shows the X-ray; a shader built in any of them counts
+        let xray = 0, tries = 0;
+        for (; tries < 3 && xray < 0.9; tries++) {
+          if (tries) { FF.key('KeyR'); FF.advance(0.4, 30, true); }
+          const programs = new Set(info.programs);
+          // launch and bail at the cue, as the X-ray test does: the bail throws the rider hard enough to break a bone
+          FF.key('Space'); FF.advance(1 / 60, 60, true); FF.G.charge = 0.9; FF.key('Space', 'keyup');
+          const cue = document.getElementById('huckCue');
+          for (let i = 0; i < 900 && FF.G.state === 'rolling'; i++) { await step(); if (!cue.hidden && !cue.classList.contains('bail-soon')) { FF.key('Space'); await step(); FF.key('Space', 'keyup'); break; } }
+          for (let i = 0; i < 240 && FF.G.state !== 'ragdoll'; i++) await step();
+          for (let i = 0; i < 240; i++) { await step(); xray = Math.max(xray, FF.G.xray || 0); }
+          for (const p of info.programs) if (!programs.has(p)) built.push(`${p.name || p.cacheKey.split(',').slice(0, 2).join(',')} (crash ${tries + 1})`);
         }
-        return { course: FF.course.id, state: FF.G.state, xray, built, programs: info.programs.length - programs };
+        return { course: FF.course.id, state: FF.G.state, xray, tries, built };
       });
-      report.push(`${r.course}: ${r.built.length} built ${r.built.join(', ')}`);
+      report.push(`${r.course}: ${r.built.length} built in ${r.tries} crash(es) ${r.built.join(', ')}`);
       assert.equal(r.course, course);
       assert.ok(r.xray > 0.9, `${course}: the crash reached the X-ray (${r.xray})`);
       assert.deepEqual(r.built, [], `${course}: no shader built during the first crash`);
