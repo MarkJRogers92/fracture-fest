@@ -1,12 +1,12 @@
 # Fracture Fest: start here
 
-This is the single handoff for picking the project up cold. It covers the game, the code, the build, the tests, the assets, the release and publish routine, the rules, and what is open. Each release also has its own changelog (`HANDOFF-1.3.md` to `HANDOFF-1.55.md`), and `README.md` is the player guide. Where this file and the code disagree, the code is right.
+This is the single handoff for picking the project up cold. It covers the game, the code, the build, the tests, the assets, the release and publish routine, the rules, and what is open. Each release also has its own changelog (`HANDOFF-1.3.md` to `HANDOFF-1.56.md`), and `README.md` is the player guide. Where this file and the code disagree, the code is right.
 
 ## 1. Where things stand
 
 | | |
 |---|---|
-| Current version | **1.55.0**: no first-crash stalls (hidden effects and models are warmed on quiet screens) and an honest speed check (`HANDOFF-1.55.md`) |
+| Current version | **1.56.0**: a lighter rider texture (658 KB to 222 KB, same look) and the guard's ticket after a crash (`HANDOFF-1.56.md`) |
 | Branch | `claude/brave-babbage-ivkq4f` (all work is pushed here; there is no pull request) |
 | Live published version | **1.55.0** (version `1797039946-bc59`), published December 12, 2026. |
 | Public link | https://claude.ai/artifact/S6uFHAoDfh7etndiHTkQL7 (artifact slug `cb476219-c51a-4213-866a-bbe0f991be28`, title "Fracture Fest", shared publicly) |
@@ -51,7 +51,7 @@ A course descriptor is an entry in `COURSES`. It holds `id`, `name`, `start`, `l
 **Characters (Meshy GLBs):**
 - the Shaggy rider and The Patient (riders);
 - the medic (jogs over after a crash, gurney carry-off after a knockout);
-- the security guard (Steps, Freight Yard, Parkade and, since 1.52, the mall, where he chases down the escalator);
+- the security guard (Steps, Freight Yard, Parkade and, since 1.52, the mall, where he chases down the escalator; since 1.56 he walks over after the crash and tickets the rider, and the report gets a SECURITY row);
 - the Car Wash attendant;
 - five front-row fans;
 - two Wardrobe showpieces (crown and rocket pack).
@@ -97,7 +97,7 @@ A course descriptor is an entry in `COURSES`. It holds `id`, `name`, `start`, `l
 
 - Install: `npm ci --prefix tools/tests`. Chromium is preinstalled in the cloud sessions (`require('playwright')` works with `NODE_PATH=$(npm root -g)`).
 - One test: `NODE_PATH=$(npm root -g) node tools/tests/<name>.js` (most honour `FF_TEST_HTML` to point at another build).
-- Full suite (56 tests, about 25 minutes with 3 jobs; run it in the background):
+- Full suite (57 tests, about 25 minutes with 3 jobs; run it in the background):
   `NODE_PATH=$(npm root -g) FF_TEST_OUT=<dir> FF_TEST_JOBS=3 bash tools/run-tests.sh`. The results are in `<dir>/summary.txt` (`name exit=0`) and per-test logs.
   - `run-tests.sh` runs every `tools/tests/*.js` and `*.test.mjs` except six manual probes: padtest, reactmeasure, reacttest, reportshot, splash, titlecams.
 - Page hook for tests, `window.FF` (defined at the end of `src/60-game.js`):
@@ -161,10 +161,8 @@ For each release:
 
 ## 9. Open ideas
 
-From the last suggestion round (1.53 did ideas 1 and 2):
+From the last suggestion round (1.53 did ideas 1 and 2; 1.56 did the faster first load and the guard's ticket):
 - **Security camera on phones.** It is off at the Performance setting, so phone players never see the guard chases. Try a cheaper feed (smaller, fewer updates), and keep it only if it stays within +10%.
-- **Faster first load.** The rider texture (`dist/models/rider-0.jpg`, 658 KB) is the biggest download after Rapier. Re-encode it to about 200 KB at the same on-screen sharpness, checking side-by-side screenshots.
-- **The guard gets the last word.** After an Arcade crash on a guarded course he walks over, whistles and writes a ticket, and the report gets a joke line (*Cited: unauthorised cart use, $0 fine*). It reuses his animations.
 - **Housekeeping from 1.50:** measure FXAA's cost on a real phone, but only if phones run hot or slow.
 - **The user's own phone check of the mall:** Safety stage 6 (the green band at the very start of the meter: does a gentle tap feel right?) and the first mall Daily Shift.
 
@@ -188,5 +186,6 @@ From the last suggestion round (1.53 did ideas 1 and 2):
 | 1.53 | A background loop on every course; mall PA announcements with captions |
 | 1.54 | Course Scout (three live views per course), illustrated course buttons, a launch readout, the mall rebuilt, a bloom black-frame fix and replay effects you can scrub. It was an outside review candidate, integrated with two fixes. |
 | 1.55 | Warm-up on quiet screens removes the first-crash shader stalls; `perf-compare.js` paints between frames and reports mean, p95 and slow frames |
+| 1.56 | Rider texture at 1024 px (222 KB, same look); the guard walks over after the crash, whistles and tickets the rider, with a SECURITY row on the report |
 
 Designs and plans for the bigger features are in `docs/superpowers/specs/` and `docs/superpowers/plans/`.
