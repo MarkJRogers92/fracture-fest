@@ -111,7 +111,7 @@ A course descriptor is an entry in `COURSES`. It holds `id`, `name`, `start`, `l
 - **Performance:** `tools/perf-compare.js OLD.html NEW.html [course ...]` measures frame time mid-crash on an emulated iPhone 13 at the Performance setting, one paint per frame. It prints the mean, p95, median and frames over 33 ms. Drop round 0, average rounds 1–3 and compare **means**; software rendering is about ±20% noisy.
   - Never draw many frames in one go when timing: software rendering stalls without a paint between frames and reads as slow frames the game never has (the 1.54 "slow burst").
   - First-use stalls (a shader built mid-run) are caught by `tools/tests/first-crash-warm.js`. Something new that stays hidden until a crash is warmed by `Warm` (`src/14-warm.js`); a template kept out of the scene needs `Warm.keep(template)`.
-  - LATEST_PERF
+  - Latest (1.55 vs 1.54, means): Civic Center Steps 8.0 vs 8.3 ms, Freight Yard 7.9 vs 8.2 ms; p95 13–18 ms; 0–2 of 120 frames over 33 ms.
   - Budget: try to stay within **+10%** of the previous release.
 - **Screenshots:** check every visible change at desktop 1280×720 and iPhone 13. Look at them before saying anything about them.
 

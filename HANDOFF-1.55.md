@@ -47,7 +47,14 @@ In this software renderer the title runs at about 5 frames a second. The warm-up
 - **One paint per frame:** it now waits for the browser to paint between frames, including the 12 frames before it starts measuring. This removes the stall the tool itself caused.
 - **New figures:** it reports the **mean**, **p95**, the median, and how many of the 120 frames took over 33 ms. In 1.54 the median alone swung by 40% between runs; compare means.
 
-SPEED_RESULTS
+Mid-crash speed, 1.55 against 1.54 (rounds 1–3 of 4; 120 frames each):
+
+| Course | 1.54 mean | 1.55 mean | p95 (1.54 → 1.55) | Frames over 33 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Civic Center Steps | 8.3 ms | 8.0 ms | 18.2 → 17.7 ms | 1 → 1–2 |
+| Freight Yard | 8.2 ms | 7.9 ms | 14.5 → 13.5 ms | 1 → 0 |
+
+The mean and p95 are steady from round to round (within 0.3 ms), and draw calls and triangles are unchanged. 1.55 is within noise of 1.54, slightly faster if anything. There is no slow burst.
 
 ## Suite and publish
 
