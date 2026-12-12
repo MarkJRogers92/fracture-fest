@@ -105,4 +105,27 @@ These need a real phone or controller; no physical handset or console controller
 
 ## Integration and publish
 
-INTEGRATION_TBD
+- **Base:** the branch head was still 1.56 (`a2295df`), so nothing newer needed preserving. The source patch applied cleanly with `git apply --index` and had no whitespace errors.
+- **Rebuild:** building here reproduced the candidate's `index.html`, `dist/index.html` and `dist/game.js` byte for byte. Those hashes also match the attached offline file and the kit's `dist/`. The `handoff/` evidence folder named above (logs, captures, `performance-plaza.jsonl`) stayed in the candidate's release kit and is not in the repository.
+- **Review:**
+  - **Existing tests:** the changes only add checks. The friends-board test now runs two separate browsers, with the same flow, timeouts and assertions; the reason is given in its header.
+  - **Network:** the new code makes no network calls; the venue art is drawn at course creation.
+  - **1.56 work kept:** the guard's ticket is still hidden in the replay, and on the Freight Yard stop of a tour the guard still walked over to the rider, as in a normal Arcade run.
+  - **No changes needed:** nothing in the review called for a change, so 1.57 ships as the candidate built it.
+- **Full suite:** 61 tests, 0 failed, in one run with 3 parallel jobs and no reruns. That covers the 57 from 1.56 plus `circuit`, `replay-moments`, `skatepark-art` and `warm-budget`. `first-crash-warm`, `friends-board` and `wardrobe`, the three that needed reruns in the candidate's own run, all passed first time here.
+- **Screenshots:** desktop 1280×720 and iPhone 13, with no console errors on either. They covered:
+  - the Circuit menu;
+  - a full Street Heat tour (Moon Day, then Rocket Cart), with its aim hints, boost pick and final report with the tour splits;
+  - the refreshed Civic Center and Freight Yard;
+  - the replay with the Lift, Hit and X-ray jumps.
+
+  The layouts fit on both, and the boost cards and the report's splits read clearly on the phone.
+- **Web build:** with `dist/` served over HTTP, the page reports 1.57.0. A Street Heat tour starts on Civic Center and reaches the report with its tour section. There were no missing files, no errors and no requests to other hosts.
+- **Speed:** PERF_TBD
+- **Published:** version `1797061741-3cb6`, over `1797047635-1af3` (1.56), on December 12, 2026. It was a patch of 2 files; the other 73 files are unchanged from 1.56. The artifact still has 75 files and is still public at https://claude.ai/artifact/S6uFHAoDfh7etndiHTkQL7.
+  - **Live check:** the artifact viewer's own scripts are blocked by this session's network settings, so the live page could not be opened from here. Instead, the live files' hashes were compared with the tested build:
+
+| File | sha256 (published = `dist/`) |
+|---|---|
+| index.html | `4861e56620f148f5f861dfbc6bbbd55f184965d535de7fd87fd2c87960f59f97` |
+| game.js | `852013c09931882b7fc952cc278b11e52aa7a150978601188806ce95009412f0` |

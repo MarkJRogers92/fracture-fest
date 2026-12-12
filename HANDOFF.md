@@ -8,7 +8,7 @@ This is the single handoff for picking the project up cold. It covers the game, 
 |---|---|
 | Current version | **1.57.0**: Crash Circuit, refreshed Civic Center, Freight Yard and Drainpipe, replay moments and frame steps (`HANDOFF-1.57.md`). Built as an outside candidate and integrated here. |
 | Branch | `claude/brave-babbage-ivkq4f` (all work is pushed here; there is no pull request) |
-| Live published version | LIVE_TBD |
+| Live published version | **1.57.0** (version `1797061741-3cb6`), published December 12, 2026. |
 | Public link | https://claude.ai/artifact/S6uFHAoDfh7etndiHTkQL7 (artifact slug `cb476219-c51a-4213-866a-bbe0f991be28`, title "Fracture Fest", shared publicly) |
 | Test suite | 1.57: 61 tests, 0 failed (3 parallel jobs, one run). |
 | ElevenLabs | Starter plan, 44,967 credits a month. 486 used this period (1.52: 64, 1.53: 422). |
