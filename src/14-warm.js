@@ -31,26 +31,29 @@ const Warm = (() => {
     try {
       for (const on of looks.length ? [true, false] : [false]) {
         for (const l of looks) l(on);
-        const draw = [];
-        (function walk(o) {
-          if (o !== scene && skip(o)) return;
-          if (drawable(o) && fresh(o)) draw.push(o);
-          for (const c of o.children) walk(c);
-        })(scene);
-        if (!draw.length) continue;
-        const mark = undo.length;
-        for (const o of draw) {
-          for (let q = o; q && q !== scene; q = q.parent) set(q, 'visible', true);
-          set(o, 'frustumCulled', false);
-          if (o.isInstancedMesh && o.count === 0) set(o, 'count', 1);
+        // the overlay (pop-up words over the crash) is drawn without fog or lights, so its shaders are its own
+        for (const world of [scene, overlayScene]) {
+          const draw = [];
+          (function walk(o) {
+            if (o !== world && skip(o)) return;
+            if (drawable(o) && fresh(o)) draw.push(o);
+            for (const c of o.children) walk(c);
+          })(world);
+          if (!draw.length) continue;
+          const mark = undo.length;
+          for (const o of draw) {
+            for (let q = o; q && q !== world; q = q.parent) set(q, 'visible', true);
+            set(o, 'frustumCulled', false);
+            if (o.isInstancedMesh && o.count === 0) set(o, 'count', 1);
+          }
+          target ??= new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType });
+          const previous = renderer.getRenderTarget();
+          renderer.setRenderTarget(target);
+          renderer.render(world, camera);
+          renderer.setRenderTarget(previous);
+          for (const o of draw) { for (const m of materials(o)) done.add(m); if (o.geometry) done.add(o.geometry); }
+          while (undo.length > mark) { const [o, key, value] = undo.pop(); o[key] = value; }
         }
-        target ??= new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType });
-        const previous = renderer.getRenderTarget();
-        renderer.setRenderTarget(target);
-        renderer.render(scene, camera);
-        renderer.setRenderTarget(previous);
-        for (const o of draw) { for (const m of materials(o)) done.add(m); if (o.geometry) done.add(o.geometry); }
-        while (undo.length > mark) { const [o, key, value] = undo.pop(); o[key] = value; }
       }
     } finally {
       for (const l of looks) l(false);

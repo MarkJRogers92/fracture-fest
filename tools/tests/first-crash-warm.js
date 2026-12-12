@@ -23,6 +23,7 @@ const COURSES = ['plaza', 'skatepark', 'garage', 'carwash', 'ramp', 'loading-doc
       });
       await page.goto(pathToFileURL(html).href + '?nointro&balanceSeed=warm', { timeout: 180000 });
       await page.waitForFunction(() => window.FF && FF.G.state === 'title', null, { timeout: 180000 });
+      // a full-power launch, so every course breaks a bone and shows the X-ray
       // pick the course, then let the title run as a player would see it while the models arrive
       await page.evaluate(c => document.querySelector(`[data-course="${c}"]`).click(), course);
       await page.waitForTimeout(4000);
@@ -32,7 +33,7 @@ const COURSES = ['plaza', 'skatepark', 'garage', 'carwash', 'ramp', 'loading-doc
         document.querySelector('[data-mode=arcade]').click(); FF.advance(0.05, 60, false);
         document.getElementById('startbtn').click(); FF.advance(0.4, 30, true);
         const programs = info.programs.length, built = [];
-        FF.key('Space'); for (let i = 0; i < 90 && FF.G.charge < 0.9; i++) FF.advance(1 / 30, 30, true); FF.key('Space', 'keyup');
+        FF.key('Space'); for (let i = 0; i < 90 && FF.G.charge < 0.99; i++) FF.advance(1 / 30, 30, true); FF.key('Space', 'keyup');
         for (let i = 0; i < 900 && FF.G.state !== 'ragdoll'; i++) { await frame(); FF.advance(1 / 60, 60, true); }
         let xray = 0;
         for (let i = 0; i < 240; i++) {
