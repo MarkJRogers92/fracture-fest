@@ -1,6 +1,6 @@
 // The Style score uses deliberate moves and never multiplies injury points.
 const Style=(()=>{
-  const KEY='ff-stunts-v1', TAU=Math.PI*2;
+  const KEY='ff-stunts-v1', MASTERY='ff-stunt-mastery-v1', TAU=Math.PI*2;
   const axes={pitch:['front','back'],roll:['roll','reverse'],yaw:['spin','counter']};
   const track=()=>({moves:[],pitch:0,roll:0,yaw:0});
   function turn(t,axis,d){
@@ -37,7 +37,7 @@ const Style=(()=>{
   };
   function reset(){
     RUN.cartWrecks=0;
-    if(isSafety()||Daily.active||Career.active||Tutorial.active||(Circuit.active&&!Circuit.stunt))return;
+    if(isSafety()||Daily.active||Career.active||Tutorial.active||(Circuit.active&&!Circuit.stunt&&!Circuit.championship))return;
     RUN.style={moves:[],mult:1,raw:0,poses:0,rebounds:0,load:0,poseTime:0,window:-1,seen:new Set()};
   }
   function credit(id){
@@ -99,7 +99,8 @@ const Style=(()=>{
   function contact(dv){
     const t=RUN.style;
     if(!t||G.state!=='ragdoll'||dv<3.2||G.releaseT<.09||G.simT<(t.cool??0)||t.rebounds>=(Circuit.has('spring')?2:1)||t.window>0)return;
-    t.window=G.simT+.55;
+    t.reboundDuration=.55;
+    t.window=G.simT+t.reboundDuration;
     if(coarsePointer.matches)$('touch-brake').textContent='Bounce';
   }
   function step(h){
@@ -115,14 +116,16 @@ const Style=(()=>{
     }
     const t=RUN.style;
     if(!t)return;
-    const pressed=held&&!t.held;t.held=held;
+    const tapped=t.window>0 && t.reboundTap===t.window;
+    const pressed=tapped || (held&&!t.held);
+    t.held=held; t.reboundTap=null;
     if(G.state==='rolling'){
       // Once primed, keep the load so the same thumb can move across to Bail.
       if(!G.bailQueued && t.load<.2)t.load=held?Math.min(.2,t.load+h):0;
       return;
     }
     if(G.state!=='ragdoll')return;
-    if(t.window>0&&t.window<G.simT){
+    if(!tapped&&t.window>0&&t.window<G.simT){
       t.window=-1;
       if(coarsePointer.matches)$('touch-brake').textContent='Pose';
     }
@@ -151,10 +154,13 @@ const Style=(()=>{
   }
   function recap(){
     const t=RUN.style;
-    if(!t?.moves.length)return '';
+    if(!t)return '';
+    const lesson=StuntSchool.recap(t);
+    if(!t.moves.length)return lesson;
     const list=t.moves.map(id=>moves[id][0]).join(' → ');
-    return `<section class="tour-score stunt-summary"><div><span>${t.signature?signatures[t.signature][0]:'Style chain'} · ${t.mult}× Style</span><b>+${fmt(points())}</b></div>
-      <div>${list}</div>${t.fresh?`<div class="tv-inventory">${t.fresh} new in Stunt Book</div>`:''}</section>`;
+    return `${lesson}<section class="tour-score stunt-summary"><div><span>${t.signature?signatures[t.signature][0]:'Style chain'} · ${t.mult}× Style</span><b>+${fmt(points())}</b></div>
+      <div>${list}</div>${t.fresh?`<div class="tv-inventory">${t.fresh} new in Stunt Book</div>`:''}
+      ${t.promotions?.length?`<div class="tv-inventory">${t.promotions.join(' · ')}</div>`:''}</section>`;
   }
   function heldHint(t){
     if(t.load>0)return 'LOADING…';
@@ -163,6 +169,7 @@ const Style=(()=>{
   function label(){
     const t=RUN.style;
     if(!t)return '';
+    if(StuntSchool.current&&!(t.window>0))return StuntSchool.coach(t);
     if(G.state==='rolling')return t.load>=.2?'LOADED · BAIL + ARROW':heldHint(t);
     if(t.window>0)return coarsePointer.matches?'BOUNCE NOW!':'REBOUND · SHIFT / LT';
     const id=t.pose||t.moves.at(-1);
@@ -171,20 +178,43 @@ const Style=(()=>{
   function saved(){
     try{const a=JSON.parse(localStorage.getItem(KEY));return Array.isArray(a)?a:[]}catch{return []}
   }
+  const entries={...moves,...signatures};
+  const rank=n=>n>=5?'Gold':n>=3?'Silver':n>=1?'Bronze':'Untried';
+  // Original collections did not count repeats. Keep every discovery at Bronze or higher.
+  function progress(){
+    const found=new Set(saved());
+    let counts;
+    try{ counts=JSON.parse(localStorage.getItem(MASTERY)) }catch{}
+    return Object.fromEntries(Object.keys(entries).map(id=>{
+      const n=counts?.[id];
+      const count=Number.isSafeInteger(n)&&n>0?Math.min(n,5):1;
+      return [id,found.has(id)?count:0];
+    }));
+  }
   function finish(){
     const t=RUN.style;
     if(!t?.moves.length)return 0;
-    const ids=[...t.seen];if(t.signature)ids.push(t.signature);
-    const found=new Set(saved()),fresh=ids.filter(id=>!found.has(id));
-    if(fresh.length)try{localStorage.setItem(KEY,JSON.stringify([...found,...fresh]))}catch{fresh.length=0}
-    t.fresh=fresh.length;
+    if(t.finished)return points();
+    t.finished=true;
+    // One mark per distinct move in a completed run, even if a trick scores twice.
+    const counts=progress(),ids=[...t.seen];
+    if(t.signature)ids.push(t.signature);
+    if(ids.every(id=>counts[id]>=5)){t.fresh=0;t.promotions=[];return points()}
+    const fresh=ids.filter(id=>!counts[id]),promotions=[];
+    for(const id of ids){
+      const n=counts[id];
+      if(n>=5)continue;
+      counts[id]=n+1;
+      if(n&&rank(n)!==rank(n+1))promotions.push(rank(n+1)+' · '+entries[id][0]);
+    }
+    try{
+      if(fresh.length)localStorage.setItem(KEY,JSON.stringify([...new Set([...saved(),...fresh])]));
+      t.fresh=fresh.length;
+      localStorage.setItem(MASTERY,JSON.stringify(counts));
+      t.promotions=promotions;
+    }catch{} // A full or unavailable save must not interrupt the report.
     return points();
   }
-  function book(){
-    const have=new Set(saved()),entries={...moves,...signatures};
-    const list=group=>Object.entries(group).map(([id,[name,desc]])=>`<div class="stunt-entry ${have.has(id)?'found':''}"><b>${have.has(id)?'★':'·'} ${name}</b><span>${desc}</span></div>`).join('');
-    return `<div class="risk-copy"><b>${Object.keys(entries).filter(id=>have.has(id)).length} / ${Object.keys(entries).length} collected</b> · Arcade and Stunt Circuit<br>Shift / LT loads your bail in 0.2 s. Hold it in flight to pose. Release it and hold Space / A with a direction to flip. Tap Shift / LT just after a hard hit to rebound. On touch use Load, Pose and Bounce.</div>
-      <div class="stunt-grid">${list(moves)}</div><small class="tv-classics">Signatures · first per run +1,000</small><div class="stunt-grid">${list(signatures)}</div>`;
-  }
-  return {track,turn,reset,credit,prepare,launch,contact,step,label,finish,book,score,recap};
+  function book(){return StuntSchool.book()}
+  return {track,turn,reset,credit,prepare,launch,contact,step,label,finish,book,score,recap,progress,rank,entries,signatures};
 })();

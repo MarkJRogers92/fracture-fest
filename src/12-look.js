@@ -168,7 +168,7 @@ const Look = (() => {
   const active = e => (!e.course || e.course === activeCourse.id) && (!e.when || e.when()) && live(e.obj);
   function update() {
     if (!mesh) makeMesh();
-    baseOpacity = settings.quality === 'performance' ? 0.55 : 0.3;
+    baseOpacity = (settings.quality === 'performance' || settings.quality === 'stable') ? 0.55 : 0.3;
     if (xray) sunTint.value.setRGB(0, 0, 0); else sunTint.value.copy(sun.color);   // x-ray reads flat: no sun edge
     const shade = mesh.geometry.attributes.aShade;
     let i = 0; shown = 0;

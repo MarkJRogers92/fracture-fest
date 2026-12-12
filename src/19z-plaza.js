@@ -85,7 +85,7 @@ function civicArt() {
     g.restore();
   });
   map.image.dataset.venue = 'civic';
-  const art = std(0xffffff, .62, .04, { map, emissive: 0xffffff, emissiveMap: map });
+  const art = std(0xffffff, .62, .04, { ...INK_DEPTH, map, emissive: 0xffffff, emissiveMap: map });
   Lighting.register(art);
   return (x, y, z, w, h, [u, v, tw, th], yaw = 0) => {
     const plane = new THREE.PlaneGeometry(w, h), uv = plane.attributes.uv;

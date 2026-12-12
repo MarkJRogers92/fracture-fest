@@ -60,7 +60,7 @@ function mercyGraphics() {
     rect(0, 958, 512, 66, blue); label('P A T I E N T   E X I T', 256, 995, 46, 460);
   });
   atlas.image.dataset.venue = 'mercy';
-  const enamel = Lighting.register(std(0xffffff, .6, .03, { map: atlas, emissive: 0xffffff, emissiveMap: atlas }));
+  const enamel = Lighting.register(std(0xffffff, .6, .03, { ...INK_DEPTH, map: atlas, emissive: 0xffffff, emissiveMap: atlas }));
   const art = {
     mercy: [0, 0, 1024, 146], er: [0, 146, 1024, 148], bay: [0, 294, 512, 664],
     doors: [512, 294, 512, 288], ambulance: [512, 582, 512, 94], ems: [512, 676, 512, 108],

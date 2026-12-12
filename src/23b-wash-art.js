@@ -111,7 +111,7 @@ function washGraphics() {
     });
   });
   sheet.image.dataset.venue = 'wash';
-  const paintMat = std(0xffffff, .63, .04, { map: sheet, emissiveMap: sheet, emissive: 0xffffff, emissiveIntensity: .77 });
+  const paintMat = std(0xffffff, .63, .04, { ...INK_DEPTH, map: sheet, emissiveMap: sheet, emissive: 0xffffff, emissiveIntensity: .77 });
   function panel(name, x, y, z, w, h, yaw = Math.PI) {
     const [u, v, tw, th] = zones[name], plane = new THREE.PlaneGeometry(w, h), uv = plane.attributes.uv;
     for (let i = 0; i < uv.count; i++) uv.setXY(i,

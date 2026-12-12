@@ -15,6 +15,7 @@ const Backdrop = (() => {
     garage: { palette: 'urban', hills: 12, mtn: 110, city: { a: Math.PI / 2, spread: 1.15, r: [170, 250], n: 60, h: [20, 95] } },
     carwash: { palette: 'desert', hills: 18, mtn: 150 },
     airport: { palette: 'urban', hills: 6, mtn: 86, city: { a: Math.PI / 2, spread: 1.4, r: [240, 285], n: 25, h: [10, 60] } },
+    bowling: { palette: 'urban', hills: 12, mtn: 110 }, // enclosed lanes, no skyline through the walls
     mall: { palette: 'urban', hills: 14, mtn: 120, city: { a: Math.PI / 2, spread: 0.9, r: [170, 240], n: 44, h: [18, 80] } },
     ramp: { palette: 'green', hills: 18, mtn: 120, city: { a: Math.PI / 2, spread: 0.8, r: [180, 250], n: 30, h: [10, 40] } },
   };
@@ -169,7 +170,7 @@ const Backdrop = (() => {
     const cx = near.length ? (x0 + x1) / 2 : 0, cz = near.length ? (z0 + z1) / 2 : 0, baseY = (cfg.y ?? 0) - 0.06;
     const group = new THREE.Group(); group.name = 'backdrop';
     const t = terrain(cfg, pal, near, cx, cz, baseY); group.add(t.mesh);
-    if (pal.trees) for (const im of trees(pal, t.H, t.rins, cx, cz, baseY, currentQuality === 'performance' ? 260 : 520)) group.add(im);
+    if (pal.trees) for (const im of trees(pal, t.H, t.rins, cx, cz, baseY, (currentQuality === 'performance' || currentQuality === 'stable') ? 260 : 520)) group.add(im);
     if (cfg.city) for (const m of city(cfg, t.H, cx, cz, baseY)) group.add(m);
     group.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
     courseGroup.add(group);

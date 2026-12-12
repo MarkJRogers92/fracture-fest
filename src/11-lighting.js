@@ -30,7 +30,7 @@ const Lighting = (() => {
       exposure: 1.22, env: 0.55, glow: 0.62, lit: 0.62, shade: 0.18, flare: 0.85, tint: [1, 0.5, 0.3],
     },
   };
-  const AUTO = { plaza: 'day', 'loading-dock': 'golden', skatepark: 'sunset', garage: 'day', carwash: 'sunset', mall: 'day', airport: 'golden', ramp: 'golden' };
+  const AUTO = { plaza: 'day', 'loading-dock': 'golden', skatepark: 'sunset', garage: 'day', carwash: 'sunset', mall: 'day', bowling: 'day', airport: 'golden', ramp: 'golden' };
   const NAMES = { day: 'Midday', golden: 'Golden hour', sunset: 'Sunset', dusk: 'Dusk' };
   const CYCLE = ['day', 'golden', 'sunset', 'dusk'];
   const HEX = ['sun', 'hemiSky', 'hemiGround', 'top', 'mid', 'fog', 'fogSun', 'ground'];
@@ -113,7 +113,7 @@ vec3 ffFogTint( vec3 fogC ) {
     SUN_DIR.set(...P.dir).normalize();
     // The skylight has diffuse fill and a steeper key. Keep its reflection off the
     // line from the upper deck to the fountain, including with shadows disabled.
-    const indoor = courseId === 'mall' || courseId === 'airport';
+    const indoor = courseId === 'mall' || courseId === 'airport' || courseId === 'bowling';
     if (indoor) { SUN_DIR.x -= 0.22; SUN_DIR.y += 0.43; SUN_DIR.normalize(); }
     sun.color.setHex(P.sun); sun.intensity = P.sunI * (indoor ? 0.64 : 1);
     hemi.color.setHex(P.hemiSky); hemi.groundColor.setHex(P.hemiGround); hemi.intensity = P.hemiI + (indoor ? 0.56 : 0);
@@ -179,11 +179,19 @@ vec3 ffFogTint( vec3 fogC ) {
   function beforeGrade() {
     cloud.y = skyUniforms.uTime.value;
     const U = grade.uniforms, P = current || PRESETS.day;
+    // Never let a stale simulation or replay value extrapolate the X-ray
+    // blend. A negative weight can turn a dim scene into a white frame.
+    U.uXray.value = clamp(U.uXray.value, 0, 1);
     camera.getWorldDirection(camDir);
+    // Do not project a sun on the camera plane (w = 0) into the grade shader.
+    if (currentQuality === 'stable' || camDir.dot(SUN_DIR) <= 0.001) {
+      U.uFlare.value = 0;
+      U.uSunUV.value.set(0.5, 0.5);
+      return;
+    }
     sunScreen.copy(camera.position).addScaledVector(SUN_DIR, 400).project(camera);
-    const facing = camDir.dot(SUN_DIR);
     const edge = Math.max(Math.abs(sunScreen.x), Math.abs(sunScreen.y));
-    const onScreen = facing > 0 && sunScreen.z < 1 ? 1 - THREE.MathUtils.smoothstep(edge, 0.82, 1.12) : 0;
+    const onScreen = sunScreen.z < 1 ? 1 - THREE.MathUtils.smoothstep(edge, 0.82, 1.12) : 0;
     U.uFlare.value = P.flare * onScreen;
     U.uSunUV.value.set(sunScreen.x * 0.5 + 0.5, sunScreen.y * 0.5 + 0.5);
   }
@@ -198,7 +206,7 @@ vec3 ffFogTint( vec3 fogC ) {
     registered: m => facades.has(m),
     setMode(m) { const next = PRESETS[m] ? m : 'auto'; if (next === mode && current) return; mode = next; refresh(); },
     course(id) { if (id === courseId && current) return; courseId = id; refresh(); },
-    setQuality(q) { shadeOn = q !== 'performance'; syncCloud(); },
+    setQuality(q) { shadeOn = q !== 'performance' && q !== 'stable'; syncCloud(); },
     setClock(t) { mode = 'auto'; setClock(clamp(t, 0, DUSK_HOLD), true); save(); },
     tick, nextRun,
   };

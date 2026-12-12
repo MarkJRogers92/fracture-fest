@@ -55,7 +55,7 @@ const CalledShot = (() => {
   function start(rng = Math.random) {
     airTime = 0; supportForce = 0; contactPart = ''; contactSurface = '';
     want = null; tier = TIERS.even; state = 'off'; until = -1;
-    if (isSafety() || !RUN || Tutorial.active || Circuit.stunt) { draw(); return; }
+    if (isSafety() || !RUN || Tutorial.active || Circuit.stunt || LaneParty.active) { draw(); return; }
     const course = activeCourse.id, pool = KEYS.filter(k => oddsFor(course, k) !== 'never');
     want = pool[Math.floor(rng() * pool.length) % pool.length];
     const odds = oddsFor(course, want);

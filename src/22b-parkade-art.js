@@ -196,7 +196,7 @@ function parkadeGraphics() {
     panel('parking','#164896',() => label(g,'P5    /    SKYLINE',256,49,60,453,white));
     panel('ticket',ink,() => label(g,'24 H    •    PAY HERE',256,49,56,462,gold));
   });
-  const signs = Lighting.register(std(0xffffff,.66,0,{map, emissive:0xffffff,emissiveMap:map}));
+  const signs = Lighting.register(std(0xffffff,.66,0,{...INK_DEPTH, map, emissive:0xffffff,emissiveMap:map}));
   const trimUV = (geo,key) => {
     const uv = geo.attributes.uv, [u,v,w,h] = slices[key];
     for (let i=0; i<uv.count; i++) uv.setXY(i,(u+3+(w-6)*uv.getX(i))/1024,1-(v+3+(h-6)*(1-uv.getY(i)))/1024);

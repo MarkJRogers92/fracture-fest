@@ -149,6 +149,7 @@ function createGlass(wallLabel = 'shop window', wallKey = 'window') {
         const mult = comboMult(), pts = Math.round((key.startsWith(wallKey) ? GLASS_WINDOW_POINTS : GLASS_POINTS) * mult * hypeMult());
         RUN.score += pts; RUN.chain += 1; RUN.comboT = 1.8;
         HUD.card('SMASH', what, '#9fe8ff', pts, mult);
+        Destruction.link();
       }
       if (point) spawnText(_p.set(point.x, point.y + 0.6, point.z).clone(), 'SMASH!', what, '#9fe8ff', true);
     }

@@ -6,12 +6,12 @@ import vm from 'node:vm';
 const source = readFileSync(new URL('../../src/59f-called.js', import.meta.url), 'utf8');
 // 1.70 uses the tour flag to suppress off-topic requests on the Stunt Circuit.
 // Supply that dependency alongside Tutorial, keeping the original two contact cases in free Arcade.
-function fixture(stunt=false) {
+function fixture(stunt=false, party=false) {
   // the request is feet on the Parkade, where it pays the standard ×1.5 (on the Steps feet is a safe bet)
   const run = { score: 0 }, game = { simT: 0, state: 'ragdoll' }, air = { flying: true };
   const chip = { dataset: {} }, pos = { x: 0, y: 1, z: 0 };
   const shot = vm.runInNewContext(source + '\nCalledShot', {
-    $: () => chip, RUN: run, G: game, isSafety: () => false, Tutorial: { active: false }, Circuit: { stunt },
+    $: () => chip, RUN: run, G: game, isSafety: () => false, Tutorial: { active: false }, Circuit: { stunt }, LaneParty: {active: party},
     activeCourse: { id: 'garage' }, Aerial: { airborne: () => air.flying }, Tricks: { landingType: part => part.replace(/[LR]$/, '') },
     RB: { chest: { translation: () => pos } }, Crowd: { hype() {} }, HUD: { pop() {} }, AU: {}, fmt: n => String(n),
     spawnText() {}, V3() {}, hypeMult: () => 1.2,
@@ -20,6 +20,11 @@ function fixture(stunt=false) {
   function step(seconds) { game.simT += seconds; shot.step(seconds); }
   return { shot, run, game, air, step };
 }
+
+test('Lane Party keeps the called shot off the pin scoreboard', () => {
+  const {shot} = fixture(false,true);
+  assert.equal(shot.want, null);
+});
 
 test('Stunt Circuit keeps called shots off even on a valid landing', () => {
   const { shot, run, step } = fixture(true);

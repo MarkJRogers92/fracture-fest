@@ -27,6 +27,11 @@ const Scout = (() => {
       [[6, 6, 0], [0, 1.2, 12], 'Foam pit', 'A medium launch puts you in the foam. More power clears the pit.', 'Aim for the mat among the cubes. The pit alone is no guarantee.'],
       [[-1.6, 3.3, 9.5], [0, 2, 20], 'Wash tunnel', 'Reach the conveyor for a trip through the brushes.', 'If you reach the brushes, try less power on your next run.'],
     ],
+    bowling: [
+      [[6,8,-14], [0,2,-5], 'Roll-in', 'Give it a strong push. Try 90% power and bail on orange.'],
+      [[4,3.5,4], [0,1,11], 'Pin deck', 'Aim just off center. Every pin that tips is worth 400 points.'],
+      [[-6,5,14], [0,1,9], 'Backstop', 'Watch the overhead boards. All ten pins down adds a 3,000 point strike bonus.'],
+    ],
     airport: [
       [[-3.7,7.6,-14.5], [0,2.85,-1.75], 'Express belt', 'The belt adds speed. Bail on orange to clear the carousel.'],
       [[6,5.6,5.8], [0,1.85,14.5], 'Baggage claim', 'Launch softly to hit the suitcases on the carousel.'],

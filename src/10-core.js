@@ -89,7 +89,10 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.12, 900);
+// Spend more of the depth buffer on the course. The closest chase camera
+// still clears the cart. Stable trades a little extra near clearance for depth.
+const CAMERA_NEAR = 0.18;
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, CAMERA_NEAR, 900);
 camera.position.set(14, 9, 4);
 
 // ---------- sky ----------
@@ -223,6 +226,10 @@ const GradeShader = {
       col.r = mix(col.r, texture2D(tDiffuse, vUv+off).r, amount);
       col.b = mix(col.b, texture2D(tDiffuse, vUv-off).b, amount);
     }
+    // Grade also runs with bloom off. Keep a bad HDR sample local and keep
+    // fractional powers, log contrast and slow-motion highlights in range.
+    if (any(isnan(col)) || any(isinf(col))) col = vec3(0.);
+    col = clamp(col, 0., 64.);
     float l = dot(col, vec3(0.2126,0.7152,0.0722));
     col = max(mix(vec3(l), col, uSat), 0.);                   // clamp: oversaturation can go negative, and log2 of that is NaN (black)
     col = exp2((log2(col+1e-4)+2.47)*1.08-2.47);              // gentle contrast (pre-tonemap)
@@ -246,16 +253,18 @@ const GradeShader = {
     if (fl > 0.002) {
       float vis = 0.;
       for (int i=0;i<9;i++){ vec2 o = vec2(float(i - (i/3)*3) - 1., float(i/3) - 1.)*0.0065;
-        vis += smoothstep(3., 14., dot(texture2D(tDiffuse, uSunUV + o).rgb, vec3(0.2126,0.7152,0.0722))); }
+        float sun = dot(texture2D(tDiffuse, uSunUV + o).rgb, vec3(0.2126,0.7152,0.0722));
+        if (sun > 3.) vis += smoothstep(3., 14., sun); }
       fl *= vis/9.;
       vec2 asp = vec2(uRes.x/uRes.y, 1.);
       vec2 d = (vUv - uSunUV)*asp; float dl = length(d);
       vec3 fc = vec3(0.);
       fc += uFlareTint*(0.3*exp(-dl*14.) + 0.045*exp(-dl*4.));                               // glow
-      fc += uFlareTint*0.07*pow(abs(cos(atan(d.y,d.x)*7.)), 40.)*exp(-dl*6.);                  // starburst
+      fc += uFlareTint*0.07*pow(abs(cos((dl > 0. ? atan(d.y,d.x) : 0.)*7.)), 40.)*exp(-dl*6.);                  // starburst
       fc += vec3(0.55,0.72,1.0)*0.4*exp(-abs(d.y)*190.)*exp(-abs(d.x)*2.2);                   // anamorphic streak
       for (int k=0;k<3;k++){ float rr = 0.3 + float(k)*0.012;                                  // thin chromatic ring
-        fc[k] += 0.05*exp(-pow((dl-rr)*40., 2.)); }
+        float delta = (dl-rr)*40.; // GLSL pow is undefined inside the ring (negative base).
+        fc[k] += 0.05*exp(-delta*delta); }
       vec2 ax = vec2(0.5) - uSunUV;
       for (int k=0;k<6;k++){                                                                    // ghosts toward and past the centre
         float t = k==0?0.32: k==1?0.58: k==2?0.86: k==3?1.22: k==4?1.55: 1.95;
@@ -273,10 +282,11 @@ const GradeShader = {
     gl_FragColor = vec4(col,1.);
   }`,
 };
-const rt = new THREE.WebGLRenderTarget(innerWidth * PR, innerHeight * PR, { type: THREE.HalfFloatType, samples: 0 });
+// Match the physical drawing buffer exactly. At fractional Retina scales
+// EffectComposer otherwise passes fractional dimensions to viewports and FXAA.
+const rt = new THREE.WebGLRenderTarget(canvas.width, canvas.height, { type: THREE.HalfFloatType, samples: 0 });
 const composer = new EffectComposer(renderer, rt);
-composer.setPixelRatio(PR);
-composer.setSize(innerWidth, innerHeight);
+composer.setPixelRatio(1);
 composer.addPass(new RenderPass(scene, camera));
 let gtao = null;
 try {
@@ -303,7 +313,8 @@ composer.addPass(overlayPass);
 composer.addPass(new OutputPass());
 const antialiasPass = new ShaderPass(FXAAShader);
 composer.addPass(antialiasPass);
-function updateAntialiasResolution() {
+function syncRenderSize() {
+  composer.setSize(canvas.width, canvas.height);
   antialiasPass.uniforms.resolution.value.set(1 / composer.readBuffer.width, 1 / composer.readBuffer.height);
 }
 
@@ -313,21 +324,22 @@ const PHONE_FXAA = true;
 function applyGraphicsQuality(quality) {
   if (currentQuality === quality) return;
   currentQuality = quality;
-  const high = quality === 'high', lightweight = quality === 'performance';
-  const ratio = Math.min(devicePixelRatio, high ? 1.65 : lightweight ? 0.9 : 1.2);
+  const stable = quality === 'stable', high = quality === 'high', lightweight = stable || quality === 'performance';
+  camera.near = stable ? 0.3 : CAMERA_NEAR;
+  camera.updateProjectionMatrix();
+  const ratio = Math.min(devicePixelRatio, high ? 1.65 : stable ? 1 : lightweight ? 0.9 : 1.2);
   renderer.setPixelRatio(ratio);
-  composer.setPixelRatio(ratio);
   renderer.shadowMap.enabled = !lightweight;
   renderer.shadowMap.needsUpdate = true;
   if (gtao) gtao.enabled = high;
   bloom.enabled = !lightweight;
   antialiasPass.enabled = !lightweight || PHONE_FXAA;
-  updateAntialiasResolution();
+  syncRenderSize();
 }
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
-  updateAntialiasResolution();
+  renderer.setSize(innerWidth, innerHeight);
+  syncRenderSize();
   grade.uniforms.uRes.value.set(innerWidth, innerHeight);
 });
 

@@ -215,7 +215,7 @@ function buildMall() {
     g.fillText(label, w / 2, h / 2 + 4, w * 0.9);
     c.dataset.label = label; c.dataset.fit = String(g.measureText(label).width / w);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = MAXANI;
-    return std(0xffffff, 0.7, 0, { map: t, transparent: !bg, alphaTest: bg ? 0 : 0.35, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.2 });
+    return std(0xffffff, 0.7, 0, { map: t, ...INK_DEPTH, transparent: !bg, alphaTest: bg ? 0 : 0.35, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.2 });
   };
   const sign = (label, x, y, z, w, h, color, bg, ry, font = 'bold 92px sans-serif') => {
     const m = text(label, color, 1024, Math.round(1024 * h / w), font, bg); Lighting.register(m);

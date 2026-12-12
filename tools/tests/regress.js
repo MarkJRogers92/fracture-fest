@@ -40,12 +40,12 @@ async function main() {
     const cases = [];
     for (const mode of ['arcade', 'safety']) {
       for (const ride of ['cart', 'wheelchair']) {
-        for (const course of courses) {
+        for (const course of mode === 'arcade' ? [...courses, 'airport', 'bowling'] : courses) {
           if (ride === 'wheelchair' || course !== 'ramp') cases.push({ mode, ride, course });
         }
       }
     }
-    assert.equal(cases.length, 26);
+    assert.equal(cases.length, 30);
     const today = await page.evaluate(() => FF.Daily.plan());
     cases.push({ mode: 'arcade', ride: 'cart', course: today.course, daily: true });
     for (const scenario of cases) {
@@ -116,7 +116,7 @@ async function main() {
     }
     assert.deepEqual(errors, []);
     assert.deepEqual(outbound, []);
-    console.log('PASS 22 base runs and Daily, offline, without browser errors or HTTP requests');
+    console.log('PASS 30 base runs and Daily, offline, without browser errors or HTTP requests');
   } finally {
     await browser.close();
   }

@@ -90,7 +90,7 @@ function yardGraphics() {
   tex.image.dataset.venue = 'freight';
   tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
   // A little reflected light keeps labels readable even in the deep shadow of the containers.
-  const ink = std(0xffffff, 0.8, 0, { map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.2 });
+  const ink = std(0xffffff, 0.8, 0, { ...INK_DEPTH, map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.2 });
   const plate = (cell, x, y, z, w, h, yaw = 0, floor = false) => {
     const [u, v, a, b] = cell, g = new THREE.PlaneGeometry(w, h), uv = g.attributes.uv;
     // Inset to avoid pulling in palette neighbours at distance.

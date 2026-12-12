@@ -24,7 +24,7 @@ const path = require('node:path');
       document.getElementById('scout-open').click();
       return [FF.course.id, !!button.querySelector('svg.venue'), document.getElementById('scout').open];
     }, id);
-    for (const id of ['plaza', 'loading-dock', 'skatepark', 'garage', 'carwash', 'ramp', 'airport', 'mall']) {
+    for (const id of ['plaza', 'loading-dock', 'skatepark', 'garage', 'carwash', 'ramp', 'airport', 'bowling', 'mall']) {
       assert.deepEqual(await select(id), [id, true, true]);
       const frames = await page.evaluate(() => {
         const rows = [];

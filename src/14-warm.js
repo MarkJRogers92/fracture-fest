@@ -68,10 +68,11 @@ const Warm = (() => {
               if (o.isInstancedMesh && o.count === 0) set(o, 'count', 1);
             }
             const previous = renderer.getRenderTarget();
-            renderer.setRenderTarget(target);
-            renderer.render(world, eye);
-            drew = true;
-            renderer.setRenderTarget(previous);
+            try {
+              renderer.setRenderTarget(target);
+              renderer.render(world, eye);
+              drew = true;
+            } finally { renderer.setRenderTarget(previous); }
             for (const o of batch) { for (const m of materials(o)) done.add(m); if (o.geometry) done.add(o.geometry); }
             while (undo.length > mark) { const [o, key, value] = undo.pop(); o[key] = value; }
           }

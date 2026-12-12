@@ -436,8 +436,9 @@ function buildCarWash() {
   for (const s of [-1, 1]) { box(s * 14, 0.5, 12, 0.3, 1, 60, conc); staticBox(s * 14, 0.5, 12, 0.15, 0.5, 30, WASH_SURF.tunnel); }
   box(0, 0.5, 42, 28, 1, 0.3, conc); staticBox(0, 0.5, 42, 14, 0.5, 0.15, WASH_SURF.tunnel);
   // ---- dressing: street, verges, puddles, bunting, a pole sign, storefronts and a tube man ----
-  box(0, 0.006, 50, 80, 0.012, 10, MAT.asphalt, { cast: false });
-  for (let x = -36; x <= 36; x += 6) addStatic(xf(new THREE.PlaneGeometry(2.6, 0.18), x, 0.014, 50, -Math.PI / 2), yellow, { cast: false });
+  // The road sat only 2 mm below its stripes, at the far end of the run.
+  box(0, 0.012, 50, 80, 0.024, 10, MAT.asphalt, { cast: false });
+  for (let x = -36; x <= 36; x += 6) addStatic(xf(new THREE.PlaneGeometry(2.6, 0.18), x, 0.04, 50, -Math.PI / 2), yellow, { cast: false });
   for (const s of [-1, 1]) box(s * 19, 0.04, 14, 9.6, 0.08, 64, MAT.grass, { uv: 0.25, cast: false });
   for (const [x, z, r] of [[2.6, 17.3, 1.2], [-2.2, 33.8, 1.5], [3.0, 39.2, 0.9], [-3.4, 6.8, 0.8], [6.2, 12.5, 1.0]])
     addStatic(xf(new THREE.CircleGeometry(r, 28).scale(1, 0.68, 1), x, 0.01, z, -Math.PI / 2), wetMat, { cast: false });
@@ -481,7 +482,7 @@ function buildCarWash() {
     const iShop = (i + (sx > 0 ? 2 : 0)) % 4;
     panel('glass', fx - sx * .28, 1.5, z, 5.1, 2.8, -sx * Math.PI / 2);
     trim(fx - sx * .88, 3.05, z, 1.62, .14, 5.27, awnings[iShop]);
-    trim(fx - sx * 1.63, 2.97, z, .12, .26, 5.31, awnings[iShop]);
+    trim(fx - sx * 1.64, 2.97, z, .12, .26, 5.31, awnings[iShop]);
     panel('shop' + iShop, fx - sx * .15, 3.81, z, 5.26, 1.25, -sx * Math.PI / 2);
     for (const side of [-1, 1]) {
       trim(fx - sx * .22, 1.5, z + 2.59 * side, .24, 2.91, .17, ink);

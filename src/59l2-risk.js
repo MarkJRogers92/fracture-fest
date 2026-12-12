@@ -128,5 +128,5 @@ const Risk = (() => {
     if(t.perks.includes('stunt')&&r.tricks.length)rows.push(['Showboat','Extra trick points',r.tricks.reduce((n,k)=>n+k.pts,0)]);
     return rows;
   }
-  return {begin,deal,goals,injuryLoss,health,mitigation,perk,names,cards,manifest,bonuses,onMat};
+  return {begin,deal,goals,icons,injuryLoss,health,mitigation,perk,names,cards,manifest,bonuses,onMat};
 })();

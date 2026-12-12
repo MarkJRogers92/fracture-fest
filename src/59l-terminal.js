@@ -20,7 +20,7 @@ const Terminal = (() => {
     ['cover','lead','Fully insured','+3,000 for a perfect bail', r=>r.huck,3000],
     ['pinball','laugh','Double jump','+4,000 for lift and bounce', r=>r.secondWind && r.bounces>0,4000],
   ];
-  const tiers = ['Common','Rare','Legendary'];
+  const tiers = ['Common','Rare','Legendary','Cursed'];
   const places = ['loading-dock','skatepark','garage','carwash','mall'];
   let serial = 0;
   function begin() {
@@ -57,26 +57,26 @@ const Terminal = (() => {
     return t.hand={offers,dest};
   }
   const names = t => t.perks.map(id=>perks[id][0]).join(' · ');
-  function cards(t) {
+  function cards(t,deck=perks,links=pairs) {
     return deal(t).offers.map((id,i)=>{
-      const [name,desc,tier,path]=perks[id];
-      const link=pairs.find(([a,b])=>(id===a && t.perks.includes(b)) || (id===b && t.perks.includes(a)));
+      const [name,desc,tier,path]=deck[id];
+      const linked=links.filter(([a,b])=>(id===a && t.perks.includes(b)) || (id===b && t.perks.includes(a)));
       return `<button class="tv-perk" data-perk="${id}" data-tier="${tier}" ${i?'':'data-pad-default'}>
         <svg viewBox="0 0 56 56" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${path}"/></svg>
         <span><small>${tiers[tier]}</small><strong>${name}</strong>${desc}
-        ${link?`<em>${link[2]} · ${link[3]}</em>`:''}</span></button>`;
+        ${linked.map(link=>`<em>${link[2]} · ${link[3]}</em>`).join('')}</span></button>`;
     }).join('');
   }
-  function manifest(t,spent) {
-    const list=t.perks.map(id=>`<div><b>${perks[id][0]}</b> ${id==='cover' && spent ? 'Used' : perks[id][1]}</div>`);
-    for (const [a,b,name,effect] of pairs) if(t.perks.includes(a) && t.perks.includes(b)) list.push(`<div><b>${name}</b> ${effect}</div>`);
+  function manifest(t,spent,deck=perks,links=pairs) {
+    const list=t.perks.map(id=>`<div><b>${deck[id][0]}</b> ${id==='cover' && spent ? 'Used' : deck[id][1]}</div>`);
+    for (const [a,b,name,effect] of links) if(t.perks.includes(a) && t.perks.includes(b)) list.push(`<div><b>${name}</b> ${effect}</div>`);
     return list.join('');
   }
-  function bonuses(t,r) {
+  function bonuses(t,r,deck=perks,links=pairs) {
     const rows=[];
     if (t.perks.includes('stunt') && r.tricks.length) rows.push(['Showboat','Extra trick points',r.tricks.reduce((s,v)=>s+v.pts,0)]);
     if (t.perks.includes('scrap') && r.wrecks) rows.push(['Scrap Dealer',r.wrecks+' props',600*r.wrecks]);
-    for(const [a,b,name,detail,test,pts] of pairs) if(t.perks.includes(a)&&t.perks.includes(b)&&test(r)) rows.push([name,perks[a][0]+' + '+perks[b][0],pts]);
+    for(const [a,b,name,detail,test,pts] of links) if(t.perks.includes(a)&&t.perks.includes(b)&&test(r)) rows.push([name,deck[a][0]+' + '+deck[b][0],pts]);
     return rows;
   }
   function impact(dv) {
@@ -85,5 +85,5 @@ const Terminal = (() => {
     RUN.bounces=(RUN.bounces||0)+1;
     for (const k of ORDER) RB[k].collider(0).setRestitution(.34+.13*RUN.bounces);
   }
-  return {begin,deal,cards,names,manifest,bonuses,impact,perks};
+  return {begin,deal,cards,names,manifest,bonuses,impact,perks,pairs};
 })();

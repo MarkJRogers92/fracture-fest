@@ -18,7 +18,7 @@ const server = http.createServer((req, res) => {
 });
 let url;
 const SETTINGS_A = JSON.stringify({ quality: 'performance', rider: 'classic', motion: true, volume: 20 });
-const SETTINGS_B = JSON.stringify({ quality: 'performance', rider: 'meshy', motion: false, volume: 80 });
+const SETTINGS_B = JSON.stringify({ quality: 'performance', rider: 'meshy', motion: false, volume: 80, banter: 'reports' });
 
 async function device(browser, settings, errors) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
@@ -41,6 +41,10 @@ const storage = page => page.evaluate(() => Object.fromEntries(Object.keys(local
     const a = await device(browser, SETTINGS_A, errors);
     await a.evaluate(() => {
       const [first, second] = FF.Career.CONTRACTS;
+      localStorage.setItem('ff-stunts-v1',JSON.stringify(['rebound']));
+      localStorage.setItem('ff-stunt-mastery-v1',JSON.stringify({rebound:3}));
+      localStorage.setItem('ff-trial-skills-v1',JSON.stringify({plaza:15,garage:3}));
+      localStorage.setItem('ff-circuit-v1',JSON.stringify({champion:{best:82000,stars:9}}));
       localStorage.setItem('ff-career-v1', JSON.stringify({ stars: { [first.id]: 3, [second.id]: 1 } }));
       localStorage.setItem('ff-rank-v1', JSON.stringify({ xp: 980, trail: 'ember' }));
       localStorage.setItem('ff-safety-gear-v1', JSON.stringify({ credits: 1240, equipped: { helmet: 1 }, kit: 'balanced', milestoneClaims: [], careerPaid: {} }));
@@ -118,6 +122,10 @@ const storage = page => page.evaluate(() => Object.fromEntries(Object.keys(local
     assert.deepEqual(parsed(after, 'ff-rank-v1'), parsed(saveA, 'ff-rank-v1'), 'Rider Rank came across');
     assert.equal(parsed(after, 'ff-safety-gear-v1').credits, 1240, 'credits came across');
     assert.equal(parsed(after, 'ff-safety-gear-v1').equipped.helmet, 1, 'gear came across');
+    assert.equal(parsed(after,'ff-circuit-v1').champion.stars,9);
+    assert.equal(await b.evaluate(()=>FF.Style.progress().rebound),3);
+    assert.equal(await b.evaluate(()=>FF.TrialSkills.records().plaza),15);
+    assert.equal(await b.evaluate(()=>FF.TrialSkills.records().garage),3);
     assert.equal(after['ff-settings-v1'], SETTINGS_B, "device B's settings stayed");
     assert.deepEqual(Object.keys(after).filter(k => k !== 'ff-settings-v1').sort(), Object.keys(saveA).filter(k => k !== 'ff-settings-v1').sort(), 'only the imported keys remain');
     const live = await b.evaluate(() => ({ stars: FF.Career.stars(), credits: FF.Gear.balance(), xp: FF.Rank.xp() }));

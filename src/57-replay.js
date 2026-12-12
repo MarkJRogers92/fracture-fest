@@ -34,7 +34,8 @@ const Replay = (() => {
     return {
       time, sim: G.simT, transforms, marks, face: currentFace, fov: camera.fov, wheelPhase: cartGroup.userData.wheelPhase,
       target: G.cam.tgt.toArray(), grade: gradeKeys.map(key => grade.uniforms[key].value),
-      score: isSafety() ? safetyCondition() : Circuit.stunt ? Style.score() : RUN.score, diagnoses: RUN.injuries.length,
+      score: isSafety() ? safetyCondition() : LaneParty.active ? LaneParty.points() : Circuit.stunt ? Style.score() : RUN.score, diagnoses: RUN.injuries.length,
+      pinMask: activeCourse.id === 'bowling' ? Bowling.mask : undefined,
       visibleProps: propBodies.map(prop => prop.mesh.visible),
       air: air?.airborne ? { ...air } : null, hatOff: Outfits.hatOff(), attached: G.riderAttached,
     };
@@ -49,7 +50,7 @@ const Replay = (() => {
   // Real elapsed time is recorded, so slow motion and hit-stop play back at their original timing.
   function record(dt) {
     recording ??= {
-      course: activeCourse.id, safety: isSafety(), key: JSON.stringify([activeCourse.id, isSafety(), Circuit.variant || Circuit.terminal, Vehicles.current.id, Mutators.suffix() + Dressing.suffix()]),
+      course: activeCourse.id, safety: isSafety(), key: JSON.stringify([activeCourse.id, isSafety(), LaneParty.active ? 'lane-party' : Circuit.variant || Circuit.terminal, Vehicles.current.id, Mutators.suffix() + Dressing.suffix()]),
       time: 0, nodes: objects(), frames: [], impacts: [], peak: null, pendingHit: null, tricks: [],
       shirt: CM.shirt.color.getHex(), cap: CM.cap.color.getHex(),
     };
@@ -141,6 +142,7 @@ const Replay = (() => {
     playback.sim = mix(a.sim, b.sim);   // effects that are a pure function of sim time (the mall's glass spray) follow the slider
     if (a === playback.saved) Destruction.update();
     else Destruction.update(playback.sim, playback.run.wreckage);
+    if (activeCourse.id === 'bowling') Bowling.display(a.pinMask);
     if (activeCourse.id === 'airport') Airport.animate(playback.sim, a === playback.saved ? undefined : playback.run.airport);
     if (activeCourse.id === 'mall') {
       // Restoring the report uses the latest events even after watching a personal best.
@@ -160,6 +162,7 @@ const Replay = (() => {
       camera.position.set(rider.x + Math.cos(ang) * r, rider.y + 0.15 + k * 0.5, rider.z + Math.sin(ang) * r);
       const floor = groundAt(camera.position.x, camera.position.z);
       if (Number.isFinite(floor)) camera.position.y = Math.max(camera.position.y, floor + 0.6);
+      if (activeCourse.id === 'bowling') camera.position.z = Math.min(camera.position.z, 15.8);
       camera.lookAt(scratchTarget);
     } else if (wide) {
       const riderPosition = RV.chest.g.position;
@@ -170,6 +173,7 @@ const Replay = (() => {
       camera.position.copy(scratchTarget).add(wideOffset);
       const floor = groundAt(camera.position.x, camera.position.z);
       if (Number.isFinite(floor)) camera.position.y = Math.max(camera.position.y, floor + 1.1);
+      if (activeCourse.id === 'bowling') camera.position.z = Math.min(camera.position.z, 15.8);
       camera.lookAt(scratchTarget);
     }
     let fov = closeup ? 46 : wide ? 54 : mix(a.fov, b.fov);

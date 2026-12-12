@@ -1,8 +1,26 @@
 # Fracture Fest
 
-[Version 1.70.1 release notes](HANDOFF-1.70.1.md)
+[Version 1.71 release notes](HANDOFF-1.71.md)
 
 Open **index.html** in a current desktop Chrome browser. After the splash screen, press any key (or tap, or press a controller button) to start. Choose **Crash Arcade**, **Safety Trials** or **Career**, select a course or contract and start your run. The built game runs offline with no installation or local server.
+
+## Three quick ways to play
+
+- **For a short game with friends**, choose Crash Arcade → Gutterball Lanes. Under Lane Party, choose 2P, 3P or 4P. Pass the device between turns for three frames. Each pin is a point. A strike adds three. To play solo with Arcade scoring, choose Crash now instead.
+- **To learn stunts**, choose Crash Arcade → Stunt Book. Open a card and practice on the selected course. A completed run counts once per move, with Bronze at one, Silver at three and Gold at five. Retry keeps the lesson. Courses ends it.
+- **For a longer run**, choose Crash Arcade → Circuit → Crash Crown. The ten-stop championship combines damage and Style. Pick a perk between stops and look for matching pairs. You can redraw a hand twice per tour. High stakes double the goal bonus but cost a quarter of the stop score on a miss. Bad Bet raises both figures to triple and half. Ten stars earn an extra 75,000.
+
+## Gutterball Lanes and Domino
+
+Try a straight push at about 90% power and bail when the strip turns orange. The overhead screens show the pins you tipped. In solo Arcade each pin pays 400 and a strike adds 3,000, for 7,000 total from the rack. In Lane Party the pins decide the winner. Restart repeats the current turn until the scoreboard appears. Rematch starts fresh. End match leaves without banking solo records.
+
+On other courses, break props and panes less than 1.4 seconds apart to build a **Domino** chain. The second break adds 250, the third adds 500, the fourth adds 750 and each later break adds 1,000. Try the Freight Yard boxes. This bonus applies to ordinary Crash Arcade and Crash Crown.
+
+## Sound and graphics
+
+**Settings → Banter** has four choices. Off skips dialogue and jokes. Reports only keeps the written punchlines. Regular adds recorded rider and mall speech. Read aloud if available also reads the report with an installed English voice. Leave sound on and the report open for a moment. If there is no suitable voice, the joke stays on the page.
+
+For flickering surfaces, try **Settings → Graphics → Stable**. This limits resolution and disables shadows and extra lighting effects. **Reduce motion and flashes** is a separate option for camera movement and impact effects.
 
 ## Critical Condition
 
@@ -15,6 +33,8 @@ Choose **Safety Trials → ✚ Critical Condition**. Get the same patient throug
 
 ## Stunt Circuit and Stunt Book
 
+**Rebound** needs a fresh press. Let go of Shift before landing. On a hard impact, watch for **Tap Shift now** and tap once before the cyan bar empties. If you see **Release Shift**, release it first. On a controller use LT. On touch lift your thumb off Pose, then tap Bounce. A successful rebound throws you back up and restores air control.
+
 Choose **Crash Arcade → Circuit → Stunt Circuit**. Link launches, poses, full rotations and a timed rebound across five stops. Only Style, air tricks, perk bonuses and tour goals score here. Injuries still show on the report. Pause to inspect your build.
 
 Try **Human Bowling** on the steps. Hold Load for 0.2 seconds, then release it. Hold ↓ as you bail. In the air keep ↓ held and switch from Bail to Pose to tuck. Tap Bounce after a hard hit to launch again. On a keyboard, Shift handles Load, Pose and Bounce while Space handles Bail and Flail.
@@ -26,7 +46,7 @@ Try **Human Bowling** on the steps. Hold Load for 0.2 seconds, then release it. 
 | ↓ | Cannonball for rotation | Tuck |
 | ← or → | Sidewinder for spin | Flying Kick |
 
-A new move adds half a step to the Style multiplier after the first move, up to 6×. A repeat pays a quarter once, then nothing. The first signature combination adds 1,000 before the multiplier. The **Stunt Book** under Circuit tracks 13 moves and six signatures. Ordinary Crash Arcade also counts discoveries and pays Style alongside damage. Daily Shift, Career and the older tours keep their scoring rules.
+A new move adds half a step to the Style multiplier after the first move, up to 6×. A repeat pays a quarter once, then nothing. The first signature combination adds 1,000 before the multiplier. The **Stunt Book** beside Scout tracks 13 moves and six signatures. Ordinary Crash Arcade also counts discoveries and pays Style alongside damage. Daily Shift, Career and the older tours keep their scoring rules.
 
 ## Terminal Velocity
 
@@ -113,6 +133,9 @@ Every run in every mode earns XP toward your **Rider Rank**, from *Intern* up to
 Each new rank pays Gear credits. Ranks 3, 5, 7, 9 and 11 also unlock a colour for your air trails: Ember, Toxic, Ultraviolet, Siren and Rainbow. Your rank and the trail colours are under the title on the course menu.
 
 ## Safety Trials
+
+**Start trial** runs the regular route. **Skill run** adds three optional goals. A medal banks the badges you earned. Each new badge pays five credits. The first time you get all three in one run pays ten more. On Skyline Parkade aim all the way right, let go of steering and release your push in the gold band. Stay in the ride and cross the green EXIT line while moving. In a skill run, coast first, brake when prompted, then keep holding the brake through EXIT. There is no manual bail or parking step.
+
 
 **Start the ride with one push.** Aim, hold Space (A on a controller or Push on a phone), then release in the gold band to roll the cart or wheelchair. The number beside the meter shows how much power you have. You stay aboard automatically until the course or a crash throws you out. There is no manual bail in Safety.
 
@@ -233,7 +256,9 @@ For development, serve the folder with `python3 -m http.server 8000`. Add `?noin
 
 The Safety route test in `tools/tests/safety-route.js` checks the course briefing, Controls, EXIT sign visibility, brake prompts, the rider crossing while seated and moving, and feedback for missing the lane. It uses keyboard and on-screen controls.
 
-The scouting test in `tools/tests/scouting.js` checks all eight courses, keyboard navigation, reduced motion, Safety tips, charging and rewinding glass and water effects. The mall frame check in `tools/tests/mall-frame.js` samples the main picture at the bail cue. `mall-water-motion.js` checks that the fountain flows on the title, in Scout and while aiming, and holds still with reduced motion.
+The scouting test in `tools/tests/scouting.js` checks all nine courses, keyboard navigation, reduced motion, Safety tips, charging and rewinding glass and water effects. The mall frame check in `tools/tests/mall-frame.js` samples the main picture at the bail cue. `mall-water-motion.js` checks that the fountain flows on the title, in Scout and while aiming, and holds still with reduced motion.
+
+The 1.71 checks cover strikes and replay, Lane Party, Domino, the ten-stop Crown, all seven badge sweeps, Stunt School, short rebound taps, banter, moving camera depth and stale startup frames. Run `node --test tools/tests/*.test.mjs` for the unit checks.
 
 The 1.70 checks play both five-stop tours, including retries and score isolation (`risk-play.js`). Rules for health, perks, Style, rotation and repeat limits have separate tests in `risk-rules.test.mjs`.
 

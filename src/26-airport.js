@@ -395,7 +395,7 @@ const Airport = (() => {
       fill('#006e71',1024,657,512,174); label('Exit  ↑',ivory,1280,745,106,428,'center');
       fill('#dc3d2b',1024,845,512,179); label('Security',ivory,1280,935,85,468,'center');
     });
-    const ink = new THREE.MeshBasicMaterial({ map: atlas });
+    const ink = new THREE.MeshBasicMaterial({ ...INK_DEPTH, map: atlas });
     const slots = [[0,0,1024,144],[0,151,1024,169],[0,328,1024,696],[1024,0,512,208],[1024,218,512,208],[1024,436,512,208],[1024,657,512,174],[1024,845,512,179]];
     function panel(i,x,y,z,w,yaw=Math.PI,hanging=false) {
       const [u,v,sw,sh] = slots[i], h = w*sh/sw;

@@ -102,6 +102,7 @@ const Safety = (() => {
       <p class="trial-goal"><b>Goal</b>${stage.goal}${mat ? ' with your rider' : ''}</p>
       <ol class="trial-steps">${instructions.map((text, i) => `<li><b>${labels[i]}</b><span>${text}</span></li>`).join('')}</ol>
       <ul class="trial-rules">${mat ? '<li>Mat or green line counts</li>' : ''}<li>${stage.budget} damage max</li><li>No severe injuries</li></ul>
+      ${TrialSkills.preview(id)}
       ${record || judged != null ? `<p class="trial-record">${record ? `Best: <b>${record.medal}</b> · ${record.burden} damage` : ''}${record && judged != null ? ' · ' : ''}${judged != null ? `Judges <b>${String(judged).replace('.0', '')}</b> / 30` : ''}</p>` : ''}
       ${medalBoard(campaign())}
     </section>`;
@@ -131,19 +132,21 @@ const Safety = (() => {
     const mat = onMat(run);
     const failure = !result.checkpointReached ? (SafetyMat.has(id) ? 'Missed mat and line' : id === 'garage' ? 'Missed the EXIT line' : id === 'ramp' ? 'Missed the drop-off box' : 'Missed the line') :
       result.severe ? 'Severe injury' : 'Over the damage limit';
-    const advice = !result.checkpointReached ? retry(id) :
+    const bonus = TrialSkills.finish(run, result);
+    const advice = bonus.coach || (!result.checkpointReached ? retry(id) :
       result.passed ? (result.medal === 'Gold' ? (result.burden ? 'Perfect run target · 0 damage' : 'Clean run · 0 damage') :
         result.medal === 'Silver' ? 'For Gold, finish with 2 damage or less and no concussion.' : 'For Silver, finish with 5 damage or less and no concussion.') :
-      stages[id].retry ?? 'Land feet first on the mat. Hold brace when the ring turns green.';
+      stages[id].retry ?? 'Land feet first on the mat. Hold brace when the ring turns green.');
     const objectivesHTML = `<section class="safety-trial"><h3>${result.passed ? `${result.medal} medal${newBest ? ' · Personal best' : ''}` : `No medal · ${failure}`}</h3>
       <p class="trial-coach">${advice}</p>
+      ${bonus.html}
       <dl><div><dt>${mat ? 'Mat' : SafetyMat.has(id) && !result.checkpointReached ? 'Mat or line' : 'Line'}</dt><dd>${mat ? 'Landed' : result.checkpointReached ? 'Crossed' : 'Missed'}</dd></div>
       <div><dt>Damage</dt><dd>${result.burden} / ${result.budget}</dd></div>
       <div><dt>Severe injury</dt><dd>${result.severe ? 'Recorded' : 'None'}</dd></div></dl>
       ${unlockedNext ? `<p class="trial-record">${COURSES[next].name} unlocked</p>` : result.passed && !next && !stages[id].bonus ? '<p class="trial-record">Every stage cleared</p>' : result.passed && stages[id].bonus ? '<p class="trial-record">Patient delivered</p>' : ''}
       ${medalBoard(courses)}
     </section>`;
-    return { ...result, newBest, newMedal, bestMedal: currentBest?.medal ?? null, bestBurden: currentBest?.burden ?? null, objectivesHTML, milestones };
+    return { ...result, newBest, newMedal, bestMedal: currentBest?.medal ?? null, bestBurden: currentBest?.burden ?? null, objectivesHTML, milestones, skillCredits: bonus.credits };
   }
 
   const style = document.createElement('style');

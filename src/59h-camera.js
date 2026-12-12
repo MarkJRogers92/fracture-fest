@@ -403,6 +403,8 @@ function updateCamera(dt) {
   } else {
     G.chaseT = 0; G.chaseFree = Infinity; G.chaseDist = null; G.chaseSide = false; G.chaseStuck = false;
   }
+  // The bowling backstop is solid. Don't put the eye behind its front panel.
+  if (activeCourse.id === 'bowling') camera.position.z = Math.min(camera.position.z, 15.8);
   camera.lookAt(chaseLook);
   if (Math.abs(camera.fov - C.fov) > 0.01) { camera.fov = C.fov; camera.updateProjectionMatrix(); }
   if (G.state === 'ragdoll' && Aerial.airborne() && !cut) {

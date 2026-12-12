@@ -25,6 +25,11 @@ const courseChallenges = {
     { id: 'brushes', name: 'Full Service', detail: 'Get scrubbed by the brushes four times.', test: run => (run.hits?.['Wash brush'] ?? 0) >= 4, progress: run => `${run.hits?.['Wash brush'] ?? 0} of 4` },
     { id: 'customer', name: 'Tip Jar', detail: "Hit the customer's freshly washed car.", test: run => run.surfaces.has("Customer's car") },
   ],
+  bowling: [
+    { id: 'frame', name: 'First Frame', detail: 'Tip at least three pins.', test: run => run.pinCount >= 3, progress: run => `${run.pinCount || 0} pins down` },
+    { id: 'pocket', name: 'In the Pocket', detail: 'Tip at least seven pins.', test: run => run.pinCount >= 7, progress: run => `${run.pinCount || 0} pins down` },
+    { id: 'strike', name: 'Human Bowling Ball', detail: 'Take down all ten pins in one run.', test: run => run.strike, progress: run => `${run.pinCount || 0} of 10` },
+  ],
   airport: [
     { id: 'claim', name: 'Claim Ticket', detail: 'Hit a suitcase with the rider.', test: run => run.surfaces.has('Suitcase') },
     { id: 'security', name: 'Fast Track', detail: 'Hit a security gate with the rider.', test: run => run.surfaces.has('Security gate') },

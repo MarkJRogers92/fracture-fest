@@ -1,9 +1,10 @@
-// Fixed tours and a five-stop branching tour. Only accepted stops are banked. Retrying a stop
+// Fixed and branching tours. Only accepted stops are banked. Retrying a stop
 // replaces its provisional result. Existing course records keep the ordinary score.
 const Circuit = (() => {
   const KEY = 'ff-circuit-v1';
   const goals = {
     ...Risk.goals,
+    ...Championship.goals,
     compound: ['5 fractures', r => r.fractures >= 5],
     combo: ['Reach a 4× combo', r => r.peakCombo >= 4],
     bail: ['Perfect bail', r => !!r.huck],
@@ -25,34 +26,65 @@ const Circuit = (() => {
     glass: '<path d="m5 22 11-14h24l11 14-23 28ZM28 9l-8 15 8 1-6 10 6 14 3-16 8-12-10-2 5-10Z" fill-rule="evenodd"/>',
   };
   const modal = $('circuit');
+  const css = document.createElement('style');
+  css.textContent = `
+    #circuit .risk-links{grid-template-columns:1.24fr 1.24fr 1fr}
+    #circuit .risk-links button{padding:7px 4px}
+    #circuit #champion-card,#circuit .risk-hero.champion{color:#391325;background-color:#ff9780;border-color:#ffcab5}
+    #circuit #champion-card svg{vertical-align:-.18em;width:1.23em}
+    #circuit #stunt-card small,#circuit .risk-links small{margin:2px 0 0;display:block;font-size:10px}
+    #circuit #champion-card small{color:#621f23}
+    #circuit .crown-redraw{margin-top:12px;display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:13px;color:#b8cce0}
+    #circuit #crown-roll{font:800 14px Inter,system-ui;border:1px solid #8df5dc;border-radius:9px;padding:7px 15px;background:#10493f;color:#8df5dc}
+    #circuit #crown-roll:hover{background:#1b625b;color:#fff}
+    #circuit .tv-perk[data-tier="3"]{--ink:#ffae9b;background:linear-gradient(140deg,#862d40,#291c33 72%)}
+    #circuit .tv-destinations em{display:block;margin-top:8px;font:800 12px/1.3 Inter,system-ui;color:#ffb29c}
+    @media(max-width:620px){
+      #circuit .risk-links{gap:5px}
+      #circuit .risk-links svg,#circuit .risk-links span{display:none}
+      #circuit .risk-links button{font-size:clamp(10px,2.95vw,13px)}
+      #circuit #stunt-card small,#circuit .risk-links small{font-size:9px}
+      #circuit #crown-roll{font-size:12px;padding-inline:9px}
+    }
+  `;
+  document.head.append(css);
   let selected = 'street', trip = null, result = null, opener;
   const route = () => trip?.flight || routes[selected];
   const variant=()=>trip?.flight?.kind;
-  const engine=()=>variant()?Risk:Terminal;
-  const perkName=(t,id)=>variant()?Risk.perk(t,id)[0]:Terminal.perks[id][0];
-  const length = () => trip?.flight ? 5 : 3;
+  const championship=()=>variant()==='champion';
+  const engine=()=>championship()?Championship:variant()?Risk:Terminal;
+  const perkName=(t,id)=>variant()?engine().perk(t,id)[0]:Terminal.perks[id][0];
+  const length = () => championship() ? 10 : trip?.flight ? 5 : 3;
   const has = id => !!trip?.flight?.perks.includes(id);
   const index = () => trip.done.length;
   const bank = () => trip ? trip.done.reduce((n, s) => n + s.score + s.bonus, 0) : 0;
   const goal = i => goals[route().stops[i][1]];
   const reward = i => route().stops[i][2] ?? (i+1) * 2500;
+  const stake = i => route().stops[i][3] || 0;
+  const insured = () => has('cover') && !trip.done.some(s=>s.covered);
+  const goalText = () => {
+    const i=index(), loss=stake(i);
+    return goal(i)[0]+' +'+fmt(reward(i))+(loss?(insured()?' · Insured':' · Miss −'+loss+'% this stop'):'');
+  };
   const stop = i => COURSES[route().stops[i][0]];
   const rideName = () => route().ride === 'cart' ? 'Shopping cart' : 'Wheelchair';
   function records() {
     let data;
     try { data = JSON.parse(localStorage.getItem(KEY)); } catch {}
     const valid = {};
-    for (const k of [...Object.keys(routes),'terminal','care','stunt']) {
+    for (const k of [...Object.keys(routes),'terminal','care','stunt','champion']) {
       const r = data?.[k];
-      if (Number.isSafeInteger(r?.best) && r.best >= 0) valid[k] = { best:r.best, stars:Number.isInteger(r.stars) && r.stars>=0 && r.stars<=(routes[k]?3:5) ? r.stars : 0 };
+      if (Number.isSafeInteger(r?.best) && r.best >= 0) valid[k] = { best:r.best, stars:Number.isInteger(r.stars) && r.stars>=0 && r.stars<=(routes[k]?3:k==='champion'?10:5) ? r.stars : 0 };
     }
     return valid;
   }
   // Reuse the small, hand-drawn venue pictures. SVG fill references must be
   // unique even when the original illustration is hidden in the title layer.
+  let artSerial = 0;
   function picture(id) {
     const svg = document.querySelector('.course[data-course="'+id+'"] .venue').outerHTML;
-    return svg.replaceAll('id="','id="tour-').replaceAll('url(#','url(#tour-');
+    const prefix = 'tour-' + (++artSerial) + '-';
+    return svg.replaceAll('id="','id="'+prefix).replaceAll('url(#','url(#'+prefix).replaceAll('href="#','href="#'+prefix);
   }
   function stopCard(i) {
     return `<div class="tour-stop">${picture(stop(i).id)}<b>0${i+1}</b><div><strong>${stop(i).name}</strong>
@@ -73,12 +105,15 @@ const Circuit = (() => {
     modal.close();
     opener?.focus({preventScroll:true});
   }
+  const crown='<path d="M3 11 15 23 26 5 37 23 49 11 43 37H9ZM10 41H42V47H10Z"/>';
   function menu() {
     const saved = records(), record = saved[selected];
     modal.innerHTML = header('Crash Circuit', 'Choose a tour') +
       `<button id="tv-start"><span class="tv-art">${picture('airport')}</span><span><small>5 stops · 4 perks</small>
         <strong>Terminal Velocity</strong><span>${saved.terminal ? 'Best '+fmt(saved.terminal.best)+' '+ '★'.repeat(saved.terminal.stars) : 'Choose your route to the airport'}</span></span><b aria-hidden="true">➜</b></button>
-      <div class="risk-links"><button id="stunt-card"><span>★</span> Stunt Circuit <small>5 stops</small></button><button id="book-btn">Stunt Book</button></div>
+      <div class="risk-links">
+        <button id="champion-card"><svg viewBox="0 0 52 52" aria-hidden="true" fill="currentColor">${crown}</svg> Crash Crown <small>10 stops</small></button>
+        <button id="stunt-card"><span>★</span> Stunt Circuit <small>5 stops</small></button><button id="book-btn">Stunt Book</button></div>
       <small class="tv-classics">Classic tours · 3 stops</small>` +
       `<div class="tour-tabs" role="group" aria-label="Circuit route">${Object.entries(routes).map(([id, r]) =>
         `<button data-tour="${id}" aria-pressed="${id===selected}">${r.name}</button>`).join('')}</div>
@@ -88,6 +123,20 @@ const Circuit = (() => {
       <button class="btn" id="tour-start" data-pad-default>Start tour</button></footer>`;
     if (modal.open) modal.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
     else show();
+  }
+  function crownIntro(){
+    const record=records().champion;
+    modal.innerHTML=header('Crash Crown','Crash Circuit / Championship')+
+      `<div class="risk-hero champion"><svg viewBox="0 0 52 52" aria-hidden="true" fill="currentColor">${crown}</svg>
+       <div><b>10 stops</b>9 perks · 2 rerolls · Airport finale</div></div>
+       <ol class="risk-rules">
+         <li><b>Score crashes and stunts</b>Earn a star for each goal. Retry any stop before you move on. All ten stars pay an extra 75,000.</li>
+         <li><b>Build a hand</b>Pick one perk between stops and keep it to the end. Pair perks for bonuses. Twice per tour you can redraw all three choices.</li>
+         <li><b>Pick your stakes</b>Take a standard route or double the goal bonus. Miss on high stakes and lose 25% of that stop’s score. Banked points stay safe.</li>
+       </ol>
+       <footer><div><small>${record?'Tour best':'Start at'}</small><strong>${record?fmt(record.best)+' · '+record.stars+'/10 ★':'Civic Center Steps'}</strong></div>
+       <button class="btn" id="risk-start" data-kind="champion" data-pad-default>Start tour</button></footer>`;
+    show();
   }
   function intro(kind) {
     const safe=kind==='care', record=records()[kind];
@@ -99,7 +148,7 @@ const Circuit = (() => {
     ]:[
       ['Choose a launch','Hold Shift / LT or Load for 0.2 s, then bail. Add ↑ for Superman, ↓ for Cannonball or a side for Sidewinder.'],
       ['Chain poses and turns','Hold Shift / LT or Pose in flight. Add arrows to change pose. Switch to Space / A or Flail plus an arrow to rotate.'],
-      ['Take a second flight','Tap Shift / LT or Bounce after a hard impact. Mix moves for up to 6× Style. A signature adds 1,000 before the multiplier.'],
+      ['Take a second flight','Release Shift / LT before impact. Tap it again on cue, or tap Bounce on touch. Mix moves for up to 6× Style. A signature adds 1,000 before the multiplier.'],
     ];
     modal.innerHTML=header(safe?'Critical Condition':'Stunt Circuit',safe?'Safety Trials / Emergency transfer':'Crash Circuit / Freestyle')+
       `<div class="risk-hero ${kind}"><svg viewBox="0 0 52 52" aria-hidden="true" fill="currentColor">${art}</svg>
@@ -127,20 +176,29 @@ const Circuit = (() => {
   }
   function hand() {
     const t=trip.flight;
-    modal.innerHTML=header('Pick a perk', 'Stop '+(index()+1)+' of 5 · '+(variant()==='care'?result.hp+' HP · ':'')+fmt(result.sum)+' pts')+
-      `<div class="tv-perks">${engine().cards(t)}</div>
+    const cards=engine().cards(t);
+    const count=t.rerolls===1?'1 reroll':'2 rerolls';
+    const redraw=championship()?
+      `<div class="crown-redraw"><span>${t.rerolls?count+' left · '+(t.hand.redrawn?'Hand redrawn':'One per stop'):'Both rerolls used'}</span>
+        ${t.rerolls&&!t.hand.redrawn?'<button id="crown-roll">Reroll all 3</button>':''}</div>`:'';
+    modal.innerHTML=header('Pick a perk', 'Stop '+(index()+1)+' of '+length()+' · '+(variant()==='care'?result.hp+' HP · ':'')+fmt(result.sum)+' pts')+
+      `<div class="tv-perks">${cards}</div>${redraw}
        <div class="tv-footer"><small>${t.perks.length?'On board':t.name}</small>${engine().names(t)||'Keep your picks through the airport finale.'}</div>`;
     show();
   }
+  const preview = (t,stop) => championship()?Championship.preview(t,stop):stop;
   function destinations(id) {
     const t=trip.flight;
     t.choice=id;
-    const last=index()===3;
-    modal.innerHTML=header(last?'Final boarding':'Choose a route',perkName(t,id)+' · Stop '+(index()+2)+' of 5')+
-      `<div class="tv-destinations">${t.hand.dest.map(([place,goalId,pts],i)=>
+    const last=index()===length()-2, gate=championship()&&index()===5;
+    // The report we're about to bank can spend the one-use insurance.
+    const covered=(insured() && !result.covered) || id==='cover';
+    modal.innerHTML=header(last?'Final boarding':gate?'Lap finale':'Choose a route',perkName(t,id)+' · Stop '+(index()+2)+' of '+length())+
+      `<div class="tv-destinations">${t.hand.dest.map(stop=>preview(t,stop)).map(([place,goalId,pts,loss],i)=>
         `<button data-destination="${place}" ${i?'':'data-pad-default'}>
-        ${picture(place)}<span><small>${last?'Championship':i?'Double stakes':'Standard'}</small><strong>${COURSES[place].name}</strong>
-        ${goals[goalId][0]} <b>+${fmt(pts)}</b></span></button>`).join('')}</div>
+        ${picture(place)}<span><small>${last?'Championship':gate?'Bonus challenge':loss?(loss===50?'High stakes · 3×':'High stakes · 2×'):i?'Double stakes':'Standard'}</small><strong>${COURSES[place].name}</strong>
+        ${goals[goalId][0]} <b>+${fmt(pts)}</b>
+        ${loss?`<em>${covered?'Unbreakable covers a miss':'Miss −'+loss+'% of this stop’s score'}</em>`:''}</span></button>`).join('')}</div>
         <div class="tv-footer"><small>On board</small>${engine().names(t) ? engine().names(t)+' · ':''}${perkName(t,id)}</div>`;
     show();
   }
@@ -156,7 +214,7 @@ const Circuit = (() => {
     if (trip || G.state !== 'title' || Career.viewing || isSafety()!==(terminal==='care')) return;
     modal.close(); enableGameAudio();
     if(terminal==='care'){Iron.end();Drill.end()}
-    trip = { ride: Vehicles.current.id, course: activeCourse.id, done: [], mods: [], flight: typeof terminal==='string' ? Risk.begin(terminal) : terminal ? Terminal.begin() : null };
+    trip = { ride: Vehicles.current.id, course: activeCourse.id, done: [], mods: [], flight: terminal==='champion' ? Championship.begin() : typeof terminal==='string' ? Risk.begin(terminal) : terminal ? Terminal.begin() : null };
     launch();
   }
   function leave() {
@@ -170,10 +228,11 @@ const Circuit = (() => {
   function finish(score) {
     if (!trip) return '';
     const i = index(), hit = goal(i)[1](RUN), last = i === length()-1;
-    const covered = !hit && has('cover') && !trip.done.some(s=>s.covered);
+    const covered = !hit && insured();
     const stars = trip.done.filter(s => s.hit).length + Number(hit);
-    const sweep = last && stars === length() ? (trip.flight ? 25000 : 10000) : 0;
-    const bonus = (hit || covered ? reward(i) : 0) + sweep;
+    const sweep = last && stars === length() ? (championship() ? 75000 : trip.flight ? 25000 : 10000) : 0;
+    const loss = hit || covered ? 0 : Math.round(score*stake(i)/100);
+    const bonus = (hit || covered ? reward(i) : -loss) + sweep;
     const sum = bank() + score + bonus;
     result = {score, hit, bonus, sum, covered};
     let status = 'Stop '+(i+1)+' / '+length();
@@ -190,10 +249,10 @@ const Circuit = (() => {
       return `<div class="tour-split ${n===i?'now':''}"><span>${stop(n).name}</span>
         <b>${s ? (s.hit?'★ ':'')+fmt(s.score+s.bonus) : '—'}</b></div>`;
     }).join('');
-    return `<section class="tour-score" aria-label="Crash Circuit"><div><span>${route().name} · ${status}</span><b>${fmt(sum)} pts</b></div>
+    return `<section class="tour-score" aria-label="Crash Circuit"><div><span>${route().name} · ${status}${championship()?' · '+stars+'/10 ★':''}</span><b>${fmt(sum)} pts</b></div>
       <div class="tour-splits${trip.flight?' tv-splits':''}">${cells}</div>
       ${trip.flight?.perks.length?`<div class="tv-inventory">${engine().names(trip.flight)}</div>`:''}
-      <div>${hit ? goal(i)[0]+' +'+fmt(reward(i)) : covered ? 'Unbreakable +'+fmt(reward(i)) : 'Missed · '+goal(i)[0]}${sweep?' · Clean sweep +'+fmt(sweep):''}</div></section>`;
+      <div>${hit ? goal(i)[0]+' +'+fmt(reward(i)) : covered ? 'Unbreakable +'+fmt(reward(i)) : 'Missed · '+goal(i)[0]}${loss?' · High stakes −'+fmt(loss):''}${sweep?' · Clean sweep +'+fmt(sweep):''}</div></section>`;
   }
   function finishCare(){
     const t=trip.flight, i=index(),last=i===4;
@@ -254,18 +313,24 @@ const Circuit = (() => {
   }
   function back() {
     if (modal.querySelector('[data-destination]')) hand();
-    else if (modal.querySelector('[data-kind="stunt"],.stunt-entry')) {
-      const focus=$('risk-start')?'stunt-card':'book-btn';menu();$(focus).focus();
+    else if (modal.querySelector('[data-kind="stunt"],[data-kind="champion"],.stunt-entry')) {
+      const focus=$('risk-start')?$('risk-start').dataset.kind+'-card':'book-btn';menu();$(focus).focus();
     }
     else close();
   }
   modal.addEventListener('cancel',e=>{ e.preventDefault(); back(); });
   modal.addEventListener('keydown',e=>{
     e.stopPropagation();
+    if (modal.querySelector('.stunt-entry') && ['ArrowLeft','ArrowRight'].includes(e.code)) {
+      e.preventDefault(); UI.move(e.code==='ArrowLeft'?-1:1,0); return;
+    }
     if (['ArrowUp','ArrowDown'].includes(e.code)) {
       e.preventDefault(); UI.move(0,e.code==='ArrowUp'?-1:1); return;
     }
     if (!['ArrowLeft','ArrowRight'].includes(e.code)) return;
+    if(document.activeElement.closest('.risk-links')){
+      e.preventDefault(); UI.move(e.code==='ArrowLeft'?-1:1,0); return;
+    }
     const buttons = [...modal.querySelectorAll('[data-tour],[data-boost],[data-perk],[data-destination]')];
     if(!buttons.length)return;
     let at = buttons.indexOf(document.activeElement);
@@ -278,12 +343,14 @@ const Circuit = (() => {
     const b = e.target.closest('button');
     if (!b || !modal.open) return;
     if (b.id==='tour-back') back();
+    else if (b.id==='champion-card') crownIntro();
     else if (b.id==='stunt-card') intro('stunt');
     else if (b.id==='book-btn') book();
     else if (b.id==='risk-start') begin(b.dataset.kind);
     else if (b.id==='tv-start') begin(true);
     else if (trip?.flight && result) {
       const t = trip.flight;
+      if (b.id==='crown-roll' && championship() && Championship.reroll(t)) { hand(); return; }
       if (t.hand?.offers.includes(b.dataset.perk)) destinations(b.dataset.perk);
       const dest=t.hand?.dest.find(s=>s[0]===b.dataset.destination);
       if (!dest || !t.hand.offers.includes(t.choice)) return;
@@ -291,7 +358,7 @@ const Circuit = (() => {
       trip.done.push(result);
       if(t.kind==='care'){t.hp=result.hp;if(result.revived)t.used=true}
       t.perks.push(t.choice);
-      t.stops.push(dest);
+      t.stops.push(preview(t,dest));
       t.hand=t.choice=null;
       launch();
     }
@@ -304,7 +371,7 @@ const Circuit = (() => {
   $('carebtn').onclick = ()=>intro('care');
   $('circuitbtn').onclick = menu;
   return {
-    get variant(){return variant()},get care(){return variant()==='care'},get stunt(){return variant()==='stunt'},
+    get championship(){return championship()},get variant(){return variant()},get care(){return variant()==='care'},get stunt(){return variant()==='stunt'},
     get hp(){return trip?.flight?.hp},get matKey(){return route().key+':'+index()+':'+activeCourse.id},
     finishCare,
     liveHp(){
@@ -315,14 +382,14 @@ const Circuit = (() => {
       const panel = $('tv-manifest');
       panel.hidden = !trip?.flight;
       if (panel.hidden) return;
-      panel.innerHTML = `<strong>${route().name} · ${index()+1}/5 · ${fmt(bank())} pts</strong>
-        <div>${goal(index())[0]} +${fmt(reward(index()))}</div>` +
+      panel.innerHTML = `<strong>${route().name} · ${index()+1}/${length()} · ${fmt(bank())} pts</strong>
+        <div>${goalText()}</div>` +
         engine().manifest(trip.flight,trip.done.some(s=>s.covered));
     },
     has, impact: Terminal.impact, bonuses: run=>engine().bonuses(trip.flight,run),
     get active(){return !!trip;}, get open(){return modal.open;}, get leg(){return trip ? index()+1 : 0;},
     get result(){return result;}, get bank(){return bank();},
-    goalText:()=> goal(index())[0]+' +'+fmt(reward(index())),
+    goalText,
     onStart(){result=null;}, leave, finish, bind,
     pad(pad,pressed,just) {
       if (just(1)) back();

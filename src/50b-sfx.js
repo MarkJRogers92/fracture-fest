@@ -55,7 +55,11 @@ const SFX = (() => {
     pa_sale: 'Final sale, today only. Everything must go… including, apparently, that shopper.',
     pa_paramedic: 'Paramedic to the fountain, please. Paramedic to the fountain.',
   };
-  let captionTimer = 0, paQueue = [], paLast = '';
+  let captionTimer = 0, paQueue = [], paLast = '', announcement = null;
+  const talking = () => !['off', 'reports'].includes(settings.banter);
+  function cutPA() {
+    if (announcement) { announcement.stop(0.06); announcement = null; clearCaption(); }
+  }
   function clearCaption() {
     clearTimeout(captionTimer);
     const el = document.getElementById('voice-caption');
@@ -70,15 +74,23 @@ const SFX = (() => {
     el.hidden = false;
     captionTimer = setTimeout(clearCaption, Math.max(1400, seconds * 1000));
   }
+  // The sample library is small. Keep the history across Retry, count only
+  // lines actually played, and let some runs go by without a spoken line.
+  const heard = new Map();
+  let attempt = 0, spoken = 0, current = null, lineTimer = 0;
+  const canSay = name => talking() && spoken < 2 && buffers[name] &&
+    attempt - (heard.get(name) ?? -10) >= 4 && AU.ctx.currentTime - (last[name] ?? -99) >= 35;
   function voice(name, opts = {}) {
-    if (!AU.ctx) return null;
+    if (!AU.ctx || (lines[name] && !canSay(name))) return null;
     const now = AU.ctx.currentTime;
     if (now < voiceUntil && !opts.force) return null;
-    if (opts.force) stopFall(0.06);
     const h = play(name, { dry: true, vary: 0.08, ...opts });
     if (h) {
-      voiceUntil = now + (opts.delay ?? 0) + h.length * 0.85;
-      if (lines[name]) caption(lines[name], h.length);
+      cutPA();
+      if (opts.force) { current?.stop(0.06); falling = null; }
+      current = h;
+      voiceUntil = now + (opts.delay ?? 0) + h.length;
+      if (lines[name]) { heard.set(name, attempt); spoken++; caption(lines[name], h.length); }
     }
     return h;
   }
@@ -88,22 +100,38 @@ const SFX = (() => {
     if (h) { crowdUntil = AU.ctx.currentTime + (opts.delay ?? 0) + h.length * 0.9 + 1.5; if (typeof Crowd !== 'undefined') Crowd.react(name === 'cheer' ? 'cheer' : 'ooh', opts.delay ?? 0); }
     return h;
   }
-  function stopFall(fade = 0.1) { if (falling) { falling.stop(fade); falling = null; } }
-  // spoken lines: each one at most once per run, said after whatever the rider is already yelling
-  let said = new Set(), lineTimer = 0;
+  function stopFall(fade = 0.1) {
+    if (falling) {
+      falling.stop(fade);
+      if (current === falling) { current = null; voiceUntil = 0; }
+      falling = null;
+    }
+  }
+  function endLines() {
+    clearTimeout(lineTimer);
+    current?.stop(0.05); current = falling = null;
+    voiceUntil = 0;
+    cutPA(); clearCaption();
+  }
   function line(name, after = 0, opts = {}) {
-    if (!AU.ctx || said.has(name) || !buffers[name]) return false;
-    said.add(name);
+    if (!AU.ctx || !canSay(name)) return false;
     clearTimeout(lineTimer);
     const wait = Math.max(0, voiceUntil - AU.ctx.currentTime) + after;
-    lineTimer = setTimeout(() => voice(name, { gain: 0.95, vary: 0.03, force: true, ...opts }), wait * 1000);
+    lineTimer = setTimeout(() => {
+      if (G.state !== 'title' && G.state !== 'report' && AU.ctx.state !== 'suspended')
+        voice(name, { gain: 0.95, vary: 0.03, ...opts });
+    }, wait * 1000);
     return true;
   }
   const PART_LINE = p => /head|neck/.test(p) ? 'vo_head' : /Arm|hand|forearm/i.test(p) ? 'vo_arm' : /thigh|shin|foot/.test(p) ? 'vo_leg'
     : /pelvis|spine|abdomen/.test(p) ? 'vo_back' : /chest/.test(p) ? 'vo_breathe' : null;
 
   return {
-    load, play, clearCaption, recent, loaded: () => Object.keys(buffers).length,
+    load, play, clearCaption, endLines, recent, loaded: () => Object.keys(buffers).length,
+    banterChanged() {
+      if (!talking()) endLines();
+      Banter.prepare();
+    },
     // a bone gives way: the snap, then (for the big ones) the scream and the crowd
     fracture(part, speed, big, xray) {
       const torso = part === 'chest' || part === 'pelvis';
@@ -112,9 +140,9 @@ const SFX = (() => {
       if (big) play('crack2', { gain: 0.55, rate: heavy ? 0.8 : 1, delay: 0.035, vary: 0.12 });
       if (big) {
         // in the X-ray slow motion the scream drops an octave-ish with the clock
-        // the scream cuts off the falling yell, but a second break inside 1.8 s only gets a grunt
+        // the scream cuts off the falling yell, but a second break inside 4 s only gets a grunt
         stopFall(0.05);
-        const yelled = voice('scream', { cool: 1.8, rate: xray ? 0.62 : 1, gain: 0.95, delay: xray ? 0.05 : 0.08 });
+        const yelled = voice('scream', { cool: 4, rate: xray ? 0.62 : 1, gain: 0.95, delay: xray ? 0.05 : 0.08 });
         if (!yelled) voice('oof', { gain: 0.7, delay: 0.04, cool: 0.6 });
         crowd('ooh', { gain: 0.7, delay: xray ? 0.55 : 0.3 });
         // then, once the scream is out, the complaint about what just broke
@@ -162,6 +190,7 @@ const SFX = (() => {
     bed(name, level) {
       if (!AU.ctx) return;
       if (bed && bed.name !== name) {
+        cutPA();
         const t = AU.ctx.currentTime, old = bed; bed = null;
         old.g.gain.cancelScheduledValues(t); old.g.gain.setTargetAtTime(0, t, 0.3);
         try { old.src.stop(t + 2); } catch {}
@@ -184,23 +213,27 @@ const SFX = (() => {
     // a PA announcement: every line once, in a shuffled order, before any repeats. It waits for the next chime rather
     // than talk over the rider, and the rider can still yell over it.
     announce() {
-      if (!AU.ctx || AU.ctx.currentTime < voiceUntil) return null;
+      if (!AU.ctx || !talking() || G.state === 'report' || AU.ctx.currentTime < voiceUntil) return null;
       if (!paQueue.length) {
-        paQueue = Object.keys(PA).filter(n => buffers[n]).sort(() => Math.random() - 0.5);
+        paQueue = Object.keys(PA).filter(n => buffers[n]);
+        for (let i = paQueue.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [paQueue[i], paQueue[j]] = [paQueue[j], paQueue[i]];
+        }
         if (paQueue.length > 1 && paQueue.at(-1) === paLast) paQueue.unshift(paQueue.pop());
       }
       const name = paQueue.pop();
       const h = name && play(name, { gain: 0.5, vary: 0 });
       // captioned during play; on the title the menus own the screen, so there it is heard only
-      if (h) { paLast = name; if (G.state !== 'title') caption('PA: ' + PA[name], h.length); }
+      if (h) { cutPA(); announcement = h; paLast = name; if (G.state !== 'title') caption('PA: ' + PA[name], h.length); }
       return h ?? null;
     },
     fall() {
       stopFall(0.05);
-      // the wagon, office chair and gurney each have a complaint, yelled on the first fall of a run instead of the plain yell
+      // The ride-specific first-fall complaint also observes the retry cooldown.
       const ride = 'vo_' + Vehicles.current.id;
-      if (buffers[ride] && !said.has(ride)) { said.add(ride); voice(ride, { gain: 0.95, vary: 0.03, force: true }); return; }
-      if (Math.random() < 0.75) { falling = voice('fall', { gain: 0.7, rate: rand(0.92, 1.1) }); }
+      if (buffers[ride] && voice(ride, { gain: 0.95, vary: 0.03, force: true })) return;
+      if (Math.random() < 0.6) falling = voice('fall', { gain: 0.7, rate: rand(0.92, 1.1), cool: 7 });
     },
     land(speed) { if (speed > 3) stopFall(0.08); },
     stopFall,
@@ -216,6 +249,6 @@ const SFX = (() => {
     },
     cheer(gain = 0.6, delay = 0) { crowd('cheer', { gain, delay }); },
     ooh(gain = 0.6, delay = 0) { crowd('ooh', { gain, delay }); },
-    reset() { clearCaption(); stopFall(0.05); voiceUntil = crowdUntil = 0; said = new Set(); clearTimeout(lineTimer); },
+    reset() { endLines(); Banter.stop(); crowdUntil = spoken = 0; attempt++; },
   };
 })();

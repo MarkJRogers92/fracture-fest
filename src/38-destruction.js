@@ -126,11 +126,50 @@ const Destruction = (() => {
     return pieces;
   }
 
+  // A broken stack scatters nearby cartons or bags. Each loose object can
+  // receive one kick per run, with total impulse limited to part of the hit.
+  const kicked = new Set();
+  const chainMode = () => RUN?.style && !Circuit.stunt && !LaneParty.active;
+  function scatter(at, impulse, velocity) {
+    let budget = Math.min(18, impulse * .4);
+    for (const {b, pr} of propBodies) {
+      if (!pr.fragile || kicked.has(b) || !b.isDynamic() || !b.isEnabled()) continue;
+      const p = b.translation(), dx = p.x-at.x, dy = p.y-at.y, dz = p.z-at.z;
+      const d = Math.hypot(dx,dy,dz);
+      if (d < .02 || d > 1.65) continue;
+      point.set(dx/d + velocity.x*.05, .5 + Math.max(0,dy/d), dz/d + velocity.z*.08).normalize();
+      const push = Math.min(budget,b.mass()*2.6*(1-d/2));
+      b.applyImpulse(point.multiplyScalar(push), true);
+      kicked.add(b);
+      RUN.scattered++;
+      if ((budget -= push) < .1) break;
+    }
+  }
+  // Only a confirmed break can extend a chain. Physics props are disabled
+  // after breaking and the glass registry emits one event per intact pane.
+  function link() {
+    if (!chainMode()) return;
+    const chain = RUN.smashChain ??= {last:-10, count:0, best:0, points:0};
+    chain.count = G.simT - chain.last <= 1.4 ? chain.count + 1 : 1;
+    chain.last = G.simT;
+    chain.best = Math.max(chain.best, chain.count);
+    if (chain.count < 2) return;
+    const extra = Math.min(chain.count - 1, 4) * 250;
+    chain.points += extra;
+    RUN.score += extra;
+    HUD.card('DOMINO ×' + chain.count, 'Chain reaction', '#88ffe2', extra, 1);
+    if (AU.ctx && chain.count <= 5) {
+      const f = [0,0,440,554,659,880][chain.count];
+      AU.tone('triangle', f, f, .075, .18);
+    }
+  }
+
   function reset() {
+    kicked.clear();
     events = []; pending.clear(); fragile.clear(); loose.clear();
     perk = Circuit.has('butterfingers');
     dent = null; damage = 0; lastDent = -1;
-    if (RUN) RUN.wrecks = 0;
+    if (RUN) { RUN.wrecks = RUN.scattered = 0; RUN.smashChain = null; }
     for (const { fragile: f } of STATIC) {
       if (!f) continue;
       f.mesh.visible = true;
@@ -194,6 +233,8 @@ const Destruction = (() => {
         if (!isSafety() && !Daily.active && !Career.active) {
           const [, points, label] = rules[spec.kind], mult = comboMult(), pts = Math.round(points * mult * hypeMult());
           RUN.score += pts; HUD.card('WRECKED', label, '#ffda53', pts, mult);
+          link();
+          if (chainMode()) scatter(position, impulse, velocity);
         }
         const soft = spec.kind === 'carton' || spec.kind === 'luggage';
         SFX.play(soft ? 'foam' : 'bench', { gain: 0.72, cool: 0.11, rate: soft ? 1.24 : 0.94 });
@@ -249,5 +290,5 @@ const Destruction = (() => {
     });
     return { targets, count: blocks.count + clothes.count, limit: LIMIT + CLOTH, damage: shown?.amount || 0 };
   }
-  return { reset, hit, flush, update, info, get events() { return events; } };
+  return { reset, hit, flush, update, link, info, get events() { return events; } };
 })();

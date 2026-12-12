@@ -1,4 +1,4 @@
-# Fracture Fest: handoff for an outside model (1.70.1 candidate)
+# Fracture Fest: handoff for an outside model (1.71 candidate)
 
 This is a briefing for another AI model or developer picking up Fracture Fest. It covers:
 
@@ -9,16 +9,16 @@ This is a briefing for another AI model or developer picking up Fracture Fest. I
 - what is open;
 - how to hand work back.
 
-`HANDOFF.md` is the full project handoff and `README.md` is the player guide. Each release has its own changelog, from `HANDOFF-1.3.md` to `HANDOFF-1.70.1.md`. Where any document disagrees with the code, the code is right.
+`HANDOFF.md` is the full project handoff and `README.md` is the player guide. Each release has its own changelog, from `HANDOFF-1.3.md` to `HANDOFF-1.71.md`. Where any document disagrees with the code, the code is right.
 
 ## 1. Where things stand
 
 | | |
 |---|---|
-| Version | **1.70.1** local candidate on `5f3b77e`. **1.70.0** was published as version `1797106137-b64c` at https://claude.ai/artifact/S6uFHAoDfh7etndiHTkQL7 |
+| Version | **1.71.0** local candidate including 1.70.1 on `5f3b77e`. **1.70.0** was published as version `1797106137-b64c` at https://claude.ai/artifact/S6uFHAoDfh7etndiHTkQL7 |
 | Repository | `github.com/MarkJRogers92/fracture-fest`, branch `claude/brave-babbage-ivkq4f` (all work is here; `main` is behind) |
 | Base for your work | The branch head when you start. Write its commit hash down and say it in your handback. |
-| Tests | 1.70.1 has [targeted checks](HANDOFF-1.70.1.md#verification). The last full run is recorded under [1.70 integration](HANDOFF-1.70.md#integration-and-publish). |
+| Tests | 1.71 has [targeted checks](HANDOFF-1.71.md#verification). The last full run is recorded under [1.70 integration](HANDOFF-1.70.md#integration-and-publish). |
 | Last speed check | 1.70 versus 1.60, mid-crash in iPhone 13 emulation. Civic Center Steps 7.83 ms (−0.4%), Airport Baggage Claim 7.40 ms (−1.3%) |
 
 ## 2. The game
@@ -50,7 +50,7 @@ Fracture Fest is a slapstick physics game in the browser. A rider sits in a shop
   - a Car Wash attendant;
   - five fans;
   - two Wardrobe items.
-- **Sounds:** 48 recorded sounds in `assets/sfx/*.mp3` (ElevenLabs), plus synthesized audio.
+- **Sounds:** 50 files in `assets/sfx/*.mp3` including the synthesized Gutterball loop. Report narration is optional and uses an installed English voice.
 
 ## 3. Build
 
@@ -154,7 +154,8 @@ Publishing to the live link is done by the owner's side, not by you.
   - **Guard's ticket:** on the four guarded courses, after the chase he walks over (`walk`), whistles (`whistle`, "TWEET!") and tosses a CITATION slip onto the rider (`write`, "CITED!"). The report gets a SECURITY row with a $0 fine. Its test is `tools/tests/guard-ticket.js`.
   - **Guard rules:** the guard never walks down steps or off a ledge; if the straight walk isn't flat he steps in from just out of view. On portrait phones he stands behind the rider so his pop-ups clear the HUD.
 - **1.57:** Crash Circuit (three-stop Arcade tours with stacked boosts, `src/59m-circuit.js`), refreshed Civic Center, Freight Yard and Drainpipe, replay event jumps and frame steps.
-- **1.70.1** (review candidate) clarifies Safety controls, goals, framing and results. See [the release notes](HANDOFF-1.70.1.md).
+- **1.71** (review candidate) includes the 1.70.1 changes, the ninth course, pass-and-play, Crash Crown, Skill Runs, Stunt School, 260 written lines and graphics fixes. Read [the 1.71 notes](HANDOFF-1.71.md) for the new assets and release checks.
+- **1.70.1** (included) clarifies Safety controls, goals, framing and results. See [the release notes](HANDOFF-1.70.1.md).
 - **1.70** (published) adds Critical Condition in Safety, Stunt Circuit, a persistent Stunt Book, loaded bails, poses, recovery and rebounds. See [the release notes](HANDOFF-1.70.md) and the two new `risk-` tests.
 - **1.60:**
   - **Terminal Velocity:** a five-stop Circuit tour with perk drafts and route choices (`src/59l-terminal.js`), ending at the new **Airport Baggage Claim** (`src/26-airport.js`, course id `airport`).

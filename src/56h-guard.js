@@ -122,7 +122,7 @@ const Guard = (() => {
   }
 
   function feeding() {
-    return clock < feedUntil && root.visible && !Replay.active && settings.quality !== 'performance' && ['rolling', 'ragdoll'].includes(G.state);
+    return clock < feedUntil && root.visible && !Replay.active && settings.quality !== 'performance' && settings.quality !== 'stable' && ['rolling', 'ragdoll'].includes(G.state);
   }
   // after the main frame: draw the feed into the frame's box (in CSS pixels, from the bottom left)
   // on a phone the feed shares its corner with the air card and the x-ray tag: it steps aside while you are in the air.

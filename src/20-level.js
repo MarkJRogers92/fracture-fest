@@ -46,6 +46,10 @@ function plazaGroundAt(x, z) {
 
 // ---------- static geometry batching ----------
 const buckets = new Map();
+// Printed artwork sits millimetres above its backing. Keep the ink in front
+// at grazing angles and at distance without changing its geometry, collision
+// or the depth test against passing riders. Used on dedicated materials only.
+const INK_DEPTH = { polygonOffset: true, polygonOffsetFactor: -0.25, polygonOffsetUnits: -3 };
 function xf(geo, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) {
   _m.compose(_v.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz)), _v2.set(sx, sy, sz));
   return geo.applyMatrix4(_m);
@@ -73,9 +77,14 @@ function cityFacade(m) {
       roughnessFactor = mix(roughnessFactor, 0.92, roofK);
       // windows switch on in rank order as the light goes; each tile and building shuffles the order so tiles don't repeat
       float ffR = texture2D(ffRank, vEmissiveMapUv).r;
-      float ffS = ffH(floor(vEmissiveMapUv) + floor(vFFWorld.xz / 37.0) * 7.31);
+      // A wall exactly on a hash boundary can switch whole windows as the
+      // interpolated world coordinate rounds either way during a pan.
+      float ffS = ffH(floor(vEmissiveMapUv) + floor((vFFWorld.xz + 0.037) / 37.0) * 7.31);
       ffR = ffR < 0.065 ? ffR : 0.07 + fract((ffR - 0.07) / 0.93 + ffS) * 0.93;
-      totalEmissiveRadiance *= (1.0 - roofK) * step(ffR, ffLit.x);`);
+      // Once a pixel covers several panes, use their average illumination
+      // instead of rapidly sampling unrelated on/off states from the rank map.
+      float ffMinify = smoothstep(0.08, 0.25, length(fwidth(vEmissiveMapUv)));
+      totalEmissiveRadiance *= (1.0 - roofK) * mix(step(ffR, ffLit.x), ffLit.x, ffMinify);`);
   };
   m.customProgramCacheKey = () => 'cityFacade';
   return m;
@@ -157,7 +166,7 @@ const MAT = {
   window: phys(0xffffff, { map: TX.blinds, roughness: 0.06, clearcoat: 1, envMapIntensity: 1.5 }),
   manhole: std(0xffffff, 0.55, 0.35, { map: TX.manhole, alphaTest: 0.5 }),
   stain: new THREE.MeshStandardMaterial({ map: TX.stain, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 }),
-  noSkate: std(0xffffff, 0.5, 0, { map: TX.noSkate }),
+  noSkate: std(0xffffff, 0.5, 0, { map: TX.noSkate, ...INK_DEPTH }),
   asphalt: std(0x3b3e42, 0.95),
   aoStrip: new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
   leafA: std(0x5f9e3a, 0.85), leafB: std(0x4c8a35, 0.85), leafC: std(0x7aa83f, 0.85), hedge: std(0x3f7a2e, 0.9),
@@ -410,12 +419,17 @@ function buildPlaza() {
 
   // --- lower plaza ---
   addStatic(xf(new THREE.PlaneGeometry(44, 40), 0, 0.003, Z3 + 20 - 0.3, -Math.PI / 2), MAT.pavers, { cast: false, uv: 0.5 });
-  addStatic(xf(new THREE.PlaneGeometry(800, 800), 0, -0.02, 0, -Math.PI / 2), MAT.grass, { cast: false, uv: 0.25 });
+  // Stop the lawn at the road edges. An uninterrupted sheet of grass
+  // under the asphalt won the depth test in patches as the camera moved.
+  for (const [za, zb] of [[-400, 47.5], [56.5, 400]]) {
+    addStatic(xf(new THREE.PlaneGeometry(800, zb - za), 0, -0.02, (za + zb) / 2, -Math.PI / 2), MAT.grass, { cast: false, uv: 0.25 });
+  }
   staticBox(0, -1, 30, 120, 1, 120, SURF.ground);
   for (const s of [-1, 1]) addStatic(xf(propBox(0.3, 0.14, 40), s * 22, 0.07, Z3 + 20 - 0.3), MAT.concWarm, { uv: 0.5 });
   // planter wall at the far end of the plaza
   addStatic(xf(new RoundedBoxGeometry(14, 0.7, 1.2, 2, 0.05), 0, 0.35, 23.5), MAT.concWarm, { uv: 0.5 });
-  addStatic(xf(new THREE.BoxGeometry(13.7, 0.02, 0.9), 0, 0.69, 23.5), MAT.soil, { cast: false });
+  // Soil used to end at exactly 0.7 m, sharing the whole concrete top.
+  addStatic(xf(new THREE.BoxGeometry(13.7, 0.034, 0.9), 0, 0.697, 23.5), MAT.soil, { cast: false });
   staticBox(0, 0.35, 23.5, 7, 0.35, 0.6, SURF.planter);
   flowerSpots.push({ x: 0, y: 0.82, z: 23.5, w: 13, d: 0.8, n: 160 });
   for (let i = 0; i < 9; i++) addStatic(xf(blob(rand(0.3, 0.45), 1, 0.2), -6 + i * 1.5, 0.85, 23.5, 0, 0, 0, 1, 0.75, 1), MAT.hedge);
@@ -503,9 +517,10 @@ function buildPlaza() {
   }
   for (let i = 0; i < 4; i++) addStatic(xf(new THREE.PlaneGeometry(rand(0.5, 1.2), rand(0.5, 1.2)), rand(-2.6, 2.6), MID_Y + 0.006, rand(Z1 + 0.4, Z2 - 0.4), -Math.PI / 2, 0, rand(0, 6)), MAT.stain, { cast: false });
   // --- street + tree line beyond the plaza ---
-  addStatic(xf(new THREE.PlaneGeometry(600, 9), 0, -0.012, 52, -Math.PI / 2), MAT.asphalt, { cast: false });
+  addStatic(xf(new THREE.PlaneGeometry(800, 9), 0, -0.02, 52, -Math.PI / 2), MAT.asphalt, { cast: false });
   for (const zc of [47.4, 56.6]) addStatic(xf(propBox(600, 0.14, 0.3), 0, 0.05, zc), MAT.concWarm, { cast: false, uv: 0.5 });
-  for (let x = -150; x < 150; x += 6) addStatic(xf(new THREE.PlaneGeometry(2.6, 0.14), x, -0.008, 52, -Math.PI / 2), MAT.white, { cast: false });
+  const roadPaint = std(0xf2f2ee, 0.5, 0, INK_DEPTH);
+  for (let x = -150; x < 150; x += 6) addStatic(xf(new THREE.PlaneGeometry(2.6, 0.14), x, -0.008, 52, -Math.PI / 2), roadPaint, { cast: false });
   for (let x = -90; x < 90; x += rand(4, 7)) farTree(x, rand(58.5, 61), rand(1.1, 1.5));
   for (let x = -90; x < 90; x += rand(5, 9)) if (Math.abs(x) > 24) farTree(x, rand(42, 46), rand(1.0, 1.3));
 

@@ -75,6 +75,17 @@ const Contracts = (() => {
         trick('flip', 'Land a flip'), { text: 'Land it in the foam pit', met: run => (run.tricks || []).some(t => t.kinds.includes('flip')) && (run.surfaces.has('Foam pit') || run.surfaces.has('Foam cube')) },
       ] },
     ],
+    bowling: [
+      { id: 'league-night', name: 'League Night', payout: 1500, goals: [
+        { text: 'Knock down five pins', met: run => run.pinCount >= 5 },
+      ] },
+      { id: 'split', name: 'Split Decision', payout: 2100, goals: [
+        perfectBail, { text: 'Knock down three pins', met: run => run.pinCount >= 3 },
+      ] },
+      { id: 'the-ringer', name: 'The Ringer', payout: 3000, goals: [
+        { text: 'Score a strike with all ten pins', met: run => run.strike },
+      ] },
+    ],
     airport: [
       { id: 'carousel', name: 'Round Trip', payout: 1800, goals: [
         guide(0.25), surface('Carousel', 'Land on the carousel'),

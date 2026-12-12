@@ -70,6 +70,9 @@ function buildSkatepark() {
   const tire = std(0xffffff, .81, 0, { vertexColors: true, emissive: 0x1c1c24 });
   const galvanized = std(0x9aa6aa, 0.62, 0.22);
   const box = (x, y, z, w, h, d, mat, options) => addStatic(xf(propBox(w, h, d), x, y, z), mat, options);
+  // The sloped concrete and bowl are structural surfaces. Only artwork
+  // applied over another surface needs a depth bias.
+  for (const m of [art.mural, art.bridge, art.trim, art.channel]) Object.assign(m, INK_DEPTH);
   const flat = (x, y, z, w, d, mat, angle = 0) => addStatic(xf(new THREE.PlaneGeometry(w, d), x, y, z, -Math.PI / 2, 0, angle), mat, { cast: false });
   const pipe = (a, b, radius, mat, surface) => {
     const { mid, len, q, desc } = capsuleBetween(a, b, radius);
@@ -261,8 +264,8 @@ function buildSkatepark() {
     const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 208;
     const ink = canvas.getContext('2d'); ink.fillStyle = '#162d32'; ink.textAlign = 'center';
     ink.font = 'bold 70px sans-serif'; ink.fillText(text, 256, 130);
-    const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace;
-    addStatic(xf(new THREE.PlaneGeometry(1.30, 0.59), x, PARK_DECK + 1.41, -10.031, 0, Math.PI, 0), std(0xffffff, 0.88, 0, { map, alphaTest: 0.4 }), { cast: false });
+    const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = MAXANI;
+    addStatic(xf(new THREE.PlaneGeometry(1.30, 0.59), x, PARK_DECK + 1.41, -10.031, 0, Math.PI, 0), std(0xffffff, 0.88, 0, { map, transparent: true, depthWrite: false, ...INK_DEPTH }), { cast: false });
   }
   for (const [x, z] of [[-14, 7], [13.3, 9.6], [-12.4, 25.4], [11.5, 26.8]]) {
     addStatic(xf(new THREE.CylinderGeometry(0.066, 0.17, 7.5, 8), x, 3.75, z), navy);
