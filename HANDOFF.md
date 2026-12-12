@@ -1,17 +1,17 @@
 # Fracture Fest: start here
 
-This is the single handoff for picking the project up cold. It covers the game, the code, the build, the tests, the assets, the release and publish routine, the rules, and what is open. Each release also has its own changelog (`HANDOFF-1.3.md` to `HANDOFF-1.71.md`), and `README.md` is the player guide. Where this file and the code disagree, the code is right.
+This is the single handoff for picking the project up cold. It covers the game, the code, the build, the tests, the assets, the release and publish routine, the rules, and what is open. Each release also has its own changelog (`HANDOFF-1.3.md` to `HANDOFF-1.71.1.md`), and `README.md` is the player guide. Where this file and the code disagree, the code is right.
 
 ## 1. Where things stand
 
 | | |
 |---|---|
-| Current version | **1.71.0** · Local review candidate including 1.70.1. Based on `5f3b77e`. See [release notes](HANDOFF-1.71.md). |
+| Current version | **1.71.1** · League Night with recorded banter, including 1.71 and 1.70.1. See [1.71.1 notes](HANDOFF-1.71.1.md) and [1.71 notes](HANDOFF-1.71.md). |
 | Release branch | `claude/brave-babbage-ivkq4f`. This is the integration target. `main` is behind. |
-| Last publication recorded here | **1.70.0** (version `1797106137-b64c`), published December 12, 2026. |
+| Last publication recorded here | **1.71.1** (version `1797116244-31be`), published December 12, 2026. |
 | Public link | https://claude.ai/artifact/S6uFHAoDfh7etndiHTkQL7 (artifact slug `cb476219-c51a-4213-866a-bbe0f991be28`, title "Fracture Fest", shared publicly) |
-| Tests | 1.71 has [targeted checks](HANDOFF-1.71.md#verification). The last full run is recorded under [1.70 integration](HANDOFF-1.70.md#integration-and-publish). |
-| ElevenLabs | Starter plan, 44,967 credits a month. 486 used this period (1.52: 64, 1.53: 422). |
+| Tests | 83 browser and Node tests. The last full run is recorded in the [1.71.1 notes](HANDOFF-1.71.1.md#verification). |
+| ElevenLabs | Starter plan, 44,967 credits a month. About 9,927 used this period (1.52: 64, 1.53: 422, 1.71.1: about 9,441 for 260 banter clips and the Gutterball ambience). |
 
 ## 2. The game
 
@@ -171,7 +171,7 @@ For each release:
 
 ## 9. Open ideas
 
-For 1.71, finish the hardware and publication checks in [the candidate notes](HANDOFF-1.71.md). The suggestions below date from 1.70.
+For 1.71.1, native Mac Safari, physical gamepads and real phone GPUs remain unverified ([notes](HANDOFF-1.71.1.md#still-open)). The suggestions below date from 1.70.
 
 - **Critical Condition.** Compare the tradeoff between healing and salvage perks on low-gear saves. Check that the gentle airport launch feels fair on a physical phone.
 - **Stunt Circuit.** Watch whether players learn to release Flail before posing. Test a full tour with a physical controller and the thumb transition from Load to Bail on smaller screens.
@@ -211,5 +211,6 @@ For 1.71, finish the hardware and publication checks in [the candidate notes](HA
 | 1.70 | Risk & Reward. An outside candidate, integrated unchanged after review. Critical Condition, Stunt Circuit, Stunt Book, medical drafts, loaded bails, poses and rebound. [Notes](HANDOFF-1.70.md) |
 | 1.70.1 | Safety guidance candidate. Course-specific controls, portrait EXIT framing and medal feedback. [Notes](HANDOFF-1.70.1.md) |
 | 1.71 | Gutterball Lanes, Lane Party, Crash Crown, stunt mastery, Skill Runs, banter and flicker fixes. [Notes](HANDOFF-1.71.md) |
+| 1.71.1 | Recorded voice for all 260 banter lines, cruder jokes, ElevenLabs Gutterball ambience, bowling bail warning and late-bail note fixes. Published. [Notes](HANDOFF-1.71.1.md) |
 
 Designs and plans for the bigger features are in `docs/superpowers/specs/` and `docs/superpowers/plans/`.

@@ -1,6 +1,6 @@
 # Fracture Fest 1.71.0 | League Night
 
-Local release candidate for review. This includes the [1.70.1 guidance changes](HANDOFF-1.70.1.md) on top of the published 1.70 branch at `5f3b77e7da33544e2dc57da22637e7adb3d1e532`. Publication and native Mac verification remain open. Read the [player guide](README.md) for controls.
+Shipped as part of [1.71.1](HANDOFF-1.71.1.md), which records the review fixes, voice clips, publication and verification. This includes the [1.70.1 guidance changes](HANDOFF-1.70.1.md) on top of the published 1.70 branch at `5f3b77e7da33544e2dc57da22637e7adb3d1e532`. Native Mac verification remains open. Read the [player guide](README.md) for controls.
 
 ## Play first
 
@@ -62,4 +62,4 @@ Same seeded input on the offline files, 390 × 844, Performance, classic rider, 
 
 ## Publication record
 
-No push or publication for this candidate. Last recorded public build is 1.70.0, artifact version `1797106137-b64c`. New paid generation cost is zero.
+Published with the review fixes as 1.71.1, artifact version `1797116244-31be`, on December 12, 2026. See [the 1.71.1 notes](HANDOFF-1.71.1.md) for hashes, tests and the ElevenLabs cost (about 9,441 credits). The previous public build was 1.70.0, `1797106137-b64c`.
