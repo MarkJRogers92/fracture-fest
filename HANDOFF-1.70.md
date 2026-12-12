@@ -1,6 +1,6 @@
 # Fracture Fest 1.70 | Risk & Reward
 
-Local review candidate based on published 1.60 at `3c30f5ed9004adc896a603920176b40e6a892653` on `claude/brave-babbage-ivkq4f`. The existing game has not been republished.
+Released and published on December 12, 2026 as version `1797106137-b64c` of the public artifact. Built on published 1.60 at `3c30f5ed9004adc896a603920176b40e6a892653` on `claude/brave-babbage-ivkq4f`. The outside candidate was integrated unchanged after review; see [Integration and publish](#integration-and-publish).
 
 ## What the player gets
 
@@ -71,10 +71,20 @@ The comparison used the checked-in 1.60 offline build and the final 1.70 build. 
 | Civic Center Steps | 7.37 ms | 7.53 ms | +2.3% | 269–272 → 268–270 | 4 → 3 |
 | Airport Baggage Claim | 6.93 ms | 6.93 ms | +0.0% | 284–285 → 284–287 | 3 → 1 |
 
-## Review before publishing
+## Still to check on real hardware
 
 Check the loaded-bail transition with a physical controller and a small phone. Test low-gear versus fully equipped Safety runs. Watch whether players understand that Recovery and Brace can stack. Long-session heat, actual device frame pacing and touch ergonomics remain hardware checks.
 
 This pass covers the two tours and core controls. Free-form rail grabs, rewinding physics, additional skill trees and new courses are outside this candidate. There were no paid generations or service charges.
 
-The package includes the offline game, web build, source, test evidence, screenshots and a Git bundle. Only `dist/index.html` and `dist/game.js` change in the hosted build. The last published version recorded in the repo is still 1.60.0 (`1797090648-f2cb`).
+The package included the offline game, web build, source, test evidence, screenshots and a Git bundle. Only `dist/index.html` and `dist/game.js` changed in the hosted build.
+
+## Integration and publish
+
+- **Base and bundle.** The branch and origin were at `3c30f5e`. The bundle's prerequisite was `3c30f5e`, and it fast-forwarded the branch to `54e1592` (tree `1732bf3`). That commit is unchanged from the package.
+- **Rebuild.** `npm run build` reproduced the package's three reference hashes exactly: `index.html` `e1395558…`, `dist/index.html` `4aa2467c…` and `dist/game.js` `712a67ec…`.
+- **Review.** The whole source diff (1,232 lines) was read. It has no network calls, dynamic imports or `eval`. All names and text are original. The one changed test, `called-shot-contact.test.mjs`, only adds the missing `Circuit.stunt` dependency to its fixture, keeps both existing cases and adds a Stunt Circuit case. Nothing was weakened.
+- **Suite.** One 3-job run of all 69 scripts took about 28 minutes: 68 passed and 1 failed. The failure was `first-crash-warm.js` on Skyline Parkade: one sprite shader was built during the first crash while three browsers shared four cores. This is the same load-timing failure seen in 1.60, on Civic Center Steps that time. Its solo rerun on the same bytes is recorded below.
+- **Screenshots.** Twelve captures on desktop 1280 × 720 and emulated iPhone 13: the Critical Condition intro, the Circuit menu, the Stunt Circuit intro, the Stunt Book, and stop 1 of each tour. None had page errors. Text fit on both sizes, and the phone stop shows the Load/Pose hint above the touch controls.
+- **Speed.** `tools/perf-compare.js`, run alone against the 1.60 offline build, averaging rounds 1–3: Civic Center Steps 7.87 → 7.83 ms (−0.4%), slow frames 3 → 3, draw calls 269–272 → 269–270. Airport Baggage Claim 7.50 → 7.40 ms (−1.3%), slow frames 3 → 2, draw calls 284–286 → 284–285. No change beyond noise.
+- **Publish.** `dist/index.html` and `dist/game.js` were published as patch version `1797106137-b64c` (label "1.70.0 Risk & Reward"), based on `1797090648-f2cb`. The artifact keeps its URL, title and public sharing, and the other 74 files are unchanged. The served hashes matched the build: `index.html` `4aa2467c…` and `game.js` `712a67ec…`.

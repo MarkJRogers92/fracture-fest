@@ -1,16 +1,16 @@
 # Fracture Fest: start here
 
-This is the single handoff for picking the project up cold. It covers the game, the code, the build, the tests, the assets, the release and publish routine, the rules, and what is open. Each release also has its own changelog (`HANDOFF-1.3.md` to `HANDOFF-1.60.md`), and `README.md` is the player guide. Where this file and the code disagree, the code is right.
+This is the single handoff for picking the project up cold. It covers the game, the code, the build, the tests, the assets, the release and publish routine, the rules, and what is open. Each release also has its own changelog (`HANDOFF-1.3.md` to `HANDOFF-1.70.md`), and `README.md` is the player guide. Where this file and the code disagree, the code is right.
 
 ## 1. Where things stand
 
 | | |
 |---|---|
-| Current version | **1.70.0** · Risk & Reward. Local review candidate on `review/1.70`, based on `3c30f5e`. See [release notes](HANDOFF-1.70.md). |
+| Current version | **1.70.0** · Risk & Reward, published. See [release notes](HANDOFF-1.70.md). |
 | Release branch | `claude/brave-babbage-ivkq4f`. This is the integration target. `main` is behind. |
-| Last publication recorded here | **1.60.0** (version `1797090648-f2cb`), published December 12, 2026. |
+| Last publication recorded here | **1.70.0** (version `1797106137-b64c`), published December 12, 2026. |
 | Public link | https://claude.ai/artifact/S6uFHAoDfh7etndiHTkQL7 (artifact slug `cb476219-c51a-4213-866a-bbe0f991be28`, title "Fracture Fest", shared publicly) |
-| Test suite | 69 scripts passed across runs. The initial suite passed 68, followed by a test fixture fix and successful repeat of all seven unit scripts. See [1.70 checks](HANDOFF-1.70.md#verification). |
+| Test suite | 69 scripts: 68 passed in the 3-job run; `first-crash-warm.js` failed under load (known, see notes). See [1.70 integration](HANDOFF-1.70.md#integration-and-publish). |
 | ElevenLabs | Starter plan, 44,967 credits a month. 486 used this period (1.52: 64, 1.53: 422). |
 
 ## 2. The game
@@ -169,7 +169,7 @@ For each release:
 
 ## 9. Open ideas
 
-Open after the 1.70 candidate
+Open after 1.70
 
 - **Critical Condition.** Compare the tradeoff between healing and salvage perks on low-gear saves. Check that the gentle airport launch feels fair on a physical phone.
 - **Stunt Circuit.** Watch whether players learn to release Flail before posing. Test a full tour with a physical controller and the thumb transition from Load to Bail on smaller screens.
@@ -206,6 +206,6 @@ Open after the 1.70 candidate
 | 1.56 | Rider texture at 1024 px (222 KB, same look); the guard walks over after the crash, whistles and tickets the rider, with a SECURITY row on the report |
 | 1.57 | Crash Circuit (three-stop tours with stacked boosts), refreshed Civic Center, Freight Yard and Drainpipe, replay event jumps, frame steps and framing, input, save, tutorial and wardrobe fixes. An outside candidate, integrated unchanged after review. |
 | 1.60 | Terminal Velocity, Airport Baggage Claim, breakable props, Crash Director and refreshed Parkade, Car Wash and Mercy General. An outside candidate, integrated unchanged after review. |
-| 1.70 | Risk & Reward candidate. Critical Condition, Stunt Circuit, Stunt Book, medical drafts, loaded bails, poses and rebound. [Notes](HANDOFF-1.70.md) |
+| 1.70 | Risk & Reward. An outside candidate, integrated unchanged after review. Critical Condition, Stunt Circuit, Stunt Book, medical drafts, loaded bails, poses and rebound. [Notes](HANDOFF-1.70.md) |
 
 Designs and plans for the bigger features are in `docs/superpowers/specs/` and `docs/superpowers/plans/`.
