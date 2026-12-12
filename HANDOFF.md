@@ -1,16 +1,16 @@
 # Fracture Fest: start here
 
-This is the single handoff for picking the project up cold. It covers the game, the code, the build, the tests, the assets, the release and publish routine, the rules, and what is open. Each release also has its own changelog (`HANDOFF-1.3.md` to `HANDOFF-1.57.md`), and `README.md` is the player guide. Where this file and the code disagree, the code is right.
+This is the single handoff for picking the project up cold. It covers the game, the code, the build, the tests, the assets, the release and publish routine, the rules, and what is open. Each release also has its own changelog (`HANDOFF-1.3.md` to `HANDOFF-1.60.md`), and `README.md` is the player guide. Where this file and the code disagree, the code is right.
 
 ## 1. Where things stand
 
 | | |
 |---|---|
-| Current version | **1.57.0**: Crash Circuit, refreshed Civic Center, Freight Yard and Drainpipe, replay moments and frame steps (`HANDOFF-1.57.md`). Built as an outside candidate and integrated here. |
-| Branch | `claude/brave-babbage-ivkq4f` (all work is pushed here; there is no pull request) |
-| Live published version | **1.57.0** (version `1797061741-3cb6`), published December 12, 2026. |
+| Current version | **1.60.0** · Terminal Velocity candidate for review and publication. See [release notes](HANDOFF-1.60.md). |
+| Release branch | `claude/brave-babbage-ivkq4f`. The 1.60 candidate is based on `69d9079` and awaits integration. |
+| Last publication recorded here | **1.57.0** (version `1797061741-3cb6`), published December 12, 2026. |
 | Public link | https://claude.ai/artifact/S6uFHAoDfh7etndiHTkQL7 (artifact slug `cb476219-c51a-4213-866a-bbe0f991be28`, title "Fracture Fest", shared publicly) |
-| Test suite | 1.57: 61 tests, 0 failed (3 parallel jobs, one run). |
+| Test suite | See [1.60 verification](HANDOFF-1.60.md#verification) for the candidate. The published 1.57 release passed 61 scripts. |
 | ElevenLabs | Starter plan, 44,967 credits a month. 486 used this period (1.52: 64, 1.53: 422). |
 
 ## 2. The game
@@ -23,6 +23,9 @@ Fracture Fest is a slapstick physics game in the browser (three.js and Rapier). 
   - a combo up to 8× and crowd hype up to ×1.4;
   - bone fatigue: the same bone pays less each time;
   - per-course challenges and stunt contracts;
+  - three fixed Crash Circuit tours and Terminal Velocity, a five-stop branching tour with four perk drafts and an airport finale;
+  - cart dents and breakable benches, cartons, displays, luggage and gates;
+  - Crash Director, an automatic reel with edited impact timing and camera positions;
   - Called Shot: the ER asks you to land on a body part;
   - mutators (Moon Day, Rocket Cart, Bouncy Castle, Glass Bones, Big Head, Bullet Time) and Set Dressing props.
 - **Safety Trials:** reach the crash mat with the least damage. Brake, tip your body in the air, and brace as the ring closes. It has landing judges, Bronze/Silver/Gold medals, Gear Shop credits, and stages that unlock in order.
@@ -43,6 +46,7 @@ Fracture Fest is a slapstick physics game in the browser (three.js and Rapier). 
 | Suds City Car Wash | `carwash` | `src/23-carwash.js` |
 | Mercy General Ramp (wheelchair only) | `ramp` | `src/24-ramp.js` |
 | Final Sale Mall (1.51) | `mall` | `src/25-mall.js`, `src/25a-glass.js` |
+| Airport Baggage Claim (Arcade) | `airport` | `src/26-airport.js` |
 
 A course descriptor is an entry in `COURSES`. It holds `id`, `name`, `start`, `lip`, `build`, `groundAt`, and optionally `step`, `update`, `reset`, `onHit`, `ride`, `bed` (the background loop, 1.53) and `enter` (called on arriving, 1.53).
 
@@ -65,18 +69,19 @@ A course descriptor is an entry in `COURSES`. It holds `id`, `name`, `start`, `l
 | `00-head.html` | Page, CSS, HUD markup, boot/splash. Version is in `<meta name="application-version">`. |
 | `10-core.js` | Shared helpers, seeded randomness (`balanceSeed`), renderer setup |
 | `11-lighting.js`, `12-look.js`, `19-backdrop.js` | Time of day; baked shading, bevels and contact shadows for code-built geometry; horizon backdrop |
-| `19z-plaza.js` … `25a-glass.js` | Courses (see above); `selectCourse` and the course cache are in `20-level.js` |
+| `19z-plaza.js` … `26-airport.js` | Courses (see above); `selectCourse` and the course cache are in `20-level.js` |
 | `30-rider.js`, `35-meshy-rider.js`, `36-vehicles.js`, `37-mutators.js` | Rider rig and classic model, Meshy skin, rides, mutators |
+| `38-destruction.js` | Contact impulses, body disabling, cart deformation and time-based fragment poses |
 | `40-physics.js` | Rapier world and bodies |
 | `50-injury.js` | Injuries, damage, and the synthesized audio (`AU`) |
 | `50b-sfx.js` | Recorded sounds (`SFX`): `play`, voice lines with captions, `rideRoll`, course `bed`, mall `announce` |
 | `54-gear.js`, `54b-wardrobe.js` | Safety gear and the Gear Shop; Wardrobe data |
 | `55-missions.js` … `55f-stats.js` | Challenges, stunt contracts, Daily Shift, friends board, unlocks, Career, Rider Rank, Medical File stats |
 | `56-safety.js` … `56i-attendant.js` | Safety Trials, Safety air skills, Iron Patient, crash mat, medic, Daily Drill, wind, guard, attendant |
-| `57-replay.js`, `57b-ghost.js` | Replay (event jumps, frame step, scrub, best trick, clip and postcard export), ghosts |
+| `57-replay.js`, `57a-director.js`, `57b-ghost.js` | Replay (event jumps, frame step, scrub, best trick, clip and postcard export), ghosts |
 | `58-feedback.js` … `58e-toast.js` | Impact feedback, menu and controller navigation, X-ray scars, save transfer, achievement pop-up |
 | `59-aerial.js` … `59j-ambient.js` | Air control, tricks, trails, crowd, Meshy fans, tutorial, Called Shot, Set Dressing, camera, outfits, ambient motion |
-| `59m-circuit.js` | Tour routes, goals, score, boost choices, completion records and returning to Arcade |
+| `59l-terminal.js`, `59m-circuit.js` | Perks, synergies, tour routes, goals, score, boost choices, completion records and returning to Arcade |
 | `60-game.js` | HUD, game loop and state machine (`G.state`: `title`, `aim`, `ragdoll`, `settle`, …), menus, settings, and the `window.FF` test hook |
 
 **Save keys** (localStorage) are all `ff-*-v1` or `-v2`: settings, best, career, circuit, clock, course-records, daily, dressing, drill, friends, ghost, iron, mutators, paint, rank, ride, safety-gear, safety-judges, safety-records, stats, tutorial, wardrobe. Don't rename them; if a format changes, add a new version and migrate.
@@ -86,10 +91,10 @@ A course descriptor is an entry in `COURSES`. It holds `id`, `name`, `start`, `l
 - `npm ci`, then `npm run build` (or `./build.sh`). It writes two things:
   - **`index.html`** (about 15 MB): one offline file with everything embedded (models, fonts, Rapier, and the sounds as base64 in `#sfx-data`). It opens straight from disk with no server and makes no network calls.
   - **`dist/`**: the web build that gets published.
-    - `index.html` (about 256 KB) and `game.js` (1.6 MB);
+    - `index.html` (about 282 KB) and `game.js` (1.7 MB);
     - `rapier.wasm`;
     - `models/*.json` plus a `*-0.jpg` texture per model;
-    - `sfx/*.mp3` (48 sounds).
+    - `sfx/*.mp3` (49 sounds).
     - A `SHIPPED` list tells the page what exists. Characters load only on the courses that use them.
 - Sounds come from `assets/sfx/*.mp3` and models from `assets/*.glb`. Adding a file there is enough for the build to pick it up.
 - Don't rebuild while tests are running against `index.html`.
@@ -98,15 +103,15 @@ A course descriptor is an entry in `COURSES`. It holds `id`, `name`, `start`, `l
 
 - Install: `npm ci --prefix tools/tests`. Chromium is preinstalled in the cloud sessions (`require('playwright')` works with `NODE_PATH=$(npm root -g)`).
 - One test: `NODE_PATH=$(npm root -g) node tools/tests/<name>.js` (most honour `FF_TEST_HTML` to point at another build).
-- Full suite (61 tests, about 30 minutes with 3 jobs; run it in the background):
+- Run all 67 test scripts in the background with
   `NODE_PATH=$(npm root -g) FF_TEST_OUT=<dir> FF_TEST_JOBS=3 bash tools/run-tests.sh`. The results are in `<dir>/summary.txt` (`name exit=0`) and per-test logs.
   - `run-tests.sh` runs every `tools/tests/*.js` and `*.test.mjs` except six manual probes: padtest, reactmeasure, reacttest, reportshot, splash, titlecams.
 - Page hook for tests, `window.FF` (defined at the end of `src/60-game.js`):
   - **Timing:** `FF.manualFrames = true` then `FF.advance(seconds, fps, render)` steps the game deterministically.
   - **Input:** `FF.key('Space')` / `FF.key('Space', 'keyup')`.
   - **Game state:** `FF.G` (state), `FF.course`, `FF.run`.
-  - **Systems:** `FF.Warm` (`pending`), `FF.SFX` (`recent`, `loaded()`, `bedPlaying()`, `announce()`), `FF.Mall`, `FF.Glass`, `FF.Guard`, `FF.Replay` and many more.
-  - **Audio in a test:** launch Chromium with `--autoplay-policy=no-user-gesture-required`, then `FF.AU.init?.(); FF.SFX.load()` and wait for `FF.SFX.loaded() >= 48`.
+  - **Systems:** `FF.Warm` (`pending`), `FF.SFX` (`recent`, `loaded()`, `bedPlaying()`, `announce()`), `FF.Mall`, `FF.Glass`, `FF.Airport`, `FF.Destruction`, `FF.Circuit`, `FF.Guard`, `FF.Replay` and many more.
+  - **Audio in a test:** launch Chromium with `--autoplay-policy=no-user-gesture-required`, then `FF.AU.init?.(); FF.SFX.load()` and wait for `FF.SFX.loaded() >= 49`.
   - Add `?nointro` to skip the splash, and `&balanceSeed=<name>` for repeatable physics.
 - Rules: **write the failing test first, then the change**; never weaken or skip a test to get green. If a test's intent must change, say why in the test and in the release notes.
 - **Performance:** `tools/perf-compare.js OLD.html NEW.html [course ...]` measures frame time mid-crash on an emulated iPhone 13 at the Performance setting, one paint per frame. It prints the mean, p95, median and frames over 33 ms. Drop round 0, average rounds 1–3 and compare **means**; software rendering is about ±20% noisy.
@@ -124,7 +129,7 @@ A course descriptor is an entry in `COURSES`. It holds `id`, `name`, `start`, `l
   - Speech: `creative_generate_speech`, model `eleven_v4`, flow `jyA2WQDCTVbqv4sVLwDf`. The mall PA voice is "Smooth Announcer" (`0xThYdh5DYteMBIMoqSq`). Cost depends on length: 21–40 credits a line.
   - Generate two takes of each sound. Poll `creative_get_flow_run_status`, download the `content_url`s into a fresh folder, then pick and process with `tools/audio/` (see its README): measure, don't guess.
 - **Always quote the cost and get the user's yes before any paid generation.**
-- Sounds in the game (48), by prefix:
+- Sounds in the game (49), by prefix:
   - `vo_*`: rider lines;
   - `roll_*`, `hit_*`: ride sounds;
   - `amb_*`, `mall_amb`: course loops;
@@ -162,7 +167,10 @@ For each release:
 
 ## 9. Open ideas
 
-Open after 1.57:
+Open after the 1.60 candidate
+
+- **Circuit balance.** Compare standard versus double-stakes routes and watch which cards get passed over. Check whether an early Lead Foot makes the glass goal too easy.
+- **Airport.** Test a measured launch and a short bail with the other rides before putting the airport in a scheduled event. The existing Daily pool and Safety sequence are unchanged.
 
 - **Tour balance.** Compare clean sweeps on the three routes before changing the scoring. Check whether the player has a reason to pick both boosts in each pair.
 - **Phone checks.** Rotate a paused replay at the apex, step through the X-ray, and check a two-boost finale. Recheck the mall glass and PA captions, a Parkade crash and a full guard ticket on hardware.
@@ -192,5 +200,6 @@ Open after 1.57:
 | 1.55 | Warm-up on quiet screens removes the first-crash shader stalls; `perf-compare.js` paints between frames and reports mean, p95 and slow frames |
 | 1.56 | Rider texture at 1024 px (222 KB, same look); the guard walks over after the crash, whistles and tickets the rider, with a SECURITY row on the report |
 | 1.57 | Crash Circuit (three-stop tours with stacked boosts), refreshed Civic Center, Freight Yard and Drainpipe, replay event jumps, frame steps and framing, input, save, tutorial and wardrobe fixes. An outside candidate, integrated unchanged after review. |
+| 1.60 | Terminal Velocity, Airport Baggage Claim, breakable props, Crash Director and refreshed Parkade, Car Wash and Mercy General. |
 
 Designs and plans for the bigger features are in `docs/superpowers/specs/` and `docs/superpowers/plans/`.
