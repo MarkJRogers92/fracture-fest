@@ -121,7 +121,13 @@ These need a real phone or controller; no physical handset or console controller
 
   The layouts fit on both, and the boost cards and the report's splits read clearly on the phone.
 - **Web build:** with `dist/` served over HTTP, the page reports 1.57.0. A Street Heat tour starts on Civic Center and reaches the report with its tour section. There were no missing files, no errors and no requests to other hosts.
-- **Speed:** PERF_TBD
+- **Speed:** `tools/perf-compare.js`, 1.56 against 1.57, on the three refreshed courses. It ran on an emulated iPhone 13 at the Performance setting with 120 painted mid-crash frames, taking the average of rounds 1–3 of 4. 1.57 is as fast or slightly faster on all three, within software-rendering noise, so it is well inside the +10% budget.
+
+  | Course | 1.56 mean | 1.57 mean | p95 (1.56 → 1.57) | Frames over 33 ms | Draw calls | Triangles |
+  | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+  | Civic Center Steps | 9.2 ms | 8.3 ms | 18.3 → 16.7 ms | 1 → 1 | 274 → 278 | 336k → 338k |
+  | Freight Yard | 7.9 ms | 7.5 ms | 12.2 → 11.1 ms | 1 → 1–2 | 304 → 293 | 193k → 184k |
+  | Drainpipe Skatepark | 7.9 ms | 7.3 ms | 12.7 → 11.3 ms | 0–1 → 0–1 | 252 → 250 | 201k → 199k |
 - **Published:** version `1797061741-3cb6`, over `1797047635-1af3` (1.56), on December 12, 2026. It was a patch of 2 files; the other 73 files are unchanged from 1.56. The artifact still has 75 files and is still public at https://claude.ai/artifact/S6uFHAoDfh7etndiHTkQL7.
   - **Live check:** the artifact viewer's own scripts are blocked by this session's network settings, so the live page could not be opened from here. Instead, the live files' hashes were compared with the tested build:
 
