@@ -18,7 +18,7 @@ This is a briefing for another AI model or developer picking up Fracture Fest. I
 | Version | **1.70.0**, published as version `1797106137-b64c` at https://claude.ai/artifact/S6uFHAoDfh7etndiHTkQL7 |
 | Repository | `github.com/MarkJRogers92/fracture-fest`, branch `claude/brave-babbage-ivkq4f` (all work is here; `main` is behind) |
 | Base for your work | The branch head when you start. Write its commit hash down and say it in your handback. |
-| Test suite | 69 scripts: 68 passed in the 3-job run; `first-crash-warm.js` failed under load (known, see notes). See [1.70 integration](HANDOFF-1.70.md#integration-and-publish). |
+| Test suite | 69 scripts: 68 passed in the 3-job run; `first-crash-warm.js` failed under load and passed when run alone, so all 69 pass. See [1.70 integration](HANDOFF-1.70.md#integration-and-publish). |
 | Last speed check | 1.70 versus 1.60, mid-crash in iPhone 13 emulation. Civic Center Steps 7.83 ms (−0.4%), Airport Baggage Claim 7.40 ms (−1.3%) |
 
 ## 2. The game

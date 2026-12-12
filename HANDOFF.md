@@ -10,7 +10,7 @@ This is the single handoff for picking the project up cold. It covers the game, 
 | Release branch | `claude/brave-babbage-ivkq4f`. This is the integration target. `main` is behind. |
 | Last publication recorded here | **1.70.0** (version `1797106137-b64c`), published December 12, 2026. |
 | Public link | https://claude.ai/artifact/S6uFHAoDfh7etndiHTkQL7 (artifact slug `cb476219-c51a-4213-866a-bbe0f991be28`, title "Fracture Fest", shared publicly) |
-| Test suite | 69 scripts: 68 passed in the 3-job run; `first-crash-warm.js` failed under load (known, see notes). See [1.70 integration](HANDOFF-1.70.md#integration-and-publish). |
+| Test suite | 69 scripts: 68 passed in the 3-job run; `first-crash-warm.js` failed under load and passed when run alone, so all 69 pass. See [1.70 integration](HANDOFF-1.70.md#integration-and-publish). |
 | ElevenLabs | Starter plan, 44,967 credits a month. 486 used this period (1.52: 64, 1.53: 422). |
 
 ## 2. The game
