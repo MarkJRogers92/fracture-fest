@@ -4,6 +4,8 @@
 //   with JPEG textures, the physics engine arrives as rapier.wasm, and the sound effects as MP3 files.
 // - The Wardrobe's crown and rocket pack load from their glTF JSON too (1.45). No model's buffer opens with the
 //   magic number of an .ico image (00 00 01 00, an index list 0, 1, 2), which the artifact host's review rejects.
+// - No model texture is over 256 KB (1.56: the rider's went from a 2048 px, 658 KB JPEG to 1024 px, 222 KB, which
+//   looks the same on screen; the title close-up is the largest the rider ever appears).
 // - A Crash Arcade run plays to the report with no console errors or failed requests.
 const assert = require('node:assert/strict');
 const http = require('node:http');
@@ -21,6 +23,10 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'applic
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   assert.ok(!/application\/octet-stream" id=/.test(html) && !html.includes('id="sfx-data"'), 'the web page still embeds assets');
   assert.ok(Buffer.byteLength(html) < 600 * 1024, `the web index.html is too large (${Buffer.byteLength(html)})`);
+  for (const file of walk(path.join(root, 'models')).filter(f => /\.(jpg|png)$/.test(f))) {
+    const size = fs.statSync(file).size;
+    assert.ok(size <= 256 * 1024, `${path.basename(file)} is ${Math.round(size / 1024)} KB: model textures stay at or under 256 KB`);
+  }
   for (const file of walk(path.join(root, 'models')).filter(f => f.endsWith('.json'))) {
     for (const buffer of JSON.parse(fs.readFileSync(file, 'utf8')).buffers ?? []) {
       const head = Buffer.from(buffer.uri.slice(buffer.uri.indexOf(',') + 1, buffer.uri.indexOf(',') + 9), 'base64');
