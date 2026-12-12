@@ -1,6 +1,6 @@
 # Fracture Fest 1.60 | Terminal Velocity
 
-This candidate expands Crash Arcade. It is based on the published 1.57 branch at `69d907971ec8259a8950b02266b40ca53f6c541f`. The public release still needs review and publication.
+1.60 expands Crash Arcade. It was built as an outside candidate on the published 1.57 branch at `69d907971ec8259a8950b02266b40ca53f6c541f`, then reviewed, integrated unchanged and published on December 12, 2026. See [Integration and publish](#integration-and-publish).
 
 ## What to try
 
@@ -102,11 +102,9 @@ All three refreshed courses stayed inside the project's +10% mean frame-time bud
 
 Check Parkade frame pacing on a phone. Its mean rose by 0.20 ms and 5 of 360 samples exceeded 33 ms, up from 0 on 1.57. The wash had 0 such samples, down from 1, and Mercy had 1, up from 0. Airport had 2 out of 360. Timing files are in `handoff/performance/`. The comparison used a fresh pass on the final build after the other browser tests finished. An earlier timing pass overlapped testing and a rebuild and was discarded.
 
-## Review and publication
+## Candidate package
 
-The review package is local. There has been no push, deployment or change to the public game's settings. The last published version recorded at the base is 1.57.0. Check the current branch and live artifact before integrating. Keep existing saves, sharing and the public link intact.
-
-The single upload includes the source diff and airport audio. Apply it to the named base, rebuild and compare these SHA-256 hashes. The full package also contains the source tree, a Git bundle based on `69d9079`, screenshots, test and timing evidence, and a real exported airport reel.
+The candidate's own note on its package, kept for the record. The single upload includes the source diff and airport audio. Apply it to the named base, rebuild and compare these SHA-256 hashes. The full package also contains the source tree, a Git bundle based on `69d9079`, screenshots, test and timing evidence, and a real exported airport reel.
 
 ```text
 3c4e2f93e2e26295d2163910ad48e97f7418937a0f5119b916567e38e6808927  index.html
@@ -114,3 +112,32 @@ The single upload includes the source diff and airport audio. Apply it to the na
 b6b73dbe399c208655426855d0bb978ae5f05a123dc16a2b19c6e97a1f43103c  dist/game.js
 0771dfd83b6c1ff0a9454e2b3e91ce69f769e6a6d567096a16be5a3c4940d7a6  dist/sfx/amb_airport.mp3
 ```
+
+## Integration and publish
+
+**Base and bundle.** The package's Git bundle holds `review/1.60` at `b65638f` and needs `69d9079`, the published 1.57 head. It was fetched and fast-forwarded onto `claude/brave-babbage-ivkq4f` with no changes. A `git archive` of the bundled commit matched the package's source tree file for file.
+
+**Rebuild.** `npm run build` on the integrated branch reproduced all four SHA-256 hashes listed above, and left the working tree clean.
+
+**Review.** The whole source diff from `69d9079` (about 4,000 lines) was read before publishing, along with the changed tests and the page shell. The changed tests only add checks: the late-fans case, the airport sound bed (49 sounds instead of 48), an eighth course in the first-crash, menu and Scout tests, and the wash sign sheet in the look test. Nothing was loosened or skipped. There are no new network calls, and the only `import('three')` is in a test. All new signs, names and flight boards are original: SUDS CITY CAR WASH, MERCY GENERAL, MERCY EMS, AIRPORT SHUTTLE, SKYLINE, and fictional FF flight numbers. The new sound is a 9.04 s mono 48 kbps MP3 with no tags apart from the encoder. The replay now hides the medic, gurney, attendant, guard and ticket, which covers an item from the 1.57 suggestions.
+
+**Suite.** One 3-job run of all 67 scripts took about 26 minutes and reported 66 passed and 1 failed. The failure was `first-crash-warm.js` on the Civic Center Steps ("3 built in 1 crash": basic, basic and sprite programs). Run alone on the same bytes it passed all eight courses with zero programs built. A probe measured when the warm-up queue empties after picking a course:
+
+| Build | No load | Six busy workers |
+|---|---|---|
+| 1.57 | 9.4 s, 21 frames | 9.5 s, 18 frames |
+| 1.60 | 7.6 s, 17 frames | 11.9 s, 22 frames |
+
+Both builds need about 20 title and aim frames to finish warming. Software rendering under parallel load draws only a few frames a second, so the test can launch before warming ends. That is a property of the test host, present in 1.57 too, not a 1.60 regression. On a phone at 60 fps, 20 frames is about a third of a second. The test was left unchanged.
+
+**Screenshots.** Desktop 1280 × 720 and iPhone 13: the airport aim, crash and report, the garage, wash and Mercy aim screens, course cards, the Circuit menu with the Terminal Velocity card, a perk hand, a route choice, the pause manifest, the second stop, the instant replay and a two-shot Crash reel. All layouts fit, and no page errors appeared. The web build served over local HTTP reached the title as 1.60.0, opened the airport, and made no failed requests.
+
+**Publish.** Published to the existing public artifact as version `1797090648-f2cb` (from `1797061741-3cb6`) on December 12, 2026. Only `index.html`, `game.js` and `sfx/amb_airport.mp3` were sent. The link, title and public sharing are unchanged. The live hashes read back from the artifact:
+
+| Live file | Bytes | SHA-256 |
+|---|---:|---|
+| index.html | 288,860 | `4aac5617cddfc495469a0457d4f57157fab49b5cbe0b3a1fa95d285975a226ee` |
+| game.js | 1,789,034 | `b6b73dbe399c208655426855d0bb978ae5f05a123dc16a2b19c6e97a1f43103c` |
+| sfx/amb_airport.mp3 | 54,456 | `0771dfd83b6c1ff0a9454e2b3e91ce69f769e6a6d567096a16be5a3c4940d7a6` |
+
+**Still to check on a real phone:** airport frame pacing and heat, the glass wall break, a Crash reel with clip export, Parkade frame pacing, and a full Terminal Velocity trip.

@@ -1,4 +1,4 @@
-# Fracture Fest: handoff for an outside model (1.56)
+# Fracture Fest: handoff for an outside model (1.60)
 
 This is a briefing for another AI model or developer picking up Fracture Fest. It covers:
 
@@ -9,16 +9,16 @@ This is a briefing for another AI model or developer picking up Fracture Fest. I
 - what is open;
 - how to hand work back.
 
-`HANDOFF.md` is the full project handoff and `README.md` is the player guide. Each release has its own changelog, from `HANDOFF-1.3.md` to `HANDOFF-1.56.md`. Where any document disagrees with the code, the code is right.
+`HANDOFF.md` is the full project handoff and `README.md` is the player guide. Each release has its own changelog, from `HANDOFF-1.3.md` to `HANDOFF-1.60.md`. Where any document disagrees with the code, the code is right.
 
 ## 1. Where things stand
 
 | | |
 |---|---|
-| Version | **1.56.0**, published and live at https://claude.ai/artifact/S6uFHAoDfh7etndiHTkQL7 |
+| Version | **1.60.0**, published and live at https://claude.ai/artifact/S6uFHAoDfh7etndiHTkQL7 |
 | Repository | `github.com/MarkJRogers92/fracture-fest`, branch `claude/brave-babbage-ivkq4f` (all work is here; `main` is behind) |
 | Base for your work | The branch head when you start. Write its commit hash down and say it in your handback. |
-| Test suite | 57 tests, 0 failed |
+| Test suite | 67 tests. `first-crash-warm.js` can time out in a 3-job run on a slow host (the warm-up needs more title and aim frames than software rendering draws); it passes alone. |
 | Last speed check | 1.55, mid-crash on an emulated iPhone 13 (means): Civic Center Steps 8.0 ms, Freight Yard 7.9 ms |
 
 ## 2. The game
@@ -102,8 +102,8 @@ Always rebuild before committing. A reviewer will check that rebuilding your sou
 
 - **One test:** `node tools/tests/<name>.js`. Most honour `FF_TEST_HTML=<path>` to test another build.
 - **Full suite:** `FF_TEST_JOBS=3 FF_TEST_OUT=<dir> bash tools/run-tests.sh`.
-  - It takes about 25 minutes with 3 jobs.
-  - It writes `<dir>/summary.txt` (`name exit=0` per test, then `DONE: 57 tests, 0 failed`) and a log per test.
+  - It takes about 26 minutes with 3 jobs.
+  - It writes `<dir>/summary.txt` (`name exit=0` per test, then `DONE: 67 tests, 0 failed`) and a log per test.
   - It runs every `tools/tests/*.js` and `*.test.mjs` except six manual probes: `padtest`, `reactmeasure`, `reacttest`, `reportshot`, `splash`, `titlecams`.
 - **WebGL in headless Chromium** needs `--use-angle=swiftshader --enable-unsafe-swiftshader`. The tests already pass these.
 - **Test hook (`window.FF`):**
@@ -148,12 +148,18 @@ Publishing to the live link is done by the owner's side, not by you.
 
 ## 8. Recent releases (read these notes before touching these areas)
 
-- **1.54:** Course Scout (three live views per course), illustrated course buttons, a launch readout, the mall rebuilt, a bloom black-frame fix, and replay effects you can scrub.
 - **1.55:** `Warm` draws hidden effects and models off screen on quiet screens, so the first crash builds no shaders. `perf-compare.js` paints between frames and reports the mean, p95 and slow frames.
 - **1.56:**
   - **Rider texture:** now 1024 px (222 KB instead of 658 KB). `tools/replace-glb-image.py` swaps an image inside a `.glb`, and `web-build.js` fails if any `dist/models` image is over 256 KB.
   - **Guard's ticket:** on the four guarded courses, after the chase he walks over (`walk`), whistles (`whistle`, "TWEET!") and tosses a CITATION slip onto the rider (`write`, "CITED!"). The report gets a SECURITY row with a $0 fine. Its test is `tools/tests/guard-ticket.js`.
   - **Guard rules:** the guard never walks down steps or off a ledge; if the straight walk isn't flat he steps in from just out of view. On portrait phones he stands behind the rider so his pop-ups clear the HUD.
+- **1.57:** Crash Circuit (three-stop Arcade tours with stacked boosts, `src/59m-circuit.js`), refreshed Civic Center, Freight Yard and Drainpipe, replay event jumps and frame steps.
+- **1.60:**
+  - **Terminal Velocity:** a five-stop Circuit tour with perk drafts and route choices (`src/59l-terminal.js`), ending at the new **Airport Baggage Claim** (`src/26-airport.js`, course id `airport`).
+  - **Breakables:** `src/38-destruction.js` breaks benches, cartons, luggage, gates and displays from contact impulses, dents the cart's look, and replays both from recorded time.
+  - **Crash Director:** `src/57a-director.js` cuts a short reel from the recorded replay (the Crash reel button, or V).
+  - **Glass** is now built per venue with `createGlass()`; the mall keeps `Glass`, the airport has `Airport.glass`.
+  - Refreshed Parkade, Car Wash and Mercy General art (`src/22b-`, `23b-`, `24b-*-art.js`).
 
 ## 9. Open ideas
 
@@ -162,7 +168,7 @@ These are not yet agreed with the owner; propose before building.
 - **Security camera on phones.** The guard-chase camera is off at the Performance setting, so phone players never see the chases. Try a cheaper feed (smaller, updated less often) and keep it only if it stays within +10%.
 - **FXAA cost on a real phone.** Measure it only if phones run hot or slow.
 - **Known flake:** `set-dressing.js` can lose its saved layout on an instant reload when four tests run at once. It passes alone and with 3 jobs. A sturdier reload check would help.
-- **Not checked on a real phone yet** (the owner's job): the mall glass break, a Parkade crash, the PA captions in portrait and landscape, and a guarded run through to the ticket and the SECURITY row.
+- **Not checked on a real phone yet** (the owner's job): the airport (frame pacing, the glass wall, the Crash reel and clip export), Parkade frame pacing, the mall glass break, the PA captions, and a guarded run through to the ticket and the SECURITY row.
 
 ## 10. Handing work back
 

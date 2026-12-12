@@ -6,11 +6,11 @@ This is the single handoff for picking the project up cold. It covers the game, 
 
 | | |
 |---|---|
-| Current version | **1.60.0** · Terminal Velocity candidate for review and publication. See [release notes](HANDOFF-1.60.md). |
-| Release branch | `claude/brave-babbage-ivkq4f`. The 1.60 candidate is based on `69d9079` and awaits integration. |
-| Last publication recorded here | **1.57.0** (version `1797061741-3cb6`), published December 12, 2026. |
+| Current version | **1.60.0** · Terminal Velocity, published. See [release notes](HANDOFF-1.60.md). |
+| Release branch | `claude/brave-babbage-ivkq4f`. All work is here; `main` is behind. |
+| Last publication recorded here | **1.60.0** (version `1797090648-f2cb`), published December 12, 2026. |
 | Public link | https://claude.ai/artifact/S6uFHAoDfh7etndiHTkQL7 (artifact slug `cb476219-c51a-4213-866a-bbe0f991be28`, title "Fracture Fest", shared publicly) |
-| Test suite | See [1.60 verification](HANDOFF-1.60.md#verification) for the candidate. The published 1.57 release passed 61 scripts. |
+| Test suite | 67 scripts. On 1.60, 66 passed in one 3-job run; `first-crash-warm.js` failed there under load and passed alone (see [1.60 integration](HANDOFF-1.60.md#integration-and-publish)). |
 | ElevenLabs | Starter plan, 44,967 credits a month. 486 used this period (1.52: 64, 1.53: 422). |
 
 ## 2. The game
@@ -167,7 +167,7 @@ For each release:
 
 ## 9. Open ideas
 
-Open after the 1.60 candidate
+Open after 1.60
 
 - **Circuit balance.** Compare standard versus double-stakes routes and watch which cards get passed over. Check whether an early Lead Foot makes the glass goal too easy.
 - **Airport.** Test a measured launch and a short bail with the other rides before putting the airport in a scheduled event. The existing Daily pool and Safety sequence are unchanged.
@@ -200,6 +200,6 @@ Open after the 1.60 candidate
 | 1.55 | Warm-up on quiet screens removes the first-crash shader stalls; `perf-compare.js` paints between frames and reports mean, p95 and slow frames |
 | 1.56 | Rider texture at 1024 px (222 KB, same look); the guard walks over after the crash, whistles and tickets the rider, with a SECURITY row on the report |
 | 1.57 | Crash Circuit (three-stop tours with stacked boosts), refreshed Civic Center, Freight Yard and Drainpipe, replay event jumps, frame steps and framing, input, save, tutorial and wardrobe fixes. An outside candidate, integrated unchanged after review. |
-| 1.60 | Terminal Velocity, Airport Baggage Claim, breakable props, Crash Director and refreshed Parkade, Car Wash and Mercy General. |
+| 1.60 | Terminal Velocity, Airport Baggage Claim, breakable props, Crash Director and refreshed Parkade, Car Wash and Mercy General. An outside candidate, integrated unchanged after review. |
 
 Designs and plans for the bigger features are in `docs/superpowers/specs/` and `docs/superpowers/plans/`.
