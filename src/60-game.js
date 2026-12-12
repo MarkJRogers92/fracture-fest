@@ -11,7 +11,8 @@ const BODY_SHAPES = {
 $('bodysvg').innerHTML = Object.entries(BODY_SHAPES).map(([k, s]) => s.replace('/>', ` id="bm-${k}" fill="rgba(255,255,255,.18)" stroke="rgba(255,255,255,.35)" stroke-width="1"/>`)).join('') +
   '<text x="88" y="178" font-size="9" fill="rgba(255,255,255,.5)" font-weight="800">L</text><text x="6" y="178" font-size="9" fill="rgba(255,255,255,.5)" font-weight="800">R</text>';
 const HUD = {
-  card(label, detail, color, pts, mult) {
+  card(label, detail, color, pts, mult, airTrick=false) {
+    if(Circuit.stunt && !airTrick)return;
     const feed = $('feed'), el = document.createElement('div');
     el.className = 'card'; el.style.setProperty('--c', color);
     el.innerHTML = `<b>${label}</b><em>${detail}</em><div class="pts">+${fmt(pts)}${mult > 1.01 ? `<small>×${mult.toFixed(2).replace(/0$/, '')}</small>` : ''}</div>`;
@@ -275,6 +276,7 @@ const BAIL_AT_LIP = 0.1, BAIL_HOLD_MAX = 1.2;
 function bailPress() {
   if (!G.riderAttached || G.bailQueued) return;
   const p = cartBody.translation(), timing = bailTiming(p);
+  Style.prepare();
   Replay.markBailPress();
   const queue = timing.phase === 'open' || (timing.phase === 'approach' && timing.lead <= HUCK_READY_S);
   if (!queue) { releaseRider(true); return; }
@@ -306,7 +308,7 @@ function safetyGuide(step, body) {
   const names = ['Launch', 'Ride', 'Land'];
   const pills = names.map((name, i) => `<span class="${i < step ? 'done' : i === step ? 'on' : ''}">${i + 1} ${name}</span>`).join('<i></i>');
   // the goal heads the guide while you line up: the rider on the mat, or the cart ridden to its target
-  const goal = step === 0 && Safety.stage(activeCourse.id)?.goal;
+  const goal = step === 0 && (Circuit.care?Circuit.goalText():Safety.stage(activeCourse.id)?.goal);
   return `${goal ? `<div class="sg-goal"><b>Goal</b>${goal}</div>` : ''}<div class="sg-steps" data-step="${step}">${pills}</div>${body}`;
 }
 // The meter's green band is the launch power that suits this attempt: the charge that reaches the crash mat,
@@ -429,6 +431,8 @@ function startRun() {
   CalledShot.start(balanceSeed !== null ? seededRandom(balanceSeed + ':called') : Math.random);
   Dressing.start();
   const dayNote = Lighting.nextRun();
+  Style.reset();
+  $('style-line').hidden=true;
   RUN.contractId = isSafety() || Circuit.active ? '' : Contracts.selected(activeCourse.id);
   placeCheckpointMarker(); SafetyMat.next();   // before the world is built: the Car Wash's foam cubes clear out of the mat
   buildPhysics(); resetVisuals(); positionIdleRider(); Ghost.reset(); activeCourse.reset?.(); updateHudCourse();
@@ -442,12 +446,12 @@ function startRun() {
   showLayer('report', false); $('hud').classList.remove('hidden');
   $('settingsbtn').hidden = false; $('pop').classList.remove('show');
   Object.assign(G, { braceTime: BRACE_LIMIT, braced: false, braking: false, furthestZ: activeCourse.start.z });
-  $('scorelbl').textContent = isSafety() ? 'RIDER CONDITION' : Circuit.active ? 'STOP '+Circuit.leg+'/'+Circuit.length : 'POINTS';
+  $('scorelbl').textContent = Circuit.care ? 'VITALS · '+Circuit.leg+'/5' : isSafety() ? 'RIDER CONDITION' : Circuit.active ? 'STOP '+Circuit.leg+'/'+Circuit.length : 'POINTS';
   updateSafetyGear();
   updateSafetyDashboard();
   updateBailCue(); updateTouchControls();
   updateCamera(2);
-  $('score').textContent = isSafety() ? '100%' : '0';
+  $('score').textContent = Circuit.care ? Circuit.hp+' HP' : isSafety() ? '100%' : '0';
   $('hud').classList.toggle('safety-hud', isSafety()); HUD.bodymap();
   $('combo').classList.remove('on'); $('combobar').classList.remove('on'); $('hype').classList.remove('on', 'max');
   canvas.focus({ preventScroll: true });
@@ -462,7 +466,8 @@ function launch() {
   const speed = (4.5 + G.charge * 9) * (Vehicles.current.speed ?? 1) * Mutators.launch();
   cartBody.setLinvel({ x: Math.sin(G.aimYaw) * speed, y: 0, z: Math.cos(G.aimYaw) * speed }, true);
   G.state = 'rolling'; G.releaseT = 0; G.huckFrom = null; G.bailQueued = null; G.bailTicks = 0; G.bailOpenCue = false; G.approachAccel = 0; G.approachT = null; AU.whoosh(); setFace('happy'); aimArrow.visible = false; aimPips.visible = false;
-  if (isSafety()) HUD.hint(safetyGuide(1, `${Safety.stage(activeCourse.id)?.seat ?? 'Just ride.'}<small class="key-hint">← / → steer &nbsp; · &nbsp; ${coarsePointer.matches ? 'Brake' : 'Shift'} brake &nbsp; · &nbsp; no bailing in Safety</small>`));
+  if (Circuit.care && flightStage()) HUD.hint(safetyGuide(1,`Tap ${coarsePointer.matches?'Send cart':'Space / A'} to wreck the cart<small class="key-hint">Steer clear · earn a medal for Zero Copay</small>`));
+  else if (isSafety()) HUD.hint(safetyGuide(1, `${Safety.stage(activeCourse.id)?.seat ?? 'Just ride.'}<small class="key-hint">← / → steer &nbsp; · &nbsp; ${coarsePointer.matches ? 'Brake' : 'Shift'} brake &nbsp; · &nbsp; no bailing in Safety</small>`));
   else HUD.hint(`Lean the ${Vehicles.current.noun} · Bail when the ${activeCourse.lipName} turns orange<div id="bail-meter" aria-hidden="true"><i></i></div><small class="key-hint">Space to bail &nbsp; · &nbsp; Hold ← / → to kick sideways</small>`);
   updateTouchControls();
   Replay.record(0);
@@ -509,7 +514,9 @@ function releaseRider(bail, cause = bail ? 'bail' : 'unknown') {
   const lift = Vehicles.current.huckLiftScale ?? 1;
   const huckLift = (activeCourse.huckLift ?? [5.2, 0.8]).map(n => n * lift), bailLift = (activeCourse.bailLift ?? [3.2, 0.8]).map(n => n * lift);
   // some rides add a forward somersault to the huck so the rider doesn't just float down still seated
-  const spin = huck ? (Vehicles.current.huckSpin ?? 0) : 0, yawSpin = huck ? (Vehicles.current.huckYaw ?? 0) : 0;
+  const style=bail&&Style.launch();
+  const spin = (huck ? (Vehicles.current.huckSpin ?? 0) : 0)+(style?.pitch||0);
+  const yawSpin = (huck ? (Vehicles.current.huckYaw ?? 0) : 0)+(style?.yaw||0);
   const sx = Math.cos(G.aimYaw) * spin, sz = -Math.sin(G.aimYaw) * spin, pc = RB.pelvis.translation();
   for (const k of ORDER) {
     const b = RB[k], p = b.translation();
@@ -518,6 +525,7 @@ function releaseRider(bail, cause = bail ? 'bail' : 'unknown') {
     v.x -= Math.cos(G.aimYaw) * kick;
     v.z += Math.sin(G.aimYaw) * kick;
     if (huck) { v.y += huckLift[0]; v.z += huckLift[1]; } else if (bail) { v.y += bailLift[0]; v.z += bailLift[1]; } else if (dockSpill) { v.y += 0.6; v.z += 1.9; } else if (kickerPop) { v.y += 1.6; v.z += 0.8; } else if (edgeThrow) { v.y += EDGE_LIFT; v.x *= edgeSqueeze; v.z *= edgeSqueeze; }
+    if(style){v.y+=style.lift;v.z+=style.forward}
     const w = { x: cw.x * 0.5, y: cw.y * 0.5, z: cw.z * 0.5 };
     if (spin) {
       const qx = p.x - pc.x, qy = p.y - pc.y, qz = p.z - pc.z;
@@ -535,10 +543,16 @@ function releaseRider(bail, cause = bail ? 'bail' : 'unknown') {
     cartBody.setLinvel({ x: cv.x * EDGE_CART_KEEP, y: cv.y - EDGE_CART_DROP, z: cv.z * EDGE_CART_KEEP }, true);
     cartBody.setAngvel({ x: cw.x + Math.cos(yaw) * EDGE_CART_TIP, y: cw.y, z: cw.z - Math.sin(yaw) * EDGE_CART_TIP }, true);
   }
+  if(Circuit.care && RUN.sendCart){
+    RUN.sent=true;
+    cartBody.setLinvel({x:cv.x*1.5,y:cv.y-2.5,z:cv.z*1.5+4},true);
+    cartBody.setAngvel({x:6,y:cw.y,z:cw.z},true);
+  }
   if ((edgeThrow || kickerPop) && RUN) { RUN.thrownClear = true; HUD.pop("YOU'RE FLYING!", 'get your feet under you'); }
   if (bail || RUN?.thrownClear) Outfits.bail();
   if (RUN?.thrownClear) { const hv = RB.head.linvel(); Outfits.knock(V3(hv.x, hv.y, hv.z)); }   // flung clear: the hat goes its own way
-  setRiderGroups(RIDER_NOCART); G.cartIgnoreT = kickerPop || edgeThrow ? 1.6 : dockSpill ? 0.92 : 0.45;
+  setRiderGroups(RIDER_NOCART); G.cartIgnoreT = RUN.sent ? 2.5 :
+    (Circuit.care && Safety.stage(activeCourse.id)?.clearCart) || (kickerPop || edgeThrow ? 1.6 : dockSpill ? 0.92 : 0.45);
   G.state = 'ragdoll'; G.releaseT = 0; G.braking = false; RUN.lastContact = G.simT;
   // the throw: how far the pelvis travels over the ground before the first touchdown (the Code Blue contract)
   { const p = RB.pelvis.translation(); RUN.throwFrom = { x: p.x, z: p.z }; RUN.throwDist = 0; RUN.throwDone = false; }
@@ -551,6 +565,7 @@ function releaseRider(bail, cause = bail ? 'bail' : 'unknown') {
   G.landPhase = 'move';
   HUD.hint(isSafety() ? landHint('move') :
     // the air card already lists the flip keys: the hint only adds what it leaves out
+    RUN.style ? `<span class="air-sub">Arrows steer · ${coarsePointer.matches?'hold Pose':'Shift / LT'} + arrow to pose</span>` :
     (coarsePointer.matches ? '<span class="air-sub">Arrows alone steer your landing</span>' :
       '<span class="air-sub">Arrows alone steer your landing &nbsp;·&nbsp; controller: hold A + left stick</span>'));
   G.flightHint = true; G.groundT = 0;
@@ -727,6 +742,7 @@ function handleForce(e) {
 }
 function onImpact(part, dv, surf) {
   if (isSafety()) surf = SafetyMat.surface(RB[part].translation(), surf);
+  Style.contact(dv);
   RUN.lastHit[part] = G.simT;
   if (Circuit.terminal) Circuit.impact(dv);
   const v = dv * surf.hard * Mutators.hit();
@@ -746,7 +762,7 @@ function onImpact(part, dv, surf) {
   if (v >= 3.4) addDecal(part, cpt, dir, clamp(0.05 + v * 0.008, 0.06, 0.13));
   const cr = RB.chest.rotation(); _q.set(cr.x, cr.y, cr.z, cr.w).invert();
   const side = dir.clone().applyQuaternion(_q).x > 0 ? 'L' : 'R';
-  const protectedSpeed = isSafety() ? v * SafetyAir.braceFactor(v, cpt, part) * Gear.mitigation(part) : v;
+  const protectedSpeed = isSafety() ? v * SafetyAir.braceFactor(v, cpt, part) * Gear.mitigation(part) * (Circuit.care?Risk.mitigation(part,v):1) : v;
   const tier = injure(part, protectedSpeed, side);
   if (tier >= 3) { const hv = RB.head.linvel(); Outfits.knock(V3(hv.x, hv.y, hv.z)); }   // a broken bone knocks the hat clean off
   if (isSafety() && RUN.hitLog && RUN.hitLog.length < 40) RUN.hitLog.push([+G.simT.toFixed(2), part, +v.toFixed(1), +protectedSpeed.toFixed(1), tier]);
@@ -835,6 +851,7 @@ function physicsStep(simDt) {
     if (activeCourse.rideRamps && G.state === 'rolling' && G.riderAttached && !st) alignOnRamp(h);
     activeCourse.step?.(h);
     Aerial.step(h, st, foreAftInput(), G.wantsFlail && !isSafety(), G.wantsFlail || G.braced || (isSafety() && G.wantsBrace));
+    if(RUN.style||Circuit.care)Style.step(h);
     if (RUN.throwFrom && !RUN.throwDone && G.state === 'ragdoll') {
       const p = RB.pelvis.translation();
       RUN.throwDist = Math.max(RUN.throwDist, Math.hypot(p.x - RUN.throwFrom.x, p.z - RUN.throwFrom.z));
@@ -1069,6 +1086,7 @@ function titleAchievements(delay = 700) {
 // Wear it on any report line (Arcade, Safety, Career): one listener for the life of the page
 $('report').addEventListener('click', event => { const wear = event.target.closest('[data-wear]'); if (wear) wearUnlock(wear.dataset.wear); });
 function showSafetyReport() {
+  if(Circuit.care)return Circuit.finishCare();
   const result = Safety.finish(activeCourse.id, RUN, G.furthestZ);
   const stage = Safety.stage(activeCourse.id);
   const progress = clamp((G.furthestZ - activeCourse.start.z) / (stage.checkpoint - activeCourse.start.z), 0, 1);
@@ -1157,9 +1175,10 @@ function updateGhostLine() {
 function showReport() {
   if (isSafety()) { showSafetyReport(); return; }
   const starsBefore = Unlocks.stars();
-  const bon = arcadeBonuses(RUN, activeCourse.lipName);
+  const bon = Circuit.stunt ? [] : arcadeBonuses(RUN, activeCourse.lipName);
+  const stylePoints = RUN.style ? Style.finish() : 0;
   if (Circuit.terminal) bon.push(...Circuit.bonuses(RUN));
-  const baseTotal = RUN.score + bon.reduce((s, b) => s + b[2], 0);
+  const baseTotal = (Circuit.stunt ? RUN.tricks.reduce((s,k)=>s+k.pts,0) : RUN.score) + stylePoints + bon.reduce((s, b) => s + b[2], 0);
   const contract = Contracts.finish(activeCourse.id, RUN, baseTotal);
   const total = baseTotal + (contract.bonus?.[2] ?? 0);
   const career = Career.finish({ safety: false, total: baseTotal, run: RUN });
@@ -1177,7 +1196,7 @@ function showReport() {
   const ghostNote = ghostBest == null ? '' : baseTotal > ghostBest ? `Beat your ghost by ${fmt(baseTotal - ghostBest)}` : `${fmt(ghostBest - baseTotal)} short of your ghost`;
   const bill = RUN.bill + 2300 + 1850;
   const inj = [...RUN.injuries].sort((a, b) => b.tier - a.tier || b.pts - a.pts);
-  const rows = inj.length ? inj.map(i => `<div class="row"><div class="dot" style="background:${TIER[Math.min(5, i.tier)].color}"></div><div><span>${i.label}</span><small>${i.detail}</small></div><div class="p">+${fmt(i.pts)}</div></div>`).join('')
+  const rows = inj.length ? inj.map(i => `<div class="row"><div class="dot" style="background:${TIER[Math.min(5, i.tier)].color}"></div><div><span>${i.label}</span><small>${i.detail}</small></div><div class="p">${Circuit.stunt?'':'+'+fmt(i.pts)}</div></div>`).join('')
     : '<div class="row"><div></div><div><span>No injuries recorded</span><small>Try more speed</small></div><div></div></div>';
   const bonRows = bon.map(b => `<div class="row"><div class="dot" style="background:#3a86ff"></div><div><span>${b[0]}</span><small>${b[1]}</small></div><div class="p">+${fmt(b[2])}</div></div>`).join('');
   const nearRow = RUN.nearMiss ? `<div class="row near-miss"><div class="dot" style="background:#9fb3cf"></div><div><span>So close · ${RUN.nearMiss.label}</span><small>a full turn needs about 92% · keep holding to touchdown</small></div><div class="p">+0</div></div>` : '';
@@ -1195,11 +1214,11 @@ function showReport() {
   $('report').innerHTML = `<div class="board"><div class="clip"></div><div class="paper" tabindex="-1">
     <header><div><div class="sub">CIVIC GENERAL HOSPITAL<span class="form-no"> &nbsp;·&nbsp; FORM ER-206</span></div><h2>EMERGENCY DEPT. INTAKE</h2></div></header>
     <div class="meta"><div><b>PATIENT</b>${RUN.name}</div><div><b>ADMITTED</b>${t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div><div><b>COURSE</b>${activeCourse.name}${Mutators.label() ? `<small class="mutator-tag">${Mutators.label()}</small>` : ''}${RUN.dress ? '<small class="mutator-tag">Dressed set</small>' : ''}</div></div>
-    <div class="totals"><div><div class="lbl">${courseFirst ? 'COURSE SCORE' : 'TOTAL SCORE'}</div><div class="big">${fmt(headlineScore)}</div>${contract.bonus ? `<small class="base-score">${courseFirst ? `Stunt payout +${fmt(contract.bonus[2])} · Total ${fmt(total)}` : `Course score ${fmt(baseTotal)}`}</small>` : ''}</div>
+    <div class="totals"><div><div class="lbl">${Circuit.stunt?'STUNT SCORE':courseFirst ? 'COURSE SCORE' : 'TOTAL SCORE'}</div><div class="big">${fmt(headlineScore)}</div>${contract.bonus ? `<small class="base-score">${courseFirst ? `Stunt payout +${fmt(contract.bonus[2])} · Total ${fmt(total)}` : `Course score ${fmt(baseTotal)}`}</small>` : ''}</div>
     <div><div class="lbl">${Circuit.terminal ? 'TOUR TOTAL' : newBest ? 'NEW COURSE BEST' : 'COURSE BEST'}</div><div class="big" style="font-size:24px">${fmt(Circuit.terminal ? Circuit.result.sum : best)}</div></div>
     <div><div class="lbl">ESTIMATED BILL</div><div class="big" style="font-size:24px;color:#c0392b">$${fmt(bill)}</div></div>
     <div class="report-actions">${Circuit.active ? '<button class="btn" id="tour-next" data-pad-default>'+(Circuit.leg===Circuit.length?'New tour':Circuit.terminal?'Pick perk':'Pick boost')+'</button>' : ''}<button class="btn" id="againbtn">Retry (R)</button>${Replay.reportButtons()}<button class="quiet" id="coursesbtn">${Circuit.active?'Exit tour':'Courses'}</button></div></div>
-    ${circuitHTML}
+    ${circuitHTML}${RUN.style ? Style.recap() : ''}
     ${career?.html ?? ''}
     <p class="trial-tip report-note">${[runTip.replace(/\.$/, ''), ghostNote, ghostSaved && 'New ghost saved'].filter(Boolean).join(' · ')}${Replay.bailLink()}</p>
     ${withAchievements(rank.html, achieved)}
@@ -1547,13 +1566,14 @@ function updateCoursePicker() {
   for (const button of modeButtons) button.setAttribute('aria-pressed', button.dataset.mode === (Career.viewing ? 'career' : mode));
   const career = Career.viewing;
   $('circuitbtn').hidden = career || isSafety();
+  $('carebtn').hidden = career || !isSafety();
   $('career-board').hidden = !career;
   for (const id of ['ride-picker', 'course-picker', 'course-goals']) $(id).hidden = career;
   if (career) { $('mutator-picker').hidden = true; Career.render($('career-board')); }
   for (const button of courseButtons) {
     const only = COURSES[button.dataset.course].ride;
     button.hidden = Boolean(only && only !== Vehicles.current.id);
-    if (isSafety() && !Safety.stage(button.dataset.course)) {
+    if (isSafety() && (Safety.stage(button.dataset.course)?.tourOnly||!Safety.stage(button.dataset.course))) {
       button.hidden = button.disabled = true;
       button.setAttribute('aria-pressed', false);
       continue;
@@ -1699,6 +1719,12 @@ function actionDown() {
   G.actionHeld = true;
   if (G.state === 'title') begin();
   else if (G.state === 'aim' && !G.charging) { G.charging = true; G.charge = 0; G.chargeDir = 1; }
+  else if (Circuit.care && G.state==='rolling' && flightStage() && G.riderAttached){
+    if(RUN.sendCart)return;
+    RUN.sendCart=true;
+    HUD.hint(safetyGuide(1,'Cart ready · brace in flight'));
+    HUD.pop('CART RELEASE SET','splits at the edge · brace in flight');
+  }
   else if (isSafety() && G.state === 'rolling' && flightStage() && G.riderAttached) {
     // Arcade habit: Space bails. Safety has no bail, and a brace held from here would tire before the landing
     if (!G.seatNudged) { G.seatNudged = true; HUD.pop('NOT YET', 'no bailing in Safety · you fly out at the edge'); }
@@ -1786,11 +1812,13 @@ function updateTouchControls() {
   $('touch-steering').hidden = settling;
   $('touch-action').hidden = settling;
   $('touch-report').hidden = !settling;
-  $('touch-controls').classList.toggle('airborne', falling);
-  $('touch-forward').hidden = !falling;
-  $('touch-back').hidden = !falling;
-  $('touch-brake').hidden = !isSafety() || G.state !== 'rolling';
-  $('touch-action').textContent = G.state === 'aim' ? 'Hold to charge' : isSafety() ? (G.state === 'rolling' && flightStage() ? 'Brace in the air' : 'Hold to brace') : G.state === 'rolling' ? 'Bail' : 'Hold to flail';
+  const style=!!RUN?.style, directions=falling || (style && G.state==='rolling');
+  $('touch-controls').classList.toggle('airborne', directions);
+  $('touch-forward').hidden = !directions;
+  $('touch-back').hidden = !directions;
+  $('touch-brake').hidden = !(G.state==='rolling'&&(isSafety()||style) || falling&&(Circuit.care||style));
+  $('touch-brake').textContent=falling ? Circuit.care?'Recover':RUN?.style?.window>0?'Bounce':'Pose' : isSafety()?'Brake':'Load';
+  $('touch-action').textContent = G.state === 'aim' ? 'Hold to charge' : isSafety() ? (G.state === 'rolling' && flightStage() ? Circuit.care?'Send cart':'Brace in the air' : 'Hold to brace') : G.state === 'rolling' ? 'Bail' : 'Hold to flail';
   if (isSafety()) {
     $('title-controls').innerHTML = coarsePointer.matches ? 'No bailing here. Launch at the beacon and press nothing: you fly out at the edge. Then ‹ › line you up, ↑ ↓ tip your feet down, and hold <kbd>Brace</kbd> when the ring turns green.' :
       'No bailing here. Launch at the beacon and press nothing: you fly out at the edge. Then ← → line you up over the mat and ↑ ↓ tip your feet down. Hold <kbd>Space</kbd> when the ring turns green.';
@@ -2030,10 +2058,10 @@ function update(dt) {
     if (RUN) {
       RUN.comboT -= dt * G.timeScale; if (RUN.comboT <= 0) RUN.chain = 0;
       if (!isSafety() && RUN.chain > 0) RUN.peakCombo = Math.max(RUN.peakCombo || 1, comboMult());   // the Medical File's best combo
-      G.shownScore = damp(G.shownScore, RUN.score, 8, dt);
+      G.shownScore = damp(G.shownScore, Circuit.stunt?Style.score():RUN.score, 8, dt);
       if (isSafety()) {
         const burden = Safety.burden(RUN);
-        setHudText($('score'), `${safetyCondition(burden)}%`);
+        setHudText($('score'), Circuit.care ? Circuit.liveHp()+' HP' : `${safetyCondition(burden)}%`);
         updateSafetyDashboard(burden);
       } else setHudText($('score'), fmt(G.shownScore + 0.4));
       const on = !isSafety() && RUN.chain > 0 && comboMult() > 1.01;
@@ -2041,6 +2069,10 @@ function update(dt) {
       if (on) { $('combo').firstChild.nodeValue = '×' + comboMult().toFixed(2).replace(/0$/, '') + ' '; $('combobar').firstChild.style.transform = `scaleX(${clamp(RUN.comboT / 1.8, 0, 1)})`; }
       updateHype(dt);
       updateGhostLine();
+      if(RUN.style||Circuit.care){
+        const label=RUN.style?Style.label():RUN.coverUntil>G.simT?'SHIELDED':RUN.sent&&RUN.cartWrecks?'CART WRECKED':'';
+        setHudText($('style-line'),label);$('style-line').hidden=!label;
+      }
       const trick = isSafety() || G.state !== 'ragdoll' ? '' : Tricks.pending();
       if ($('trickline').textContent !== trick) { $('trickline').textContent = trick; $('trickline').hidden = !trick; }
     }
@@ -2140,6 +2172,6 @@ window.__boot?.(1, 'Ready');
 const RIDE_CONTACT = { cart: 0.55, wheelchair: 0.45, wagon: 0.6, chair: 0.42, gurney: 0.8 };
 Look.contact.add(cartGroup, () => RIDE_CONTACT[Vehicles.current.id] ?? 0.55, 'ride');
 Look.contact.add(RV.pelvis.g, 0.34, 'rider', { rest: 0.12, when: () => !(Replay.active ? Replay.riderAttached : G.riderAttached) });
-window.FF = { THREE, Airport, Destruction, Circuit, Warm, courseChallenges, Look, Ambient, MAT, macroVar, antialiasPass, icon, RV, Wardrobe, Outfits, chooseRide, Stats, Toast, setXray, setRiderStyle: rider => { settings.rider = rider; applySettings(); }, Rank, SaveFile, Friends, refreshTitle: () => updateCoursePicker(), get courseGroup() { return courseGroup; }, get STATIC() { return STATIC; }, setFace, get face() { return currentFace; }, CalledShot, Dressing, SafetyMat, Medic, Guard, Attendant, Fans, Drill, Wind, Scars, get texts() { return FX.texts; }, Tutorial, UI, Career, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails, Mall, Glass, MALL: { TOP: MALL_TOP, LIP: MALL_LIP, LIP_Y: MALL_LIP_Y, HALF: MALL_HALF, FOUNTAIN: MALL_FOUNTAIN, FOOD: MALL_FOOD, WINDOW_Z: MALL_WINDOW_Z } };
+window.FF = { THREE, Style, Airport, Destruction, Circuit, Warm, courseChallenges, Look, Ambient, MAT, macroVar, antialiasPass, icon, RV, Wardrobe, Outfits, chooseRide, Stats, Toast, setXray, setRiderStyle: rider => { settings.rider = rider; applySettings(); }, Rank, SaveFile, Friends, refreshTitle: () => updateCoursePicker(), get courseGroup() { return courseGroup; }, get STATIC() { return STATIC; }, setFace, get face() { return currentFace; }, CalledShot, Dressing, SafetyMat, Medic, Guard, Attendant, Fans, Drill, Wind, Scars, get texts() { return FX.texts; }, Tutorial, UI, Career, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails, Mall, Glass, MALL: { TOP: MALL_TOP, LIP: MALL_LIP, LIP_Y: MALL_LIP_Y, HALF: MALL_HALF, FOUNTAIN: MALL_FOUNTAIN, FOOD: MALL_FOOD, WINDOW_Z: MALL_WINDOW_Z } };
 FF.advance = (sec, fps = 60, render = true) => { for (let i = 0; i < sec * fps; i++) { if (G.state === 'report' && !Replay.active) { if (Medic.busy) Medic.update(1 / fps); if (Attendant.busy) Attendant.update(1 / fps); if (Guard.busy) Guard.update(1 / fps); } update(1 / fps); } if (render) { composer.render(1 / fps); Guard.drawFeed(); } };
 FF.key = (code, type = 'keydown') => dispatchEvent(new KeyboardEvent(type, { code }));

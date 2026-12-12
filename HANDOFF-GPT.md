@@ -1,4 +1,4 @@
-# Fracture Fest: handoff for an outside model (1.60)
+# Fracture Fest: handoff for an outside model (1.70 candidate)
 
 This is a briefing for another AI model or developer picking up Fracture Fest. It covers:
 
@@ -9,17 +9,17 @@ This is a briefing for another AI model or developer picking up Fracture Fest. I
 - what is open;
 - how to hand work back.
 
-`HANDOFF.md` is the full project handoff and `README.md` is the player guide. Each release has its own changelog, from `HANDOFF-1.3.md` to `HANDOFF-1.60.md`. Where any document disagrees with the code, the code is right.
+`HANDOFF.md` is the full project handoff and `README.md` is the player guide. Each release has its own changelog, from `HANDOFF-1.3.md` to `HANDOFF-1.70.md`. Where any document disagrees with the code, the code is right.
 
 ## 1. Where things stand
 
 | | |
 |---|---|
-| Version | **1.60.0**, published and live at https://claude.ai/artifact/S6uFHAoDfh7etndiHTkQL7 |
+| Version | **1.70.0** local candidate based on `3c30f5e`. The last published build recorded here is **1.60.0** at https://claude.ai/artifact/S6uFHAoDfh7etndiHTkQL7 |
 | Repository | `github.com/MarkJRogers92/fracture-fest`, branch `claude/brave-babbage-ivkq4f` (all work is here; `main` is behind) |
 | Base for your work | The branch head when you start. Write its commit hash down and say it in your handback. |
-| Test suite | 67 tests. `first-crash-warm.js` can time out in a 3-job run on a slow host (the warm-up needs more title and aim frames than software rendering draws); it passes alone. |
-| Last speed check | 1.60 against 1.57, mid-crash on an emulated iPhone 13 (means): Skyline Parkade 9.0 ms (−10.6%), Car Wash 8.4 ms (−12.5%), Mercy General 7.7 ms (−10.9%) |
+| Test suite | 69 scripts passed across runs. The initial suite passed 68, followed by a test fixture fix and successful repeat of all seven unit scripts. See [1.70 checks](HANDOFF-1.70.md#verification). |
+| Last speed check | 1.70 candidate versus 1.60, mid-crash in iPhone 13 emulation. Civic Center Steps 7.53 ms (+2.3%), Airport Baggage Claim 6.93 ms (+0.0%) |
 
 ## 2. The game
 
@@ -102,8 +102,8 @@ Always rebuild before committing. A reviewer will check that rebuilding your sou
 
 - **One test:** `node tools/tests/<name>.js`. Most honour `FF_TEST_HTML=<path>` to test another build.
 - **Full suite:** `FF_TEST_JOBS=3 FF_TEST_OUT=<dir> bash tools/run-tests.sh`.
-  - It takes about 26 minutes with 3 jobs.
-  - It writes `<dir>/summary.txt` (`name exit=0` per test, then `DONE: 67 tests, 0 failed`) and a log per test.
+  - Run time varies with concurrency and the available GPU. Keep timing comparisons separate from the suite.
+  - It writes `<dir>/summary.txt` (`name exit=0` per test, then `DONE: 69 tests, 0 failed`) and a log per test.
   - It runs every `tools/tests/*.js` and `*.test.mjs` except six manual probes: `padtest`, `reactmeasure`, `reacttest`, `reportshot`, `splash`, `titlecams`.
 - **WebGL in headless Chromium** needs `--use-angle=swiftshader --enable-unsafe-swiftshader`. The tests already pass these.
 - **Test hook (`window.FF`):**
@@ -154,6 +154,7 @@ Publishing to the live link is done by the owner's side, not by you.
   - **Guard's ticket:** on the four guarded courses, after the chase he walks over (`walk`), whistles (`whistle`, "TWEET!") and tosses a CITATION slip onto the rider (`write`, "CITED!"). The report gets a SECURITY row with a $0 fine. Its test is `tools/tests/guard-ticket.js`.
   - **Guard rules:** the guard never walks down steps or off a ledge; if the straight walk isn't flat he steps in from just out of view. On portrait phones he stands behind the rider so his pop-ups clear the HUD.
 - **1.57:** Crash Circuit (three-stop Arcade tours with stacked boosts, `src/59m-circuit.js`), refreshed Civic Center, Freight Yard and Drainpipe, replay event jumps and frame steps.
+- **1.70 candidate** adds Critical Condition in Safety, Stunt Circuit, a persistent Stunt Book, loaded bails, poses, recovery and rebounds. See [the release notes](HANDOFF-1.70.md) and the two new `risk-` tests.
 - **1.60:**
   - **Terminal Velocity:** a five-stop Circuit tour with perk drafts and route choices (`src/59l-terminal.js`), ending at the new **Airport Baggage Claim** (`src/26-airport.js`, course id `airport`).
   - **Breakables:** `src/38-destruction.js` breaks benches, cartons, luggage, gates and displays from contact impulses, dents the cart's look, and replays both from recorded time.

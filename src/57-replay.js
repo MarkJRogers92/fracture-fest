@@ -34,7 +34,7 @@ const Replay = (() => {
     return {
       time, sim: G.simT, transforms, marks, face: currentFace, fov: camera.fov, wheelPhase: cartGroup.userData.wheelPhase,
       target: G.cam.tgt.toArray(), grade: gradeKeys.map(key => grade.uniforms[key].value),
-      score: isSafety() ? safetyCondition() : RUN.score, diagnoses: RUN.injuries.length,
+      score: isSafety() ? safetyCondition() : Circuit.stunt ? Style.score() : RUN.score, diagnoses: RUN.injuries.length,
       visibleProps: propBodies.map(prop => prop.mesh.visible),
       air: air?.airborne ? { ...air } : null, hatOff: Outfits.hatOff(), attached: G.riderAttached,
     };
@@ -49,7 +49,7 @@ const Replay = (() => {
   // Real elapsed time is recorded, so slow motion and hit-stop play back at their original timing.
   function record(dt) {
     recording ??= {
-      course: activeCourse.id, safety: isSafety(), key: JSON.stringify([activeCourse.id, isSafety(), Circuit.terminal, Vehicles.current.id, Mutators.suffix() + Dressing.suffix()]),
+      course: activeCourse.id, safety: isSafety(), key: JSON.stringify([activeCourse.id, isSafety(), Circuit.variant || Circuit.terminal, Vehicles.current.id, Mutators.suffix() + Dressing.suffix()]),
       time: 0, nodes: objects(), frames: [], impacts: [], peak: null, pendingHit: null, tricks: [],
       shirt: CM.shirt.color.getHex(), cap: CM.cap.color.getHex(),
     };

@@ -3,6 +3,7 @@
 const Circuit = (() => {
   const KEY = 'ff-circuit-v1';
   const goals = {
+    ...Risk.goals,
     compound: ['5 fractures', r => r.fractures >= 5],
     combo: ['Reach a 4× combo', r => r.peakCombo >= 4],
     bail: ['Perfect bail', r => !!r.huck],
@@ -26,6 +27,9 @@ const Circuit = (() => {
   const modal = $('circuit');
   let selected = 'street', trip = null, result = null, opener;
   const route = () => trip?.flight || routes[selected];
+  const variant=()=>trip?.flight?.kind;
+  const engine=()=>variant()?Risk:Terminal;
+  const perkName=(t,id)=>variant()?Risk.perk(t,id)[0]:Terminal.perks[id][0];
   const length = () => trip?.flight ? 5 : 3;
   const has = id => !!trip?.flight?.perks.includes(id);
   const index = () => trip.done.length;
@@ -38,9 +42,9 @@ const Circuit = (() => {
     let data;
     try { data = JSON.parse(localStorage.getItem(KEY)); } catch {}
     const valid = {};
-    for (const k of [...Object.keys(routes),'terminal']) {
+    for (const k of [...Object.keys(routes),'terminal','care','stunt']) {
       const r = data?.[k];
-      if (Number.isSafeInteger(r?.best) && r.best >= 0) valid[k] = { best:r.best, stars:Number.isInteger(r.stars) && r.stars>=0 && r.stars<=(k==='terminal'?5:3) ? r.stars : 0 };
+      if (Number.isSafeInteger(r?.best) && r.best >= 0) valid[k] = { best:r.best, stars:Number.isInteger(r.stars) && r.stars>=0 && r.stars<=(routes[k]?3:5) ? r.stars : 0 };
     }
     return valid;
   }
@@ -59,7 +63,7 @@ const Circuit = (() => {
   }
   function show() {
     if (!modal.open) {
-      opener = trip ? $('tour-next') : $('circuitbtn');
+      opener = trip ? $('tour-next') : $(isSafety()?'carebtn':'circuitbtn');
       modal.showModal(); UI.sound('open');
     }
     modal.querySelector('[data-pad-default]')?.focus({preventScroll:true});
@@ -74,15 +78,40 @@ const Circuit = (() => {
     modal.innerHTML = header('Crash Circuit', 'Choose a tour') +
       `<button id="tv-start"><span class="tv-art">${picture('airport')}</span><span><small>5 stops · 4 perks</small>
         <strong>Terminal Velocity</strong><span>${saved.terminal ? 'Best '+fmt(saved.terminal.best)+' '+ '★'.repeat(saved.terminal.stars) : 'Choose your route to the airport'}</span></span><b aria-hidden="true">➜</b></button>
+      <div class="risk-links"><button id="stunt-card"><span>★</span> Stunt Circuit <small>5 stops</small></button><button id="book-btn">Stunt Book</button></div>
       <small class="tv-classics">Classic tours · 3 stops</small>` +
       `<div class="tour-tabs" role="group" aria-label="Circuit route">${Object.entries(routes).map(([id, r]) =>
         `<button data-tour="${id}" aria-pressed="${id===selected}">${r.name}</button>`).join('')}</div>
       <div class="tour-stops">${[0,1,2].map(stopCard).join('')}</div>
-      <div class="tour-rules">Pick a boost after each stop. Keep both for the finale.</div>
+      <div class="tour-rules">Keep both boosts for the finale.</div>
       <footer><div><small>${rideName()}</small><strong>${record ? 'Best '+fmt(record.best)+' '+ '★'.repeat(record.stars) : 'All three goals +10,000'}</strong></div>
       <button class="btn" id="tour-start" data-pad-default>Start tour</button></footer>`;
     if (modal.open) modal.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
     else show();
+  }
+  function intro(kind) {
+    const safe=kind==='care', record=records()[kind];
+    const art=safe?'<path d="M17 5h18v12h12v18H35v12H17V35H5V17h12Z"/>':'<path d="m25 2 7 15 18 2-13 12 4 18-16-9-16 9 4-18L0 19l18-2Z"/>';
+    const tips=safe?[
+      ['Keep one patient alive','Five stops on 100 HP. Miss the line and lose 14 extra HP. Gold heals 4. Reach airport arrivals alive to set a record.'],
+      ['Zero Copay','On a mat course, tap Space / A or Send cart during the approach. Wreck the cart and earn a medal for +5,000.'],
+      ['Time your recovery','Tap Shift / LT or Recover in flight to steady the rider and soften hits for 0.65 s. Still hold Brace when the ring turns green.'],
+    ]:[
+      ['Choose a launch','Hold Shift / LT or Load for 0.2 s, then bail. Add ↑ for Superman, ↓ for Cannonball or a side for Sidewinder.'],
+      ['Chain poses and turns','Hold Shift / LT or Pose in flight. Add arrows to change pose. Switch to Space / A or Flail plus an arrow to rotate.'],
+      ['Take a second flight','Tap Shift / LT or Bounce after a hard impact. Mix moves for up to 6× Style. A signature adds 1,000 before the multiplier.'],
+    ];
+    modal.innerHTML=header(safe?'Critical Condition':'Stunt Circuit',safe?'Safety Trials / Emergency transfer':'Crash Circuit / Freestyle')+
+      `<div class="risk-hero ${kind}"><svg viewBox="0 0 52 52" aria-hidden="true" fill="currentColor">${art}</svg>
+      <div><b>${safe?'100 HP':'6× Style'}</b>${safe?'5 stops · 4 perks · Airport finale':'5 stops · 4 perks · Tricks only'}</div></div>
+      <ol class="risk-rules">${tips.map(([title,copy])=>`<li><b>${title}</b>${copy}</li>`).join('')}</ol>
+      <footer><div><small>${record?'Tour best':'Start at'}</small><strong>${record?fmt(record.best)+' '+ '★'.repeat(record.stars):'Civic Center Steps'}</strong></div>
+      <button class="btn" id="risk-start" data-kind="${kind}" data-pad-default>Start tour</button></footer>`;
+    show();
+  }
+  function book(){
+    modal.innerHTML=header('Stunt Book','Arcade / Move list')+Style.book();
+    modal.querySelector('#tour-back').setAttribute('data-pad-default','');show();
   }
   function draft() {
     if (!trip || !result || index() >= 2) return;
@@ -98,21 +127,21 @@ const Circuit = (() => {
   }
   function hand() {
     const t=trip.flight;
-    modal.innerHTML=header('Pick a perk', 'Stop '+(index()+1)+' of 5 · '+fmt(result.sum)+' pts')+
-      `<div class="tv-perks">${Terminal.cards(t)}</div>
-       <div class="tv-footer"><small>${t.perks.length?'On board':'Terminal Velocity'}</small>${Terminal.names(t)||'Keep your picks through the airport finale.'}</div>`;
+    modal.innerHTML=header('Pick a perk', 'Stop '+(index()+1)+' of 5 · '+(variant()==='care'?result.hp+' HP · ':'')+fmt(result.sum)+' pts')+
+      `<div class="tv-perks">${engine().cards(t)}</div>
+       <div class="tv-footer"><small>${t.perks.length?'On board':t.name}</small>${engine().names(t)||'Keep your picks through the airport finale.'}</div>`;
     show();
   }
   function destinations(id) {
     const t=trip.flight;
     t.choice=id;
     const last=index()===3;
-    modal.innerHTML=header(last?'Final boarding':'Choose a route',Terminal.perks[id][0]+' · Stop '+(index()+2)+' of 5')+
+    modal.innerHTML=header(last?'Final boarding':'Choose a route',perkName(t,id)+' · Stop '+(index()+2)+' of 5')+
       `<div class="tv-destinations">${t.hand.dest.map(([place,goalId,pts],i)=>
         `<button data-destination="${place}" ${i?'':'data-pad-default'}>
         ${picture(place)}<span><small>${last?'Championship':i?'Double stakes':'Standard'}</small><strong>${COURSES[place].name}</strong>
         ${goals[goalId][0]} <b>+${fmt(pts)}</b></span></button>`).join('')}</div>
-        <div class="tv-footer"><small>On board</small>${Terminal.names(t) ? Terminal.names(t)+' · ':''}${Terminal.perks[id][0]}</div>`;
+        <div class="tv-footer"><small>On board</small>${engine().names(t) ? engine().names(t)+' · ':''}${perkName(t,id)}</div>`;
     show();
   }
   function launch() {
@@ -124,9 +153,10 @@ const Circuit = (() => {
     startRun();
   }
   function begin(terminal = false) {
-    if (trip || G.state !== 'title' || Career.viewing || isSafety()) return;
+    if (trip || G.state !== 'title' || Career.viewing || isSafety()!==(terminal==='care')) return;
     modal.close(); enableGameAudio();
-    trip = { ride: Vehicles.current.id, course: activeCourse.id, done: [], mods: [], flight: terminal ? Terminal.begin() : null };
+    if(terminal==='care'){Iron.end();Drill.end()}
+    trip = { ride: Vehicles.current.id, course: activeCourse.id, done: [], mods: [], flight: typeof terminal==='string' ? Risk.begin(terminal) : terminal ? Terminal.begin() : null };
     launch();
   }
   function leave() {
@@ -148,7 +178,7 @@ const Circuit = (() => {
     result = {score, hit, bonus, sum, covered};
     let status = 'Stop '+(i+1)+' / '+length();
     if (last) {
-      const key = trip.flight ? 'terminal' : selected;
+      const key = variant() || (trip.flight ? 'terminal' : selected);
       const data = records(), old = data[key];
       const best = Math.max(old?.best ?? 0, sum);
       data[key] = {best, stars:Math.max(old?.stars ?? 0, stars)};
@@ -162,20 +192,70 @@ const Circuit = (() => {
     }).join('');
     return `<section class="tour-score" aria-label="Crash Circuit"><div><span>${route().name} · ${status}</span><b>${fmt(sum)} pts</b></div>
       <div class="tour-splits${trip.flight?' tv-splits':''}">${cells}</div>
-      ${trip.flight?.perks.length?`<div class="tv-inventory">${Terminal.names(trip.flight)}</div>`:''}
+      ${trip.flight?.perks.length?`<div class="tv-inventory">${engine().names(trip.flight)}</div>`:''}
       <div>${hit ? goal(i)[0]+' +'+fmt(reward(i)) : covered ? 'Unbreakable +'+fmt(reward(i)) : 'Missed · '+goal(i)[0]}${sweep?' · Clean sweep +'+fmt(sweep):''}</div></section>`;
+  }
+  function finishCare(){
+    const t=trip.flight, i=index(),last=i===4;
+    const a=RUN.assessment=Safety.assess(activeCourse.id,RUN,G.furthestZ);
+    const after=RUN.after=Risk.health(t,a,RUN);
+    const target=RUN.safe?.target?.grade;
+    RUN.copay=!!(RUN.cartWrecks&&a.passed);
+    const rows=[
+      [a.passed?a.medal+' landing':a.checkpointReached?'Reached the line':'Missed the line',({Gold:7000,Silver:5000,Bronze:3000})[a.medal]??(a.checkpointReached?1000:0)],
+    ];
+    if(Risk.onMat(RUN))rows.push([target==='bull'?'Bullseye':'On the mat',target==='bull'?4000:2000]);
+    if(RUN.safe?.brace==='perfect')rows.push(['Perfect brace',2000]);
+    if(RUN.copay)rows.push(['Zero Copay',has('salvage')?10000:5000]);
+    for(const [name,,points] of Risk.bonuses(t,RUN))rows.push([name,points]);
+    const hit=!!goal(i)[1](RUN), bonus=hit?reward(i):0;
+    const lost=!after.hp, evacuated=last&&!lost&&a.checkpointReached;
+    if(evacuated)rows.push(['Evacuation · '+after.hp+' HP × 100',after.hp*100]);
+    const score=rows.reduce((s,row)=>s+row[1],0), sum=bank()+score+bonus;
+    const stars=trip.done.filter(s=>s.hit).length+Number(hit);
+    result={score,hit,bonus,sum,...after,lost};
+    const data=records(), old=data.care;
+    let status=lost?'Patient lost':evacuated?'Evacuated':last?'Missed evacuation':'Transfer ready';
+    if(evacuated){
+      data.care={best:Math.max(sum,old?.best||0),stars:Math.max(stars,old?.stars||0)};
+      try{localStorage.setItem(KEY,JSON.stringify(data));status+=!old||sum>old.best?' · New best':' · Best '+fmt(data.care.best)}
+      catch{status+=' · Unsaved'}
+    }
+    const advice=!a.checkpointReached?'Reach the line or land on the mat. A miss costs 14 HP.':
+      !a.passed?'Brace as the ring turns green. Tap Recover in the air to cushion a hit.':
+      RUN.copay?'Cart written off. Patient still under warranty.':
+      SafetyMat.current?'Send the cart during the approach. Wreck it and earn a medal for Zero Copay.':'A Gold medal restores 4 HP.';
+    Replay.finish(after.hp);
+    $('report').innerHTML=`<div class="board"><div class="clip"></div><div class="paper" tabindex="-1">
+      <header><div><div class="sub">Critical Condition · ${activeCourse.name} · ${i+1}/5</div><h2>${status}</h2></div></header>
+      <div class="totals"><div><div class="lbl">VITALS</div><div class="big">${after.hp} HP</div></div>
+      <div><div class="lbl">TOUR TOTAL</div><div class="big">${fmt(sum)}</div></div>
+      <div class="report-actions"><button class="btn nextstage" id="tour-next" data-pad-default>${last||lost?'New tour':'Pick perk'}</button>
+      <button id="againbtn" class="btn">Retry (R)</button>${Replay.reportButtons()}<button class="quiet" id="coursesbtn">Exit tour</button></div></div>
+      <section class="tour-score care-summary"><div><span>${t.hp} HP − ${after.loss} damage${after.heal && t.hp-after.loss<100?' + '+Math.min(after.heal,100-t.hp+after.loss)+' healing':''}${after.revived?' · Revived':''}</span><b>${stars} / 5 ★</b></div>
+      <div class="care-meter"><i style="width:${after.hp}%;background:${after.hp<=30?'#ff926c':'#70f5bd'}"></i></div>
+      <div>${hit?'★ ':'Missed · '}${goal(i)[0]}${bonus?' +'+fmt(bonus):''}</div>
+      <div class="tv-inventory">${Risk.names(t)||'No perks yet'}</div></section>
+      <section class="safety-trial landing-card"><h3>${rows.map(([label,n])=>label+' +'+fmt(n)).join(' · ')}</h3>
+      <ul class="landing-grades"><li><span>Damage</span><b>${a.burden} / ${a.budget}${a.severe?' · Severe':''}</b></li>
+      ${SafetyAir.grades().map(([name,value,tone])=>`<li data-tone="${tone}"><span>${name}</span><b>${value}</b></li>`).join('')}</ul>
+      <p class="trial-tip">${advice}</p></section></div></div>`;
+    showReportLayer();bind();
   }
   function bind() {
     if (!trip) return;
     const btn = $('tour-next');
     btn.onclick = () => {
-      if (index() < length()-1) trip.flight ? hand() : draft();
-      else { trip.done = []; trip.mods = []; if (trip.flight) trip.flight=Terminal.begin(); launch(); }
+      if (!result.lost && index() < length()-1) trip.flight ? hand() : draft();
+      else { trip.done = []; trip.mods = []; if (trip.flight) trip.flight=engine().begin(variant()); launch(); }
     };
     btn.focus({preventScroll:true});
   }
   function back() {
     if (modal.querySelector('[data-destination]')) hand();
+    else if (modal.querySelector('[data-kind="stunt"],.stunt-entry')) {
+      const focus=$('risk-start')?'stunt-card':'book-btn';menu();$(focus).focus();
+    }
     else close();
   }
   modal.addEventListener('cancel',e=>{ e.preventDefault(); back(); });
@@ -186,6 +266,7 @@ const Circuit = (() => {
     }
     if (!['ArrowLeft','ArrowRight'].includes(e.code)) return;
     const buttons = [...modal.querySelectorAll('[data-tour],[data-boost],[data-perk],[data-destination]')];
+    if(!buttons.length)return;
     let at = buttons.indexOf(document.activeElement);
     if (at===-1) at = buttons.findIndex(b=>b.getAttribute('aria-pressed')==='true');
     const next = buttons[(Math.max(0,at)+(e.code==='ArrowLeft'?-1:1)+buttons.length)%buttons.length];
@@ -196,6 +277,9 @@ const Circuit = (() => {
     const b = e.target.closest('button');
     if (!b || !modal.open) return;
     if (b.id==='tour-back') back();
+    else if (b.id==='stunt-card') intro('stunt');
+    else if (b.id==='book-btn') book();
+    else if (b.id==='risk-start') begin(b.dataset.kind);
     else if (b.id==='tv-start') begin(true);
     else if (trip?.flight && result) {
       const t = trip.flight;
@@ -204,6 +288,7 @@ const Circuit = (() => {
       if (!dest || !t.hand.offers.includes(t.choice)) return;
       modal.close();
       trip.done.push(result);
+      if(t.kind==='care'){t.hp=result.hp;if(result.revived)t.used=true}
       t.perks.push(t.choice);
       t.stops.push(dest);
       t.hand=t.choice=null;
@@ -215,18 +300,25 @@ const Circuit = (() => {
       modal.close(); trip.done.push(result); trip.mods.push(b.dataset.boost); launch();
     }
   };
+  $('carebtn').onclick = ()=>intro('care');
   $('circuitbtn').onclick = menu;
   return {
+    get variant(){return variant()},get care(){return variant()==='care'},get stunt(){return variant()==='stunt'},
+    get hp(){return trip?.flight?.hp},get matKey(){return route().key+':'+index()+':'+activeCourse.id},
+    finishCare,
+    liveHp(){
+      return Math.max(0,route().hp-Risk.injuryLoss(Safety.assess(activeCourse.id,RUN,G.furthestZ),route()));
+    },
     get terminal(){return !!trip?.flight;}, get length(){return length();},
     manifest() {
       const panel = $('tv-manifest');
       panel.hidden = !trip?.flight;
       if (panel.hidden) return;
-      panel.innerHTML = `<strong>Terminal Velocity · ${index()+1}/5 · ${fmt(bank())} pts</strong>
+      panel.innerHTML = `<strong>${route().name} · ${index()+1}/5 · ${fmt(bank())} pts</strong>
         <div>${goal(index())[0]} +${fmt(reward(index()))}</div>` +
-        Terminal.manifest(trip.flight,trip.done.some(s=>s.covered));
+        engine().manifest(trip.flight,trip.done.some(s=>s.covered));
     },
-    has, impact: Terminal.impact, bonuses: run=>Terminal.bonuses(trip.flight,run),
+    has, impact: Terminal.impact, bonuses: run=>engine().bonuses(trip.flight,run),
     get active(){return !!trip;}, get open(){return modal.open;}, get leg(){return trip ? index()+1 : 0;},
     get result(){return result;}, get bank(){return bank();},
     goalText:()=> goal(index())[0]+' +'+fmt(reward(index())),

@@ -5,7 +5,7 @@
 // chain, so a flip before the crash multiplies the injuries that follow.
 const Tricks = (() => {
   // NEAR_MISS: a jump whose best axis got this far round without landing a turn is called out as a near miss
-  const TAU = Math.PI * 2, SLACK = 0.55, MIN_AIR = 0.35, LAND_GRACE = 0.12, NEAR_MISS = 0.75;
+  const TAU = Math.PI * 2, MIN_AIR = 0.35, LAND_GRACE = 0.12, NEAR_MISS = 0.75;
   const KINDS = {
     flip: { base: 650, color: '#7cf0ff' },
     roll: { base: 500, color: '#b7a2ff' },
@@ -44,13 +44,15 @@ const Tricks = (() => {
 
   function reset() { acc = null; groundT = 0; }
 
-  const turns = angle => Math.floor((Math.abs(angle) + SLACK) / TAU);
   const multi = n => n === 1 ? '' : n === 2 ? 'DOUBLE ' : n === 3 ? 'TRIPLE ' : `${n}× `;
 
   function describe(a) {
     const parts = [];
-    const flips = turns(a.pitch), rolls = turns(a.roll), spins = turns(a.yaw);
-    if (flips) parts.push({ kind: 'flip', n: flips, name: multi(flips) + (a.pitch > 0 ? 'FRONTFLIP' : 'BACKFLIP') });
+    const count = id => a.seq.moves.filter(move=>move===id).length;
+    const front=count('front'), back=count('back');
+    if(front)parts.push({kind:'flip',n:front,name:multi(front)+'FRONTFLIP'});
+    if(back)parts.push({kind:'flip',n:back,name:multi(back)+'BACKFLIP'});
+    const rolls=count('roll')+count('reverse'),spins=count('spin')+count('counter');
     if (rolls) parts.push({ kind: 'roll', n: rolls, name: multi(rolls) + 'BARREL ROLL' });
     if (spins) parts.push({ kind: 'spin', n: spins, name: `${spins * 360} SPIN` });
     return parts;
@@ -86,7 +88,7 @@ const Tricks = (() => {
     RUN.chain += Math.min(4, parts.reduce((sum, p) => sum + p.n, 0)); RUN.comboT = 1.8;
     Replay.trick(name, pts, a.t);
     RUN.tricks.push({ name, pts, air: +a.t.toFixed(2), kinds: parts.map(p => p.kind), turns: parts.reduce((s, p) => s + p.n, 0), landing: style?.name ?? '' });
-    HUD.card(name, style ? `${style.name} · ×${style.mult}` : `Air trick · ${a.t.toFixed(1)} s`, KINDS[parts[0].kind].color, pts, mult);
+    HUD.card(name, style ? `${style.name} · ×${style.mult}` : `Air trick · ${a.t.toFixed(1)} s`, KINDS[parts[0].kind].color, pts, mult, true);
     HUD.pop(name, style ? `${style.name} · ${a.t.toFixed(1)} s of air` : `${a.t.toFixed(1)} s of air`);
     const c = RB.chest.translation();
     spawnText(V3(c.x, c.y + 0.7, c.z), parts.length > 1 ? 'COMBO!' : parts[0].kind === 'flip' ? 'FLIP!' : parts[0].kind === 'roll' ? 'ROLL!' : 'SPIN!', name.toLowerCase(), KINDS[parts[0].kind].color, true);
@@ -99,7 +101,7 @@ const Tricks = (() => {
   function step(h) {
     if (isSafety() || G.state !== 'ragdoll') { acc = null; return; }
     if (Aerial.read().airborne) {
-      if (!acc) acc = { pitch: 0, roll: 0, yaw: 0, t: 0, held: false };
+      if (!acc) acc = { pitch: 0, roll: 0, yaw: 0, t: 0, held: false, seq:Style.track() };
       groundT = 0;
       if (Aerial.read().flail) acc.held = true;
       const w1 = RB.chest.angvel(), w2 = RB.pelvis.angvel();
@@ -109,7 +111,18 @@ const Tricks = (() => {
       acc.pitch += (wx * c - wz * s) * h;
       acc.roll += (wx * s + wz * c) * h;
       acc.yaw += wy * h;
+      const t=acc.seq;
+      Style.turn(t,'pitch',(wx*c-wz*s)*h);
+      Style.turn(t,'roll',(wx*s+wz*c)*h);
+      Style.turn(t,'yaw',wy*h);
       acc.t += h;
+      if(RUN.style&&acc.t>=MIN_AIR&&(acc.held||RUN.style.launch==='side'||RUN.style.launch==='cannon')){
+        acc.scored??=0;
+        while(acc.scored<t.moves.length){
+          const id=t.moves[acc.scored++];
+          Style.credit(id==='reverse'?'roll':id==='counter'?'spin':id);
+        }
+      }
       // a whoosh every half turn, pitched by how fast the body is going round
       const half = Math.floor(Math.max(Math.abs(acc.pitch), Math.abs(acc.roll), Math.abs(acc.yaw)) / Math.PI);
       if (half > (acc.half ?? 0)) { acc.half = half; SFX.spin(0.75 + Math.hypot(wx, wy, wz) / 12); }

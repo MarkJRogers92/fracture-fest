@@ -1,8 +1,32 @@
 # Fracture Fest
 
-[Version 1.60 release notes](HANDOFF-1.60.md)
+[Version 1.70 release notes](HANDOFF-1.70.md)
 
 Open **index.html** in a current desktop Chrome browser. After the splash screen, press any key (or tap, or press a controller button) to start. Choose **Crash Arcade**, **Safety Trials** or **Career**, select a course or contract and start your run. The built game runs offline with no installation or local server.
+
+## Critical Condition
+
+Choose **Safety Trials → ✚ Critical Condition**. Get the same patient through five stops on 100 HP. Take one of three medical perks after each of the first four stops. Pick the next course and its bonus. You can take the harder objective for twice the points. Finish at Airport Baggage Claim with HP left and reach the evacuation mat or the line to post a record.
+
+- **Zero Copay** pays 5,000 points. On a course with a blue mat, send the cart during the approach. The cart must crumple or smash a prop after the rider separates, and the patient must earn a medal.
+- **Recovery** slows the tumble and reduces impact for 0.65 seconds. You get one use per stop. Time it just before landing and brace on green.
+- **Health** carries forward. Missing the checkpoint costs 14 extra HP. Gold restores 4 HP. Each remaining HP at evacuation earns 100 points.
+- **Retry** gives you the same mat and perk choices. Your HP and score carry over only when you pick the next stop. The tour keeps its own records and leaves ordinary trial progression alone.
+
+## Stunt Circuit and Stunt Book
+
+Choose **Crash Arcade → Circuit → Stunt Circuit**. Link launches, poses, full rotations and a timed rebound across five stops. Only Style, air tricks, perk bonuses and tour goals score here. Injuries still show on the report. Pause to inspect your build.
+
+Try **Human Bowling** on the steps. Hold Load for 0.2 seconds, then release it. Hold ↓ as you bail. In the air keep ↓ held and switch from Bail to Pose to tuck. Tap Bounce after a hard hit to launch again. On a keyboard, Shift handles Load, Pose and Bounce while Space handles Bail and Flail.
+
+| Direction | Loaded bail | Hold Pose in flight |
+|---|---|---|
+| None | Ejector for height | Starfish |
+| ↑ | Superman for distance | High Dive |
+| ↓ | Cannonball for rotation | Tuck |
+| ← or → | Sidewinder for spin | Flying Kick |
+
+A new move adds half a step to the Style multiplier after the first move, up to 6×. A repeat pays a quarter once, then nothing. The first signature combination adds 1,000 before the multiplier. The **Stunt Book** under Circuit tracks 13 moves and six signatures. Ordinary Crash Arcade also counts discoveries and pays Style alongside damage. Daily Shift, Career and the older tours keep their scoring rules.
 
 ## Terminal Velocity
 
@@ -43,6 +67,11 @@ Choose **Crash now** to play your selected course immediately, or **Learn the co
 | Launch | Hold Space and release | Hold the bottom face button and release | Hold the charge button and release |
 | Bail in Crash Arcade | Press Space | Bottom face button | Bail button |
 | Flip or roll in Crash Arcade | Keep Space held after the bail + an arrow | Keep the bottom face button held + left stick | Keep Bail held + an arrow |
+| Load a bail in Arcade or Stunt Circuit | Hold Shift for 0.2 s | Hold left trigger | Hold Load |
+| Pose in flight | Shift with optional direction | Left trigger and stick | Pose and arrows |
+| Rebound after impact | Tap Shift | Tap left trigger | Tap Bounce |
+| Send cart in Critical Condition | Tap Space on a mat approach | Bottom face button | Send cart |
+| Recover in Critical Condition | Tap Shift in flight | Tap left trigger | Recover |
 | Tip your body in Safety Trials | Up and down arrows in the air | Left stick up and down | Up and down buttons |
 | Brace in Safety Trials | Hold Space when the ring turns green | Hold the bottom face button | Hold the brace button |
 | Brake in Safety Trials | Hold Shift on the approach | Hold left trigger | Hold Brake |
@@ -201,6 +230,8 @@ Install the pinned dependencies with `npm ci` and run `./build.sh`. The build wr
 For development, serve the folder with `python3 -m http.server 8000`. Add `?nointro` to skip the splash screen, or `?tutorial` to exercise the guided first run. In the browser console, evaluate `tools/balance-harness.js` to enable `runOnce()`. For example, `runOnce(0.95, {course: 'loading-dock', yaw: -0.04, perfectBail: true})` runs one simulation and returns its score, injuries, and surface contacts. Add `airKeys: ['ArrowLeft', 'ArrowUp'], flail: true` to exercise Arcade air controls. For repeatable balance comparisons, add `balanceSeed=trial-1` to the query string and use the same browser, save and input sequence.
 
 The scouting test in `tools/tests/scouting.js` checks all eight courses, keyboard navigation, reduced motion, Safety tips, charging and rewinding glass and water effects. The mall frame check in `tools/tests/mall-frame.js` samples the main picture at the bail cue. `mall-water-motion.js` checks that the fountain flows on the title, in Scout and while aiming, and holds still with reduced motion.
+
+The 1.70 checks play both five-stop tours, including retries and score isolation (`risk-play.js`). Rules for health, perks, Style, rotation and repeat limits have separate tests in `risk-rules.test.mjs`.
 
 The 1.60 checks cover moving bags, breakable gates, glass and replay restoration (`airport.js`), breakable scenery and cart dents (`destruction.js`), cinematic highlights (`director.js`), the Parkade kicker and taxi (`garage-look.js`), five-stop play on a phone (`terminal.js`) and random hands and bonus rules (`terminal-rules.test.mjs`).
 

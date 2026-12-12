@@ -134,14 +134,14 @@ const Destruction = (() => {
     for (const { fragile: f } of STATIC) {
       if (!f) continue;
       f.mesh.visible = true;
-      if (!isSafety()) fragile.set(f.collider.handle, { b: f.collider, mesh: f.mesh, spec: f });
+      if (!isSafety() || Circuit.care) fragile.set(f.collider.handle, { b: f.collider, mesh: f.mesh, spec: f });
     }
     for (const { b, pr, mesh } of propBodies) {
       if (pr.fragile) mesh.visible = true;
       const target = { b, mesh, spec: pr.fragile };
       for (let i = 0; i < b.numColliders(); i++) {
         const handle = b.collider(i).handle;
-        if (pr.fragile && (!isSafety() || activeCourse.id === 'airport')) fragile.set(handle, target);
+        if (pr.fragile && (!isSafety() || Circuit.care || activeCourse.id === 'airport')) fragile.set(handle, target);
         if (perk && b.isDynamic() && pr.glassChunk == null) loose.set(handle, target);
       }
     }
@@ -169,6 +169,10 @@ const Destruction = (() => {
     if (dent) {
       const p = world.getCollider(dent.cart).translation();
       point.copy(p).sub(cartBody.translation()).applyQuaternion(rot.copy(cartBody.rotation()).invert());
+      if(Circuit.care && RUN.sent && !G.riderAttached && !RUN.crumpled && dent.impulse>=42){
+        RUN.crumpled=true; RUN.cartWrecks++;
+        HUD.pop('CART CRUMPLED','stick the landing for Zero Copay');
+      }
       damage = Math.min(1, damage + clamp(dent.impulse / 138, 0.22, 0.85));
       lastDent = G.simT;
       events.push({ t: lastDent, amount: damage, side: clamp(point.x / 0.3, -1, 1), end: clamp(point.z / 0.43, -1, 1) });
@@ -186,6 +190,7 @@ const Destruction = (() => {
         b.setEnabled(false); mesh.visible = false;
         events.push({ t: G.simT, mesh, pieces: fragments(spec, position, rot, velocity) });
         RUN.wrecks++;
+        if(Circuit.care && !part && !G.riderAttached && RUN.sent)RUN.cartWrecks++;
         if (!isSafety() && !Daily.active && !Career.active) {
           const [, points, label] = rules[spec.kind], mult = comboMult(), pts = Math.round(points * mult * hypeMult());
           RUN.score += pts; HUD.card('WRECKED', label, '#ffda53', pts, mult);

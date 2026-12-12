@@ -1,6 +1,7 @@
 // ================= SAFETY TRIAL =================
 const Safety = (() => {
   const stages = {
+    airport: { tourOnly:true, clearCart:2.5, checkpoint:9.9, width:12, name:'Arrivals', label:'Baggage claim', budget:11, bonus:true, goal:'Reach the evacuation mat', seat:'Fly off the belt into arrivals.' },
     plaza: { checkpoint: 3, width: 6.8, name: 'Civic Steps', label: 'Lower staircase', budget: 11, number: 1, next: 'loading-dock', goal: 'Land on the crash mat', seat: 'Just ride, press nothing. At the top step you fly out.' },
     'loading-dock': { checkpoint: 3, width: 17, name: 'Freight Yard', label: 'Yard landing', budget: 11, number: 2, previous: 'plaza', next: 'skatepark', goal: 'Land on the crash mat', seat: 'Just ride, press nothing. At the dock edge you fly out.' },
     skatepark: { checkpoint: 7, width: 13, name: 'Skatepark', label: 'Bowl exit', budget: 11, number: 3, previous: 'loading-dock', next: 'garage', tip: 'Carry speed through the bowl. Brake only if you must.', goal: 'Get your rider over the green line past the bowl', seat: 'Ride it down. Carry speed: the far lip throws you over the line.', land: 'The far lip throws you: brace as the ring turns green' },
@@ -34,7 +35,7 @@ const Safety = (() => {
 
   function isUnlocked(id) {
     const stage = stages[id];
-    return Boolean(stage && (!stage.previous || best(stage.previous)));
+    return Boolean(stage && !stage.tourOnly &&  (!stage.previous || best(stage.previous)));
   }
 
   function burden(run) {
@@ -67,6 +68,7 @@ const Safety = (() => {
   }
 
   function previewHTML(id) {
+    if(stages[id]?.tourOnly||Circuit.care)return '';
     const stage = stages[id];
     const title = stage.bonus ? 'Wheelchair stage' : `Stage ${stage.number} of ${Object.values(stages).filter(s => !s.bonus).length}`;
     if (!isUnlocked(id)) return `<section class="safety-trial"><h3>${stage.bonus ? 'Wheelchair stage' : `Stage ${stage.number}`} · Locked</h3><p>Earn a medal at ${COURSES[stage.previous].name} to unlock this trial.</p></section>`;
@@ -149,5 +151,5 @@ const Safety = (() => {
   `;
   document.head.append(style);
 
-  return { stage: id => stages[id], nextCourse: id => stages[id].next, isUnlocked, burden, assess, previewHTML, finish };
+  return { stage: id => stages[id]?.tourOnly&&!Circuit.care ? null : stages[id], nextCourse: id => stages[id].next, isUnlocked, burden, assess, previewHTML, finish };
 })();

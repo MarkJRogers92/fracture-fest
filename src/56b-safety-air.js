@@ -57,7 +57,7 @@ const SafetyAir = (() => {
     const scores = JUDGES.map(j => base >= 9.9 ? 10 : half(base + j.lean(parts)));
     const total = scores.reduce((a, b) => a + b, 0);
     const bests = judgeBests(), id = activeCourse.id, previous = bests[id] ?? null;
-    const newBest = !Replay.active && (previous == null || total > previous);
+    const newBest = !Circuit.care && !Replay.active && (previous == null || total > previous);
     if (newBest) { try { localStorage.setItem(JUDGE_KEY, JSON.stringify({ ...bests, [id]: total })); } catch {} }
     return { scores, total, perfect: scores.every(v => v === 10), previous, newBest, parts };
   }
@@ -259,6 +259,10 @@ const SafetyAir = (() => {
     }
     // keep the ring and its label clear of the air card under it
     const card = airCard.hidden ? null : airCard.getBoundingClientRect();
+    if(Circuit.care){
+      const hint=$('hint');
+      if(hint.getClientRects().length)y=Math.min(y,hint.getBoundingClientRect().top-65);
+    }
     if (card && x > card.left - 40 && x < card.right + 40) y = Math.min(y, card.top - 66);
     if (Math.abs(x - ring.x) > 0.5 || Math.abs(y - ring.y) > 0.5) { ring.x = x; ring.y = y; ring.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; }
     if (state !== ring.state) { ring.state = state; ring.el.dataset.state = state; }

@@ -11,6 +11,8 @@ const SafetyMat = (() => {
   // reach: where the rider first touches down for a launch at charge 0, 0.1 ... 1 (aimed straight, no air input),
   // so the charge meter's green band can sit on the launch that reaches this attempt's mat.
   const STAGES = {
+    // At arrivals the belt limits how much speed the charge can add. Vary depth inside its measured range.
+    airport: {x:0,z:8.74,jz:.03,lane:.19,axis:'z',reach:[8.4,8.65,9.02,10.13,11.4,11.45,11.85,14.12,14.36,14.89,15.03]},
     plaza: { x: -1.65, z: 1.0, jz: 0.2, lane: 1.2, axis: 'z', reach: [-3.66, -2.91, -0.73, -0.05, 0.77, 1.18, 1.89, 2.56, 3.38, 4.05, 4.93] },
     'loading-dock': { x: 0, z: 6.0, jz: 0.7, lane: 2.8, reach: [0.99, 1.73, 2.63, 3.44, 4.27, 5.17, 6.04, 6.3, 6.14, 6.71, 9.51] },
     // the Car Wash is the final exam: the mat lies in the foam pit, at its front, middle or back, so charge (and
@@ -120,6 +122,15 @@ const SafetyMat = (() => {
   // the Daily Drill fixes the mat: the same lane and spot every attempt, for everyone on that day
   function preview() {
     if (!isSafety() || !STAGES[activeCourse.id]) return hide();
+    if(Circuit.care){
+      const key=Circuit.matKey;
+      if(current?.tripKey!==key){
+        const lanes=STAGES[activeCourse.id].lanes??[-1,0,1];
+        place(lanes[Math.floor(seededRandom(key)()*lanes.length)],key);
+        current.tripKey=key;
+      }
+      mesh.visible=beacon.g.visible=true;return;
+    }
     const drill = Drill.active?.course === activeCourse.id ? Drill.active : null;
     if (drill) {
       if (current?.drill === drill.date && current.course === activeCourse.id) { mesh.visible = beacon.g.visible = true; return; }
@@ -127,7 +138,7 @@ const SafetyMat = (() => {
       if (current) current.drill = drill.date;
       return;
     }
-    if (current && current.course === activeCourse.id && !current.used && !current.drill) { mesh.visible = beacon.g.visible = true; return; }
+    if (current && current.course === activeCourse.id && !current.used && !current.drill && !current.tripKey) { mesh.visible = beacon.g.visible = true; return; }
     place();
   }
   function next() {
@@ -222,7 +233,7 @@ const SafetyMat = (() => {
 
   return {
     place, hide, preview, next, covers, rate, step, update, side, laneName, surface, landed, skill, power,
-    has: id => !!STAGES[id],
+    has: id => !!STAGES[id] && (id!=='airport'||Circuit.care),
     get current() { return current; },
     GRADES, BULL, W, L,
   };

@@ -184,7 +184,7 @@ const Aerial = (() => {
     const trick = flail && steer > 0.3;
     // Bullet Time (the Arcade mutator) is where doubles live: held tricks spin faster and draw the reserve slower
     const bullet = trick && bulletTime();
-    const cost = trick ? 0.95 * (bullet ? BULLET_COST : 1) : steer * 0.78 + (flail ? 0.48 : 0);
+    const cost = (trick ? 0.95 * (bullet ? BULLET_COST : 1) : steer * 0.78 + (flail ? 0.48 : 0)) * (Circuit.has("battery") ? .7 : 1);
     if (cost < 0.03) return;
 
     const applied = Math.min(h, timeLeft / cost);
@@ -217,7 +217,7 @@ const Aerial = (() => {
     // Finishing assist: once a held trick is most of the way round its current turn, the spin speeds up so a
     // flip held through an ordinary perfect-bail hang lands instead of stalling just short.
     const finish = trick ? finishBoost() : { pitch: 1, roll: 1 };
-    const spin = bullet ? BULLET_SPIN : 1;
+    const spin = bullet ? BULLET_SPIN : trick && Circuit.has('gymnast') ? 1.25 : 1;
     const roll = air.side * (flail ? 6.1 : 1.1) * finish.roll * spin + rollWobble;
     const pitch = air.lean * (flail ? 5.9 : 0.9) * finish.pitch * spin + pitchWobble;
     const blend = 1 - Math.exp(-(flail ? 6.1 : 2.5) * applied * Math.max(finish.pitch, finish.roll));
@@ -359,6 +359,20 @@ const Aerial = (() => {
     airborne: () => air.airborne,
     tipping: () => air.tip,
     tumble,
+    recover() {
+      tumble(0); tipped=true;
+      spinWhole(0,0,.82);
+    },
+    spend(amount) {
+      if(timeLeft<=0)return false;
+      timeLeft=Math.max(0,timeLeft-amount*(Circuit.has('battery')?.7:1));
+      air.reserve=timeLeft/capacity;
+      return true;
+    },
+    refill(amount) {
+      timeLeft=Math.min(capacity,timeLeft+amount);
+      air.reserve=timeLeft/capacity;
+    },
     landIn: () => landIn,
     landing: () => marker.visible ? marker.position.toArray() : null,
   };

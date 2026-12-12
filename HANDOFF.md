@@ -6,11 +6,11 @@ This is the single handoff for picking the project up cold. It covers the game, 
 
 | | |
 |---|---|
-| Current version | **1.60.0** · Terminal Velocity, published. See [release notes](HANDOFF-1.60.md). |
-| Release branch | `claude/brave-babbage-ivkq4f`. All work is here; `main` is behind. |
+| Current version | **1.70.0** · Risk & Reward. Local review candidate on `review/1.70`, based on `3c30f5e`. See [release notes](HANDOFF-1.70.md). |
+| Release branch | `claude/brave-babbage-ivkq4f`. This is the integration target. `main` is behind. |
 | Last publication recorded here | **1.60.0** (version `1797090648-f2cb`), published December 12, 2026. |
 | Public link | https://claude.ai/artifact/S6uFHAoDfh7etndiHTkQL7 (artifact slug `cb476219-c51a-4213-866a-bbe0f991be28`, title "Fracture Fest", shared publicly) |
-| Test suite | 67 scripts. On 1.60, 66 passed in one 3-job run; `first-crash-warm.js` failed there under load and passed alone (see [1.60 integration](HANDOFF-1.60.md#integration-and-publish)). |
+| Test suite | 69 scripts passed across runs. The initial suite passed 68, followed by a test fixture fix and successful repeat of all seven unit scripts. See [1.70 checks](HANDOFF-1.70.md#verification). |
 | ElevenLabs | Starter plan, 44,967 credits a month. 486 used this period (1.52: 64, 1.53: 422). |
 
 ## 2. The game
@@ -19,6 +19,7 @@ Fracture Fest is a slapstick physics game in the browser (three.js and Rapier). 
 
 **Modes**
 - **Crash Arcade:** score damage. It has:
+  - Stunt Circuit, a five-stop trick tour with its own score, perk deck and record. Four loaded bails, four poses, rebounds and the Stunt Book also work in free Arcade.
   - bail timing and air tricks (flips, rolls, spins, doubles);
   - a combo up to 8× and crowd hype up to ×1.4;
   - bone fatigue: the same bone pays less each time;
@@ -29,6 +30,7 @@ Fracture Fest is a slapstick physics game in the browser (three.js and Rapier). 
   - Called Shot: the ER asks you to land on a body part;
   - mutators (Moon Day, Rocket Cart, Bouncy Castle, Glass Bones, Big Head, Bullet Time) and Set Dressing props.
 - **Safety Trials:** reach the crash mat with the least damage. Brake, tip your body in the air, and brace as the ring closes. It has landing judges, Bronze/Silver/Gold medals, Gear Shop credits, and stages that unlock in order.
+  - **Critical Condition** uses branching routes, medical drafts and HP carried into an airport evacuation. The player can send the cart, save the rider and earn Zero Copay.
   - **Iron Patient:** survive Safety stages on one health bar, against a rising crosswind.
   - **Daily Drill:** a daily Safety challenge, with a weekly board.
 - **Daily Shift:** the same Arcade course, mutators, set piece and target for everyone that day. It has streaks, a weekly board, and a friends board that works by shared codes, because the artifact host has no server.
@@ -81,10 +83,10 @@ A course descriptor is an entry in `COURSES`. It holds `id`, `name`, `start`, `l
 | `57-replay.js`, `57a-director.js`, `57b-ghost.js` | Replay (event jumps, frame step, scrub, best trick, clip and postcard export), ghosts |
 | `58-feedback.js` … `58e-toast.js` | Impact feedback, menu and controller navigation, X-ray scars, save transfer, achievement pop-up |
 | `59-aerial.js` … `59j-ambient.js` | Air control, tricks, trails, crowd, Meshy fans, tutorial, Called Shot, Set Dressing, camera, outfits, ambient motion |
-| `59l-terminal.js`, `59m-circuit.js` | Perks, synergies, tour routes, goals, score, boost choices, completion records and returning to Arcade |
+| `59a-style.js`, `59l-terminal.js`, `59l2-risk.js`, `59m-circuit.js` | Poses, Style, recovery, perks, synergies, tour routes, goals, score, boost choices, completion records and returning to Arcade |
 | `60-game.js` | HUD, game loop and state machine (`G.state`: `title`, `aim`, `ragdoll`, `settle`, …), menus, settings, and the `window.FF` test hook |
 
-**Save keys** (localStorage) are all `ff-*-v1` or `-v2`: settings, best, career, circuit, clock, course-records, daily, dressing, drill, friends, ghost, iron, mutators, paint, rank, ride, safety-gear, safety-judges, safety-records, stats, tutorial, wardrobe. Don't rename them; if a format changes, add a new version and migrate.
+**Save keys** (localStorage) are all `ff-*-v1` or `-v2`: settings, best, career, circuit, stunts, clock, course-records, daily, dressing, drill, friends, ghost, iron, mutators, paint, rank, ride, safety-gear, safety-judges, safety-records, stats, tutorial, wardrobe. Don't rename them; if a format changes, add a new version and migrate.
 
 ## 4. Build
 
@@ -103,7 +105,7 @@ A course descriptor is an entry in `COURSES`. It holds `id`, `name`, `start`, `l
 
 - Install: `npm ci --prefix tools/tests`. Chromium is preinstalled in the cloud sessions (`require('playwright')` works with `NODE_PATH=$(npm root -g)`).
 - One test: `NODE_PATH=$(npm root -g) node tools/tests/<name>.js` (most honour `FF_TEST_HTML` to point at another build).
-- Run all 67 test scripts in the background with
+- Run all 69 test scripts in the background with
   `NODE_PATH=$(npm root -g) FF_TEST_OUT=<dir> FF_TEST_JOBS=3 bash tools/run-tests.sh`. The results are in `<dir>/summary.txt` (`name exit=0`) and per-test logs.
   - `run-tests.sh` runs every `tools/tests/*.js` and `*.test.mjs` except six manual probes: padtest, reactmeasure, reacttest, reportshot, splash, titlecams.
 - Page hook for tests, `window.FF` (defined at the end of `src/60-game.js`):
@@ -167,7 +169,10 @@ For each release:
 
 ## 9. Open ideas
 
-Open after 1.60
+Open after the 1.70 candidate
+
+- **Critical Condition.** Compare the tradeoff between healing and salvage perks on low-gear saves. Check that the gentle airport launch feels fair on a physical phone.
+- **Stunt Circuit.** Watch whether players learn to release Flail before posing. Test a full tour with a physical controller and the thumb transition from Load to Bail on smaller screens.
 
 - **Circuit balance.** Compare standard versus double-stakes routes and watch which cards get passed over. Check whether an early Lead Foot makes the glass goal too easy.
 - **Airport.** Test a measured launch and a short bail with the other rides before putting the airport in a scheduled event. The existing Daily pool and Safety sequence are unchanged.
@@ -201,5 +206,6 @@ Open after 1.60
 | 1.56 | Rider texture at 1024 px (222 KB, same look); the guard walks over after the crash, whistles and tickets the rider, with a SECURITY row on the report |
 | 1.57 | Crash Circuit (three-stop tours with stacked boosts), refreshed Civic Center, Freight Yard and Drainpipe, replay event jumps, frame steps and framing, input, save, tutorial and wardrobe fixes. An outside candidate, integrated unchanged after review. |
 | 1.60 | Terminal Velocity, Airport Baggage Claim, breakable props, Crash Director and refreshed Parkade, Car Wash and Mercy General. An outside candidate, integrated unchanged after review. |
+| 1.70 | Risk & Reward candidate. Critical Condition, Stunt Circuit, Stunt Book, medical drafts, loaded bails, poses and rebound. [Notes](HANDOFF-1.70.md) |
 
 Designs and plans for the bigger features are in `docs/superpowers/specs/` and `docs/superpowers/plans/`.

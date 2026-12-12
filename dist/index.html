@@ -7,7 +7,7 @@
 <link rel="preload" href="models/rider.json" as="fetch" crossorigin>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fracture Fest</title>
-<meta name="application-version" content="1.60.0">
+<meta name="application-version" content="1.70.0">
 <meta name="claude:search" content="Fracture Fest is a 3D ragdoll physics crash game: launch a shopping cart or a hospital wheelchair down stairs, ramps, a parking garage and a car wash, bail at the edge and score points for every bruise and broken bone. It has a Crash Arcade with combos, air tricks, mutators and a daily challenge, and Safety Trials where you brake and brace to land softly. Cartoon city courses with an X-ray hit camera and an ER report card. Similar to stair-dismount and ragdoll stunt games.">
 <script>
   let reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -703,6 +703,34 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
 @keyframes cart-in{from{transform:translateX(-22px) rotate(-5deg);opacity:0}}
 @media(prefers-reduced-motion:reduce){#title.enter .title-cart{animation:none}}
 /* Ticket booth and pit stops */
+#mode-picker #carebtn{background:#103833;color:#9ef9e0;box-shadow:inset 0 0 0 1px #45aa9b}
+#style-line{margin-inline:auto;color:#ffdf70;font:14px/1.25 Bungee,system-ui;text-shadow:1px 2px 1px #041423;margin-top:4px;max-width:255px}
+#circuit .risk-links{display:grid;grid-template-columns:3fr 2fr;gap:9px;margin-top:12px}
+.risk-links button{border-radius:9px;min-height:46px;cursor:pointer;font:15px/1.1 Bungee,system-ui;color:#ffefcc;background:#243759;border:1px solid #587490}
+.risk-links #stunt-card{color:#221039;background:#d8baff;border-color:#f9e8ff}
+#circuit #stunt-card small{color:#563783;margin-left:6px}
+#circuit .risk-links button:hover{filter:brightness(1.16)}
+.risk-hero{display:flex;align-items:center;gap:20px;padding:20px 24px;background:repeating-linear-gradient(120deg,#fff0 0 12px,#fff2 12px 16px),#d7b9ff;border-radius:12px;color:#2c104e;box-shadow:inset 0 -4px #0002}
+.risk-hero.care{background-color:#76edbd;color:#083938}
+.risk-hero svg{width:62px;flex:none}.risk-hero b{display:block;font:34px/1.2 Bungee,system-ui}
+.risk-rules{list-style:none;counter-reset:rule;padding:0;display:grid;gap:14px;margin:20px 0}
+.risk-rules li{position:relative;padding-left:44px;color:#c6d4ec}
+.risk-rules li:before{counter-increment:rule;content:counter(rule,decimal-leading-zero);position:absolute;left:0;top:0;font:18px Bungee;color:#8df5dc}
+.risk-rules b,.stunt-entry b{color:#fff;display:block;font-weight:850;font-size:16px}
+.risk-copy{font-size:13px;color:#c6d4ec;margin-bottom:14px}.risk-copy b{color:#8df5dc}
+.stunt-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(162px,1fr));gap:7px}
+.stunt-entry{padding:9px 11px;background:#1f3049;border-radius:7px;font-size:12px;color:#bcd0ed}
+.stunt-entry.found{background:#134336}.stunt-entry.found b{color:#94f7c0}
+.care-summary .care-meter{display:block;height:9px;background:#102131;border-radius:5px;overflow:hidden;padding:0;margin:6px 0}
+.care-meter i{display:block;height:100%}
+@media(max-width:720px){
+ #carebtn span,#circuit #stunt-card small{display:none}
+ #style-line{font-size:11px;max-width:156px}
+ .risk-hero{gap:13px;padding:14px}.risk-hero svg{width:42px}.risk-hero b{font-size:25px}
+ .risk-links button{font-size:12px}.risk-rules{font-size:13px}
+ .stunt-grid{grid-template-columns:1fr 1fr}.stunt-entry b{font-size:13px}
+}
+@media(max-width:380px){#touch-controls .touch-actions{flex-direction:column;align-items:end}#touch-controls #touch-brake{min-height:44px}}
 #mode-picker #circuitbtn{color:#9ef9e0;background:#103833;box-shadow:inset 0 0 0 1px #45aa9b}
 #mode-picker #circuitbtn:hover{background:#15524b}
 #circuitbtn svg{width:16px;height:16px;vertical-align:-3px;margin-right:5px}
@@ -786,10 +814,13 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
 #tv-manifest div{margin-top:4px}
 #tv-manifest b{color:#ffdf75;margin-right:3px}
 @media(max-height:750px){
-  #circuit:has(#tv-start) header{padding:10px 0}
+  #circuit:has(#tv-start) header{padding:8px 0}
+  #circuit:has(#tv-start) .risk-links{margin-top:9px}
+  #circuit:has(#tv-start) .tour-stop>div{padding-block:5px}
+  #circuit:has(#tv-start) .tour-stops{gap:6px}
   #circuit:has(#tv-start) .tour-rules{margin:10px 0}
   #circuit:has(#tv-start) .tour-stops{margin-top:10px}
-  #circuit:has(#tv-start) .tour-stop svg{height:68px}
+  #circuit:has(#tv-start) .tour-stop svg{height:57px}
   #circuit:has(#tv-start) .tv-classics{margin:13px 0 6px}
   #circuit:has(#tv-start) footer{padding-top:10px}
 }
@@ -910,7 +941,7 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
 <div id="hud" class="hud hidden">
   <div id="voice-caption" role="status" aria-live="polite" hidden></div>
   <div id="logo">FRACTURE<span>FEST</span><small id="hud-course">Civic Center Steps</small></div>
-  <div id="scorebox"><div id="score">0</div><div id="scorelbl">POINTS</div><div id="ghostline" hidden></div><div id="iron-hud" hidden></div><div id="trickline" hidden></div><div id="called-chip" hidden></div><div class="score-multipliers"><div class="combo-group"><div id="combo">×1.0 <span >COMBO</span></div><div id="combobar"><i></i></div></div><div id="hype" aria-hidden="true">CROWD <b><i></i></b><span>×1</span></div></div></div>
+  <div id="scorebox"><div id="score">0</div><div id="scorelbl">POINTS</div><div id="ghostline" hidden></div><div id="iron-hud" hidden></div><div id="style-line" hidden></div><div id="trickline" hidden></div><div id="called-chip" hidden></div><div class="score-multipliers"><div class="combo-group"><div id="combo">×1.0 <span >COMBO</span></div><div id="combobar"><i></i></div></div><div id="hype" aria-hidden="true">CROWD <b><i></i></b><span>×1</span></div></div></div>
   <div id="feed"></div>
   <div id="dress-controls" hidden>
     <button id="dress-toggle" type="button" aria-controls="dress-panel" aria-expanded="false">Set dressing</button>
@@ -976,6 +1007,7 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
         <button type="button" data-mode="arcade" aria-pressed="true">Crash Arcade</button>
         <button type="button" data-mode="safety" aria-pressed="false">Safety Trials</button>
         <button type="button" data-mode="career" aria-pressed="false">Career</button>
+        <button type="button" hidden id="carebtn" aria-haspopup="dialog" aria-label="Critical Condition">✚ Critical<span> Condition</span></button>
         <button id="circuitbtn" type="button" aria-haspopup="dialog" aria-label="Crash Circuit"><svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path d="M1 1h2v18H1zM4 2h4v4H4zm8 0h4v4h-4zM8 6h4v4H8zm8 0h3v4h-3zM4 10h4v4H4zm8 0h4v4h-4z"/></svg>Circuit</button>
       </div>
       <div id="career-board" hidden></div>
