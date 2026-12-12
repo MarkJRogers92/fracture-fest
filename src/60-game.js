@@ -894,9 +894,9 @@ function syncBodies(resetWheels = false) {
 const otherCourse = o => o.parent === scene && Object.hasOwn(COURSES, o.name) && o !== courseGroup;
 // the X-ray look is warmed too; the warm-up leaves the cart as it found it
 Warm.look(on => { const cart = cartGroup.visible; setXray(on); cartGroup.visible = cart; });
-// a model that finished loading is warmed at the next quiet moment, never mid-run
+// what is new (a course, a model that finished loading) is warmed a little at a time on quiet screens, never mid-run
 function warmWhenQuiet() {
-  if (Warm.pending && !Replay.active && ['title', 'aim', 'report'].includes(G.state)) Warm.run(otherCourse);
+  if (Warm.pending && !Replay.active && ['title', 'aim', 'report'].includes(G.state)) Warm.run(otherCourse, 10);
 }
 function setXray(on) {
   if (on === G.xrayOn) return; G.xrayOn = on;
@@ -1581,7 +1581,7 @@ function chooseCourse(id, force = false, persistRide = true) {
     Replay.reset();
     selectCourse(id); buildPhysics(); positionIdleRider(); activeCourse.enter?.();
     G.cam.snap = true;
-    Warm.run(otherCourse);
+    Warm.soon();
   }
   updateHudCourse();
   placeCheckpointMarker();
@@ -2049,7 +2049,7 @@ function update(dt) {
 requestAnimationFrame(frame);
 // ---------- splash: warm up shaders, then wait for a key so the title arrives with sound ----------
 await __bootStep(0.92, 'Warming up the shaders…');
-try { Warm.run(otherCourse); composer.render(1 / 60); } catch (error) { console.warn('Shader warm-up skipped', error); }
+try { renderer.compile(scene, camera); composer.render(1 / 60); Warm.soon(); } catch (error) { console.warn('Shader warm-up skipped', error); }
 window.__boot?.(1, 'Ready');
 {
   const splash = $('loading');

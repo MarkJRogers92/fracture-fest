@@ -1,13 +1,17 @@
 // ================= WARM-UP =================
 // A material's shader is built, and its textures and shapes uploaded, the first time it is drawn. Much of a crash
-// stays hidden until the crash: the X-ray skeleton, impact debris, the fans who step into the front row near the
-// landing. Their first frame used to stall for 30-90 ms at the most dramatic moment of the first run.
-// Warm-up draws all of it once, off screen, while nothing is moving: on the loading screen, on a course's first visit
-// and when a model finishes loading. It remembers what it has drawn, so a later pass only draws what is new.
+// stays hidden until the crash: the X-ray skeleton, impact debris, the words over the crash, the fans who step into
+// the front row near the landing. Their first frame used to stall for 30-100 ms at the most dramatic moment of the
+// first run on a course.
+// Warm-up draws those hidden things once, off screen, a few at a time while the game is idle (the title, aiming,
+// the report), so the cost is spread over quiet frames instead of landing on the crash or on the loading screen.
+// It remembers what it has drawn, so it only draws what is new: a course's first visit, or a model that has just
+// finished loading. What is already in view is left alone: it loads as it always has.
 const Warm = (() => {
-  let done = new WeakSet(), signature = '', target = null, pending = false;
-  const templates = new Set();   // kept out of the scene and cloned in later (the fans)
-  const looks = [];              // switches that swap materials, warmed both ways (the X-ray)
+  const LAYER = 31;                // only the batch being warmed, and the lights, are drawn on this layer
+  let done = new WeakSet(), signature = '', target = null, pending = false, eye = null;
+  const templates = new Set();     // kept out of the scene and cloned in later (the fans)
+  const looks = [];                // switches that swap materials, warmed both ways (the X-ray)
   const drawable = o => o.isMesh || o.isPoints || o.isLine || o.isSprite;
   const materials = o => [].concat(o.material).filter(Boolean);
   const fresh = o => materials(o).some(m => !done.has(m)) || (o.geometry && !done.has(o.geometry));
@@ -20,40 +24,57 @@ const Warm = (() => {
     return [renderer.shadowMap.enabled, renderer.shadowMap.type, scene.fog?.type, scene.environment?.uuid, lights.sort().join()].join('|');
   }
 
-  // skip(object): a subtree to leave out (another course's cached set)
-  function run(skip = () => false) {
-    pending = false;
+  // skip(object): a subtree to leave out (another course's cached set). budget: milliseconds to spend in this call;
+  // what is left waits for the next call. Returns true once nothing is left.
+  function run(skip = () => false, budget = Infinity) {
+    const start = performance.now();
     const now = lighting(scene);
     if (now !== signature) { done = new WeakSet(); signature = now; }
     const undo = [], parked = [];
     const set = (o, key, value) => { if (o[key] !== value) { undo.push([o, key, o[key]]); o[key] = value; } };
+    let left = false;
     for (const t of templates) if (!t.parent) { scene.add(t); parked.push(t); }
     try {
+      target ??= new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType });
+      eye ??= new THREE.PerspectiveCamera();
+      eye.copy(camera); eye.layers.set(LAYER);
       for (const on of looks.length ? [true, false] : [false]) {
+        // objects whose material the look changes
+        const before = new Map(), swapped = new Set();
+        if (on) scene.traverse(o => { if (drawable(o)) before.set(o, o.material); });
         for (const l of looks) l(on);
+        for (const [o, material] of before) if (o.material !== material) swapped.add(o);
         // the overlay (pop-up words over the crash) is drawn without fog or lights, so its shaders are its own
         for (const world of [scene, overlayScene]) {
           const draw = [];
-          (function walk(o) {
+          (function walk(o, hidden) {
             if (o !== world && skip(o)) return;
-            if (drawable(o) && fresh(o)) draw.push(o);
-            for (const c of o.children) walk(c);
-          })(world);
-          if (!draw.length) continue;
-          const mark = undo.length;
-          for (const o of draw) {
-            for (let q = o; q && q !== world; q = q.parent) set(q, 'visible', true);
-            set(o, 'frustumCulled', false);
-            if (o.isInstancedMesh && o.count === 0) set(o, 'count', 1);
+            hidden ||= !o.visible || parked.includes(o);
+            if (drawable(o) && fresh(o) && (hidden || swapped.has(o) || (o.isInstancedMesh && o.count === 0))) draw.push(o);
+            for (const c of o.children) walk(c, hidden);
+          })(world, false);
+          const lit = [];
+          if (draw.length) world.traverse(o => { if (o.isLight) lit.push(o); });
+          for (let i = 0; i < draw.length && !left; i += 12) {
+            if (performance.now() - start > budget) { left = true; break; }
+            const batch = draw.slice(i, i + 12), mark = undo.length;
+            for (const l of lit) set(l.layers, 'mask', l.layers.mask | 1 << LAYER);
+            for (const o of batch) {
+              for (let q = o; q && q !== world; q = q.parent) set(q, 'visible', true);
+              set(o, 'frustumCulled', false);
+              set(o.layers, 'mask', o.layers.mask | 1 << LAYER);
+              if (o.isInstancedMesh && o.count === 0) set(o, 'count', 1);
+            }
+            const previous = renderer.getRenderTarget();
+            renderer.setRenderTarget(target);
+            renderer.render(world, eye);
+            renderer.setRenderTarget(previous);
+            for (const o of batch) { for (const m of materials(o)) done.add(m); if (o.geometry) done.add(o.geometry); }
+            while (undo.length > mark) { const [o, key, value] = undo.pop(); o[key] = value; }
           }
-          target ??= new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType });
-          const previous = renderer.getRenderTarget();
-          renderer.setRenderTarget(target);
-          renderer.render(world, camera);
-          renderer.setRenderTarget(previous);
-          for (const o of draw) { for (const m of materials(o)) done.add(m); if (o.geometry) done.add(o.geometry); }
-          while (undo.length > mark) { const [o, key, value] = undo.pop(); o[key] = value; }
+          if (left) break;
         }
+        if (left) break;
       }
     } finally {
       for (const l of looks) l(false);
@@ -61,11 +82,13 @@ const Warm = (() => {
       for (const t of parked) scene.remove(t);
       renderer.shadowMap.needsUpdate = true;
     }
+    pending = left;
+    return !left;
   }
 
   return {
     run,
-    // a model has arrived: warm it at the next quiet moment
+    // something new has arrived (a model, a course): warm it at the next quiet moment
     soon() { pending = true; },
     get pending() { return pending; },
     keep(template) { templates.add(template); pending = true; },
