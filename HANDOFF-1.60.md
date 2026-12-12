@@ -132,6 +132,16 @@ Both builds need about 20 title and aim frames to finish warming. Software rende
 
 **Screenshots.** Desktop 1280 × 720 and iPhone 13: the airport aim, crash and report, the garage, wash and Mercy aim screens, course cards, the Circuit menu with the Terminal Velocity card, a perk hand, a route choice, the pause manifest, the second stop, the instant replay and a two-shot Crash reel. All layouts fit, and no page errors appeared. The web build served over local HTTP reached the title as 1.60.0, opened the airport, and made no failed requests.
 
+**Speed check.** `tools/perf-compare.js` against the 1.57 offline build, iPhone 13 emulation at the Performance setting, mid-crash, averaging rounds 1 to 3 (120 painted frames each). This independent pass ran alone on the host after the other checks finished.
+
+| Course | 1.57 ms | 1.60 ms | Change | Frames over 33 ms | Draw calls |
+|---|---:|---:|---:|---|---|
+| Skyline Parkade | 10.10 | 9.03 | −10.6% | 4 → 1 | 341 → 337 |
+| Suds City Car Wash | 9.60 | 8.40 | −12.5% | 6 → 1 | 269 → 261 |
+| Mercy General Ramp | 8.60 | 7.67 | −10.9% | 1 → 0 | 256 → 240 |
+
+The host was slower than in the candidate's pass, so the absolute times are higher, but 1.60 is faster than 1.57 on all three refreshed courses, with fewer slow frames. The candidate's own pass had the Parkade 2.6% slower with more slow frames; this pass does not repeat that, so treat Parkade pacing as a phone check rather than a known regression.
+
 **Publish.** Published to the existing public artifact as version `1797090648-f2cb` (from `1797061741-3cb6`) on December 12, 2026. Only `index.html`, `game.js` and `sfx/amb_airport.mp3` were sent. The link, title and public sharing are unchanged. The live hashes read back from the artifact:
 
 | Live file | Bytes | SHA-256 |

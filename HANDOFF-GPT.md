@@ -19,7 +19,7 @@ This is a briefing for another AI model or developer picking up Fracture Fest. I
 | Repository | `github.com/MarkJRogers92/fracture-fest`, branch `claude/brave-babbage-ivkq4f` (all work is here; `main` is behind) |
 | Base for your work | The branch head when you start. Write its commit hash down and say it in your handback. |
 | Test suite | 67 tests. `first-crash-warm.js` can time out in a 3-job run on a slow host (the warm-up needs more title and aim frames than software rendering draws); it passes alone. |
-| Last speed check | 1.55, mid-crash on an emulated iPhone 13 (means): Civic Center Steps 8.0 ms, Freight Yard 7.9 ms |
+| Last speed check | 1.60 against 1.57, mid-crash on an emulated iPhone 13 (means): Skyline Parkade 9.0 ms (−10.6%), Car Wash 8.4 ms (−12.5%), Mercy General 7.7 ms (−10.9%) |
 
 ## 2. The game
 
