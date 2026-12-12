@@ -1,5 +1,9 @@
-"""Build the original Gutterball ambience. Run from the repository root.
+"""Build the original (1.71.0) synthesized Gutterball ambience. Run from the repository root.
 Requires numpy and ffmpeg. This is an authoring tool only.
+
+Since 1.71.1 the shipped assets/sfx/amb_bowling.mp3 is an ElevenLabs sound effect
+(see HANDOFF-1.71.1.md), looped and levelled to match the other course beds. Running
+this script overwrites it with the older synthesized loop.
 """
 from pathlib import Path
 import subprocess

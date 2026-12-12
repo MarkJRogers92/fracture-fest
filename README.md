@@ -18,7 +18,7 @@ On other courses, break props and panes less than 1.4 seconds apart to build a *
 
 ## Sound and graphics
 
-**Settings → Banter** has four choices. Off skips dialogue and jokes. Reports only keeps the written punchlines. Regular adds recorded rider and mall speech. Read aloud if available also reads the report with an installed English voice. Leave sound on and the report open for a moment. If there is no suitable voice, the joke stays on the page.
+**Settings → Banter** has four choices. Off skips dialogue and jokes. Reports only keeps the written punchlines. Regular adds recorded rider and mall speech, and a cast of eight voices reads every other report joke out loud. Every report out loud reads all of them. Leave sound on and the report open for a moment. Every joke has a recording; if one ever does not, Every report out loud falls back to an installed English voice, and otherwise the joke stays on the page. Some jokes are crude. Reports only keeps them silent; Off skips them.
 
 For flickering surfaces, try **Settings → Graphics → Stable**. This limits resolution and disables shadows and extra lighting effects. **Reduce motion and flashes** is a separate option for camera movement and impact effects.
 
