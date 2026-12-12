@@ -261,9 +261,24 @@ function huckSpan() {
   if (G.huckFrom != null) return { from: G.huckFrom, end };
   // ramps speed the cart up on the approach, so size the window for the speed it will have by then
   const vz = cartBody ? Math.max(cartBody.linvel().z, 0) : 0;
-  const ahead = vz + Math.max(G.approachAccel || 0, 0) * (HUCK_READY_S + HUCK_WINDOW_S / 2);
+  const ahead = course.rideRamps && cartBody ? windowSpeed(course, end) : vz + Math.max(G.approachAccel || 0, 0) * (HUCK_READY_S + HUCK_WINDOW_S / 2);
   const from = Math.max(Math.min(course.lip - course.huckBack, end - ahead * HUCK_WINDOW_S), course.start.z + 1);
   return { from, end };
+}
+// The speed the cart will carry at z: what it has now plus the drop still ahead of it. Unlike a measured
+// acceleration it does not jump when a cart that skipped down a steep run-in touches down, so the window start
+// it sets holds still. Rolling friction makes it a slight overestimate: the cues come a touch early, never late.
+function arrivalSpeed(z, p = cartBody.translation(), v = cartBody.linvel()) {
+  const vz = Math.max(v.z, 0);
+  if (!activeCourse.rideRamps) return vz;
+  const drop = Math.max(groundAt(0, p.z) - groundAt(0, z), 0);
+  return Math.max(vz, Math.sqrt(vz * vz + v.y * v.y + 2 * Math.abs(Mutators.gravity()) * drop));
+}
+// the fastest the cart will go anywhere in the window: a dip before a kicker lip is quicker than the lip itself
+function windowSpeed(course, end) {
+  let top = 0;
+  for (let i = 0; i <= 6; i++) top = Math.max(top, arrivalSpeed(lerp(course.lip - 2 * course.huckBack, end, i / 6)));
+  return top;
 }
 function canHuck(p = cartBody.translation()) {
   const course = activeCourse, { from, end } = huckSpan();
@@ -274,7 +289,8 @@ function canHuck(p = cartBody.translation()) {
 // Where the cart is relative to the window: seconds until it opens, or seconds since it closed.
 function bailTiming(p = cartBody.translation(), v = cartBody.linvel()) {
   const { from, end } = huckSpan(), vz = Math.max(v.z, 0.5);
-  if (p.z < from) return { phase: 'approach', lead: (from - p.z) / vz };
+  // a cart still speeding up (the bowling run-in drops 3.4 m) reaches the window sooner than its speed alone says
+  if (p.z < from) return { phase: 'approach', lead: 2 * (from - p.z) / (vz + Math.max(arrivalSpeed(from, p, v), vz)) };
   if (p.z <= end && canHuck(p)) return { phase: 'open', lead: 0 };
   return { phase: 'past', lag: Math.max(p.z - end, 0) / vz };
 }
@@ -1243,6 +1259,7 @@ function showReport() {
   const bailNote = RUN.bailTiming && (RUN.bailTiming.early
     ? `Early by ${RUN.bailTiming.s.toFixed(2)} s · wait until the ${activeCourse.lipName} strip turns orange for a perfect bail.`
     : `Late by ${RUN.bailTiming.s.toFixed(2)} s · bail as soon as the ${activeCourse.lipName} strip turns orange.`);
+  // a mistimed bail keeps its early/late note; the rebound lesson takes the line only when there is none
   const runTip = RUN.huck ? `Perfect bail · ${RUN.maxAir.toFixed(1)} s best airtime` : bailNote || `Bail when the ${activeCourse.lipName} strip turns orange for extra lift.`;
   const circuitHTML = Circuit.finish(baseTotal);
   const courseFirst = Boolean(Career.active || Daily.active || Circuit.active);
@@ -1257,7 +1274,7 @@ function showReport() {
     <div class="report-actions">${Circuit.active ? '<button class="btn" id="tour-next" data-pad-default>'+(Circuit.leg===Circuit.length?'New tour':Circuit.terminal?'Pick perk':'Pick boost')+'</button>' : ''}<button class="btn" id="againbtn">Retry (R)</button>${Replay.reportButtons()}${RUN.style ? '<button type="button" class="quiet ff-school-open" aria-haspopup="dialog">Stunt Book</button>' : ''}<button class="quiet" id="coursesbtn">${Circuit.active?'Exit tour':'Courses'}</button></div></div>
     ${circuitHTML}${RUN.smashChain?.points ? `<p class="lane-score"><b>Domino · ${RUN.smashChain.best} breaks linked</b> · +${fmt(RUN.smashChain.points)} pts</p>` : ''}${RUN.pinCount != null ? `<p class="lane-score"><b>${RUN.strike ? 'STRIKE! · ' : ''}${RUN.pinCount}/10 pins</b> · +${fmt(RUN.pinBonus)} pts</p>` : ''}${RUN.style ? Style.recap() : ''}
     ${career?.html ?? ''}
-    <p class="trial-tip report-note">${[(Rebound.tip() || runTip).replace(/\.$/, ''), ghostNote, ghostSaved && 'New ghost saved'].filter(Boolean).join(' · ')}${Replay.bailLink()}</p>
+    <p class="trial-tip report-note">${[(bailNote || Rebound.tip() || runTip).replace(/\.$/, ''), ghostNote, ghostSaved && 'New ghost saved'].filter(Boolean).join(' · ')}${Replay.bailLink()}</p>
     ${withAchievements(rank.html, achieved)}
     ${unlockHTML}${dailyHTML}
     ${objectivesHTML}

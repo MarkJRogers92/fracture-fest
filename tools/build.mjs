@@ -64,7 +64,10 @@ const fans = (await Promise.all(['a', 'b', 'c', 'd', 'e'].map(async k => { try {
 // sound effect samples (assets/sfx/*.mp3) ride along as one JSON block of base64 strings
 const sfxFiles = (await readdir('assets/sfx')).filter(file => file.endsWith('.mp3')).sort();
 const sfx = Object.fromEntries(await Promise.all(sfxFiles.map(async file => [file.slice(0, -4), (await readFile('assets/sfx/' + file)).toString('base64')])));
-const html = head.replace('<!-- RIDER_ASSET -->', `<script type="application/octet-stream" id="meshy-rider-glb">${rider}</script>\n<script type="application/octet-stream" id="meshy-medic-glb">${medic}</script>\n<script type="application/octet-stream" id="meshy-patient-glb">${patient}</script>${guard}${attendant}${showpieces}\n${fans.join('\n')}\n<script type="application/json" id="sfx-data">${JSON.stringify(sfx)}</script>`) + script + '\n</script>\n<!--\n' + notices.join('\n\n') + '\n-->\n</body>\n</html>\n';
+// recorded banter reads (assets/voice/<banterKey>.mp3): one inert block per clip, so the page decodes only the line it shows
+const voiceFiles = (await readdir('assets/voice').catch(() => [])).filter(file => /^[0-9a-f]{8}\.mp3$/.test(file)).sort();
+const voiceTags = (await Promise.all(voiceFiles.map(async file => `<script type="application/octet-stream" id="vo-${file.slice(0, 8)}">${(await readFile('assets/voice/' + file)).toString('base64')}</script>`))).join('\n');
+const html = head.replace('<!-- RIDER_ASSET -->', `<script type="application/octet-stream" id="meshy-rider-glb">${rider}</script>\n<script type="application/octet-stream" id="meshy-medic-glb">${medic}</script>\n<script type="application/octet-stream" id="meshy-patient-glb">${patient}</script>${guard}${attendant}${showpieces}\n${fans.join('\n')}\n<script type="application/json" id="sfx-data">${JSON.stringify(sfx)}</script>\n${voiceTags}`) + script + '\n</script>\n<!--\n' + notices.join('\n\n') + '\n-->\n</body>\n</html>\n';
 await writeFile('index.html.tmp', html);
 await rename('index.html.tmp', 'index.html');
 console.log(`Built offline index.html (${(Buffer.byteLength(html) / 1024 / 1024).toFixed(1)} MB)`);
@@ -191,7 +194,8 @@ const models = [['meshy-rider-glb', 'rider'], ['meshy-medic-glb', 'medic'], ['me
 await rm('dist', { recursive: true, force: true });
 await mkdir('dist/models', { recursive: true });
 await mkdir('dist/sfx', { recursive: true });
-const shipped = { rapier: 'rapier.wasm', models: {}, sfx: sfxFiles.map(file => file.slice(0, -4)) };
+await mkdir('dist/voice', { recursive: true });
+const shipped = { rapier: 'rapier.wasm', models: {}, sfx: sfxFiles.map(file => file.slice(0, -4)), voice: voiceFiles.map(file => file.slice(0, 8)) };
 for (const [id, name] of models) {
   let glb;
   try { glb = await readFile(`assets/${name}.glb`); } catch { continue; }
@@ -199,6 +203,7 @@ for (const [id, name] of models) {
   shipped.models[id] = `models/${name}.json`;
 }
 for (const file of sfxFiles) await writeFile(`dist/sfx/${file}`, await readFile('assets/sfx/' + file));
+for (const file of voiceFiles) await writeFile(`dist/voice/${file}`, await readFile('assets/voice/' + file));
 const moduleTag = '<script type="module">';
 if (!head.trimEnd().endsWith(moduleTag)) throw new Error('src/00-head.html should end with the module script tag');
 // Start every file the title screen needs at once: otherwise the physics engine only starts downloading after
@@ -217,4 +222,4 @@ if (!rapierMatch) throw new Error('Rapier wasm not found in the bundle: update t
 await writeFile('dist/rapier.wasm', Buffer.from(rapierMatch[2], 'base64'));
 const webGame = result.outputFiles[0].text.replace(rapierCall, 'module_or_path:globalThis.__ffFiles.rapier');
 await writeFile('dist/game.js', webGame);
-console.log(`Built web dist/ (index.html ${(Buffer.byteLength(webHTML) / 1024).toFixed(0)} KB, game.js ${(webGame.length / 1024 / 1024).toFixed(1)} MB, rapier.wasm ${(rapierMatch[2].length * 3 / 4 / 1024 / 1024).toFixed(1)} MB, ${Object.keys(shipped.models).length} models, ${shipped.sfx.length} sounds)`);
+console.log(`Built web dist/ (index.html ${(Buffer.byteLength(webHTML) / 1024).toFixed(0)} KB, game.js ${(webGame.length / 1024 / 1024).toFixed(1)} MB, rapier.wasm ${(rapierMatch[2].length * 3 / 4 / 1024 / 1024).toFixed(1)} MB, ${Object.keys(shipped.models).length} models, ${shipped.sfx.length} sounds, ${shipped.voice.length} voice lines)`);

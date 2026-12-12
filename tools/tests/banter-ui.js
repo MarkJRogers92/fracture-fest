@@ -1,5 +1,6 @@
-// Exercise the real settings, report, retry and subtitle flow. Stub only device
-// speech, since the test browser may have no speakers or installed voices.
+// Exercise the real settings, report, retry and subtitle flow. Recorded reads play
+// for real; device speech is stubbed, since the test browser may have no voices.
+// A last pass removes the recordings to prove "Every report" falls back to it.
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -28,7 +29,12 @@ const { chromium } = require('playwright');
     await page.waitForFunction(() => FF.SFX.loaded() >= 50, null, { timeout: 60000 });
     assert.equal(await page.locator('#banter').inputValue(), 'normal');
     const quotes = new Set();
-    for (const choice of ['off', 'reports', 'normal', 'extra']) {
+    const keyOf = text => page.evaluate(async text => (await import('data:text/javascript,' + encodeURIComponent(
+      'export const k=t=>{let h=0x811c9dc5;for(let i=0;i<t.length;i++)h=Math.imul(h^t.charCodeAt(i),0x01000193)>>>0;return h.toString(16).padStart(8,"0")}'))).k(text), text);
+    assert.equal(await page.evaluate(() => document.querySelectorAll('script[id^="vo-"]').length), 260);
+    for (const [pass, choice] of ['off', 'reports', 'normal', 'extra', 'extra'].entries()) {
+      if (pass === 4) await page.evaluate(() => document.querySelectorAll('script[id^="vo-"]').forEach(el => el.remove()));
+      const before = await page.evaluate(() => FF.Banter.voiced.length);
       const result = await page.evaluate(choice => {
         const el = id => document.getElementById(id);
         el('settingsbtn').click();
@@ -58,7 +64,10 @@ const { chromium } = require('playwright');
       assert.equal(!!result.quote, choice !== 'off');
       if (result.quote) { assert.ok(result.visible); assert.ok(!quotes.has(result.quote)); quotes.add(result.quote); }
       await page.waitForTimeout(1550);
-      assert.deepEqual(await page.evaluate(() => said), choice === 'extra' ? [[result.quote, 'en-GB', 0.4]] : []);
+      const voiced = await page.evaluate(n => FF.Banter.voiced.slice(n), before);
+      assert.deepEqual(voiced, pass === 2 || pass === 3 ? [await keyOf(result.quote)] : []);
+      assert.deepEqual(await page.evaluate(() => said), pass === 4 ? [[result.quote, 'en-GB', 0.4]] : []);
+      await page.evaluate(() => { said.length = 0; });
       await page.evaluate(() => document.getElementById('coursesbtn').click());
     }
     assert.equal(await page.evaluate(() => said.at(-1)), 'stop');

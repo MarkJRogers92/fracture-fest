@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import { banter, banterTopics, makeBanterDeck } from '../../src/modules/banter.mjs';
+import { banter, banterTopics, makeBanterDeck, banterKey } from '../../src/modules/banter.mjs';
 
 const clean = { injuries: [] };
 const hit = { injuries: [{ key: 'skull' }, { part: 'pelvis' }], style: { rebounds: 1, poses: 2 }, fractures: 6 };
@@ -19,6 +19,19 @@ test('Every course has original, short, voiced-as-printed material', () => {
   assert.deepEqual(banterTopics(clean, 'garage', 'cart', { passed: true }), ['garage', 'cart', 'clean', 'passed']);
   assert.deepEqual(banterTopics(hit, 'mall', 'gurney', { passed: false }),
     ['mall', 'gurney', 'injury', 'missed', 'rebound', 'style', 'pileup', 'head', 'seat']);
+});
+
+test('Every printed line has its own recorded read, and no recording is orphaned', () => {
+  const keys = Object.values(banter).flat().map(q => banterKey(q.text));
+  assert.equal(new Set(keys).size, keys.length);
+  assert.equal(banterKey('a'), 'e40c292c'); // FNV-1a 32-bit reference value
+  const clips = readdirSync(new URL('../../assets/voice/', import.meta.url)).filter(f => f.endsWith('.mp3'));
+  assert.deepEqual(clips.map(f => f.slice(0, -4)).sort(), [...keys].sort());
+  for (const f of clips) {
+    const bytes = readFileSync(new URL('../../assets/voice/' + f, import.meta.url));
+    assert.ok(bytes.length > 4000 && bytes.length < 40000, f);
+    assert.ok(bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0 || bytes.subarray(0, 3).toString() === 'ID3', f);
+  }
 });
 
 test('Identical retries exhaust the full eligible deck before any repeat', () => {
@@ -38,7 +51,7 @@ test('Identical retries exhaust the full eligible deck before any repeat', () =>
 
 function fixture() {
   const source = name => readFileSync(new URL('../../src/' + name, import.meta.url), 'utf8');
-  const timers = new Set(), spoken = [], voices = [];
+  const timers = new Set(), spoken = [], voices = [], played = [], fetched = [];
   let note = null;
   const caption = {}, totals = { querySelector: () => note, append: n => { note = n; } };
   const synth = {
@@ -47,26 +60,27 @@ function fixture() {
   const ctx = {
     currentTime: 0, state: 'running',
     decodeAudioData: async () => ({ duration: 1 }),
-    createGain: () => ({ gain: { cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime() {} }, connect() {} }),
-    createBufferSource: () => ({ playbackRate: {}, start() {}, stop() {}, connect() {} }),
+    createGain: () => ({ gain: { cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime() {}, setTargetAtTime() {} }, connect(to) { this.to = to; } }),
+    createBufferSource: () => ({ playbackRate: {}, start() { played.push(this); }, stop() { this.stopped = true; }, connect(to) { this.to = to; } }),
   };
   const globals = {
-    settings: { volume: 40, banter: 'normal', captions: true }, AU: { ctx }, Vehicles: { current: { id: 'chair' } },
+    settings: { volume: 40, banter: 'normal', captions: true }, AU: { ctx, dry: { bus: 'dry' } }, Vehicles: { current: { id: 'chair' } },
     activeCourse: { id: 'garage' }, G: { state: 'rolling' }, Replay: { active: false }, RUN: clean, isSafety: () => false,
     document: {
-      getElementById: () => caption, head: { append() {} }, addEventListener() {}, querySelector: () => totals,
+      getElementById: id => id.startsWith('vo-') ? null : caption, head: { append() {} }, addEventListener() {}, querySelector: () => totals,
       createElement: () => ({ append(...nodes) { this.nodes = nodes; } }),
     },
     SpeechSynthesisUtterance: class { constructor(text) { this.text = text; } },
     window: { speechSynthesis: synth, addEventListener() {} },
     setTimeout: fn => { timers.add(fn); return fn; }, clearTimeout: fn => timers.delete(fn),
-    makeBanterDeck, rand: () => 1,
+    makeBanterDeck, banterKey, rand: () => 1, SHIPPED: { voice: [] },
+    fetch: async url => { fetched.push(url); return { ok: true, arrayBuffer: async () => new ArrayBuffer(8) }; },
     loadSounds: visit => ['vo_chair', 'vo_okay', 'pa_cart', 'fall'].forEach(name => visit(name)),
   };
   const api = runInNewContext(source('50b-sfx.js') + '\n' +
     source('50c-banter.js').replace(/^import .*$/m, '') + '\n({ SFX, Banter })', globals);
   const flush = () => { for (const fn of timers) { timers.delete(fn); fn(); } };
-  return { ...globals, ...api, flush, caption, synth, voices, spoken, report() { note = null; api.Banter.showReport(); return note; } };
+  return { ...globals, ...api, flush, caption, synth, voices, spoken, played, fetched, report() { note = null; api.Banter.showReport(); return note; } };
 }
 
 test('The ride complaint survives retry history, respects a clock floor, and stops on demand', async () => {
@@ -105,6 +119,33 @@ test('Report narration uses only local English voices, obeys volume, and never l
   assert.equal(spoken[0].voice, voices[2]);
   assert.equal(spoken[0].volume, 0.4);
   SFX.reset(); assert.equal(synth.cancelled, true);
+});
+
+test('Recorded reads play on the dry bus, alternate on Regular, never fall back to device speech, and stop cleanly', async () => {
+  const { settings, voices, spoken, played, fetched, report, G, flush, SHIPPED, Banter, AU } = fixture();
+  const settle = () => new Promise(r => setTimeout(r, 0));
+  const run = async () => { const n = report(); flush(); await settle(); flush(); await settle(); return n.nodes[2].textContent; };
+  G.state = 'report';
+  voices.push({ localService: true, lang: 'en-GB' });
+  SHIPPED.voice = Object.values(banter).flat().map(q => banterKey(q.text));
+  const lines = [];
+  for (let i = 0; i < 4; i++) lines.push(await run());
+  assert.deepEqual([...Banter.voiced], [banterKey(lines[0]), banterKey(lines[2])]);
+  assert.deepEqual(fetched, [`voice/${banterKey(lines[0])}.mp3`, `voice/${banterKey(lines[2])}.mp3`]);
+  assert.ok(played.every(src => src.to.to === AU.dry));
+  settings.banter = 'extra';
+  lines.push(await run(), await run());
+  assert.deepEqual([...Banter.voiced.slice(2)], [banterKey(lines[4]), banterKey(lines[5])]);
+  assert.equal(spoken.length, 0);
+  // A retry before the decode finishes must not start the old line.
+  report(); flush(); Banter.stop(); await settle(); await settle();
+  assert.equal(Banter.voiced.length, 4);
+  settings.volume = 0; await run(); settings.volume = 40;
+  G.state = 'rolling'; await run(); G.state = 'report';
+  assert.equal(Banter.voiced.length, 4);
+  assert.equal(played.length, 4);
+  await run(); Banter.stop();
+  assert.equal(played.at(-1).stopped, true);
 });
 
 test('Special-event jokes follow the results and stay out of unrelated runs', () => {

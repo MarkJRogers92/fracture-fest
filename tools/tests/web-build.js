@@ -7,6 +7,8 @@
 // - No model texture is over 256 KB (1.56: the rider's went from a 2048 px, 658 KB JPEG to 1024 px, 222 KB, which
 //   looks the same on screen; the title close-up is the largest the rider ever appears).
 // - A Crash Arcade run plays to the report with no console errors or failed requests.
+// - 1.71: the 260 recorded banter reads ship as voice/<key>.mp3. The report fetches only the one line it voices,
+//   and plays it (Regular banter voices the first report).
 const assert = require('node:assert/strict');
 const http = require('node:http');
 const fs = require('node:fs');
@@ -91,6 +93,11 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'applic
     });
     console.log('run', JSON.stringify(run));
     assert.equal(run.state, 'report');
+    assert.equal(fs.readdirSync(path.join(root, 'voice')).length, 260);
+    assert.equal(await page.evaluate(() => window.__ffFiles.voice.length), 260);
+    await page.waitForFunction(() => FF.Banter.voiced.length === 1, null, { timeout: 10000 });
+    const voicedKey = await page.evaluate(() => FF.Banter.voiced[0]);
+    assert.deepEqual(served.filter(f => f.startsWith('voice/')), [`voice/${voicedKey}.mp3`], 'the report fetches only the line it voices');
     for (const kind of ['game.js', 'rapier.wasm', 'models/rider.json', 'models/rider-0.jpg', 'models/fan-e-0.jpg', 'sfx/whoosh.mp3']) assert.ok(served.includes(kind), `${kind} was never requested`);
     assert.deepEqual(errors, []);
 
