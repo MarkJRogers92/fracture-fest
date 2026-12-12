@@ -5,7 +5,38 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { chromium } = require('playwright');
 
+// A landing can continue past a sign after the impact. Test the actual lens
+// picker on a short recording with an obstruction only at the end of the shot.
+async function checkSightlines() {
+  const THREE = await import('three'), RAPIER = require('@dimforge/rapier3d-compat');
+  await RAPIER.init();
+  const V3 = (...args) => new THREE.Vector3(...args);
+  const world = new RAPIER.World(V3()), courseGroup = new THREE.Group();
+  const source = require('node:fs').readFileSync(path.join(__dirname, '../../src/57a-director.js'), 'utf8');
+  const lens = require('node:vm').runInNewContext(source + '\ncrashLens', {
+    THREE, RAPIER, V3, world, courseGroup, camera:new THREE.PerspectiveCamera(),
+    cartGroup:new THREE.Group(), propBodies:[], ORDER:['chest','head'],
+    GRP:{WORLD:1}, groups:(a,b)=>(a<<16)|b, solidHit:()=>true, groundAt:()=>0
+  });
+  const poses = [-1,0,1].map(z=>({time:z, transforms:[
+    0,0,0,0,0,0,1, 0,0,0,0,0,0,1, 0,1,z,0,0,0,1, 0,1.5,z,0,0,0,1
+  ]}));
+  const pick = () => lens(poses, {id:'after', at:0});
+  try {
+    const open = pick();
+    const sign = new THREE.Mesh(new THREE.BoxGeometry(.14,.14,.14));
+    sign.position.copy(open).lerp(V3(0,1.5,1),.5);
+    courseGroup.add(sign);
+    assert.ok(pick().distanceTo(open)>1, 'keep the head clear at the end of the shot');
+    courseGroup.remove(sign);
+    world.createCollider(RAPIER.ColliderDesc.cuboid(20,10,.03).setTranslation(0,0,open.z+.18));
+    world.step();
+    assert.ok(pick().z < open.z-.14, 'keep the tripod back from the window frame');
+  } finally { world.free(); }
+}
+
 (async () => {
+  await checkSightlines();
   const browser = await chromium.launch({ executablePath: process.env.FF_CHROMIUM_PATH || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });

@@ -104,23 +104,26 @@ function crashLens(poses, shot) {
   // Try shoulders in pairs, then get above a crowded landing. If nothing
   // works, keep the original chase angle for the whole shot. No flickering.
   courseGroup.updateMatrixWorld(true);
+  const clearance = new RAPIER.Ball(.30), upright = new THREE.Quaternion();
+  const walls = groups(0xffff, GRP.WORLD);
   for (const turn of [1.21, -1.21, 1.93, -1.93, 2.45, -2.45]) {
     const yaw = direction + (air || bounce ? -turn : turn);
     const radius = air ? 3.7 : 3.15;
     const eye = center.clone().add(V3(Math.sin(yaw) * radius, 0, Math.cos(yaw) * radius));
     const high = bounce || Math.abs(turn) > 2;
     eye.y = Math.max(groundAt(eye.x, eye.z) + .42, center.y + (high ? 2.1 : air ? -1.45 : -.96));
-    // An eye inside a solid wall can see through its back face.
+    // A clear centre ray can still put the edge of the picture inside
+    // the airport's window frame. Leave room around the lens as well.
+    if (world.intersectionWithShape(eye, upright, clearance, undefined, walls)) continue;
     const dir = eye.clone().sub(center), len = dir.length();
-    if (world.castRay(new RAPIER.Ray(center, dir.divideScalar(len)), len + .15, true, undefined,
-      groups(0xffff, GRP.WORLD))) continue;
+    if (world.castRay(new RAPIER.Ray(center, dir.divideScalar(len)), len + .15, true, undefined, walls)) continue;
     if ([frame, poses[0], poses.at(-1)].every(f => {
       restoreProp(cartGroup, f, 1);
       propBodies.forEach(({ mesh }, i) => {
         restoreProp(mesh, f, 2 + ORDER.length + i);
         mesh.visible = f.visibleProps[i];
       });
-      return clear(eye, chest(f)) && (f !== frame || clear(eye, chest(f, 'head')));
+      return clear(eye, chest(f)) && clear(eye, chest(f, 'head'));
     })) return eye;
   }
   return null;
