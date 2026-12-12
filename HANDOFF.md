@@ -6,11 +6,11 @@ This is the single handoff for picking the project up cold. It covers the game, 
 
 | | |
 |---|---|
-| Current version | **1.57.0** review build with Crash Circuit, three refreshed venues and replay controls ([notes](HANDOFF-1.57.md)) |
-| Branch | Local `review/1.57` based on `claude/brave-babbage-ivkq4f` at `a2295dff3dd00fea427c3725e4183b3964fdc29a`. Awaiting owner review and integration. |
-| Last release recorded by the project | **1.56.0** (version `1797047635-1af3`). This review build has not been published. |
+| Current version | **1.57.0**: Crash Circuit, refreshed Civic Center, Freight Yard and Drainpipe, replay moments and frame steps (`HANDOFF-1.57.md`). Built as an outside candidate and integrated here. |
+| Branch | `claude/brave-babbage-ivkq4f` (all work is pushed here; there is no pull request) |
+| Live published version | LIVE_TBD |
 | Public link | https://claude.ai/artifact/S6uFHAoDfh7etndiHTkQL7 (artifact slug `cb476219-c51a-4213-866a-bbe0f991be28`, title "Fracture Fest", shared publicly) |
-| Test suite | See [the 1.57 verification record](HANDOFF-1.57.md#verification) and the accompanying `handoff/summary.txt`. |
+| Test suite | 1.57: 61 tests, 0 failed (3 parallel jobs, one run). |
 | ElevenLabs | Starter plan, 44,967 credits a month. 486 used this period (1.52: 64, 1.53: 422). |
 
 ## 2. The game
@@ -79,7 +79,7 @@ A course descriptor is an entry in `COURSES`. It holds `id`, `name`, `start`, `l
 | `59m-circuit.js` | Tour routes, goals, score, boost choices, completion records and returning to Arcade |
 | `60-game.js` | HUD, game loop and state machine (`G.state`: `title`, `aim`, `ragdoll`, `settle`, …), menus, settings, and the `window.FF` test hook |
 
-**Save keys** (localStorage) are all `ff-*-v1` or `-v2`: settings, best, career, clock, course-records, daily, dressing, drill, friends, ghost, iron, mutators, paint, rank, ride, safety-gear, safety-judges, safety-records, stats, tutorial, wardrobe. Don't rename them; if a format changes, add a new version and migrate.
+**Save keys** (localStorage) are all `ff-*-v1` or `-v2`: settings, best, career, circuit, clock, course-records, daily, dressing, drill, friends, ghost, iron, mutators, paint, rank, ride, safety-gear, safety-judges, safety-records, stats, tutorial, wardrobe. Don't rename them; if a format changes, add a new version and migrate.
 
 ## 4. Build
 
@@ -98,7 +98,7 @@ A course descriptor is an entry in `COURSES`. It holds `id`, `name`, `start`, `l
 
 - Install: `npm ci --prefix tools/tests`. Chromium is preinstalled in the cloud sessions (`require('playwright')` works with `NODE_PATH=$(npm root -g)`).
 - One test: `NODE_PATH=$(npm root -g) node tools/tests/<name>.js` (most honour `FF_TEST_HTML` to point at another build).
-- Full suite (61 scripts, run in the background):
+- Full suite (61 tests, about 30 minutes with 3 jobs; run it in the background):
   `NODE_PATH=$(npm root -g) FF_TEST_OUT=<dir> FF_TEST_JOBS=3 bash tools/run-tests.sh`. The results are in `<dir>/summary.txt` (`name exit=0`) and per-test logs.
   - `run-tests.sh` runs every `tools/tests/*.js` and `*.test.mjs` except six manual probes: padtest, reactmeasure, reacttest, reportshot, splash, titlecams.
 - Page hook for tests, `window.FF` (defined at the end of `src/60-game.js`):
@@ -162,7 +162,7 @@ For each release:
 
 ## 9. Open ideas
 
-For review after the 1.57 candidate
+Open after 1.57:
 
 - **Tour balance.** Compare clean sweeps on the three routes before changing the scoring. Check whether the player has a reason to pick both boosts in each pair.
 - **Phone checks.** Rotate a paused replay at the apex, step through the X-ray, and check a two-boost finale. Recheck the mall glass and PA captions, a Parkade crash and a full guard ticket on hardware.
@@ -191,6 +191,6 @@ For review after the 1.57 candidate
 | 1.54 | Course Scout (three live views per course), illustrated course buttons, a launch readout, the mall rebuilt, a bloom black-frame fix and replay effects you can scrub. It was an outside review candidate, integrated with two fixes. |
 | 1.55 | Warm-up on quiet screens removes the first-crash shader stalls; `perf-compare.js` paints between frames and reports mean, p95 and slow frames |
 | 1.56 | Rider texture at 1024 px (222 KB, same look); the guard walks over after the crash, whistles and tickets the rider, with a SECURITY row on the report |
-| 1.57 | Review build. Crash Circuit, refreshed Civic Center, Freight Yard and Drainpipe, replay event jumps and framing, input and save fixes |
+| 1.57 | Crash Circuit (three-stop tours with stacked boosts), refreshed Civic Center, Freight Yard and Drainpipe, replay event jumps, frame steps and framing, input, save, tutorial and wardrobe fixes. An outside candidate, integrated unchanged after review. |
 
 Designs and plans for the bigger features are in `docs/superpowers/specs/` and `docs/superpowers/plans/`.

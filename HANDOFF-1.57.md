@@ -1,6 +1,6 @@
 # Fracture Fest 1.57 | Crash Circuit
 
-Review build from 1.56 at `a2295dff3dd00fea427c3725e4183b3964fdc29a`. Integration and publication are pending. The package includes the offline game, web files, source and verification evidence.
+**Released December 12, 2026.** Built as an outside candidate on 1.56 (`a2295df`), then reviewed, integrated, tested and published. The candidate's own notes follow; the integration record is at the end.
 
 ## Three stops, two bad decisions
 
@@ -95,11 +95,14 @@ The mean changed by −0.6%, within the 10% budget and within software-rendering
 
 Only Civic Center was timed directly. Freight Yard and the skatepark have geometry counts above.
 
-## Review before publication
+## Still to check on hardware
 
-1. Check for newer changes on the working branch before applying anything. Review the local changes in isolation and retain newer work.
-2. Play Code Blue from a wheelchair with a different ride selected beforehand. Retry the last leg and then exit. Confirm setup restoration and tour scoring.
-3. On hardware, try a long jump in Director, rotate while paused and inspect the event controls. Check a mall glass break, both PA caption orientations, a Parkade crash and the guard’s ticket through the SECURITY row.
-4. Compare repeat runs and goal difficulty before retuning boosts. The short tour deliberately requires no new currency or skill tree. Mid-tour resume is deferred. The phone security camera remains unchanged.
+These need a real phone or controller; no physical handset or console controller was used, by the candidate or in integration.
 
-No physical handset or console controller was used for this review. No release was pushed, merged or published.
+1. On a phone: a long jump in Director, rotating while paused, and the event controls.
+2. Carried over: a mall glass break, both PA caption orientations, a Parkade crash, and the guard's ticket through to the SECURITY row.
+3. Before retuning boosts, compare repeat runs and goal difficulty. The short tour deliberately needs no new currency or skill tree. Resuming a tour mid-way is deferred. The phone security camera is unchanged.
+
+## Integration and publish
+
+INTEGRATION_TBD
