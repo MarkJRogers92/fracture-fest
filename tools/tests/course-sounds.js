@@ -96,13 +96,24 @@ const BEDS = [['cart', 'plaza', 'amb_plaza'], ['cart', 'loading-dock', 'amb_yard
     assert.deepEqual(off.captions, [], 'a PA caption showed with captions off');
     await page.evaluate(() => { const c = document.getElementById('captions'); c.checked = true; c.dispatchEvent(new Event('input')); });
 
+    // the PA is the mall's: nothing on the plaza
+    const plaza = await page.evaluate(() => {
+      document.querySelector('[data-course="plaza"]').click(); FF.advance(0.5, 60, false);
+      FF.SFX.recent.length = 0; FF.advance(125, 20, false);
+      return FF.SFX.recent.filter(n => n.startsWith('pa_') || n === 'mall_chime');
+    });
+    assert.deepEqual(plaza, [], 'the mall PA spoke on the plaza');
+    // Free the ten cached courses and the desktop WebGL context before loading the phone.
+    const phoneURL = page.url();
+    await page.close();
+
     // on a phone the longest line fits in a few lines and stays clear of the aim hint
     const phone = await browser.newContext({ ...devices['iPhone 13'] });
     const pp = await phone.newPage();
     pp.on('pageerror', error => errors.push(error.message));
     await pp.addInitScript(() => localStorage.setItem('ff-settings-v1', JSON.stringify({ quality: 'performance', rider: 'classic', motion: false })));
-    await pp.goto(page.url());
-    await pp.waitForFunction(() => window.FF, null, { timeout: 120000 });
+    await pp.goto(phoneURL, { waitUntil: 'domcontentloaded', timeout: 120000 });
+    await pp.waitForFunction(() => window.FF, null, { polling: 100, timeout: 120000 });
     await pp.evaluate(() => { FF.manualFrames = true; FF.AU.init?.(); FF.SFX.load(); });
     await pp.waitForFunction(() => FF.SFX.loaded() >= 51, null, { timeout: 60000 });
     const ph = await listen(pp, true);
@@ -117,13 +128,6 @@ const BEDS = [['cart', 'plaza', 'amb_plaza'], ['cart', 'loading-dock', 'amb_yard
     assert.ok(lines <= 3, `the longest PA line takes ${lines} lines on a phone`);
     await phone.close();
 
-    // the PA is the mall's: nothing on the plaza
-    const plaza = await page.evaluate(() => {
-      document.querySelector('[data-course="plaza"]').click(); FF.advance(0.5, 60, false);
-      FF.SFX.recent.length = 0; FF.advance(125, 20, false);
-      return FF.SFX.recent.filter(n => n.startsWith('pa_') || n === 'mall_chime');
-    });
-    assert.deepEqual(plaza, [], 'the mall PA spoke on the plaza');
     assert.deepEqual(errors, []);
     console.log('course-sounds: PASS');
   } finally {

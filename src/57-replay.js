@@ -76,7 +76,9 @@ const Replay = (() => {
       run.pendingHit = null;
     }
     const last = run.frames.at(-1);
-    if (last && run.time - last.time < sampleInterval - 0.0001) return;
+    // The strongest hit is a seek target. Preserve its exact pose when it
+    // falls between two 30 Hz samples, even during a 60 Hz simulation.
+    if (last && run.peak?.time !== run.time && run.time - last.time < sampleInterval - 0.0001) return;
     const marks = last?.diagnoses === RUN.injuries.length ? last.marks : fractures();
     run.frames.push(snapshot(run.nodes, run.time, marks));
     // Record when each candidate first happens. The Hall awards the final

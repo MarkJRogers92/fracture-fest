@@ -147,7 +147,7 @@ function makeCrashReel(source) {
     const map = t => {
       const i = part.findIndex(f => f.originalTime >= t);
       if (i < 0) return part.at(-1).time;
-      if (i === 0) return part[0].time;
+      if (i === 0 || part[i].originalTime === t) return part[i].time;
       const a = part[i - 1], b = part[i];
       return lerp(a.time, b.time, (t - a.originalTime) / (b.originalTime - a.originalTime));
     };

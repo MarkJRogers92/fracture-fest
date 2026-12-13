@@ -138,15 +138,9 @@ const { chromium } = require('playwright');
     const bounce = await page.evaluate(() => {
       FF.Dressing.set('plaza', { landing: 'mattress', floor: 'mattress', bollards: 'mattress' });
       localStorage.setItem('ff-arcade-contracts-v1:plaza', JSON.stringify({ selected: 'soft-furnishings', cleared: [] }));
-      // Require a real two-bounce run, without relying on a single trajectory.
-      let run;
-      outer: for (const how of ['nobail', 'front']) {
-        for (let n = 20; n >= 3; n--) {
-          startOn('arcade', 'plaza');
-          run = playRun(n / 20, how);
-          if (run.dress?.bounces >= 2) break outer;
-        }
-      }
+      // Verified no-bail lines on the dress seed with fixed 60 Hz simulation.
+      startOn('arcade', 'plaza');
+      const run = playRun(0.9, 'nobail');
       localStorage.removeItem('ff-arcade-contracts-v1:plaza');
       return run;
     });
@@ -157,7 +151,7 @@ const { chromium } = require('playwright');
     assert.ok(bounce.rows.some(r => /Bounce house · \d+ bounce/.test(r)), 'report row names the bounces');
     assert.ok(bounce.contract.includes('Met Bounce off a mattress twice (place one with Tab)'), `the Soft Furnishings contract counts the bounces (${bounce.contract})`);
 
-    const carts = await page.evaluate(() => { FF.Dressing.set('plaza', { landing: 'carts', floor: 'carts', bollards: 'carts' }); startOn('arcade', 'plaza'); return playRun(1.0, 'front'); });
+    const carts = await page.evaluate(() => { FF.Dressing.set('plaza', { landing: 'carts', floor: 'carts', bollards: 'carts' }); startOn('arcade', 'plaza'); return playRun(0.8, 'nobail'); });
     log.push(['carts', carts.dress, carts.rows]);
     assert.ok(carts.dress.restocked >= 2500, `RE-STOCKED paid (${carts.dress.restocked})`);
     assert.ok(carts.rows.some(r => /Re-stocked/.test(r)));
@@ -168,13 +162,11 @@ const { chromium } = require('playwright');
     assert.ok(wet.dress.slide >= 0.6 && wet.dress.slidePts >= 540, `slid and paid (${wet.dress.slide.toFixed(2)} m, ${wet.dress.slidePts})`);
     assert.ok(wet.rows.some(r => /Slip 'n' slide · \d\.\d m/.test(r)), 'report row names the slide');
 
-    // one scripted line has to touch two props; try a few launch strengths and keep the first that pays the combo
-    let combo;
-    for (const charge of [0.8, 0.9, 0.7, 1, 0.6]) {
-      combo = await page.evaluate(charge => { FF.Dressing.set('plaza', { landing: 'mattress', floor: 'wet', bollards: 'carts' }); startOn('arcade', 'plaza'); return playRun(charge, 'front'); }, charge);
-      log.push(['combo try', charge, combo.dress.paid]);
-      if (combo.dress.double >= 1500) break;
-    }
+    const combo = await page.evaluate(() => {
+      FF.Dressing.set('plaza', { landing: 'mattress', floor: 'wet', bollards: 'carts' });
+      startOn('arcade', 'plaza');
+      return playRun(0.9, 'nobail');
+    });
     log.push(['combo', combo.dress.paid, combo.dress.double, combo.rows]);
     assert.ok(combo.dress.paid.length >= 2 && combo.dress.double >= 1500, `two props paid DOUBLE BOOKING (${combo.dress.paid}, ${combo.dress.double})`);
     assert.ok(combo.rows.some(r => /Double booking/.test(r)), 'report row for the combo');

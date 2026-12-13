@@ -29,7 +29,11 @@ const open = async (browser, init) => {
 // one run with a perfect bail (arrow held as Space goes down for a sideways bail); returns what the contract saw
 const run = (page, { charge = 0.95, side = '' } = {}) => page.evaluate(([charge, side]) => {
   document.getElementById('startbtn')?.click(); FF.advance(0.2, 30, false);
-  FF.key('Space'); for (let i = 0; i < 90 && FF.G.charge < charge; i++) FF.advance(1 / 30, 30, false); FF.key('Space', 'keyup');
+  // The peak can occur on an odd simulation tick. Sampling every other tick
+  // can miss 100% entirely and let the meter swing back down before release.
+  FF.key('Space'); for (let i = 0; i < 90 && FF.G.charge < charge; i++) FF.advance(1 / 60, 60, false);
+  if (FF.G.charge < charge) throw new Error('Charge target missed');
+  FF.key('Space', 'keyup');
   let bailed = false;
   for (let i = 0; i < 500 && FF.G.state === 'rolling'; i++) {
     FF.advance(1 / 30, 30, false);
@@ -114,7 +118,7 @@ const pick = (page, id) => page.evaluate(id => { const s = document.getElementBy
       await page.click('#startbtn');
       assert.deepEqual(await page.evaluate(() => [FF.Career.active?.id, FF.Vehicles.current.id, FF.course.id]), ['stat', 'gurney', 'garage'], 'Career lends the gurney');
       const r = await page.evaluate(() => {
-        FF.advance(0.2, 30, false); FF.key('Space'); for (let i = 0; i < 90 && FF.G.charge < 1; i++) FF.advance(1 / 30, 30, false); FF.key('Space', 'keyup');
+        FF.advance(0.2, 30, false); FF.key('Space'); for (let i = 0; i < 90 && FF.G.charge < 1; i++) FF.advance(1 / 60, 60, false); FF.key('Space', 'keyup');
         let bailed = false;
         for (let i = 0; i < 500 && FF.G.state === 'rolling'; i++) { FF.advance(1 / 30, 30, false); const cue = document.getElementById('huckCue'); if (!bailed && !cue.hidden && !cue.classList.contains('bail-soon')) { FF.key('Space'); FF.advance(1 / 30, 30, false); FF.key('Space', 'keyup'); bailed = true; } }
         for (let i = 0; i < 1500 && FF.G.state !== 'report'; i++) FF.advance(1 / 30, 30, false);
