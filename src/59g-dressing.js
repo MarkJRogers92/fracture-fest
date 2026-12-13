@@ -513,7 +513,10 @@ const Dressing = (() => {
 
   install('plaza');
   return {
-    retire(id) { markerSets.delete(id); },
+    retire(id) {
+      markerSets.delete(id);
+      for (let i = entries.length - 1; i >= 0; i--) if (entries[i].course === id) entries.splice(i, 1);
+    },
     describe, dailyLayout,fixSet(value){fixed=value;},
     SLOTS, PROPS: PROPS_ORDER, available, dressed, suffix, layout, view, wants, attach, apply, start, hit, update, key, pad, draw, reportRows,
     pickSlot, pickProp, get selected() { return selected; }, entries, get markers() { return markersFor(activeCourse.id); }, ensure,

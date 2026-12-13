@@ -30,6 +30,7 @@ const html = process.env.FF_TEST_HTML || path.resolve(__dirname, '../../index.ht
     assert.equal(await page.evaluate(() => FF.course.id), 'mall');
     const title = await flow(page);
     assert.ok(title > 0.9 && title < 1.1, `the fountain flows on the title (${title})`);
+    await page.click('#practice-open');
     await page.click('#scout-open');
     const scout = await flow(page);
     assert.ok(scout > 0.9 && scout < 1.1, `and in Course Scout (${scout})`);
@@ -43,6 +44,7 @@ const html = process.env.FF_TEST_HTML || path.resolve(__dirname, '../../index.ht
 
     const still = await open(true);
     assert.equal(await flow(still), 0, 'reduced motion holds the water still on the title');
+    await still.click('#practice-open');
     await still.click('#scout-open');
     assert.equal(await flow(still), 0, 'and in Course Scout');
     await still.close();

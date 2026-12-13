@@ -2405,6 +2405,8 @@ function runTick(dt) {
   return G.state !== 'report' && G.state !== 'title' && !Replay.active && !DoubleTake.active;
 }
 function update(dt) {
+  // One warm-up slice per display frame, even after a missed frame.
+  if (!DoubleTake.active && !pauseDialog.open && !Gear.isOpen() && !Stats.isOpen()) warmWhenQuiet();
   if (G.state === 'title' || G.state === 'report' || Replay.active || DoubleTake.active) {
     runClock.reset(); smoothReady = false;
     updateFrame(dt);
@@ -2416,7 +2418,6 @@ function update(dt) {
 function updateFrame(dt) {
   if (DoubleTake.active) { DoubleTake.update(dt); return; }
   if (pauseDialog.open || Gear.isOpen() || Stats.isOpen()) return;
-  warmWhenQuiet();
   Outfits.update(dt);
   if (Replay.active) { Replay.update(dt); Look.update(dt); return; }   // ground shadows follow the replayed pose
   if (G.state === 'report') return;

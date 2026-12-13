@@ -343,5 +343,6 @@ const Wreck=(()=>{
     }).join('')}</details>`;
   }
   return {get active(){return active()},get stage(){return stage()},get goal(){return takeGoals[stage()]},get id(){return booked?.id},
+    carton(i){return live?.r.id==='barn' ? live.items['pack'+i] : null;},
     start,accept,arm,setup,contact,step,tip,finish,ledger,report,intro,leave(){booked=null;clear()}};
 })();

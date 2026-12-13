@@ -134,7 +134,7 @@ const CHASE_GAP = 0.3, CHASE_EVERY = 0.08;
 // needs more room than leaving for one, so the camera does not flick between them.
 const CHASE_CROWD = 0.5, CHASE_CROWD_BACK = 0.65;
 const _crowdLens = new THREE.Vector3(), _crowdSide = new THREE.Vector3(), _crowdTo = new THREE.Vector3();
-const protectedVenue = () => ['putt','funeral','bowling'].includes(activeCourse.id);
+const protectedVenue = () => activeCourse.id === 'putt' || activeCourse.id === 'funeral' || activeCourse.id === 'bowling';
 const _crowdUp = new THREE.Vector3(), _crowdRay = new THREE.Ray(), _crowdHit = new THREE.Vector3();
 function chaseCrowded(chest, direction, distance, near) {
   _crowdLens.set(chest.x, chest.y, chest.z).addScaledVector(direction, distance);

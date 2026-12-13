@@ -1,6 +1,6 @@
 // The original venue and ride buttons remain the source of availability, art and medals.
 const Home = (() => {
-  const panes = new Map([['venue-change','venue-drawer'],['ride-change','ride-drawer'],['more-modes','mode-drawer']]);
+  const panes = new Map([['venue-change','venue-drawer'],['ride-change','ride-drawer'],['practice-open','practice-drawer'],['more-modes','mode-drawer']]);
   let open = '';
   const menu = $('title').querySelector('.menu-content');
   function close(refocus=false) {
@@ -24,7 +24,8 @@ const Home = (() => {
       drawer.hidden = false;
       button.setAttribute('aria-expanded','true');
       if (panel==='mode-drawer') {menu.scrollTop=0;Premiere.enter();return}
-      const first = drawer.querySelector('.course[aria-pressed=true]:enabled:not([hidden])') ||
+      const first = drawer.querySelector('#practice-links button:not([hidden])') ||
+        drawer.querySelector('.course[aria-pressed=true]:enabled:not([hidden])') ||
         drawer.querySelector('[aria-pressed=true]:not([disabled])') ||
         drawer.querySelector('.alt-modes button:not([hidden])') || drawer.querySelector('button');
       first?.focus({preventScroll:true});
@@ -51,6 +52,12 @@ const Home = (() => {
     const safe=isSafety(), id=activeCourse.id;
     $('title').dataset.screen=career?'career':safe?'safety':'arcade';
     $('home-setup').hidden = career;
+    // Keep the Safety lesson on the action bar. Arcade groups the tutorial,
+    // course flyover and Stunt Book together under Practice.
+    const learn = $('learnbtn');
+    $('practice-open').textContent = safe ? 'Scout course' : 'Practice & tips';
+    if (safe || career) $('startbtn').after(learn);
+    else $('practice-links').prepend(learn);
     if (career) return;
     const choices = courseButtons.filter(b=>!b.hidden);
     const index = choices.findIndex(b=>b.dataset.course === id);

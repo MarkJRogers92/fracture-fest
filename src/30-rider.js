@@ -473,8 +473,8 @@ const SEAT_POSE = {
   pelvis: qE(-0.12, 0, 0), chest: qE(0.06, 0, 0), head: qE(0.08, 0, 0),
   upperArmL: qE(-0.52, 0, 0.26), forearmL: qE(-1.99, 0, -0.035),
   upperArmR: qE(-0.52, 0, -0.26), forearmR: qE(-1.99, 0, 0.035),
-  thighL: qE(-2.76, 0, 0.12), shinL: qE(-0.52, 0, 0.03), footL: qE(-0.06, 0, 0),
-  thighR: qE(-2.76, 0, -0.12), shinR: qE(-0.52, 0, -0.03), footR: qE(-0.06, 0, 0),
+  thighL: qE(-2.76, 0, 0.12), shinL: qE(-0.61, 0, 0.03), footL: qE(-0.06, 0, 0),
+  thighR: qE(-2.76, 0, -0.12), shinR: qE(-0.61, 0, -0.03), footR: qE(-0.06, 0, 0),
 };
 // forward kinematics: world transform of each part from a root transform and a pose
 const FK = {}; for (const k of ORDER) FK[k] = { p: V3(), q: new THREE.Quaternion() };

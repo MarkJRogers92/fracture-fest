@@ -79,6 +79,12 @@ async function checkSightlines() {
       Replay.update(duration + 1);
       FF.AU.thud = old;
       const stopped = !Replay.playing;
+      const clock = el('replay-clock').textContent;
+      const times = clock.match(/^([\d.]+) \/ ([\d.]+) s · Final /);
+      if (!times || times[1] !== times[2]) throw Error('Reel final clock: '+clock);
+      click('replay-play');
+      document.querySelector('[data-moment]').click();
+      if (Replay.playing) throw Error('Cue failed to pause playback');
       click('replay-peak');
       const impact = pose(), at = +el('replay-time').value;
       Replay.seek(at - .25); const ramp = Replay.sim;

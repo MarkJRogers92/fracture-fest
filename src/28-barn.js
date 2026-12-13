@@ -55,6 +55,17 @@ const Barn = (() => {
       }
       down|=bit;
     }
+    // The forklift knocks over six floor cartons. These used to look like
+    // shelf hits without moving the counter. Track them separately, including
+    // during replay, and never pay the shelf bonus for them.
+    if (RUN.reaction?.id === 'barn') {
+      for (let i=0; i<6; i++) {
+        const bit=1<<(22+i);
+        if (down & bit) continue;
+        const p=Wreck.carton(i)?.translation();
+        if (p && Math.hypot(p.x-(i%3-1)*.85,p.y-.416-Math.floor(i/3)*.825,p.z-15.35) >= 1) down |= bit;
+      }
+    }
     RUN.barnBonus+=points;
     RUN.score+=points;
   }
@@ -69,7 +80,10 @@ const Barn = (() => {
       else goods++;
     }
     label(g,'SHELVES   '+shelves+'/3',256,66,58,'#ffe14a',464);
-    label(g,'BOXES   '+goods+'/18',256,133,55,'#fff',464);
+    let loose=0;
+    for(let i=0;i<6;i++) if(mask & (1<<(22+i))) loose++;
+    const stock = loose ? 'SHELF '+goods+'/18   FLOOR '+loose+'/6' : 'BOXES   '+goods+'/18';
+    label(g,stock,256,133,55,'#fff',464);
     label(g,mask & (1<<21)?'FREE SODA!':'TIP THE RACKS',256,207,48,'#46e6e0',464);
     panel.needsUpdate=true;
   }

@@ -28,7 +28,7 @@ const {chromium}=require('playwright');
     const select=id=>'#stunt-school [data-stunt="'+id+'"]';
     if(mobile){
       const tap=sel=>page.locator(sel).tap({timeout:12000});
-      await tap('#schoolbtn');await fit();await shot('school-touch');
+      await tap('#practice-open');await tap('#schoolbtn');await fit();await shot('school-touch');
       assert.match(await page.innerText(select('rebound')),/Release Pose.*Tap Bounce/);
       await tap(select('firework'));await fit();
       assert.match(await page.innerText('.school-detail'),/Release Pose before impact.*tap Bounce/);
@@ -71,6 +71,7 @@ const {chromium}=require('playwright');
       console.log('PASS touch-only Firework lesson with Load, Bail, Pose, release and Bounce on impact');
       return;
     }
+    await click('#practice-open');
     await page.focus('#schoolbtn');
     await key('Enter');
     await checkFocus('[data-school-back]');

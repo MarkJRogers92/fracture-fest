@@ -121,6 +121,33 @@ const MeshyRider = (() => {
   let enabled = true, xray = false;
   const proxyLayers = new WeakMap();
 
+  // These skins end at the wrist. Bend the distal hand vertices in bind
+  // space once, around a virtual knuckle, leaving the wrist untouched.
+  // The outline shares this geometry. No extra joints or per-frame skinning.
+  function relaxFingers(hand, correction) {
+    const {position,normal,skinIndex,skinWeight} = mesh.geometry.attributes;
+    const index = mesh.skeleton.bones.indexOf(hand);
+    const inv = correction.clone().invert();
+    const along = V3(0,-1,0).applyQuaternion(inv), inward = V3(0,0,-1).applyQuaternion(inv);
+    const axis = V3().crossVectors(along,inward);
+    const wrist = hand.getWorldPosition(V3()), local = mesh.matrixWorld.clone().invert();
+    const p = V3(), n = V3();
+    for (let i=0; i<position.count; i++) {
+      if (skinIndex.getX(i) !== index || skinWeight.getX(i) < .5) continue;
+      p.fromBufferAttribute(position,i).applyMatrix4(mesh.matrixWorld).sub(wrist);
+      const d = p.dot(along) - .079;
+      if (d <= 0) continue;
+      const radius = .058, angle = Math.min(1.8,d/radius), offset = p.dot(inward);
+      const tail = d - angle*radius;
+      p.addScaledVector(along,(radius-offset)*Math.sin(angle)+tail*Math.cos(angle)-d);
+      p.addScaledVector(inward,(radius-offset)*(1-Math.cos(angle))+tail*Math.sin(angle));
+      p.add(wrist).applyMatrix4(local);
+      position.setXYZ(i,p.x,p.y,p.z);
+      n.fromBufferAttribute(normal,i).transformDirection(mesh.matrixWorld).applyAxisAngle(axis,angle).transformDirection(local);
+      normal.setXYZ(i,n.x,n.y,n.z);
+    }
+  }
+
   function bindModel(root, name) {
     root.updateMatrixWorld(true);
     mesh = undefined;
@@ -139,6 +166,7 @@ const MeshyRider = (() => {
         const currentDirection = byName.get(name).getWorldPosition(V3()).sub(bone.getWorldPosition(V3())).normalize();
         const ragdollDirection = nextPart ? anchorFor(nextPart).sub(anchor).normalize() : V3(0, -1, 0);
         const correction = new THREE.Quaternion().setFromUnitVectors(currentDirection, ragdollDirection);
+        if (part.startsWith('forearm')) relaxFingers(byName.get(name), correction);
         restRotation.premultiply(correction);
       }
       return { bone, part, offset: anchor.sub(PARTS[part].bind), restRotation };
