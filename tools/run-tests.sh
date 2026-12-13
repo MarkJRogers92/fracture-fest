@@ -55,6 +55,12 @@ printf '%s\0' "${cases[@]}" | xargs -0 -n 1 -P "$parallel" bash -c '
   code=0
   "${limit[@]}" node "${args[@]}" "$file" > "$name.log" 2>&1 || code=$?
   printf "%s exit=%s\n" "$name" "$code" | tee -a summary.txt
+  if (( code != 0 )); then
+    # Keep the failed assertion visible in Actions even on a device without
+    # an archive reader. Preserve the full job artifact and exit status.
+    printf "\n--- %s ---\n" "$name"
+    tail -c 3000 "$name.log"
+  fi
   exit "$code"
 ' _ "$out" "$timer" || runner_status=$?
 passed=$(grep -c ' exit=0$' "$summary" || true)
