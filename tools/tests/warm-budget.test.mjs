@@ -42,6 +42,7 @@ test('a slow scene scan still lets a single off-screen batch make progress', () 
     assert.equal(overlayScene.children[0].visible, false);
   }
   assert.equal(warm.pending, false);
+  assert.deepEqual(batches[0], [overlayScene.children[0].id], 'warm the shared popup sprite before the long course queue');
   assert.equal(new Set(batches.flat()).size, 26);
   const count = batches.length;
   warm.run();

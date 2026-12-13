@@ -45,7 +45,7 @@ const Warm = (() => {
         for (const l of looks) l(on);
         for (const [o, material] of before) if (o.material !== material) swapped.add(o);
         // the overlay (pop-up words over the crash) is drawn without fog or lights, so its shaders are its own
-        for (const world of [scene, overlayScene]) {
+        for (const world of [overlayScene, scene]) {
           const draw = [];
           (function walk(o, hidden) {
             if (o !== world && skip(o)) return;
@@ -56,7 +56,7 @@ const Warm = (() => {
           // Prioritize first-impact effects. Yield between small batches.
           const priority = o => o.name === 'wreckage' ? 0 : swapped.has(o) ? 1 : o.isInstancedMesh ? 2 : 3;
           draw.sort((a, b) => priority(a) - priority(b));
-          const batchSize = 12;
+          const batchSize = 24;
           const lit = [];
           if (draw.length) world.traverse(o => { if (o.isLight) lit.push(o); });
           for (let i = 0; i < draw.length && !left; i += batchSize) {

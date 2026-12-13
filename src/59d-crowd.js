@@ -198,7 +198,7 @@ const Crowd = (() => {
     for (const old of group.children.filter(o => o.userData.crowdFoot)) { Look.contact.remove(old); group.remove(old); }
     for (const s of out) {
       const foot = s.foot = new THREE.Object3D(); foot.position.set(s.x, s.y, s.z); foot.userData.crowdFoot = true; group.add(foot);
-      Look.contact.add(foot, 0.3 * s.scale, 'crowd', { rest: 0, floor: s.y });
+      Look.contact.add(foot, 0.3 * s.scale, 'crowd', { rest: 0, floor: s.y, course: course.id });
     }
     const holders = out.filter(s => s.row > 0).sort(() => Math.random() - 0.5).slice(0, settings.quality === 'performance' ? 4 : 9);
     const mat2 = holders.length ? signMaterial() : null, first = Math.floor(Math.random() * SIGNS.length);

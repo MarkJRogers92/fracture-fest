@@ -257,11 +257,11 @@ async function contact(browser, errors) {
     return on - off;
   });
   assert.equal(calls, 1, `contact draw calls ${calls}`);
-  // the count holds after visiting every course twice
+  // The cold return needs a frame for Crowd.update to rebuild the spectator shadows.
   await page.evaluate(() => FF.key('Escape'));
   const first = aim.count;
   for (const round of [1, 2]) for (const id of [...COURSES.slice(1), 'plaza']) await goCourse(page, id);
-  const again = await page.evaluate(() => { FF.chooseRide('cart'); FF.Look.update(1 / 60); return FF.Look.debug().contacts.count; });
+  const again = await page.evaluate(() => { FF.chooseRide('cart'); FF.advance(1 / 30, 30, false); return FF.Look.debug().contacts.count; });
   assert.equal(again, first, `plaza contacts after two rounds: ${again}, first ${first}`);
   console.log(`  plaza ${first} contacts, ride patch ${runInfo.worst.toFixed(3)} m off at worst, 1 draw call`);
   await page.context().close();

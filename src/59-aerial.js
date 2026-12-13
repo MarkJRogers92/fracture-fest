@@ -254,8 +254,9 @@ const Aerial = (() => {
     landIn = Infinity;
     const p = RB.chest.translation(), v = RB.chest.linvel();
     let previous = p.y - groundAt(p.x, p.z) - 0.29;
-    // held steering keeps pushing until the reserve runs out, so add that push to the ballistic path
-    const drift = t => { const ts = Math.min(t, steerFor); return 0.5 * ts * ts + ts * (t - ts); };
+    // Discount ideal thrust for drag and first limb contact. Full steering
+    // overshot both the dock and plaza by 1.53 m. Match the flight arc below.
+    const drift = t => { const ts = Math.min(t, steerFor); return 0.9 * (0.5 * ts * ts + ts * (t - ts)); };
     // a crosswind (Daily Drill, Iron Patient) is a steady sideways push, so the ring shows where it carries you
     const wx = Wind.current() * Gear.windResist();
     for (let i = 1; i <= 28; i++) {
@@ -345,7 +346,7 @@ const Aerial = (() => {
     if (!arc.visible) return;
     const p = RB.chest.translation(), v = RB.chest.linvel(), g = Mutators.gravity();
     arcFrom.set(p.x, p.y, p.z); arcVel.set(v.x, v.y, v.z);
-    const drift = t => { const ts = Math.min(t, steerFor); return 0.5 * ts * ts + ts * (t - ts); };
+    const drift = t => { const ts = Math.min(t, steerFor); return 0.9 * (0.5 * ts * ts + ts * (t - ts)); };
     for (let i = 0; i < ARC_DOTS; i++) {
       const t = landIn * (i + 1) / (ARC_DOTS + 1);
       arcPose.position.set(arcFrom.x + arcVel.x * t + steerAx * drift(t), arcFrom.y + arcVel.y * t + 0.5 * g * t * t, arcFrom.z + arcVel.z * t + steerAz * drift(t));
