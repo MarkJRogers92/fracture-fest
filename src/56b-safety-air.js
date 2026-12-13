@@ -145,7 +145,10 @@ const SafetyAir = (() => {
     if (first) s.landing = type;
     // the first touchdown is graded against the crash mat
     const target = first ? SafetyMat.landed(p.x, p.z) : null;
-    if (target) s.target = target;
+    if (target) {
+      s.target = target;
+      if (RUN.rescue) RUN.rescue.offset = {x:p.x-SafetyMat.current.x, z:p.z-SafetyMat.current.z};
+    }
     if (save || first) { popInfo = { type, save, target, pose: pose() }; popAt = G.simT + 0.12; }
     sawHead = warned = false;
   }
@@ -154,6 +157,7 @@ const SafetyAir = (() => {
   function landingPop() {
     const { type, save, target, pose: bodyPose } = popInfo;
     popInfo = null; popAt = Infinity;
+    if (RUN.dispatch) { pendingBrace = null; return; }
     if (target && !S().judges) { S().judges = judge(target, bodyPose, pendingBrace?.grade ?? 'soft'); judgesDue = G.simT + 1.35; }
     const [call, sub] = CALLS[type] ?? CALLS.back;
     const brace = pendingBrace ? BRACES[pendingBrace.grade][0].toLowerCase() : 'soft landing';
@@ -188,7 +192,9 @@ const SafetyAir = (() => {
     braceWas = G.braced;
     const air = G.state === 'ragdoll' && Aerial.airborne();
     if (air) {
-      if (!wasAir) graded = false;   // a new flight: its first big hit gets graded
+      // Do not let a short bounce undo the actual touchdown grade.
+      if (!wasAir && !RUN.rescue) graded = false;
+      if (RUN.rescue && airT <= 0.3 && airT + h > 0.3) graded = false;
       airT += h; if (Aerial.tipping()) S().tipSec += h;
     } else {
       if (wasAir && airT > 0.3) touchdown();
@@ -216,7 +222,7 @@ const SafetyAir = (() => {
     const grade = !G.braced ? 'none' : held <= PERFECT_WINDOW ? 'perfect' : held <= GOOD_WINDOW ? 'good' : 'early';
     if (!graded) {
       graded = true;
-      S().pose = pose(); poseK = POSE_K[S().pose]; poseUntil = G.simT + 1.0;
+      const impactPose = pose(); S().pose ??= impactPose; poseK = POSE_K[impactPose]; poseUntil = G.simT + 1.0;
       const s = S();
       s.brace ??= grade;
       if (grade === 'perfect') {
@@ -241,16 +247,18 @@ const SafetyAir = (() => {
   const _ringAt = new THREE.Vector3(), airCard = $('air-panel');
   function drawRing(xray) {
     if (isSafety() && RUN) tickJudges();
-    const live = isSafety() && RUN && G.state === 'ragdoll' && Aerial.airborne() && !xray;
+    const live = isSafety() && RUN && !(RUN.rescue && RUN.safe?.target) && G.state === 'ragdoll' && Aerial.airborne() && !xray;
     const t = live ? Aerial.landIn() : Infinity;
     const show = live && t < 1.15 && (G.braceTime > 0 || G.braced);
     if (ring.el.hidden === show) ring.el.hidden = !show;
-    if (!show) return;
+    if (!show) { ring.state = ''; return; }
     const scale = 1 + clamp((t - PERFECT_WINDOW) / 0.85, 0, 1) * 1.7;
     const held = G.braced ? G.simT - braceStart : 0;
     // with the brace already on, say what it will grade at the predicted touchdown
     const atImpact = held + t;
-    const state = G.braced ? (atImpact <= PERFECT_WINDOW + 0.04 ? 'perfect' : atImpact <= GOOD_WINDOW ? 'good' : 'early') : t <= PERFECT_WINDOW ? 'now' : 'wait';
+    // Suppress cue flicker as a predicted landing crosses a stair riser.
+    const now = t <= PERFECT_WINDOW || (ring.state === 'now' && t < PERFECT_WINDOW + .065);
+    const state = G.braced ? (atImpact <= PERFECT_WINDOW ? 'perfect' : atImpact <= GOOD_WINDOW ? 'good' : 'early') : now ? 'now' : 'wait';
     const text = { wait: 'WAIT', now: 'NOW!', perfect: 'PERFECT', good: 'BRACED', early: 'TOO EARLY' }[state];
     if (Math.abs(scale - ring.scale) > 0.01) { ring.scale = scale; ring.outer.style.transform = `scale(${scale.toFixed(3)})`; }
     // centred on the landing marker, so the ring closes on the spot you are steering for
@@ -262,7 +270,7 @@ const SafetyAir = (() => {
     }
     // keep the ring and its label clear of the air card under it
     const card = airCard.hidden ? null : airCard.getBoundingClientRect();
-    if(Circuit.care){
+    if(G.flightHint){
       const hint=$('hint');
       if(hint.getClientRects().length)y=Math.min(y,hint.getBoundingClientRect().top-65);
     }

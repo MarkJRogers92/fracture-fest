@@ -37,7 +37,7 @@ const Style=(()=>{
   };
   function reset(){
     RUN.cartWrecks=0;
-    if(isSafety()||Daily.active||Career.active||Tutorial.active||(Circuit.active&&!Circuit.stunt&&!Circuit.championship))return;
+    if(isSafety()||Daily.active||Career.active||Tutorial.active||(Circuit.active&&!Circuit.stunt&&!Circuit.championship&&!Circuit.overdrive&&!Circuit.wreck))return;
     RUN.style={moves:[],mult:1,raw:0,poses:0,rebounds:0,load:0,poseTime:0,window:-1,seen:new Set()};
   }
   function credit(id){
@@ -58,6 +58,7 @@ const Style=(()=>{
         SFX.cheer(.65,.08);break;
       }
     }
+    if(RUN.odKit)DriveKit.credit(RUN.odKit,t,pose,fresh);
     if(AU.ctx)AU.tone('triangle',360+t.mult*80,550+t.mult*120,.09,.14);
   }
   function prepare(){
@@ -98,8 +99,8 @@ const Style=(()=>{
   }
   function contact(dv){
     const t=RUN.style;
-    if(!t||G.state!=='ragdoll'||dv<3.2||G.releaseT<.09||G.simT<(t.cool??0)||t.rebounds>=(Circuit.has('spring')?2:1)||t.window>0)return;
-    t.reboundDuration=.55;
+    if(!t||G.state!=='ragdoll'||dv<3.2||G.releaseT<.09||G.simT<(t.cool??0)||t.rebounds>=(RUN.odKit?DriveKit.taps(RUN.odKit):Circuit.has('spring')?2:1)||t.window>0)return;
+    t.reboundDuration=RUN.odKit ? DriveKit.windowTime(RUN.odKit) : .55;
     t.window=G.simT+t.reboundDuration;
     if(coarsePointer.matches)$('touch-brake').textContent='Bounce';
   }
@@ -132,13 +133,17 @@ const Style=(()=>{
     if(t.window>0&&pressed){
       t.rebounds++;t.window=-1;t.cool=G.simT+.4;
       const boost=Math.max(2,6-RB.chest.linvel().y);
-      for(const k of ORDER)RB[k].applyImpulse({x:0,y:Math.min(10,boost)*RB[k].mass(),z:0},true);
-      Aerial.refill(.55);credit('rebound');
-      HUD.pop('REBOUND!','air control recharged');
+      for(const k of ORDER)RB[k].applyImpulse({x:0,y:Math.min(10,boost)*(Circuit.has('chiro')?1.3:1)*RB[k].mass(),z:0},true);
+      Aerial.refill(RUN.odKit ? DriveKit.recharge(RUN.odKit) : .55);credit('rebound');
+      if(RUN.odKit?.rules>=4)DriveKit.rebound(RUN.odKit,t.rebounds);
+      SFX.rebound?.();
+      const flip=RUN.odKit?.crooked&&t.rebounds===3;
+      if(flip)RUN.odKit.invertUntil=G.simT+.33;
+      HUD.pop(flip?'GRAVITY REVERSED':'REBOUND!','air control recharged');
       if(coarsePointer.matches)$('touch-brake').textContent='Pose';
       return;
     }
-    if(!held||!Aerial.airborne()||G.wantsFlail||!Aerial.spend(h*.55)){
+    if(!held||!Aerial.airborne()||G.wantsFlail||(RUN.odKit?.model!==2&&!Aerial.spend(h*(RUN.odKit?.model ? .275 : .55)))){
       t.pose=null;t.poseTime=0;return;
     }
     const id=Math.abs(steerInput())>.3?'kick':foreAftInput()>.3?'reach':foreAftInput()<-.3?'tuck':'star';
@@ -194,6 +199,7 @@ const Style=(()=>{
   function finish(){
     const t=RUN.style;
     if(!t?.moves.length)return 0;
+    if((typeof Party!=='undefined'&&Party.active)||(typeof Studio!=='undefined'&&Studio.active))return points();
     if(t.finished)return points();
     t.finished=true;
     // One mark per distinct move in a completed run, even if a trick scores twice.

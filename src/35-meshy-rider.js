@@ -27,6 +27,76 @@ const MeshyRider = (() => {
   const targetPosition = V3();
   const parentRotation = new THREE.Quaternion();
   const targetRotation = new THREE.Quaternion();
+  // Both imported faces are painted onto a continuous mesh, with no jaw or
+  // eyelid joints. Coordinates here are metres in each GLB's T-pose. The
+  // original UVs and the outline follow the displaced brow, cheeks and chin.
+  const expression = { value: new THREE.Vector4() }; // alarm, wince, KO, blink
+  const faceShape = `
+    uniform vec4 ffExpression;
+    uniform vec4 ffFeatures; // eye y, lip y, face width scale, patient
+    vec3 ffAct(vec3 p) {
+      if (p.y < 1.39 || p.z < .025 || abs(p.x) > .12) return p;
+      float front = smoothstep(.025,.081,p.z) * (1. - smoothstep(.057,.12,abs(p.x)));
+      float brow = smoothstep(.008,.026,p.y-ffFeatures.x) * (1. - smoothstep(.038,.074,p.y-ffFeatures.x));
+      float inner = 1. - smoothstep(.015,.068,abs(p.x));
+      float jaw = (1. - smoothstep(-.012,.017,p.y-ffFeatures.y)) * smoothstep(1.39,1.46,p.y);
+      float drop = jaw * dot(ffExpression.xyz, vec3(.024,-.004,.009));
+      p.y += front * (brow * (.005+.011*inner) * (ffExpression.x - .58*ffExpression.y) - drop);
+      p.z -= front * .28 * drop;
+      return p;
+    }`;
+  const faceColor = `
+    uniform vec4 ffExpression, ffFeatures;
+    varying vec3 vFFBind;
+    // Anti-alias on the actual skin. No coplanar decals or floating cards.
+    void ffPortrait(inout vec3 c, inout float gloss) {
+      vec3 p = vFFBind;
+      float aa = clamp(fwidth(p.y)+.4*fwidth(p.x),.0006,.006);
+      if (p.y < 1.45 || p.y > 1.67 || p.z < .048 || abs(p.x) > .091) return;
+      float patient = ffFeatures.w;
+      vec2 eye = (vec2(abs(p.x)-.043,p.y-ffFeatures.x)) / mix(vec2(.028,.022), vec2(.024,.022),patient);
+      float socket = 1. - smoothstep(.83,1.18,length(eye));
+      float sleep = max(max(ffExpression.y * (p.x<0. ? 1. : .77),ffExpression.z),ffExpression.w);
+      // Peach lids, with one curved lash where they meet. Darken the lower lid.
+      float arc = eye.y + .16 - .32*eye.x*eye.x;
+      float cover = smoothstep(1.14-1.19*sleep,1.23-1.19*sleep,abs(arc)) * smoothstep(.0,.22,sleep);
+      vec3 lid = mix(vec3(.56,.29,.206),vec3(.86,.365,.189),patient) * (.9 + .22*eye.y);
+      float lash = (1. - smoothstep(.045,.115+aa*31.,abs(arc))) * smoothstep(.66,.91,sleep);
+      c = mix(c,mix(lid,vec3(.062,.022,.014),lash),socket*max(cover,lash));
+      gloss = mix(gloss,.34,socket*(1.-sleep));
+      // Pull the corners in a grimace or drop the jaw into an open yell.
+      float pain = ffExpression.y;
+      float open = ffExpression.x + ffExpression.z;
+      if (open + pain < .001 || p.z < .062) return;
+      vec2 m = vec2(p.x/ffFeatures.z,p.y-ffFeatures.y);
+      m.y += .003 + .005 * smoothstep(.016,.048,abs(m.x)) * pain;
+      vec2 lip = m / mix(vec2(.046,.017),vec2(.047,.009),pain);
+      float shape = length(vec2(lip.x*lip.x,lip.y));
+      float edge = aa*42.;
+      float inside = 1.-smoothstep(.94-edge,1.04+edge,shape);
+      float tongue = (1.-smoothstep(.48,.89,length(vec2(lip.x*1.27,lip.y+1.07)))) * open;
+      vec3 mouth = mix(vec3(.065,.009,.016),vec3(.71,.077,.105),tongue);
+      float teeth = smoothstep(.44-edge,.55+edge,lip.y);
+      teeth = mix(teeth,1.-smoothstep(.56,.89,abs(lip.y)),pain);
+      teeth *= (1.-smoothstep(.78,.95,abs(lip.x))) * (1.-ffExpression.z);
+      mouth = mix(mouth,vec3(.93,.81,.63),teeth);
+      c = mix(c,mouth,inside * min(1.,open+pain));
+    }`;
+  function rigFace(material, patient) {
+    const features = { value: patient ? new THREE.Vector4(1.589,1.526,.68,1) : new THREE.Vector4(1.581,1.503,1,0) };
+    const prev = material.onBeforeCompile, key = material.customProgramCacheKey();
+    material.customProgramCacheKey = () => key + '|portrait';
+    material.onBeforeCompile = function(sh, renderer) {
+      prev.call(this, sh, renderer);
+      sh.uniforms.ffExpression = expression;
+      sh.uniforms.ffFeatures = features;
+      sh.vertexShader = faceShape + '\nvarying vec3 vFFBind;\n' +
+        sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvFFBind = position; transformed = ffAct(transformed);');
+      sh.fragmentShader = faceColor + sh.fragmentShader.replace('#include <roughnessmap_fragment>',
+        '#include <roughnessmap_fragment>\nffPortrait(diffuseColor.rgb,roughnessFactor);');
+    };
+    return features;
+  }
   const skinnedVertex = `
     #include <common>
     #include <skinning_pars_vertex>
@@ -74,6 +144,8 @@ const MeshyRider = (() => {
       return { bone, part, offset: anchor.sub(PARTS[part].bind), restRotation };
     });
     standard = Look.rim(mesh.material, { strength: 0.3 });
+    const features = rigFace(standard, name === SKINS.patient.name);
+    CrashKit.bind(mesh, bindings);
     mesh.frustumCulled = false;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
@@ -87,7 +159,9 @@ const MeshyRider = (() => {
     shell.name = `${name} outline`;
     shell.material = outlineMat.clone();
     shell.material.uniforms.uWidth = { value: 0.003 };
-    shell.material.vertexShader = skinnedVertex;
+    shell.material.uniforms.ffExpression = expression;
+    shell.material.uniforms.ffFeatures = features;
+    shell.material.vertexShader = faceShape + skinnedVertex.replace('transformed +=', 'transformed = ffAct(transformed); transformed +=');
     shell.castShadow = false;
     shell.receiveShadow = false;
     mesh.parent.add(shell);
@@ -115,6 +189,10 @@ const MeshyRider = (() => {
 
   function sync() {
     if (!model || !enabled) return;
+    const t = Replay.sim ?? G.simT;
+    const blink = settings.motion || currentFace !== 'happy' ? 0 : Math.max(0,1-Math.abs(t%3.7-3.5)*14);
+    const tension = !Replay.active && G.charging && currentFace === 'happy' ? .36 * G.charge : 0;
+    expression.value.set(currentFace === 'scared' ? 1 : 0, currentFace === 'pain' ? 1 : tension, currentFace === 'ko' ? 1 : 0, blink);
     for (const entry of bindings) {
       const { part, bone, offset, restRotation } = entry;
       const joint = RV[part].g;

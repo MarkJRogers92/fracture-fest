@@ -94,6 +94,8 @@ function buildPhysics() {
     }
     propBodies.push({ b, mesh: pr.mesh, kinematic: pr.kinematic, dress: pr.dress, pr });
   }
+  Wreck.setup();
+  DriveKit.setup();
   Dressing.attach();   // ties the placed set-dressing props to their bodies
   Destruction.reset();
 }
@@ -102,8 +104,8 @@ function setRiderGroups(g) { for (const c of riderColliders) c.setCollisionGroup
 
 // soft cone + twist limits for ball joints (Rapier's JS ball joint has no limits)
 const _a = V3(), _r = V3(), _ax = V3(), _w = V3(), _qp = new THREE.Quaternion(), _qc = new THREE.Quaternion(), _qrel = new THREE.Quaternion();
-function applyJointLimits(h, tone) {
-  for (const J of sphJoints) {
+function applyJointLimits(h, tone, joints = sphJoints) {
+  for (const J of joints) {
     const rp = J.p.rotation(), rc = J.c.rotation();
     _qp.set(rp.x, rp.y, rp.z, rp.w); _qc.set(rc.x, rc.y, rc.z, rc.w);
     _a.copy(J.childAxis).applyQuaternion(_qc); _r.copy(J.coneAxis).applyQuaternion(_qp);
@@ -130,6 +132,10 @@ function applyJointLimits(h, tone) {
     // a little muscle tone: damp relative spin so limbs flail with weight instead of spinning freely
     const k = Math.min(1, tone * h);
     dvx -= _w.x * k; dvy -= _w.y * k; dvz -= _w.z * k;
+    // Avoid a propelling correction after extreme extension (a hard snag
+    // on a rail). Scale the pair together to preserve the reaction torque.
+    const mag2=dvx*dvx+dvy*dvy+dvz*dvz;
+    if(mag2>65*65){const scale=65/Math.sqrt(mag2);dvx*=scale;dvy*=scale;dvz*=scale}
     if (dvx || dvy || dvz) {
       J.c.setAngvel({ x: wc.x + dvx * J.kc, y: wc.y + dvy * J.kc, z: wc.z + dvz * J.kc }, true);
       J.p.setAngvel({ x: wp.x - dvx * J.kp, y: wp.y - dvy * J.kp, z: wp.z - dvz * J.kp }, true);

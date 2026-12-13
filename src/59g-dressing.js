@@ -80,7 +80,9 @@ const Dressing = (() => {
     }
     return daily.get(key);
   }
+  let fixed = null;
   function layout(id = activeCourse.id) {
+    if(fixed?.id===id)return fixed.layout;
     const slots = slotsFor(id); if (!slots) return null;
     if (Daily.active && Daily.active.course === id) return dailyLayout(Daily.active.date, id);
     const l = layouts[id] ||= {};
@@ -95,7 +97,7 @@ const Dressing = (() => {
   const panel = $('dress-panel'), controls = $('dress-controls'), toggle = $('dress-toggle');
   toggle.onclick = () => toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') !== 'true'));
 
-  const available = () => !!slotsFor(activeCourse.id) && !isSafety() && !Career.active && !Iron.active && !Tutorial.active && !Circuit.active;
+  const available = () => !(typeof Studio!=="undefined"&&Studio.active) && !!slotsFor(activeCourse.id) && !isSafety() && !Career.active && !Iron.active && !Tutorial.active && !Circuit.active;
   const dressed = () => available() && Object.values(layout()).some(p => p !== 'none');
   const suffix = () => dressed() ? '+dressed' : '';
 
@@ -320,7 +322,7 @@ const Dressing = (() => {
     const slot = slotsFor(activeCourse.id)[selected]; if (!slot) return null;
     return { x: slot.x, y: COURSES[activeCourse.id].groundAt(slot.x, slot.z), z: slot.z };
   }
-  const canChoose = () => G.state === 'aim' && !G.charging && available() && !Daily.active;   // a shift's set is fixed
+  const canChoose = () => G.state === 'aim' && !G.charging && available() && !Daily.active && !fixed;   // a shift's set is fixed
   // the keys on the aim screen: Tab / Shift+Tab move between slots, ↑ / ↓ change the prop
   function key(e) {
     if (!canChoose()) return false;
@@ -336,7 +338,7 @@ const Dressing = (() => {
   }
   panel.addEventListener('click', e => {
     const button = e.target.closest('[data-slot]'); if (!button || !(G.state === 'aim' && available())) return;
-    if (Daily.active) { selected = Number(button.dataset.slot); focusUntil = performance.now() + FOCUS_MS; draw(true); return; }
+    if (Daily.active || fixed) { selected = Number(button.dataset.slot); focusUntil = performance.now() + FOCUS_MS; draw(true); return; }
     const index = Number(button.dataset.slot);
     if (index !== selected) { selected = index; focusUntil = performance.now() + FOCUS_MS; draw(true); } else pickProp(1);
     canvas.focus({ preventScroll: true });
@@ -347,13 +349,13 @@ const Dressing = (() => {
   function draw(force = false) {
     const slots = slotsFor(activeCourse.id), show = G.state === 'aim' && available() && slots;
     const l = show ? layout() : null;
-    const hint = Daily.active ? 'fixed for the shift' : G.padSeen ? 'LB / RB · d-pad' : coarsePointer.matches ? 'tap to change' : 'Tab · ↑ ↓';
+    const hint = fixed ? 'challenge set' : Daily.active ? 'fixed for the shift' : G.padSeen ? 'LB / RB · d-pad' : coarsePointer.matches ? 'tap to change' : 'Tab · ↑ ↓';
     const html = !show ? '' : `<div class="dp-h">${Daily.active ? "TODAY'S SET" : 'SET DRESSING'}<small>${hint}</small></div>` + slots.map((s, i) =>
       `<button type="button" class="dp-slot" data-slot="${i}" aria-pressed="${i === selected}" data-prop="${l[s.id]}"><span>${i + 1} · ${s.name}</span><b>${NAMES[l[s.id]]}</b></button>`).join('');
     if (html === shown && !force) return;
     shown = html; panel.innerHTML = html; controls.hidden = panel.hidden = !html;
     if (!html) toggle.setAttribute('aria-expanded', 'false');
-    panel.toggleAttribute('data-fixed', !!Daily.active);
+    panel.toggleAttribute('data-fixed', !!Daily.active || !!fixed);
   }
   function update(t) {
     if (applied !== signature()) apply();
@@ -511,7 +513,7 @@ const Dressing = (() => {
 
   install('plaza');
   return {
-    describe, dailyLayout,
+    describe, dailyLayout,fixSet(value){fixed=value;},
     SLOTS, PROPS: PROPS_ORDER, available, dressed, suffix, layout, view, wants, attach, apply, start, hit, update, key, pad, draw, reportRows,
     pickSlot, pickProp, get selected() { return selected; }, entries, get markers() { return markersFor(activeCourse.id); }, ensure,
     set(courseId, value) { Object.assign(layouts[courseId] ||= {}, value); save(); apply(); updateHudCourse?.(); },   // the Arcade layout (a shift's set is fixed)

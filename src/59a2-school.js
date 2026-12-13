@@ -7,7 +7,7 @@ const StuntSchool=(()=>{
   modal.setAttribute('aria-labelledby','school-heading');
   document.body.append(modal);
   let opener,selected,current=null,scroll=0;
-  const canStart=()=>G.state==='title'&&!isSafety()&&!Career.viewing&&!Daily.active&&!Tutorial.active&&!Circuit.active&&!$('pause').open;
+  const canStart=()=>G.state==='title'&&(!isSafety()&&!Career.viewing||Home.catalog)&&!Daily.active&&!Tutorial.active&&!Circuit.active&&!$('pause').open;
   const bails=['eject','dive','cannon','side'],poses=['star','reach','tuck','kick'];
   const groups=[
     ['Loaded bails',bails,'#7fe7ff'],['Air poses',poses,'#67efbe'],
@@ -93,8 +93,10 @@ const StuntSchool=(()=>{
       <div class="school-track" aria-hidden="true">${all.map(n=>`<i data-level="${rank(n)}"></i>`).join('')}</div>
       <p>${canStart()?'Pick a move to practice on this course.':'Pick a move to see the controls.'} Earn each move once per completed run. Bronze at 1, Silver at 3, Gold at 5.</p>
       ${current?`<button type="button" class="quiet" data-end-lesson>End lesson · ${name(current)}</button>`:''}
+      <p><b>Aftertouch · 2 rolls</b> In free Arcade and Overdrive, ${keys()===gamepad?'flick the left stick':'tap an arrow'} at the roll cue after impact. Hit again for 250 points, or hit a different surface for 500. A rebound takes priority.</p>
       ${list}
-      <p>Mix moves for up to 6× Style. The first signature per run adds 1,000 before the multiplier. Collect in Crash Arcade, Stunt Circuit and Crash Crown.</p>
+      ${Freestyle.guideHTML()}
+      <p>Mix moves for up to 6× Style. The first signature per run adds 1,000 before the multiplier. Collect in Crash Arcade, Stunt Circuit, Crash Crown and Overdrive.</p>
     </div>`;
   }
   function detail(id){
@@ -108,7 +110,7 @@ const StuntSchool=(()=>{
       ${hint?`<p>${hint}</p>`:''}
       <ol>${steps(id,k).map(([what,how])=>`<li><b>${what}</b> ${how}</li>`).join('')}</ol>
       ${show?`<button type="button" data-practice class="btn">Practice ${name(id)}</button>
-        <p>${activeCourse.name} · Normal Arcade scoring. ${k.retry==='Restart'?'Pause and choose Restart':k.retry} to retry. Courses ends the lesson.</p>`:
+        <p>${Home.course.name} · Normal Arcade scoring. ${k.retry==='Restart'?'Pause and choose Restart':k.retry} to retry. Courses ends the lesson.</p>`:
         '<p>Start a guided run from the Stunt Book on the Crash Arcade course picker.</p>'}
     </section>`;
   }
@@ -142,7 +144,7 @@ const StuntSchool=(()=>{
     current=selected;
     close();
     if(Circuit.open)$('circuit').close();
-    enableGameAudio();showLayer('title',false);startRun();
+    Home.route('arcade');enableGameAudio();showLayer('title',false);startRun();
   }
   // The Circuit menu contains the same list. Its detail view stacks above that
   // menu so Back and the gamepad B button always return to the original card.

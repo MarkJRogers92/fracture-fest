@@ -1,4 +1,4 @@
-# Fracture Fest: handoff for an outside model (1.71.1)
+# Fracture Fest 2.2.2 | Outside review
 
 This is a briefing for another AI model or developer picking up Fracture Fest. It covers:
 
@@ -9,19 +9,21 @@ This is a briefing for another AI model or developer picking up Fracture Fest. I
 - what is open;
 - how to hand work back.
 
-`HANDOFF.md` is the full project handoff and `README.md` is the player guide. Each release has its own changelog, from `HANDOFF-1.3.md` to `HANDOFF-1.71.1.md`. Where any document disagrees with the code, the code is right.
+`HANDOFF.md` is the full project handoff and `README.md` is the player guide. Each release has its own changelog, from `HANDOFF-1.3.md` to `HANDOFF-2.2.2.md`. Where any document disagrees with the code, the code is right.
 
 ## 1. Where things stand
 
 | | |
 |---|---|
-| Version | **1.71.1**, published as version `1797116244-31be` at https://claude.ai/artifact/S6uFHAoDfh7etndiHTkQL7 |
-| Repository | `github.com/MarkJRogers92/fracture-fest`, branch `claude/brave-babbage-ivkq4f` (all work is here; `main` is behind) |
-| Base for your work | The branch head when you start. Write its commit hash down and say it in your handback. |
-| Tests | 83 browser and Node tests. The last full run is recorded in the [1.71.1 notes](HANDOFF-1.71.1.md#verification). |
-| Last speed check | 1.71.1 versus 1.70, mean frame time in iPhone 13 emulation. Civic Center Steps 8.17 ms (−2.8%), Drainpipe Garage 7.7 ms (−8%) |
+| Version | [2.2.2](https://fracture-fest.markjrogers92.chatgpt.site) · See owner’s deployment record for live status. |
+| Earlier development source | `github.com/MarkJRogers92/fracture-fest`, development branch `claude/brave-babbage-ivkq4f`. |
+| Base for your work | Reconcile this complete 2.2.2 project with any later development changes before starting. Record the base and resulting tree. |
+| Tests | See the [2.2.2 verification notes](HANDOFF-2.2.2.md#verification) for coverage and remaining checks. |
+| Last speed check | 1.70 versus 1.60, mid-crash in iPhone 13 emulation. Civic Center Steps 7.83 ms (−0.4%), Airport Baggage Claim 7.40 ms (−1.3%) |
 
 ## 2. The game
+
+See [the camera notes](HANDOFF-2.2.2.md) for the controller update. Read [the voice fix](HANDOFF-2.2.1.md) before the 2.2 notes. Start with [the 2.2 notes](HANDOFF-2.2.md) for the Arcade report and launch voices. Read [the dialogue notes](HANDOFF-2.1.1.md) for 2.1.1 and [the 2.1 notes](HANDOFF-2.1.md) for mode selection and input. **Read [the 2.0 notes](HANDOFF-2.0.md)** for the latest venues, physics changes, challenges and save behavior. See [the 1.81 notes](HANDOFF-1.81.md) for the menu, Safety rules and development checks. [1.80](HANDOFF-1.80.md) covers the survival tour, Bulk Barn, post-impact controls, crash effects and FF TV. [1.71.1](HANDOFF-1.71.1.md) records the final Claude release, including the Gutterball recording.
 
 Fracture Fest is a slapstick physics game in the browser. A rider sits in a shopping cart (or a wheelchair, wagon, office chair or gurney) at the top of a course. The player charges a launch, rolls down, bails at the lip and ragdolls into the scenery. A hospital-style ER report then scores the damage, with X-ray bone breaks, a crowd and a complaining rider. The tone is cartoon. It targets desktop Chrome first, with touch controls and a standard gamepad on every screen.
 
@@ -50,7 +52,7 @@ Fracture Fest is a slapstick physics game in the browser. A rider sits in a shop
   - a Car Wash attendant;
   - five fans;
   - two Wardrobe items.
-- **Sounds:** 50 files in `assets/sfx/*.mp3` including the synthesized Gutterball loop. Report narration is optional and uses an installed English voice.
+- **Sounds** include 51 effects and ambient loops plus 260 recorded report lines. Regular interleaves written-only material between recorded turns. See the [1.80 notes](HANDOFF-1.80.md).
 
 ## 3. Build
 
@@ -63,12 +65,12 @@ npm run build                     # node tools/build.mjs
 
 The build writes two things, and **both are committed**:
 
-- **`index.html`** (about 14.8 MB): one offline file with everything embedded (models, fonts, Rapier wasm, sounds as base64). It opens straight from disk with no server and makes **no network calls**.
+- **`index.html`** (about 19.5 MB): one offline file with everything embedded (models, fonts, Rapier wasm, sounds as base64). It opens straight from disk with no server and makes **no network calls**.
 - **`dist/`**: the web build that gets published.
-  - `index.html` (about 270 KB) and `game.js` (1.7 MB);
+  - `index.html` (about 312 KB) and `game.js` (1.9 MB);
   - `rapier.wasm`;
   - `models/<name>.json` plus a `<name>-0.jpg` texture each;
-  - `sfx/*.mp3`.
+  - `sfx/*.mp3` and `voice/*.mp3`.
 
   The build pulls each model's images out to separate files. A `SHIPPED` list tells the page which files exist.
 
@@ -144,7 +146,7 @@ Always rebuild before committing. A reviewer will check that rebuilding your sou
 3. Update the version link at the top of `README.md` and any player-facing text. Update the range in the header of `HANDOFF-REVIEW.md`. Update the "Where things stand", open ideas and history sections of `HANDOFF.md`.
 4. Rebuild, run the full suite (0 failed), check speed and screenshots.
 
-Publishing to the live link is done by the owner's side, not by you.
+The owner publishes through ChatGPT Sites. Return development changes only. Do not deploy to either platform or change sharing.
 
 ## 8. Recent releases (read these notes before touching these areas)
 
@@ -154,8 +156,16 @@ Publishing to the live link is done by the owner's side, not by you.
   - **Guard's ticket:** on the four guarded courses, after the chase he walks over (`walk`), whistles (`whistle`, "TWEET!") and tosses a CITATION slip onto the rider (`write`, "CITED!"). The report gets a SECURITY row with a $0 fine. Its test is `tools/tests/guard-ticket.js`.
   - **Guard rules:** the guard never walks down steps or off a ledge; if the straight walk isn't flat he steps in from just out of view. On portrait phones he stands behind the rider so his pop-ups clear the HUD.
 - **1.57:** Crash Circuit (three-stop Arcade tours with stacked boosts, `src/59m-circuit.js`), refreshed Civic Center, Freight Yard and Drainpipe, replay event jumps and frame steps.
-- **1.71.1** (published) adds recorded voice for all 260 banter lines, cruder jokes, an ElevenLabs Gutterball ambience and two bail-cue fixes. See [the release notes](HANDOFF-1.71.1.md).
-- **1.71** (included) includes the 1.70.1 changes, the ninth course, pass-and-play, Crash Crown, Skill Runs, Stunt School, 260 written lines and graphics fixes. Read [the 1.71 notes](HANDOFF-1.71.md) for the new assets and release checks.
+- **2.2.2** adds right stick camera controls. Test both sticks together and pause a replay to inspect the impact.
+- **2.2.1** uses the rider’s actor for every launch call and nonverbal effort. Check recorded voices and silent written jokes.
+- **2.2.0** updates the Arcade report and launch voices. Run `tools/tests/intake.js`.
+- **2.1.1** adds injury jokes and moves some recorded reactions earlier. Check a quick skip and a long landing in `tools/tests/rider-dialogue.js` and the web build.
+- **2.1** unifies All modes. Run `node tools/tests/all-modes.js` and check cancel, launch and controller behavior on each tab.
+- **2.0** adds Stunt Company, Crash & Rescue, Party Play and eight venues. Test season resumes, party handoffs, the rescue planner and compatibility with older Overdrive checkpoints.
+- **1.90** adds eight venues, Double Take, Emergency Dispatch, expanded Overdrive, seven Freestyle moves, the Hall of Shame, weekly recaps and challenges. See [release notes](HANDOFF-2.0.md).
+- **1.81** adds rescue streaks and shields, simplifies setup and fixes landing grading. See [release notes](HANDOFF-1.81.md).
+- **1.80** adds the ten-stage survival tour, post-impact rolls and a tenth venue. See [release notes](HANDOFF-1.80.md).
+- **1.71** includes the 1.70.1 changes, the ninth course, pass-and-play, Crash Crown, Skill Runs, Stunt School, 260 written lines and graphics fixes. Read [the 1.71 notes](HANDOFF-1.71.md) for the new assets and release checks.
 - **1.70.1** (included) clarifies Safety controls, goals, framing and results. See [the release notes](HANDOFF-1.70.1.md).
 - **1.70** (published) adds Critical Condition in Safety, Stunt Circuit, a persistent Stunt Book, loaded bails, poses, recovery and rebounds. See [the release notes](HANDOFF-1.70.md) and the two new `risk-` tests.
 - **1.60:**
@@ -176,7 +186,7 @@ These are not yet agreed with the owner; propose before building.
 
 ## 10. Handing work back
 
-- **Base:** build on the branch head and name its commit hash.
+- **Base** — name the integrated 2.2.2 build and any newer work included.
 - **Delivery:** send either a git bundle of your branch, or a zip of the full tree plus a `handoff/` folder.
 - **Include:**
   - a `HANDOFF-1.xx.md` written to the rules above;

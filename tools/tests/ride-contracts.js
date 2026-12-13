@@ -57,7 +57,7 @@ const pick = (page, id) => page.evaluate(id => { const s = document.getElementBy
     // ---- fresh save: the ride contract shows its lock and does not switch ride ----
     {
       const { page, errors } = await open(browser, {});
-      await page.click('[data-course="plaza"]');
+      await page.click('#venue-change'); await page.click('[data-course="plaza"]');
       const opt = await page.evaluate(() => [...document.querySelectorAll('#stunt-contract-picker option')].map(o => o.textContent).find(t => /Swivel Shift/.test(t)));
       assert.match(opt, /Swivel Shift · Office chair 🔒 ★ 8/);
       await pick(page, 'swivel-shift');
@@ -76,7 +76,7 @@ const pick = (page, id) => page.evaluate(id => { const s = document.getElementBy
         { course: 'garage', id: 'code-blue', ride: 'gurney', name: 'Code Blue', opts: { charge: 1 } },
       ];
       for (const c of cases) {
-        await page.click('[data-ride="cart"]'); await page.click(`[data-course="${c.course}"]`);
+        await page.click('#ride-change'); await page.click('[data-ride="cart"]'); await page.click('#venue-change'); await page.click(`[data-course="${c.course}"]`);
         await pick(page, c.id);
         assert.equal(await page.evaluate(() => FF.Vehicles.current.id), c.ride, `${c.name} switches to the ${c.ride}`);
         const r = await run(page, c.opts);
@@ -91,7 +91,7 @@ const pick = (page, id) => page.evaluate(id => { const s = document.getElementBy
         await page.keyboard.press('Escape'); await page.waitForTimeout(150);
       }
       // the wrong ride misses the ride goal
-      await page.click('[data-course="garage"]'); await pick(page, 'code-blue'); await page.click('[data-ride="cart"]');
+      await page.click('#venue-change'); await page.click('[data-course="garage"]'); await pick(page, 'code-blue'); await page.click('#ride-change'); await page.click('[data-ride="cart"]');
       const wrong = await run(page, { charge: 1 });
       assert.match(wrong.goals[0], /^Missed Ride the gurney/);
       assert.deepEqual(errors, []);

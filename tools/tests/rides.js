@@ -89,7 +89,7 @@ const run = (page, { charge = 0.9, bail = false } = {}) => page.evaluate(([charg
       assert.equal(await page.evaluate(() => FF.Unlocks.stars()), 12);
       const open5 = await page.evaluate(() => [...document.querySelectorAll('[data-ride]')].map(b => !b.disabled));
       assert.deepEqual(open5, [true, true, true, true, true]);
-      await page.click('[data-ride="wagon"]');
+      await page.click('#ride-change'); await page.click('[data-ride="wagon"]');
       assert.deepEqual(await page.evaluate(() => [FF.Vehicles.current.id, localStorage.getItem('ff-ride-v1'), document.getElementById('tagline').textContent]),
         ['wagon', 'wagon', "Kids' wagon. Borrowed without asking."]);
       await page.click('[data-mode="safety"]');
@@ -101,9 +101,9 @@ const run = (page, { charge = 0.9, bail = false } = {}) => page.evaluate(([charg
 
       const peaks = {};
       for (const ride of only) {
-        await page.click(`[data-ride="${ride}"]`);
+        await page.click('#ride-change'); await page.click(`[data-ride="${ride}"]`);
         for (const course of courses) {
-          await page.click(`[data-course="${course}"]`);
+          await page.click('#venue-change'); await page.click(`[data-course="${course}"]`);
           const r = await run(page);
           console.log('run', JSON.stringify(r));
           assert.equal(r.state, 'report', `${ride} on ${course} reaches the report`);
@@ -111,7 +111,7 @@ const run = (page, { charge = 0.9, bail = false } = {}) => page.evaluate(([charg
           await page.keyboard.press('Escape'); await page.waitForTimeout(150);
         }
         // a perfect bail on the Steps
-        await page.click('[data-course="plaza"]');
+        await page.click('#venue-change'); await page.click('[data-course="plaza"]');
         const b = await run(page, { charge: 0.95, bail: true });
         console.log('bail', ride, JSON.stringify(b));
         peaks[ride] = b.peak;
@@ -119,7 +119,7 @@ const run = (page, { charge = 0.9, bail = false } = {}) => page.evaluate(([charg
         await page.keyboard.press('Escape'); await page.waitForTimeout(150);
       }
       if (only.includes('gurney')) {
-        await page.click('[data-ride="cart"]'); await page.click('[data-course="plaza"]');
+        await page.click('#ride-change'); await page.click('[data-ride="cart"]'); await page.click('#venue-change'); await page.click('[data-course="plaza"]');
         const c = await run(page, { charge: 0.95, bail: true });
         console.log('bail cart', JSON.stringify(c));
         assert.ok(peaks.gurney > c.peak, `gurney bail travels further than the cart's (${peaks.gurney.toFixed(2)} vs ${c.peak.toFixed(2)})`);

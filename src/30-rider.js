@@ -161,6 +161,9 @@ function buildRider() {
     M(new THREE.TorusGeometry(0.154, 0.013, 8, 36), CM.shirt, g, 0, -0.172, 0, Math.PI / 2, 0, 0, 1, 0.64, 1);
     M(new THREE.CylinderGeometry(0.05, 0.056, 0.11, 18), CM.skin, g, 0, 0.215, 0);
     M(new THREE.TorusGeometry(0.058, 0.012, 8, 24), CM.shirtTrim, g, 0, 0.18, 0.004, Math.PI / 2, 0, 0, 1, 0.9, 1);
+    // Hem, separate stitched collar and twin bands on both sleeves.
+    M(new THREE.TorusGeometry(.154,.005,6,36),CM.shirtPiping,g,0,-.145,0,Math.PI/2,0,0,1,.647,1);
+    M(new THREE.TorusGeometry(.073,.004,6,28),CM.shirtPiping,g,0,.18,.003,Math.PI/2,0,0,1,.93,1);
     jerseyPrint(g, TX.logo, 1, 0.185, 0.139, 0.032);
     jerseyPrint(g, jerseyBack, -1, 0.255, 0.25, 0.014);
     for (let i = 0; i < 8; i++) {
@@ -205,6 +208,11 @@ function buildRider() {
     }
     face.smile = M(new THREE.TorusGeometry(0.032, 0.007, 8, 20, Math.PI), CM.mouth, g, 0, -0.047, 0.144, 0, 0, Math.PI, 1, 0.48, 0.85);
     face.oMouth = M(sph(0.025, 16, 12), CM.mouth, g, 0, -0.066, 0.149, 0, 0, 0, 1, 1.25, 0.45);
+    // Recess the tongue and incisors into the open mouth so they travel with
+    // the jaw and stay hidden for a smile, a wince or a closed-eye reaction.
+    face.tongue = M(sph(.012, 10, 6), CM.lip, face.oMouth, 0,-.013,.019,0,0,0,1.22,.47,.36);
+    face.inc = M(new RoundedBoxGeometry(.028,.006,.006,1,.002),CM.teeth,face.oMouth,0,.014,.020);
+    face.tongue.castShadow = face.inc.castShadow = false;
     face.grim = new THREE.Group(); face.grim.position.set(0, -0.065, 0.150); g.add(face.grim);
     M(new RoundedBoxGeometry(0.075, 0.026, 0.012, 2, 0.006), CM.mouth, face.grim);
     M(new RoundedBoxGeometry(0.066, 0.016, 0.01, 1, 0.003), CM.teeth, face.grim, 0, 0, 0.004);
@@ -242,6 +250,7 @@ function buildRider() {
     const g = RV[k].g, sd = partSide(k);
     RV[k].limb = limb(g, 0.14, -0.15, 0.052, 0.048, 0.045, CM.skin, CM.skin, { keys: [['humerus-' + sd, 0, 0.02]] });
     M(seg(0.064, 0.06, 0.15), CM.shirt, RV[k].limb.up, 0, 0.012);
+    for(const y of [-.048,-.032])M(new THREE.CylinderGeometry(.0625,.0625,.008,16),CM.shirtPiping,RV[k].limb.up,0,y);
     M(new THREE.TorusGeometry(0.06, 0.008, 8, 24), CM.shirtTrim || CM.shirt, RV[k].limb.up, 0, -0.138, 0, Math.PI / 2);
     M(new THREE.TorusGeometry(0.061, 0.0028, 6, 24), CM.shirtPiping, RV[k].limb.up, 0, -0.126, 0, Math.PI / 2).castShadow = false;
     M(sph(0.066, 20, 14), CM.shirt, g, 0, 0.13, 0, 0, 0, 0, 1, 0.9, 1);
@@ -304,6 +313,13 @@ function buildRider() {
   }
 }
 buildRider();
+// The spine and shoes settle independently on stairs. Add four tight
+// contact patches to the same instanced batch as the pelvis and cart.
+for(const [part,radius,rest] of [['chest',.31,.12],['head',.22,.15],['footL',.16,.065],['footR',.16,.065]]){
+  Look.contact.add(RV[part].g,radius,'contact-'+part,{
+    rest, fade:.47, weight:.75, when:()=>!(Replay.active ? Replay.riderAttached : G.riderAttached)
+  });
+}
 
 // ---------- expressions ----------
 let currentFace = '';
@@ -311,9 +327,13 @@ function setFace(name) {
   if (name === currentFace) return; currentFace = name;
   const f = RV.head.face;
   const ko = name === 'ko';
+  for(const e of f.eyes)e.pupil.rotation.set(0,0,0);
   f.smile.visible = name === 'happy';
   f.oMouth.visible = name === 'scared' || ko;
   f.oMouth.scale.set(ko ? 0.7 : 1, ko ? 0.6 : 1.25, 0.45);
+  f.inc.visible = f.tongue.visible = !ko;
+  f.smile.rotation.z = Math.PI;
+  f.grim.rotation.z = -.12;
   f.grim.visible = name === 'pain';
   for (let i = 0; i < 2; i++) {
     f.closedEyes[i].visible = ko;
@@ -328,6 +348,28 @@ function setFace(name) {
   }
 }
 setFace('happy');
+// Glance toward a turn, anticipate the push, then squint at the impact.
+// Motion runs from the simulation clock, without an additional render pass.
+function animateExpression(t){
+  if(MeshyRider.active||G.xrayOn||currentFace==='ko')return;
+  const f=RV.head.face;
+  const blink=settings.motion?0:Math.max(0,1-Math.abs((t%3.7)-3.5)*14);
+  const scared=currentFace==='scared', tense=G.charging&&!Replay.active?G.charge:0;
+  if(settings.motion)t=0;
+  const glance=clamp((G.aimYaw||0)*1.3,-.42,.42);
+  for(let i=0;i<2;i++){
+    const {brow,sx}=f.brows[i];
+    const wincing=currentFace==='pain';
+    brow.position.y=scared?.087:wincing?.064:.075-tense*.007+sx*glance*.014;
+    brow.rotation.z=Math.PI/2+sx*(wincing?-.35:scared?.25:.05-.31*tense);
+    f.eyes[i].pupil.rotation.y=glance;
+    f.eyes[i].pupil.rotation.x=scared?.27:Math.sin(t*2.7)*.07;
+    f.lids[i].lid.rotation.x=lerp(scared?-1.35:currentFace==='pain'?.25:-.75+tense*.34,.24,blink);
+    f.lids[i].lidLo.rotation.x=lerp(currentFace==='pain'?-.35:.55,-.3,blink);
+  }
+  if(scared)f.oMouth.scale.set(1.1+.13*Math.sin(t*12),1.19+.19*Math.sin(t*16),.45);
+  if(currentFace==='happy') f.smile.rotation.z=Math.PI+.17*tense+.18*glance;
+}
 
 // ---------- shopping cart visuals ----------
 const cartGroup = new THREE.Group(); scene.add(cartGroup);

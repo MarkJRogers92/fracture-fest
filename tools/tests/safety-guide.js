@@ -123,6 +123,8 @@ const { chromium } = require('playwright');
     for (const play of [false, true]) tip.push(await page.evaluate(play => {
       for (let i = 0; i < 4 && FF.G.state !== 'title'; i++) { document.getElementById('coursesbtn')?.click(); FF.advance(0.05, 60, false); }
       document.querySelector('[data-course="plaza"]').click(); document.querySelector('[data-mode=safety]').click(); FF.advance(0.1, 60, false);
+      // Control both the surface and the gold push range across attempts.
+      FF.SafetyMat.place(0,'controlled-tip');
       document.getElementById('startbtn').click(); FF.advance(0.5, 60, false);
       FF.key('Space'); FF.advance(1 / 60, 60, false); FF.G.charge = 0.5; FF.key('Space', 'keyup');
       for (let t = 0; t < 20 * 60 && FF.G.state === 'rolling'; t++) FF.advance(1 / 60, 60, false);
@@ -145,7 +147,7 @@ const { chromium } = require('playwright');
       FF.key('Space', 'keyup');
       for (let k = 0; k < 240 && FF.G.state === 'ragdoll'; k++) FF.advance(1 / 60, 60, false);
       const hurt = FF.run.injuries.reduce((sum, i) => sum + i.tier, 0);
-      return { play, tipped, maxLean: +maxLean.toFixed(2), pose: FF.run.safe?.pose, landed: FF.run.safe?.landing, hurt };
+      return { play, tipped, gold:FF.run.rescue?.gold, perfect:FF.run.safe?.perfect, landings:FF.run.safe?.landings, maxLean: +maxLean.toFixed(2), pose: FF.run.safe?.pose, landed: FF.run.safe?.landing, hurt };
     }, play));
     console.log('tip', JSON.stringify(tip));
     assert.ok(tip[0].maxLean > 0.8, `the throw did not tumble the rider forward (${tip[0].maxLean})`);
@@ -154,6 +156,8 @@ const { chromium } = require('playwright');
     assert.ok(tip[1].tipped, 'holding an arrow did not tip the body');
     assert.ok(['upright', 'back'].includes(tip[1].pose), `tipping back did not bring the rider down safely (${tip[1].pose})`);
     assert.ok(['foot', 'back'].includes(tip[1].landed), `tipping back did not land feet or back first (${tip[1].landed})`);
+    assert.equal(tip[0].gold,tip[1].gold);
+    assert.ok(tip[1].perfect <= tip[1].landings,'a bounce must not regrade the landing');
     assert.ok(tip[1].hurt <= tip[0].hurt, `tipping back did not soften the landing (${tip[1].hurt} vs ${tip[0].hurt})`);
 
     // a stage you ride down: Space on the approach still braces

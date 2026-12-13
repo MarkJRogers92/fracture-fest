@@ -120,6 +120,7 @@ const Tricks = (() => {
         acc.scored??=0;
         while(acc.scored<t.moves.length){
           const id=t.moves[acc.scored++];
+          if(RUN.odKit?.wind)Aerial.refill(RUN.odKit.wind===2 ? .6 : .35);
           Style.credit(id==='reverse'?'roll':id==='counter'?'spin':id);
         }
       }

@@ -5,6 +5,14 @@ function riderCenter(out) { const t = RB.chest.translation(); return out.set(t.x
 // current side, and on a portrait screen it looks down from higher up so the cart cannot sit in front.
 const SETTLE_PARTS = ['head', 'chest', 'pelvis'];
 const _settleRay = new THREE.Raycaster(), _v3 = new THREE.Vector3(), _settleScene = [];
+function cameraObstacles(withCart) {
+  _settleRay.camera = camera;
+  _settleScene.length = 0;
+  for (const child of courseGroup.children) {
+    if (child.visible && child.name !== 'backdrop' && !child.userData.seeThrough) _settleScene.push(child);
+  }
+  if (withCart) _settleScene.push(cartGroup);
+}
 function solidHit(h) {
   for (let o = h.object; o; o = o.parent) if (!o.visible || o.userData.seeThrough) return false;
   const m = h.object.material;
@@ -97,19 +105,21 @@ const _textNdc = new THREE.Vector3();
 // check runs from the far end back to p, since a wall is only solid from the side it is drawn on.
 function sightClear(p, direction, reach) {
   if (world.castRay(new RAPIER.Ray(p, direction), reach, true, undefined, undefined, undefined, undefined, collider => !riderByHandle.has(collider.handle) && !surfByHandle.get(collider.handle)?.cameraPass)) return false;
-  _settleRay.camera = camera; _settleScene.length = 0; _settleScene.push(courseGroup, cartGroup);
+  cameraObstacles(true);
   _v3.set(-direction.x, -direction.y, -direction.z);
   _settleRay.set(_v.set(p.x, p.y, p.z).addScaledVector(_v3, -reach), _v3); _settleRay.far = reach - 0.1;
   return !_settleRay.intersectObjects(_settleScene, true).some(solidHit);
 }
 // How far the chase camera can sit from p along the unit direction before something solid is in the way: colliders
 // (not the rider's or the cart's, which is see-through wire) and the drawn course, checked from the far end back.
-function chaseReach(p, direction, reach) {
+function chaseReach(p, direction, reach, replay = false) {
   let free = reach;
   const hit = world.castRay(new RAPIER.Ray(p, direction), reach, true, undefined, undefined, undefined, undefined,
-    collider => !riderByHandle.has(collider.handle) && collider.parent()?.handle !== cartBody.handle && !surfByHandle.get(collider.handle)?.cameraPass);
+    // Replay poses move the meshes, but physics still holds the last frame.
+    collider => (!replay || collider.parent()?.isFixed()) && !riderByHandle.has(collider.handle) &&
+      collider.parent()?.handle !== cartBody.handle && !surfByHandle.get(collider.handle)?.cameraPass);
   if (hit) free = Math.min(free, hit.timeOfImpact ?? hit.toi);
-  _settleRay.camera = camera; _settleScene.length = 0; _settleScene.push(courseGroup);
+  cameraObstacles(false);
   _v3.set(-direction.x, -direction.y, -direction.z);
   _settleRay.set(_v.set(p.x, p.y, p.z).addScaledVector(_v3, -reach), _v3); _settleRay.far = reach - 0.1;
   for (const h of _settleRay.intersectObjects(_settleScene, true)) if (solidHit(h)) free = Math.min(free, reach - h.distance);
@@ -227,10 +237,75 @@ function settleView() {
   const held = G.chaseSide || G.chaseDist != null;
   return { yaw: best.yaw, pitch, dist, clear: best.clear, sway, snap: best.yaw !== start || held };
 }
+// Stick input is integrated on the render clock, independent of game/replay speed.
+// A radial dead zone keeps diagonals smooth. Ignore a tilted stick during an R3 click.
+function orbitStick(pad, pressed, just, dt) {
+  if (just(11)) return { center: true };
+  if (pressed[11]) return null;
+  const x = pad.axes[2] || 0, y = pad.axes[3] || 0;
+  const length = Math.hypot(x, y), dead = .18;
+  if (!Number.isFinite(length) || length <= dead || !(dt > 0)) return null;
+  const amount = (Math.min(length, 1) - dead) / (1 - dead);
+  const gain = dt * amount * (.38 + .62 * amount) / length;
+  return { yaw: -x * gain * 2.8, pitch: y * gain * 1.65 };
+}
+
+// Keep a world-space bearing so a roll, trick or director cut cannot rotate the controls.
+function moveOrbit(owner, move, heading, chest) {
+  if (move.center) {
+    owner.manualView = { yaw: heading + Math.PI, pitch: .4, follow: true };
+    return;
+  }
+  if (!owner.manualView) {
+    const { x, y, z } = camera.position;
+    owner.manualView = { yaw: Math.atan2(x - chest.x, z - chest.z),
+      pitch: Math.atan2(y - chest.y, Math.hypot(x - chest.x, z - chest.z)) };
+  }
+  const view = owner.manualView;
+  view.follow = false;
+  view.yaw += move.yaw;
+  view.pitch = clamp(view.pitch + move.pitch, .06, 1.24);
+}
+
+function liveOrbit(move) {
+  const C = G.cam;
+  moveOrbit(C, move, G.aimYaw, RB.chest.translation());
+  C.userYaw = C.userPitch = 0;
+  if (move.center) {
+    C.zoom = 1;
+    G.chaseSide = false;
+    G.chaseT = 0;
+  }
+}
+
+function limitBackWall(eye) {
+  const id = activeCourse.id;
+  if (id === 'bowling') eye.z = Math.min(eye.z, 15.8);
+  if (activeCourse.trip) eye.z = Math.min(eye.z, 26.6);
+  if (id === 'barn' || id === 'trampoline' || id === 'furniture') eye.z = Math.min(eye.z, 22.8);
+}
+
+
 function updateCamera(dt) {
   if (Scout.active) { Scout.view(dt); return; }
   const C = G.cam; let target = _v2, yaw, pitch, dist, fov = 50;
-  if (G.state === 'title') {
+  const manual = G.state !== 'title' && C.manualView;
+  if (manual) {
+    if (manual.follow) manual.yaw = G.aimYaw + Math.PI;
+    yaw = C.yaw + Math.atan2(Math.sin(manual.yaw - C.yaw), Math.cos(manual.yaw - C.yaw));
+    pitch = manual.pitch;
+    const approach = G.state === 'aim' || G.state === 'rolling';
+    dist = approach ? 5.6 : G.state === 'settle' ? 4.4 : 6.6;
+    if (camera.aspect < .85) dist += 1.1;
+    riderCenter(target);
+    // Lead by about one smoothing interval. Manual framing follows the rider, not the landing marker.
+    const velocity = (approach ? cartBody : RB.chest).linvel();
+    const lead = G.timeScale / 16;
+    target.x += velocity.x * lead;
+    target.y += velocity.y * lead + (approach ? .15 : 0);
+    target.z += velocity.z * lead;
+    G.cut = null;
+  } else if (G.state === 'title') {
     // a three-quarter close-up of the rider waiting in the cart, set to the right of the menu panel
     G.titleT += dt;
     const c = cartBody.translation(), r = cartBody.rotation();
@@ -291,13 +366,26 @@ function updateCamera(dt) {
         const behind = flat > 0.5 ? Math.atan2(-dx, -dz) : G.aimYaw + Math.PI;
         if (portrait) { yaw = behind; pitch = 0.62; }
         else {
-          const sides = [behind + 1.15, behind - 1.15];
+          const offset = activeCourse.trip ? .66 : 1.15;
+          const sides = [behind + offset, behind - offset];
           yaw = Math.cos(sides[0] - C.yaw) >= Math.cos(sides[1] - C.yaw) ? sides[0] : sides[1];
           pitch += 0.14;
         }
         yaw = C.yaw + Math.atan2(Math.sin(yaw - C.yaw), Math.cos(yaw - C.yaw));
         dist = clamp(Math.max(dist, gap * (portrait ? 1.05 : 0.85) + 2.5), dist, 19);
-      } else if (settings.motion) { pitch += 0.1; dist += 0.8; }
+      } else if (settings.motion) { pitch += 0.1; dist += 0.8;
+        if(activeCourse.trip){yaw=G.aimYaw+Math.PI-(portrait?0:.53);pitch=.48;}
+      }
+    }
+    // Slide down to a low shoulder as a hard landing approaches. Use the
+    // existing terrain prediction even when the drawn landing guide is off.
+    // No extra casts, hard cuts or changes to turn input or simulation time.
+    if (G.state === 'ragdoll' && !isSafety() && !settings.motion && G.focusT <= 0 && Aerial.airborne()) {
+      const push = ReplayAngles.approach(Aerial.landIn(), v.y, Mutators.gravity());
+      const room = push * (camera.aspect < .85 ? .5 : 1) * clamp(1 - (G.frameFix || 0) * 3, 0, 1);
+      pitch -= .135 * room;
+      fov -= 3.2 * room;
+      dist *= 1 - .105 * room;
     }
     // keep-in-frame safety net (measured after the camera moves, below): a fast flight can outrun the camera's
     // swing out to the side view, so while the rider sits near an edge the aim leans back toward them and the
@@ -318,7 +406,7 @@ function updateCamera(dt) {
     const o = activeCourse.camera?.(target);
     if (o) { pitch = o.pitch; dist = o.dist; if (o.yaw != null && G.state === 'ragdoll') yaw = o.yaw; }
   }
-  if (!settings.motion && G.focusT > 0 && G.focus) {
+  if (!manual && !settings.motion && G.focusT > 0 && G.focus) {
     // the punch-in only happens if the camera's line to the hit is clear (not through the cart or a wall)
     const t = RB[G.focus].translation();
     if (G.focusClear == null) {
@@ -340,7 +428,7 @@ function updateCamera(dt) {
   G.fovKick = damp(G.fovKick || 0, 0, 7, dt);
   yaw += C.userYaw; pitch = clamp(pitch + C.userPitch, 0.05, 1.2); dist *= C.zoom;
   // the chase camera trails a falling rider a little, so big tumbles have weight
-  const k = cut ? 12 : G.state === 'title' ? 1.5 : G.state === 'ragdoll' ? 3.4 : 5;
+  const k = manual ? 16 : cut ? 12 : G.state === 'title' ? 1.5 : G.state === 'ragdoll' ? 3.4 : 5;
   // Cut to a newly loaded course instead of flying through its architecture.
   if (C.snap || (G.state === 'title' && settings.motion)) {
     C.snap = false;
@@ -350,12 +438,12 @@ function updateCamera(dt) {
     cut.fresh = false;
     C.tgt.copy(target); C.yaw = yaw; C.pitch = pitch; C.dist = dist; C.fov = fov;
   }
-  if (G.settleView?.snap && !cut && G.state === 'settle') {
+  if (!manual && G.settleView?.snap && !cut && G.state === 'settle') {
     G.settleView.snap = false;
     C.tgt.copy(target); C.yaw = yaw; C.pitch = pitch; C.dist = dist; C.fov = fov;
   }
   C.tgt.x = damp(C.tgt.x, target.x, k, dt); C.tgt.y = damp(C.tgt.y, target.y, k, dt); C.tgt.z = damp(C.tgt.z, target.z, k, dt);
-  const hold = cut ? 9 : 1;
+  const hold = manual ? 7 : cut ? 9 : 1;
   C.yaw = damp(C.yaw, yaw, 2.5 * hold, dt); C.pitch = damp(C.pitch, pitch, 3 * hold, dt); C.dist = damp(C.dist, dist, (G.focusT > 0 ? 6 : 2.5) * hold, dt); C.fov = damp(C.fov, fov, G.fovKick > 0.5 ? 18 : 5, dt);
   const cp = Math.cos(C.pitch);
   camera.position.set(C.tgt.x + Math.sin(C.yaw) * cp * C.dist, C.tgt.y + Math.sin(C.pitch) * C.dist, C.tgt.z + Math.cos(C.yaw) * cp * C.dist);
@@ -368,11 +456,11 @@ function updateCamera(dt) {
   chaseLook.copy(C.tgt);
   // Keep the original deck-side eye position. Moving it straight behind the cart
   // puts the Plaza start wall in front of the lens on a portrait display.
-  const portraitApproach = camera.aspect < 0.85 && (G.state === 'aim' || G.state === 'rolling') && !Dressing.view();
+  const portraitApproach = !manual && camera.aspect < 0.85 && (G.state === 'aim' || G.state === 'rolling') && !Dressing.view();
   if (portraitApproach) {
     chaseLook.lerp(RB.chest.translation(), activeCourse.id === 'plaza' ? 0.78 : 0.38);
   }
-  if ((portraitApproach || G.state === 'ragdoll') && !cut) {
+  if ((manual || portraitApproach || G.state === 'ragdoll') && !cut) {
     const chest = RB.chest.translation();
     chaseDirection.copy(camera.position).sub(chest);
     const length = chaseDirection.length();
@@ -404,7 +492,7 @@ function updateCamera(dt) {
     G.chaseT = 0; G.chaseFree = Infinity; G.chaseDist = null; G.chaseSide = false; G.chaseStuck = false;
   }
   // The bowling backstop is solid. Don't put the eye behind its front panel.
-  if (activeCourse.id === 'bowling') camera.position.z = Math.min(camera.position.z, 15.8);
+  limitBackWall(camera.position);
   camera.lookAt(chaseLook);
   if (Math.abs(camera.fov - C.fov) > 0.01) { camera.fov = C.fov; camera.updateProjectionMatrix(); }
   if (G.state === 'ragdoll' && Aerial.airborne() && !cut) {

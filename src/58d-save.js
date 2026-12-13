@@ -72,6 +72,11 @@ const SaveFile = (() => {
 
   // Replace this device's save (its settings stay) and start again from it. Chromium writes localStorage to disk in
   // the background, and a reload straight after the writes can lose them, so check them and give it a moment first.
+  const UNDO='recovery-ff-2';
+  // Keep one reversible snapshot in this tab, outside exported saves.
+  function recovery(){
+    try { return decode(sessionStorage.getItem(UNDO)).save || null; }catch{return null}
+  }
   function apply(save) {
     const backup = {};
     for (let i = 0; i < localStorage.length; i++) { const key = localStorage.key(i); if (key && transferable(key)) backup[key] = localStorage.getItem(key); }
@@ -85,6 +90,10 @@ const SaveFile = (() => {
       for (const [key, value] of Object.entries(backup)) try { localStorage.setItem(key, value); } catch {}
       throw error;
     }
+    try{
+      if(Object.keys(backup).length)sessionStorage.setItem(UNDO,JSON.stringify({game:GAME,version:VERSION,keys:backup,app:appVersion(),exported:new Date().toISOString()}));
+      else sessionStorage.removeItem(UNDO);
+    }catch{try{sessionStorage.removeItem(UNDO)}catch{}}
     return new Promise(resolve => setTimeout(() => { location.reload(); resolve(); }, 600));
   }
 
@@ -118,6 +127,16 @@ const SaveFile = (() => {
       show('none'); say(`Saved ${name}.`);
     } catch { showCode("Files can't be saved here, so here is your save as a code instead. Copy it to keep it."); }
   };
+  const recover=$id('save-recover');
+  if(recover){
+    recover.hidden=!recovery();
+    recover.onclick=()=>{
+      const prior=recovery();
+      if(!prior){recover.hidden=true;return}
+      show('load');pasteBox.value='';check(JSON.stringify(prior));
+      say('This restores your progress from before the last import in this tab. Review the summary before replacing.');
+    };
+  }
   $id('save-load').onclick = () => { show('load'); pasteBox.value = ''; pasteBox.focus({ preventScroll: true }); };
   function check(text) {
     const result = decode(text);

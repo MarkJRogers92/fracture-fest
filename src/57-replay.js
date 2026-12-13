@@ -1,3 +1,4 @@
+import * as ReplayAngles from './modules/camera-path.mjs';
 // ================= INSTANT REPLAY =================
 const Replay = (() => {
   const sampleInterval = 1 / 30;
@@ -8,6 +9,7 @@ const Replay = (() => {
   const scratchTarget = V3(), nextTarget = V3(), clipRider = V3();
   const wideOffset = V3(6.7, 3.6, 4.5);
   let recording = null, latest = null, playback = null, controls = null;
+  let tvGraphics = true;
 
   function objects() {
     return [camera, cartGroup, ...ORDER.map(key => RV[key].g), ...propBodies.map(prop => prop.mesh),
@@ -36,6 +38,8 @@ const Replay = (() => {
       target: G.cam.tgt.toArray(), grade: gradeKeys.map(key => grade.uniforms[key].value),
       score: isSafety() ? safetyCondition() : LaneParty.active ? LaneParty.points() : Circuit.stunt ? Style.score() : RUN.score, diagnoses: RUN.injuries.length,
       pinMask: activeCourse.id === 'bowling' ? Bowling.mask : undefined,
+      barnMask: activeCourse.id === 'barn' ? Barn.mask : undefined,
+      rebounds: RUN.style?.rebounds ?? 0,
       visibleProps: propBodies.map(prop => prop.mesh.visible),
       air: air?.airborne ? { ...air } : null, hatOff: Outfits.hatOff(), attached: G.riderAttached,
     };
@@ -50,12 +54,18 @@ const Replay = (() => {
   // Real elapsed time is recorded, so slow motion and hit-stop play back at their original timing.
   function record(dt) {
     recording ??= {
-      course: activeCourse.id, safety: isSafety(), key: JSON.stringify([activeCourse.id, isSafety(), LaneParty.active ? 'lane-party' : Circuit.variant || Circuit.terminal, Vehicles.current.id, Mutators.suffix() + Dressing.suffix()]),
-      time: 0, nodes: objects(), frames: [], impacts: [], peak: null, pendingHit: null, tricks: [],
+      course: activeCourse.id, safety: isSafety(), key: JSON.stringify([activeCourse.id, isSafety(), LaneParty.active ? 'lane-party' : (typeof Party!=='undefined'&&Party.active)?'party':(typeof Studio!=='undefined'&&Studio.active)?'studio':Circuit.variant || Circuit.terminal, Vehicles.current.id, Mutators.suffix() + Dressing.suffix() + (RUN.odKit?.bogo ? ':bogo' : '') + (RUN.odKit?.timeshare ? ':twins' : '') + (RUN.odKit?.violation ? ':hazards' : '')]),
+      heading: G.aimYaw, time: 0, nodes: objects(), frames: [], impacts: [], peak: null, pendingHit: null, tricks: [],
       shirt: CM.shirt.color.getHex(), cap: CM.cap.color.getHex(),
     };
     const run = recording;
     run.time += dt;
+    // Remember the best scoring roll once, at payout. A later charge can
+    // replace RUN.aftertouch.roll before the recording ends.
+    const roll = RUN.aftertouch?.roll;
+    if (roll?.points > (run.roll?.points ?? 0)) {
+      run.roll = { time: run.time, points: roll.points, label: roll.label, bank: RUN.aftertouch.banks > 0 };
+    }
     if (run.bail && run.bail.release == null && !G.riderAttached) run.bail.release = run.time;
     if (run.pendingHit) {
       const hit = { ...run.pendingHit, time: run.time };
@@ -69,6 +79,15 @@ const Replay = (() => {
     if (last && run.time - last.time < sampleInterval - 0.0001) return;
     const marks = last?.diagnoses === RUN.injuries.length ? last.marks : fractures();
     run.frames.push(snapshot(run.nodes, run.time, marks));
+    // Record when each candidate first happens. The Hall awards the final
+    // set at the report, after late diagnoses can rule out a clean finish.
+    if (RUN.aftertouch && !Circuit.active) {
+      const stamps = run.stamps ??= new Map();
+      for (const [name,,test] of finales) {
+        if (!stamps.has(name) && test(RUN)) stamps.set(name, run.time);
+      }
+      if (RUN.property?.table || RUN.hits['Food court table']) run.tableTime ??= run.time;
+    }
   }
 
   function markBailPress() {
@@ -95,6 +114,9 @@ const Replay = (() => {
     if (!run || run.frames.length < 2) return;
     run.end = run.frames.at(-1).time;
     run.wreckage = Destruction.events;
+    if (typeof Cascade !== 'undefined') run.cascade = Cascade.snapshot();
+    run.kit = CrashKit.events;
+    Crowd.record(run.kit);
     if (run.course === 'mall') run.mall = { bursts: Mall.bursts, sprays: Glass.sprays };
     if (run.course === 'airport') run.airport = Airport.glass.sprays;
     if (run.bail) {
@@ -108,10 +130,16 @@ const Replay = (() => {
     run.highlight = Math.min(run.end, run.peak?.time ?? run.frames.find(frame => frame.diagnoses > peakIndex)?.time ?? 0);
     run.bestTrick = run.tricks.reduce((best, t) => !best || t.pts > best.pts ? t : best, null);
     run.moments = moments(run);
+    const name = RUN.finales?.[0];
+    if (name) run.finale = {name, time: run.stamps?.get(name) ?? run.tableTime ?? run.highlight};
+    delete run.stamps;
+    // Save a short positional recap independently from the full 3D session replay.
+    run.cost=RUN.property?.total||0;run.air=RUN.maxAir||0;
+    BadTV.take(run);
     delete run.nodes;
     latest = run;
     const key = run.key;
-    if (!bestRuns.has(key) || total > bestRuns.get(key).total) bestRuns.set(key, run);
+    if ((!isSafety() || total > 0) && (!bestRuns.has(key) || total > bestRuns.get(key).total)) bestRuns.set(key, run);
   }
 
   function paintBone(material, tier, isRib) {
@@ -142,7 +170,12 @@ const Replay = (() => {
     playback.sim = mix(a.sim, b.sim);   // effects that are a pure function of sim time (the mall's glass spray) follow the slider
     if (a === playback.saved) Destruction.update();
     else Destruction.update(playback.sim, playback.run.wreckage);
+    if (typeof Cascade !== 'undefined') {
+      if (a === playback.saved) Cascade.update();
+      else Cascade.play(playback.run.cascade, playback.sim);
+    }
     if (activeCourse.id === 'bowling') Bowling.display(a.pinMask);
+    if (activeCourse.id === 'barn') Barn.display(a.barnMask);
     if (activeCourse.id === 'airport') Airport.animate(playback.sim, a === playback.saved ? undefined : playback.run.airport);
     if (activeCourse.id === 'mall') {
       // Restoring the report uses the latest events even after watching a personal best.
@@ -151,10 +184,30 @@ const Replay = (() => {
       Glass.update(playback.sim, fx?.sprays);
     }
     Outfits.showHatOff(a.hatOff);
+    if (a === playback.saved) CrashKit.draw();
+    else CrashKit.draw(playback.sim, playback.run.kit || []);
     playback.attached = a.attached !== false;   // the rider's ground shadow follows the recorded run, not the finished one
     if (Number.isFinite(a.wheelPhase) && Number.isFinite(b.wheelPhase)) setCartWheelPhase(mix(a.wheelPhase, b.wheelPhase));
     scratchTarget.fromArray(a.target).lerp(nextTarget.fromArray(b.target), blend);
-    if (closeup) {
+    const manual = a !== playback.saved && (playback.manualView || pathView());
+    if (manual) {
+      // A seek has moved the props but the renderer has not run yet.
+      // Test the lens against this instant, including in exported clips.
+      for (const { mesh } of propBodies) if (mesh.visible) mesh.updateMatrixWorld(true);
+      const { yaw, pitch } = manual;
+      const chest = RV.chest.g.position;
+      scratchTarget.copy(chest);
+      const direction = nextTarget.set(Math.sin(yaw)*Math.cos(pitch), Math.sin(pitch), Math.cos(yaw)*Math.cos(pitch));
+      const distance = camera.aspect < .85 ? 5.8 : 4.8;
+      const room = chaseReach(chest, direction, distance + .3, true);
+      camera.position.copy(chest).addScaledVector(direction, clamp(room - .3, .85, distance));
+      const floor = groundAt(camera.position.x, camera.position.z);
+      if (Number.isFinite(floor)) camera.position.y = Math.max(camera.position.y, floor + .55);
+      limitBackWall(camera.position);
+      camera.lookAt(scratchTarget);
+      // Keep the rider above the playback controls.
+      camera.rotateX((innerHeight < 540 ? -.13 : -.075) * (manual.fov ?? 52) / 52);
+    } else if (closeup && !wide) {
       // slow orbit around the rider, slightly below chest height so the trick reads against the sky
       const rider = RV.chest.g.position, k = (playback.time - playback.low) / Math.max(0.5, playback.high - playback.low);
       const ang = playback.orbit + k * 1.9, r = 3.1 - k * 0.5;
@@ -162,7 +215,7 @@ const Replay = (() => {
       camera.position.set(rider.x + Math.cos(ang) * r, rider.y + 0.15 + k * 0.5, rider.z + Math.sin(ang) * r);
       const floor = groundAt(camera.position.x, camera.position.z);
       if (Number.isFinite(floor)) camera.position.y = Math.max(camera.position.y, floor + 0.6);
-      if (activeCourse.id === 'bowling') camera.position.z = Math.min(camera.position.z, 15.8);
+      limitBackWall(camera.position);
       camera.lookAt(scratchTarget);
     } else if (wide) {
       const riderPosition = RV.chest.g.position;
@@ -173,11 +226,12 @@ const Replay = (() => {
       camera.position.copy(scratchTarget).add(wideOffset);
       const floor = groundAt(camera.position.x, camera.position.z);
       if (Number.isFinite(floor)) camera.position.y = Math.max(camera.position.y, floor + 1.1);
-      if (activeCourse.id === 'bowling') camera.position.z = Math.min(camera.position.z, 15.8);
+      limitBackWall(camera.position);
       camera.lookAt(scratchTarget);
     }
-    let fov = closeup ? 46 : wide ? 54 : mix(a.fov, b.fov);
-    if (a.shot?.eye && !wide) fov = frameCrashShot(a.shot, scratchTarget, playback.time);
+    let fov = wide ? 54 : closeup ? 46 : mix(a.fov, b.fov);
+    if (manual) fov = manual.fov ?? 52;
+    else if (a.shot?.eye && !wide) fov = frameCrashShot(a.shot, scratchTarget, playback.time);
     // Start each seek from the recorded pose. Rotate within the same line
     // of sight; moving the camera could put it inside intervening scenery.
     else if (a !== playback.saved && !wide && !closeup) {
@@ -298,6 +352,17 @@ const Replay = (() => {
     $('replay-tools').textContent = open ? 'Less' : 'More';
   }
 
+  function cinema(on) {
+    const button = $('replay-cinema');
+    controls.classList.toggle('cinema', on);
+    button.setAttribute('aria-pressed', String(on));
+    button.title = on ? 'Show replay controls (H)' : 'Hide replay controls (H)';
+    if (on) {
+      tools(false);
+      button.focus({ preventScroll: true });
+    }
+  }
+
   function createControls() {
     const overlay = document.createElement('section');
     overlay.id = 'ff-replay';
@@ -307,9 +372,17 @@ const Replay = (() => {
       <button id="replay-reel" type="button" aria-pressed="false" aria-keyshortcuts="V" title="Crash Director · automatic highlights (V)">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M2 9h20v11a2 2 0 01-2 2H4a2 2 0 01-2-2zm8 3v7l6-3.5zM1 5l19-4 1 5-19 3z" fill-rule="evenodd"/><path d="M6 4l3 3m3-4l3 3" stroke="var(--slate)" stroke-width="2"/></svg>
         Crash reel</button>
-      <button id="replay-back" type="button">Back to ER</button></div>
+      <button id="replay-cinema" type="button" aria-pressed="false" aria-keyshortcuts="H" aria-label="Cinema mode" title="Hide replay controls (H)">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path d="M9 4H3v5m12-5h6v5M3 15v5h6m12-5v5h-6"/><path fill="currentColor" stroke="none" d="M10 8v8l6-4z"/>
+        </svg><span>Cinema</span>
+      </button>
+      <button id="replay-back" type="button">Back to ER</button>
+      <canvas id="tv-cart" width="352" height="198" role="img" aria-label="Ride position and distance to rider" hidden></canvas>
+      <canvas id="replay-bug" width="600" height="144" role="img" hidden></canvas></div>
       <div class="replay-console">
       <div class="replay-status">
+      <p id="replay-path-help" role="status"></p>
       <div id="replay-impact"></div>
       <div id="replay-air" hidden><span></span><meter min="0" max="1" value="0" aria-label="Air control reserve" title="Air control reserve"></meter></div>
       <span id="replay-clock"></span></div>
@@ -334,12 +407,25 @@ const Replay = (() => {
         </div>
         <button type="button" id="replay-tools" class="replay-actions" aria-expanded="false" aria-controls="replay-desk">More</button>
       </div>
+      <div id="replay-path" role="group" aria-label="Edit camera path" hidden>
+        <div class="replay-path-buttons">
+          <button type="button" id="replay-pin" aria-keyshortcuts="K" title="Pin or update this angle (K or RT)">Pin angle</button>
+          <label>Zoom <input id="replay-zoom" type="range" min="0" max="34" step="1" value="16" aria-label="Camera zoom"></label>
+          <select id="replay-angles" aria-label="Jump to a pinned angle"></select>
+          <button type="button" id="replay-remove" title="Remove the angle at this moment">Remove</button>
+          <button type="button" id="replay-clear">Clear all</button>
+          <button type="button" id="replay-preview">Preview</button>
+          <button type="button" id="replay-done" title="Finish editing (E or LT)">Done</button>
+        </div>
+      </div>
       <div class="replay-actions" id="replay-desk">
         <div class="replay-presets">
           <button id="replay-full" type="button">Full run</button><button id="replay-bail" type="button" hidden>Bail timing</button>
           <button id="replay-highlight" type="button">Biggest hit</button><button id="replay-best" type="button">Top run</button><button id="replay-trick" type="button">Best trick</button>
+          <button id="replay-tv" type="button" aria-pressed="true" aria-keyshortcuts="G" title="Show TV graphics in the reel and saved clip (G)" hidden>TV graphics</button>
           <div class="replay-options">
-            <label for="replay-camera">Camera</label><select id="replay-camera"><option value="director">Director</option><option value="wide">Wide</option></select>
+            <select id="replay-camera" aria-label="Camera"><option value="director">Director</option><option value="wide">Wide</option><option value="orbit">Orbit</option><option value="path" disabled>My path</option></select>
+            <button id="replay-edit" type="button" aria-controls="replay-path" aria-expanded="false" aria-keyshortcuts="E" title="Set camera angles (E or LT)">Edit camera</button>
             <label for="replay-speed">Speed</label><select id="replay-speed"><option value="1">1×</option><option value="0.5">½×</option><option value="0.25">¼×</option></select>
           </div>
         </div>
@@ -363,6 +449,21 @@ const Replay = (() => {
       #ff-replay .replay-export{margin-top:6px}
       .ff-no-save #ff-replay .replay-export{display:none}
       #replay-desk{margin-top:8px;border-top:1px solid #ffffff22;padding-top:8px}
+      #ff-replay:not(.custom-camera):not(.editing) .camera-key{display:none}
+      #ff-replay.editing #replay-tools,#ff-replay.editing #replay-desk{display:none}
+      #ff-replay #replay-pin,#ff-replay #replay-edit{border-color:#67dfcd;color:#9effea;background:#163a43}
+      #ff-replay :is(#replay-pin,#replay-edit):hover{background:#90f4df;color:#0a2833}
+      #ff-replay #replay-done{margin-left:auto}
+      #replay-path{padding-top:7px;margin-top:7px;border-top:1px solid #ffffff28}
+      #ff-replay:not(.editing) #replay-path-help,#ff-replay.editing :is(#replay-air,#replay-impact){display:none}
+      #replay-path-help{color:#d8f8f1;font:600 13px/1.3 Inter,system-ui,sans-serif;margin:0}
+      #ff-replay.editing #replay-clock{align-self:flex-start}
+      #replay-path .replay-path-buttons,#replay-path label{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+      #replay-path label{font:700 13px Inter,system-ui,sans-serif;color:#e7f0f9}
+      #replay-zoom{width:clamp(65px,11vw,110px);height:40px;margin:0;accent-color:#85f4d9;cursor:pointer}
+      #replay-zoom:focus-visible{outline:2px solid #7fe4ff}
+      #replay-path :disabled{opacity:.47;cursor:default}
+      #ff-replay #replay-pulses i.camera-key{background:#82ffe0;bottom:13px;height:8px;width:8px;transform:translateX(-50%) rotate(45deg);outline:1px solid #081426}
       #ff-replay .replay-options{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-left:auto;color:#dce7f1;font-weight:700}
       #ff-replay #replay-play{min-width:74px;background:var(--yel);border-color:var(--yel);color:#171b20}
       #ff-replay #replay-press{border-color:#ffd57c;color:#ffe5a8}
@@ -388,6 +489,24 @@ const Replay = (() => {
       #ff-replay #replay-reel:is(:hover,[aria-pressed=true]){--slate:#70edcd;color:#0a2833}
       #replay-reel svg{width:18px}
       #ff-replay .replay-header>div{min-width:0}
+      #ff-replay.reel .replay-header{border-left:5px solid #ffd23f}
+      #ff-replay #tv-cart{position:absolute;right:0;top:calc(100% + 10px);width:clamp(80px,min(26vw,28vh),176px);height:auto;pointer-events:none;border:2px solid #ffce45;border-radius:6px;box-shadow:0 3px 9px #090f1d66}
+      #ff-replay.cinema #tv-cart{top:0;right:50px}
+      #ff-replay.clipping #tv-cart{display:none}
+      @media(max-width:440px){#ff-replay.cinema #tv-cart{top:calc(100% + 10px);right:0}}
+      @media(max-height:490px){#ff-replay.tools-open #tv-cart{display:none}}
+      #ff-replay #replay-bug{position:absolute;left:-4px;top:calc(100% + 10px);width:clamp(176px,min(53vw,41vh),300px);height:auto;filter:drop-shadow(0 3px 3px #090f1d55)}
+      #ff-replay #replay-cinema{display:flex;align-items:center;justify-content:center;gap:6px;min-width:40px}
+      #replay-cinema svg{width:19px}
+      #ff-replay.cinema .replay-header{left:max(14px,env(safe-area-inset-left));right:max(14px,env(safe-area-inset-right));transform:none;width:auto;padding:0;justify-content:flex-end;background:none;border:0;box-shadow:none}
+      #ff-replay.cinema .replay-header>div,#ff-replay.cinema .replay-console,#ff-replay.cinema #replay-reel,#ff-replay.cinema #replay-back,#ff-replay.cinema #replay-cinema span{display:none}
+      #ff-replay.cinema #replay-cinema{color:white;background:#0d172aca;border:1px solid #ffffff66}
+      #ff-replay.cinema #replay-cinema:not(:hover,:focus-visible){opacity:.57}
+      #ff-replay.cinema #replay-bug{top:0;left:0}
+      @media(max-width:640px){#replay-cinema span,#replay-reel svg{display:none}}
+      @media(max-width:440px){#ff-replay .replay-header{gap:4px}#ff-replay.reel #replay-title{font-size:0}#ff-replay.reel #replay-title:after{content:"REEL";font-size:13px}}
+      @media(max-height:490px){#ff-replay.tools-open #replay-bug{display:none}}
+      #ff-replay #replay-tv[aria-pressed=true]{background:#81efd1;color:#0d2636;border-color:#81efd1}
       #ff-replay .replay-header button{flex-shrink:0}
       #ff-replay .replay-header b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
       #replay-mode{display:block}
@@ -417,6 +536,12 @@ const Replay = (() => {
         #ff-replay:not(.tools-open) #replay-desk{display:none}
         #ff-replay button,#ff-replay select{font-size:12px;min-height:44px;padding:4px 7px}
         #ff-replay .replay-options{margin-left:0}
+        #replay-path-help,#replay-path label{font-size:12px}
+        #replay-path .replay-path-buttons{gap:4px}
+        #replay-path #replay-angles{max-width:96px}
+        #ff-replay.editing #replay-bug,#ff-replay.editing #tv-cart{display:none}
+        #ff-replay.editing .replay-console{max-height:46dvh}
+        #ff-replay.editing #replay-clock{display:none}
         #ff-replay .replay-console :is(.replay-transport,#replay-moments,.replay-export){gap:4px}
         #replay-clock,#replay-air,#ff-replay .replay-status,#ff-replay .replay-options,#ff-replay select{font-size:11px}
         #replay-air meter{width:32px}
@@ -446,7 +571,23 @@ const Replay = (() => {
     document.body.append(overlay);
     $('replay-back').onclick = close;
     $('replay-reel').onclick = toggleReel;
+    $('replay-cinema').onclick = () => cinema(!controls.classList.contains('cinema'));
+    $('replay-tv').onclick = () => {
+      tvGraphics = !tvGraphics;
+      $('replay-tv').setAttribute('aria-pressed', String(tvGraphics));
+      draw();
+    };
     $('replay-play').onclick = togglePlay;
+    $('replay-edit').onclick = () => editPath(!playback.editing);
+    $('replay-done').onclick = () => editPath(false);
+    $('replay-pin').onclick = pinAngle;
+    $('replay-remove').onclick = removeAngle;
+    $('replay-clear').onclick = clearAngles;
+    $('replay-preview').onclick = previewPath;
+    $('replay-zoom').oninput = e => orbit({ yaw: 0, pitch: 0, fov: 68 - Number(e.currentTarget.value) });
+    $('replay-angles').onchange = e => {
+      if (e.currentTarget.value !== '') seek(Number(e.currentTarget.value));
+    };
     $('replay-prev').onclick = () => stepFrame(-1);
     $('replay-next').onclick = () => stepFrame(1);
     $('replay-tools').onclick = () => tools(!controls.classList.contains('tools-open'));
@@ -461,12 +602,169 @@ const Replay = (() => {
     $('replay-peak').onclick = () => seek(playback.run.highlight);
     $('replay-press').onclick = () => seek(playback.bail.press);
     $('replay-release').onclick = () => seek(playback.bail.release);
+    $('replay-format').onchange = () => { controls.dataset.manualFormat='true'; };
     $('replay-camera').onchange = event => {
+      if (event.currentTarget.value === 'orbit') { orbit({ yaw: 0, pitch: 0 }); return; }
+      playback.manualView = null;
+      playback.pathOn = event.currentTarget.value === 'path' && playback.angles.length > 0;
       playback.wide = event.currentTarget.value === 'wide';
+      syncCamera();
       draw();
     };
     $('replay-speed').onchange = event => { playback.speed = playback.userSpeed = Number(event.currentTarget.value); };
     return overlay;
+  }
+
+  function pathView() {
+    if (!playback.pathOn || playback.branch) return null;
+    return ReplayAngles.sample(playback.angles, playback.originalTime, settings.motion);
+  }
+
+  function syncCamera() {
+    const select = $('replay-camera');
+    select.querySelector('option[value=path]').disabled = !playback.angles.length;
+    select.value = playback.manualView ? 'orbit' : playback.pathOn ? 'path' : playback.wide ? 'wide' : 'director';
+    $('replay-cinema').hidden = !playback.run.original && !playback.angles.length;
+    controls.classList.toggle('custom-camera', playback.pathOn && !playback.manualView);
+  }
+
+  // Rebuild the jump list only when the cut or a key changes. Angles in
+  // omitted footage affect interpolation, but can't seek outside a cut.
+  function listAngles() {
+    const { run, low, high, angles } = playback;
+    const menu = $('replay-angles'), pulses = $('replay-pulses');
+    for (const el of pulses.querySelectorAll('.camera-key')) el.remove();
+    delete menu.dataset.selected;
+    menu.replaceChildren(new Option('Angles (' + angles.length + ')', ''));
+    for (const [i, key] of angles.entries()) {
+      const t = ReplayAngles.displayTime(run, key.time);
+      if (t == null || t < low || t > high || low === high) continue;
+      const option = new Option((i + 1) + ' · ' + (t - low).toFixed(2) + 's', String(t));
+      option.dataset.index = i;
+      menu.append(option);
+      const mark = document.createElement('i');
+      mark.className = 'camera-key';
+      mark.style.left = (100 * (t - low) / (high - low)) + '%';
+      pulses.append(mark);
+    }
+    menu.disabled = menu.options.length < 2;
+    $('replay-preview').disabled = !angles.length;
+    $('replay-clear').disabled = !angles.length && !playback.cleared;
+    setHudText($('replay-clear'), playback.cleared ? 'Undo clear' : 'Clear all');
+    syncCamera();
+  }
+
+  function syncEditor() {
+    const { angles, originalTime, playing } = playback;
+    const index = playing ? -1 : ReplayAngles.indexAt(angles, originalTime);
+    const selected = index >= 0;
+    const limit = !selected && angles.length >= ReplayAngles.limit;
+    const pin = $('replay-pin');
+    pin.disabled = limit;
+    setHudText(pin, selected ? 'Update' : 'Pin angle');
+    $('replay-remove').disabled = !selected;
+    const menu = $('replay-angles');
+    if (menu.dataset.selected !== String(index)) {
+      menu.dataset.selected = index;
+      menu.selectedIndex = Math.max(0, [...menu.options].findIndex(option => Number(option.dataset.index) === index));
+    }
+    $('replay-zoom').value = Math.round(68 - camera.fov);
+    const hint = limit ? ReplayAngles.limit + ' angles pinned. Select one to update or remove it.'
+      : selected ? 'Angle ' + (index + 1) + ' pinned. Move along the timeline to add another.'
+      : UI.padMode ? 'Right stick to frame. RT to pin. Move along the timeline and repeat.'
+      : coarsePointer.matches ? 'Drag to frame. Pin an angle, move along the timeline and repeat.'
+      : 'Drag or use WASD. Pin with K, move along the timeline and repeat.';
+    setHudText($('replay-path-help'), hint + (settings.motion ? ' Reduced motion cuts between angles.' : ''));
+  }
+
+  function setEditing(on) {
+    playback.editing = on;
+    controls.classList.toggle('editing', on);
+    $('replay-path').hidden = !on;
+    $('replay-edit').setAttribute('aria-expanded', String(on));
+    if (!on) {
+      $('replay-pin').disabled = false;
+      // Drop any unpinned drag when leaving the editor.
+      playback.manualView = playback.angles.length ? null : playback.beforeEdit;
+      playback.pathOn = playback.angles.length > 0;
+      playback.beforeEdit = null;
+    }
+  }
+
+  function editPath(on) {
+    if (!playback || playback.branch || clip) return;
+    cinema(false);
+    playback.playing = false;
+    if (on) {
+      playback.beforeEdit = playback.manualView ? { ...playback.manualView } : null;
+      playback.pathOn = playback.angles.length > 0;
+      if (!playback.pathOn && !playback.manualView)
+        moveOrbit(playback, { yaw: 0, pitch: 0 }, playback.run.heading, RV.chest.g.position);
+    }
+    setEditing(on);
+    listAngles();
+    draw();
+    const el = $(on ? 'replay-pin' : 'replay-edit');
+    if (!on) tools(true);
+    el.focus({ preventScroll: true });
+    if (on) el.scrollIntoView({ block: 'nearest' });
+  }
+
+  function changedAngles() {
+    playback.playing = false;
+    playback.pathOn = playback.angles.length > 0;
+    if (playback.pathOn) playback.manualView = null;
+    listAngles();
+    draw();
+  }
+
+  function pinAngle() {
+    if (!playback || playback.branch || clip) return;
+    if (!playback.editing) editPath(true);
+    const { angles, originalTime } = playback;
+    if (!ReplayAngles.pin(angles, originalTime, playback.manualView || pathView())) return;
+    playback.cleared = null;
+    changedAngles();
+  }
+
+  function removeAngle() {
+    const index = ReplayAngles.indexAt(playback.angles, playback.originalTime);
+    if (index < 0) return;
+    playback.manualView ??= pathView();
+    playback.angles.splice(index, 1);
+    changedAngles();
+  }
+
+  function clearAngles() {
+    if (playback.cleared) {
+      playback.angles.push(...playback.cleared);
+      playback.cleared = null;
+    } else {
+      playback.manualView ??= pathView();
+      playback.cleared = playback.angles.splice(0);
+    }
+    changedAngles();
+  }
+
+  function previewPath() {
+    editPath(false);
+    tools(false);
+    playback.playing = true;
+    seek(playback.low, false);
+    $('replay-play').focus({ preventScroll: true });
+  }
+
+  function orbit(move) {
+    if (!playback || playback.branch || clip) return;
+    const run = playback.run.original ?? playback.run;
+    if (playback.editing) playback.playing = false;
+    playback.manualView ??= pathView();
+    moveOrbit(playback, move, run.heading ?? 0, RV.chest.g.position);
+    if (move.fov != null) playback.manualView.fov = move.fov;
+    if (!playback.editing) playback.pathOn = false;
+    if ($('replay-camera').value !== 'orbit' || controls.classList.contains('custom-camera')) syncCamera();
+    // A paused replay normally sleeps. Redraw the same instant without touching the clock.
+    if (!playback.playing) draw();
   }
 
   function open(mode = 'full', trigger) {
@@ -508,7 +806,21 @@ const Replay = (() => {
     run = run.original ?? run;
     if (mode === 'reel') run = makeCrashReel(run);
     const reel = !!run.original;
+    // Reels, highlights and the full run share one edit. A session best
+    // has its own set of angles and can never change the current run.
+    const angles = (run.original ?? run).cameraAngles ??= [];
+    if (playback.editing) setEditing(false);
+    if (angles !== playback.angles) {
+      playback.manualView = null;
+      playback.pathOn = angles.length > 0;
+      playback.cleared = null;
+      playback.angles = angles;
+    }
+    cinema(false);
     controls.classList.toggle('reel', reel);
+    if (!controls.dataset.manualFormat) $('replay-format').value = reel ? 'portrait' : 'view';
+    $('replay-cinema').hidden = !reel;
+    $('replay-tv').hidden = !reel || settings.motion;
     if (reel) tools(false);
     const highlight = mode === 'highlight', best = mode === 'trick' ? run.bestTrick : null;
     const bail = mode === 'bail' ? run.bail : null;
@@ -516,8 +828,15 @@ const Replay = (() => {
     Object.assign(playback, { run, mode, bail, playing: true, shot: null,
       low: bail ? Math.max(0, bail.press - 0.75) : best ? Math.max(0, best.start - 0.25) : highlight ? Math.max(0, run.highlight - 1.5) : 0,
       high: bail ? Math.min(run.end, bail.release + 1) : best ? Math.min(run.end, best.time + 0.9) : highlight ? Math.min(run.end, run.highlight + 3.2) : run.end,
-      closeup: !!best && !settings.motion, orbit: Math.random() * Math.PI * 2,
+      closeup: !!best && !settings.motion,
     });
+    if (best) {
+      // Anchor the orbit to the recorded chase view. Reopening the trick,
+      // switching camera or exporting a clip must all use the same orbit.
+      const p = (run.frames.find(f => f.time >= best.start) || run.frames[0]).transforms;
+      const chest = (2 + ORDER.indexOf('chest')) * 7;
+      playback.orbit = Math.atan2(p[2] - p[chest + 2], p[0] - p[chest]) - .95;
+    }
     // the best trick plays at half speed (on top of any slow motion recorded in the run)
     if (best || playback.trickSpeed) { playback.speed = best ? 0.5 : playback.userSpeed ?? 1; $('replay-speed').value = String(playback.speed); }
     playback.trickSpeed = !!best;
@@ -549,10 +868,12 @@ const Replay = (() => {
       bailTicks.style.setProperty('--release', percent(bail.release));
     }
     makeTimeline(percent);
+    listAngles();
     seek(playback.low, false);
   }
 
   function seek(time, pause = true) {
+    if (playback.editing && playback.pathOn && playback.manualView && time !== playback.time) { playback.manualView = null; syncCamera(); }
     playback.time = clamp(time, playback.low, playback.high);
     if (pause) playback.playing = false;
     draw();
@@ -588,7 +909,17 @@ const Replay = (() => {
     const blend = a === b ? 0 : (time - a.time) / (b.time - a.time);
     playback.originalTime = run.original ? lerp(a.originalTime, b.originalTime, blend) : time;
     const xray = showFrame(a, b, blend, wide);
+    if (playback.editing && !clip) syncEditor();
     Feedback.replay((run.original ?? run).impacts, playback.originalTime, settings.motion, xray);
+    const bug = $('replay-bug');
+    const showTV = a.shot && tvGraphics && !settings.motion;
+    BadTV.inset(!!showTV, playback.attached);
+    const hideTV = !showTV || !!clip;
+    if (bug.hidden !== hideTV) bug.hidden = hideTV;
+    if (showTV && a.shot !== playback.tvShot) {
+      playback.tvShot = a.shot;
+      paintCrashTV(bug, a.shot);
+    }
     if (a.shot && !clip && a.shot !== playback.shot) {
       playback.shot = a.shot;
       setHudText($('replay-mode'), `${a.shot.number} / ${run.moments.length} · ${a.shot.kind}`);
@@ -618,14 +949,17 @@ const Replay = (() => {
   }
 
   // A paused replay does not get a normal frame after the canvas is resized.
-  addEventListener('resize', () => { if (playback && !clip && !playback.playing) draw(); });
+  addEventListener('resize', () => { if (playback && !playback.branch && !clip && !playback.playing) draw(); });
 
   function update(dt) {
     if (!playback.playing) return;
     const { run, time, high, speed } = playback;
     playback.time = Math.min(time + dt * speed, high);
     playHits(run, time, playback.time);
-    if (playback.time >= high) playback.playing = false;
+    if (playback.time >= high) {
+      playback.playing = false;
+      if (controls.classList.contains('cinema')) cinema(false);
+    }
     draw();
   }
 
@@ -638,6 +972,7 @@ const Replay = (() => {
   }
 
   function togglePlay() {
+    if (playback.editing && playback.pathOn) { playback.manualView = null; syncCamera(); }
     if (playback.time >= playback.high) playback.time = playback.low;
     playback.playing = !playback.playing;
     draw();
@@ -654,7 +989,9 @@ const Replay = (() => {
     }
     // Keep the export controls reachable when recording via a controller on a phone.
     // Preserve the drawer across segment changes and a return from the report.
+    if (locked && controls.classList.contains('cinema')) cinema(false);
     if (locked && $('replay-tools').offsetWidth) tools(true);
+    controls.classList.toggle('clipping', locked);
     $('replay-clip').classList.toggle('rec', locked);
     $('replay-clip').disabled = false;
     $('replay-clip').textContent = locked ? 'Cancel preparation' : '● Save clip';
@@ -696,6 +1033,13 @@ const Replay = (() => {
       Look.update();
       composer.render(1 / 30);
       paintClipFrame(job, source);
+      // Composite *after* the portrait crop. Photos keep only the ER stamp.
+      if (job.run.original && tvGraphics && !settings.motion) {
+        const width = Math.min(cv.width * .64, cv.height * .42);
+        const margin = Math.min(cv.width, cv.height) * .032;
+        ctx.drawImage($('replay-bug'), margin, margin, width, width * .24);
+        BadTV.insetClip(ctx, cv);
+      }
       paintLabel(ctx, cv, label);
       sceneDirty = false;
       const blob = await new Promise(resolve => cv.toBlob(resolve, 'image/webp', 0.9));
@@ -822,6 +1166,7 @@ const Replay = (() => {
     const types = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
     const type = types.find(t => window.MediaRecorder?.isTypeSupported?.(t));
     if (!type || !HTMLCanvasElement.prototype.captureStream) { clipStatus('Clip saving is not supported in this browser'); return; }
+    if (playback.editing) editPath(false);
     const portrait = $('replay-format').value === 'portrait';
     const cv = document.createElement('canvas'), scale = Math.min(1, 1280 / source.width);
     cv.width = portrait ? 720 : Math.max(2, Math.round(source.width * scale / 2) * 2);
@@ -917,6 +1262,7 @@ const Replay = (() => {
     const saved = playback;
     if (!saved) return;
     stopClip(true);
+    if (playback.editing) setEditing(false);
     showFrame(saved.saved, saved.saved, 0, false, false);
     saved.ribs.forEach((mesh, index) => {
       mesh.material.dispose();
@@ -938,12 +1284,33 @@ const Replay = (() => {
 
   function key(event) {
     if (!playback) return false;
-    if (event.code === 'Escape') { event.preventDefault(); close(); }
+    if (event.code === 'Escape') {
+      event.preventDefault();
+      if (controls.classList.contains('cinema')) cinema(false);
+      else if (playback.editing) editPath(false);
+      else close();
+    }
     else if (clip) return true;
     else if ((event.code === 'Comma' || event.code === 'Period') && !event.ctrlKey && !event.altKey && !event.metaKey) {
       event.preventDefault(); stepFrame(event.code === 'Comma' ? -1 : 1);
     }
+    else if (playback.editing && /^Key[WASD]$/.test(event.code) && !event.ctrlKey && !event.altKey && !event.metaKey) {
+      event.preventDefault();
+      const step = event.shiftKey ? .025 : .10;
+      orbit({ yaw: ((event.code === 'KeyA') - (event.code === 'KeyD')) * step,
+        pitch: ((event.code === 'KeyS') - (event.code === 'KeyW')) * step * .6 });
+    }
+    else if ((event.code === 'KeyE' || event.code === 'KeyK') && !event.ctrlKey && !event.altKey && !event.metaKey) {
+      event.preventDefault();
+      if (!event.repeat) $(event.code === 'KeyE' ? 'replay-edit' : 'replay-pin').click();
+    }
     else if (event.code === 'KeyV' && !event.ctrlKey && !event.altKey && !event.metaKey) { event.preventDefault(); if (!event.repeat) toggleReel(); }
+    else if (event.code === 'KeyH' && !$('replay-cinema').hidden && !event.ctrlKey && !event.altKey && !event.metaKey) {
+      event.preventDefault(); if (!event.repeat) $('replay-cinema').click();
+    }
+    else if (event.code === 'KeyG' && !$('replay-tv').hidden && !event.ctrlKey && !event.altKey && !event.metaKey) {
+      event.preventDefault(); if (!event.repeat) $('replay-tv').click();
+    }
     else if (event.code === 'KeyC') { event.preventDefault(); if (!event.repeat) savePostcard(); }
     else if (event.code === 'KeyP' || (event.code === 'Space' && !event.target.matches?.('input,button,select'))) {
       event.preventDefault();
@@ -955,7 +1322,20 @@ const Replay = (() => {
     return true;
   }
 
-  return { reset, record, markBailPress, impact, finish, key, update, close, seek: time => playback && seek(time), get span() { return playback ? [playback.low, playback.high] : null; }, saveClip, savePostcard, deliverFile: deliverClip, postcardCanvas: () => playback ? postcardCanvas() : null, get recording() { return Boolean(clip); },
+  // Double Take borrows replay's exact scene save/restore and recorded poses.
+  // The branch has its own transport, input and physics world.
+  function branch(trigger) {
+    if (!latest || playback) return null;
+    open('full', trigger);
+    controls.hidden = true;
+    playback.playing = false;
+    playback.branch = true;
+    playback.pathOn = false;
+    playback.wide = false;
+    return latest.frames;
+  }
+  return { get tv(){return BadTV;}, branch, reset, record, markBailPress, impact, finish, key, update, close, seek: time => playback && seek(time), get span() { return playback ? [playback.low, playback.high] : null; }, saveClip, savePostcard, deliverFile: deliverClip, postcardCanvas: () => playback ? postcardCanvas() : null, get recording() { return Boolean(clip); },
+    orbit, get orbiting() { return !!(playback?.manualView || playback?.editing) && !clip; },
     get active() { return Boolean(playback); },
     get sim() { return playback?.sim ?? null; },
     get riderAttached() { return playback ? playback.attached !== false : G.riderAttached; },

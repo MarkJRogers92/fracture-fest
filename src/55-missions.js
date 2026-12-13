@@ -1,5 +1,14 @@
 // ================= COURSE CHALLENGES =================
 const courseChallenges = {
+  ...Object.fromEntries(Object.entries(Roadshow.routes).map(([id,[,title,,prop]])=>[id,[
+    {id:'scatter',name:title,detail:'Move a '+(id==='superstore'?'TV box':prop.toLowerCase())+' by at least 0.9 m.',test:r=>r.trip?.seen.size>0},
+    {id:'send',name:'Take flight',detail:'Perfect bail and one second of airtime.',test:r=>r.huck&&r.maxAir>=1},
+    Locations.goals[id] ? {
+      id:'cascade',name:Locations.goals[id][0],detail:Locations.goals[id][1]+'.',
+      test:r=>r.trip?.seen.size>=Locations.goals[id][2],
+      progress:r=>(r.trip?.seen.size||0)+' of '+Locations.goals[id][2]
+    } : {id:'combo',name:'Road trip',detail:'Score 15,000 in a single attempt.',test:(r,total)=>total>=15000},
+  ]])),
   plaza: [
     { id: 'huck', name: 'Perfect Bail', detail: 'Bail when the lip strip turns orange.', test: run => run.huck },
     { id: 'rail', name: 'Rail Inspector', detail: 'Hit a handrail with the rider.', test: run => run.surfaces.has('Handrail') },
@@ -24,6 +33,21 @@ const courseChallenges = {
     { id: 'pit', name: 'Bubble Bath', detail: 'Land in the foam pit.', test: run => run.surfaces.has('Foam pit') || run.surfaces.has('Foam cube') },
     { id: 'brushes', name: 'Full Service', detail: 'Get scrubbed by the brushes four times.', test: run => (run.hits?.['Wash brush'] ?? 0) >= 4, progress: run => `${run.hits?.['Wash brush'] ?? 0} of 4` },
     { id: 'customer', name: 'Tip Jar', detail: "Hit the customer's freshly washed car.", test: run => run.surfaces.has("Customer's car") },
+  ],
+  trampoline: [
+    {id:'orbit',name:'Lift Off',detail:'Bounce off a trampoline bed.',test:r=>r.boosts>=1},
+    {id:'slingshot',name:'Slingshot',detail:'Bank off a pink or cyan bed.',test:r=>r.banks>=1},
+    {id:'transfer',name:'Planet Hopper',detail:'Jump from three different beds.',test:r=>r.bedCount>=3,progress:r=>(r.bedCount||0)+' of 3'},
+  ],
+  furniture: [
+    {id:'books',name:'Speed Reader',detail:'Topple a bookcase.',test:r=>r.stacks>=1},
+    {id:'seat',name:'Take a Seat',detail:'Tip a lounge chair.',test:r=>r.chairs>=1},
+    {id:'stacks',name:'Flat Packed',detail:'Topple all four bookcases.',test:r=>r.stacks>=4,progress:r=>(r.stacks||0)+' of 4'},
+  ],
+  barn: [
+    { id: 'cleanup', name: 'Clean Up on Aisle One', detail: 'Topple a display shelf.', test: run => run.barnShelves >= 1, progress: run => `${run.barnShelves || 0} of 3 down` },
+    { id: 'wholesale', name: 'Wholesale', detail: 'Knock four boxes out of place.', test: run => run.barnGoods >= 4, progress: run => `${run.barnGoods || 0} boxes moved` },
+    { id: 'twofer', name: 'Buy One Get One', detail: 'Topple two shelves in one run.', test: run => run.barnShelves >= 2, progress: run => `${run.barnShelves || 0} of 3 down` },
   ],
   bowling: [
     { id: 'frame', name: 'First Frame', detail: 'Tip at least three pins.', test: run => run.pinCount >= 3, progress: run => `${run.pinCount || 0} pins down` },
@@ -144,7 +168,7 @@ function finishCourseRun(courseId, run, total) {
     localStorage.setItem(courseRecordKey, JSON.stringify({ ...records, [key]: { best, cleared } }));
     if (key === 'plaza') localStorage.setItem('ff-best-v2', String(best));
   } catch {}
-  const objectivesHTML = challengeChips(`Challenges · ${earned.length}/${goals.length} this run`, goals.map(goal => {
+  const objectivesHTML = challengeChips(`Challenges ${earned.length}/${goals.length}`, goals.map(goal => {
     const complete = earned.includes(goal.id);
     const clearedBefore = before.cleared.includes(goal.id);
     const status = complete ? (clearedBefore ? 'Cleared' : 'New clear') : (clearedBefore ? 'Past clear' : 'Missed');

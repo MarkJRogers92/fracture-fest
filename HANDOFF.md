@@ -1,19 +1,22 @@
 # Fracture Fest: start here
 
-This is the single handoff for picking the project up cold. It covers the game, the code, the build, the tests, the assets, the release and publish routine, the rules, and what is open. Each release also has its own changelog (`HANDOFF-1.3.md` to `HANDOFF-1.71.1.md`), and `README.md` is the player guide. Where this file and the code disagree, the code is right.
+This is the single handoff for picking the project up cold. It covers the game, the code, the build, the tests, the assets, the release and publish routine, the rules, and what is open. Each release also has its own changelog (`HANDOFF-1.3.md` to `HANDOFF-2.3.md`), and `README.md` is the player guide. Where this file and the code disagree, the code is right.
 
 ## 1. Where things stand
 
 | | |
 |---|---|
-| Current version | **1.71.1** · League Night with recorded banter, including 1.71 and 1.70.1. See [1.71.1 notes](HANDOFF-1.71.1.md) and [1.71 notes](HANDOFF-1.71.md). |
-| Release branch | `claude/brave-babbage-ivkq4f`. This is the integration target. `main` is behind. |
-| Last publication recorded here | **1.71.1** (version `1797116244-31be`), published December 12, 2026. |
-| Public link | https://claude.ai/artifact/S6uFHAoDfh7etndiHTkQL7 (artifact slug `cb476219-c51a-4213-866a-bbe0f991be28`, title "Fracture Fest", shared publicly) |
-| Tests | 83 browser and Node tests. The last full run is recorded in the [1.71.1 notes](HANDOFF-1.71.1.md#verification). |
-| ElevenLabs | Starter plan, 44,967 credits a month. About 9,927 used this period (1.52: 64, 1.53: 422, 1.71.1: about 9,441 for 260 banter clips and the Gutterball ambience). |
+| Current version | **2.3.0** · See [release notes](HANDOFF-2.3.md). |
+| Development base | `claude/brave-babbage-ivkq4f` through `0a82809` (1.71.1), the 1.80 package and 1.81 and Bad Decisions 1.90 at `7655540`, then 2.0 at `7491a92` and 2.1 at `969e736`, 2.1.1 at `729c4dd`, 2.2.0 at `0a52aff` and 2.2.1 at `d280882`, followed by 2.2.2 at `3a18304`. Preserve later work. |
+| Last publication before this build | **2.2.2**, ChatGPT Sites version 9, December 12, 2026. |
+| Public link | https://fracture-fest.markjrogers92.chatgpt.site |
+| Contributor role | Development and testing only. The owner controls publishing. This supersedes instructions in older handoffs. |
+| Tests | See the [2.3.0 verification notes](HANDOFF-2.3.md#verification) for coverage and remaining checks. |
+| Audio | 195 written injury lines with [a recording script](tools/audio/rider-lines.json). 260 recorded report lines from 1.71.1. Kit and June now have 1,200 written combinations. The 32 additions in 1.80 have a [pickup script](tools/audio/overdrive-lines.json). No new paid generation. |
 
 ## 2. The game
+
+See [the camera notes](HANDOFF-2.3.md) for the controller update. **Start with [Rider dialogue](HANDOFF-2.1.1.md)** for the new joke pools and sound settings. See **[All Modes](HANDOFF-2.1.md)** for navigation, input and small screens. See **[The Big Break](HANDOFF-2.0.md)** for the new rescue, stunt, venue, challenge, Overdrive and TV systems, their source files and the test map. See [the 1.81 notes](HANDOFF-1.81.md) for the menu, Safety rules and development checks. [1.80](HANDOFF-1.80.md) covers the survival tour, Bulk Barn, post-impact controls, crash effects and FF TV. [1.71.1](HANDOFF-1.71.1.md) records the final Claude release, including the Gutterball recording.
 
 Fracture Fest is a slapstick physics game in the browser (three.js and Rapier). A rider sits in a ride at the top of a course. The player charges a launch, rolls down, bails at the lip and ragdolls into scenery. A hospital-style ER report then scores the damage, with X-ray bone breaks, a crowd and a complaining rider. The tone is cartoon, and the graphic impact effects have a milder setting. It targets desktop Chrome first, with touch controls and a standard gamepad on every screen. The longer-term aim is a paid release, probably on Steam.
 
@@ -54,7 +57,7 @@ Fracture Fest is a slapstick physics game in the browser (three.js and Rapier). 
 
 A course descriptor is an entry in `COURSES`. It holds `id`, `name`, `start`, `lip`, `build`, `groundAt`, and optionally `step`, `update`, `reset`, `onHit`, `ride`, `bed` (the background loop, 1.53) and `enter` (called on arriving, 1.53).
 
-**Rides:** shopping cart, wheelchair, and three that Arcade stars unlock: kids' wagon (★4), office chair (★8) and hospital gurney (★12). Each of the three unlocked rides has its own roll sound, crash sound, complaint line and stunt contract.
+**Rides:** shopping cart, wheelchair, and three that Arcade stars unlock: kids' wagon (★4), office chair (★8) and hospital gurney (★12). Each of the three unlocked rides has its own roll sound, crash sound and stunt contract.
 
 **Characters (Meshy GLBs):**
 - the Shaggy rider and The Patient (riders);
@@ -93,12 +96,12 @@ A course descriptor is an entry in `COURSES`. It holds `id`, `name`, `start`, `l
 ## 4. Build
 
 - `npm ci`, then `npm run build` (or `./build.sh`). It writes two things:
-  - **`index.html`** (about 15 MB): one offline file with everything embedded (models, fonts, Rapier, and the sounds as base64 in `#sfx-data`). It opens straight from disk with no server and makes no network calls.
+  - **`index.html`** (about 19.5 MB): one offline file with everything embedded (models, fonts, Rapier, and the sounds as base64 in `#sfx-data`). It opens straight from disk with no server and makes no network calls.
   - **`dist/`**: the web build that gets published.
-    - `index.html` (about 282 KB) and `game.js` (1.7 MB);
+    - `index.html` (about 312 KB) and `game.js` (1.9 MB);
     - `rapier.wasm`;
     - `models/*.json` plus a `*-0.jpg` texture per model;
-    - `sfx/*.mp3` (50 sounds).
+    - `sfx/*.mp3` (52 sounds) and `voice/*.mp3` (260 recorded reads).
     - A `SHIPPED` list tells the page what exists. Characters load only on the courses that use them.
 - Sounds come from `assets/sfx/*.mp3` and models from `assets/*.glb`. Adding a file there is enough for the build to pick it up.
 - Don't rebuild while tests are running against `index.html`.
@@ -115,7 +118,7 @@ A course descriptor is an entry in `COURSES`. It holds `id`, `name`, `start`, `l
   - **Input:** `FF.key('Space')` / `FF.key('Space', 'keyup')`.
   - **Game state:** `FF.G` (state), `FF.course`, `FF.run`.
   - **Systems:** `FF.Warm` (`pending`), `FF.SFX` (`recent`, `loaded()`, `bedPlaying()`, `announce()`), `FF.Mall`, `FF.Glass`, `FF.Airport`, `FF.Destruction`, `FF.Circuit`, `FF.Guard`, `FF.Replay` and many more.
-  - **Audio in a test:** launch Chromium with `--autoplay-policy=no-user-gesture-required`, then `FF.AU.init?.(); FF.SFX.load()` and wait for `FF.SFX.loaded() >= 50`.
+  - **Audio in a test:** launch Chromium with `--autoplay-policy=no-user-gesture-required`, then `FF.AU.init?.(); FF.SFX.load()` and wait for `FF.SFX.loaded() >= 51`.
   - Add `?nointro` to skip the splash, and `&balanceSeed=<name>` for repeatable physics.
 - Rules: **write the failing test first, then the change**; never weaken or skip a test to get green. If a test's intent must change, say why in the test and in the release notes.
 - **Performance:** `tools/perf-compare.js OLD.html NEW.html [course ...]` measures frame time mid-crash on an emulated iPhone 13 at the Performance setting, one paint per frame. It prints the mean, p95, median and frames over 33 ms. Drop round 0, average rounds 1–3 and compare **means**; software rendering is about ±20% noisy.
@@ -133,7 +136,7 @@ A course descriptor is an entry in `COURSES`. It holds `id`, `name`, `start`, `l
   - Speech: `creative_generate_speech`, model `eleven_v4`, flow `jyA2WQDCTVbqv4sVLwDf`. The mall PA voice is "Smooth Announcer" (`0xThYdh5DYteMBIMoqSq`). Cost depends on length: 21–40 credits a line.
   - Generate two takes of each sound. Poll `creative_get_flow_run_status`, download the `content_url`s into a fresh folder, then pick and process with `tools/audio/` (see its README): measure, don't guess.
 - **Always quote the cost and get the user's yes before any paid generation.**
-- Sounds in the game (50), by prefix:
+- Sounds in the game (51), by prefix:
   - `vo_*`: rider lines;
   - `roll_*`, `hit_*`: ride sounds;
   - `amb_*`, `mall_amb`: course loops;
@@ -148,30 +151,21 @@ For each release:
 3. `HANDOFF-REVIEW.md`: "… to `HANDOFF-1.xx.md`".
 4. Write `HANDOFF-1.xx.md`. Follow the existing ones: what the player gets, how it is built, decisions, checks (speed, suite), cost, published.
 5. Build, run the full suite (0 failed), check speed and screenshots.
-6. Commit and push. Only add files explicitly (never `git add -A`). End commit messages with the two trailer lines used throughout the log (`Co-Authored-By: …` and `Claude-Session: …`).
-7. **Publish** with the claude-artifacts tools:
-   1. Load the schemas: ToolSearch `select:mcp__claude-artifacts__list_files,mcp__claude-artifacts__publish_files`.
-   2. Run `get_artifact` and `list_files` on the slug to get the live version.
-   3. Call `publish_files` with:
-      - `slug` and `base_version` = the live version;
-      - `shared_live: "public"` and `artifact_title: "Fracture Fest"`;
-      - mode patch;
-      - files: `dist/game.js` as `game.js`, `dist/index.html` as `index.html`, and each new or changed `dist/sfx/<name>.mp3` as `sfx/<name>.mp3` (likewise `models/…` if models changed).
-   4. Compare the sha256 in `list_files` with `sha256sum` of the local files.
-   5. Record the new version and the hashes in the release notes, then commit and push.
+6. Return a patch or Git bundle, the base commit, verification details and remaining risks. Keep changes to the editable source and regenerated outputs together. Make no live changes.
+7. The owner manages releases on the existing ChatGPT Site. Retain its URL for local saves. The deployed content is the complete `dist/` directory. Keep the standalone HTML for offline play. Leave the previous artifact and its access settings alone.
 
 ## 8. Standing rules
 
-- Push only to `claude/brave-babbage-ivkq4f`. No pull request unless asked.
+- Work on a development branch. Push or open a pull request only when the owner requests it.
 - No AI model names or identifiers in commits, code or docs. Keep the user's personal details out of everything.
 - "Don't make anything look worse": every change should improve visuals or efficiency. Performance may go over budget if needed, but try to keep it within +10%.
 - The offline `index.html` must stay one file with no runtime network calls.
 - Paid generation (ElevenLabs, Meshy) only after quoting the cost and getting a yes.
-- Before ending a turn, leave a clean, pushed working tree; a stop hook checks this.
+- Keep unrelated changes intact and document any work left in progress.
 
 ## 9. Open ideas
 
-For 1.71.1, native Mac Safari, physical gamepads and real phone GPUs remain unverified ([notes](HANDOFF-1.71.1.md#still-open)). The suggestions below date from 1.70.
+Prioritize [the current verification gaps](HANDOFF-2.3.md#verification). For 1.80, see [the hardware and release checklist](HANDOFF-1.80.md#release-checklist). The suggestions below date from 1.70.
 
 - **Critical Condition.** Compare the tradeoff between healing and salvage perks on low-gear saves. Check that the gentle airport launch feels fair on a physical phone.
 - **Stunt Circuit.** Watch whether players learn to release Flail before posing. Test a full tour with a physical controller and the thumb transition from Load to Bail on smaller screens.
@@ -210,7 +204,15 @@ For 1.71.1, native Mac Safari, physical gamepads and real phone GPUs remain unve
 | 1.60 | Terminal Velocity, Airport Baggage Claim, breakable props, Crash Director and refreshed Parkade, Car Wash and Mercy General. An outside candidate, integrated unchanged after review. |
 | 1.70 | Risk & Reward. An outside candidate, integrated unchanged after review. Critical Condition, Stunt Circuit, Stunt Book, medical drafts, loaded bails, poses and rebound. [Notes](HANDOFF-1.70.md) |
 | 1.70.1 | Safety guidance candidate. Course-specific controls, portrait EXIT framing and medal feedback. [Notes](HANDOFF-1.70.1.md) |
+| 2.2.2 | Right stick camera, R3 and replay orbit. [Notes](HANDOFF-2.3.md) |
+| 2.2.1 | Consistent rider voice through launch, flight and report. [Notes](HANDOFF-2.2.1.md) |
+| 2.2.0 | Streamlined Arcade report, expandable X-ray and 16 launch lines. [Notes](HANDOFF-2.2.md) |
+| 2.1.1 | 195 injury jokes, landing dialogue and recent line history. [Notes](HANDOFF-2.1.1.md) |
+| 2.1 | All Modes puts the same four groups on all three tabs and preserves your setup on return. [Notes](HANDOFF-2.1.md) |
+| 2.0 | The Big Break adds Stunt Company, Crash & Rescue, Party Play, eight more venues, an expanded Overdrive shop and the FF TV Impact Lab. [Notes](HANDOFF-2.0.md) |
+| 1.90 | Bad Decisions adds eight venues, Double Take, Emergency Dispatch, Freestyle, After Hours, Hall of Shame, linked challenges and FF TV highlights. [Notes](HANDOFF-1.90.md) |
+| 1.81 | Simplified title, rescue streaks, shields, precise retries and landing fixes. [Notes](HANDOFF-1.81.md) |
+| 1.80 | Overdrive, Bulk Barn, Aftertouch, FF TV and impact effects. [Notes](HANDOFF-1.80.md) |
 | 1.71 | Gutterball Lanes, Lane Party, Crash Crown, stunt mastery, Skill Runs, banter and flicker fixes. [Notes](HANDOFF-1.71.md) |
-| 1.71.1 | Recorded voice for all 260 banter lines, cruder jokes, ElevenLabs Gutterball ambience, bowling bail warning and late-bail note fixes. Published. [Notes](HANDOFF-1.71.1.md) |
 
 Designs and plans for the bigger features are in `docs/superpowers/specs/` and `docs/superpowers/plans/`.

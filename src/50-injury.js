@@ -197,7 +197,9 @@ const hypeMult = () => isSafety() || !RUN ? 1 : 1 + 0.4 * RUN.hype;
 const partFatigue = n => Math.max(SCORE_TUNE.fatigueFloor, 1 - SCORE_TUNE.fatigueStep * (n - 1));
 function award(part, key, label, detail, tier, base, extraBill = 0) {
   const n = RUN.partAwards[part] = (RUN.partAwards[part] || 0) + 1;
-  const pts = Math.round(base * comboMult() * partFatigue(n) * hypeMult() * CalledShot.mult());
+  const claim = RUN.odKit?.claims ? DriveKit.claim(RUN.odKit,n) : 1;
+  const pts = Math.round(base * comboMult() * partFatigue(n) * hypeMult() * CalledShot.mult() * claim);
+  if(claim!==1)detail+=claim?' · '+claim+'× cover':' · Repeat denied';
   CalledShot.credit(pts);
   RUN.score += pts; RUN.bill += (TIER[tier]?.bill || 0) + extraBill;
   RUN.injuries.push({ part, key, label, detail, tier, pts });
@@ -219,16 +221,16 @@ function injure(part, v, contactSide) {
   const label = SIDE[bSide] + (bone.rib ? 'Rib' : bone.n);
   if (tier === 1) {
     const key = 'contusion-' + part;
-    if (RUN.bones[key]) { RUN.score += Math.round(10 * comboMult()); return 1; }
+    if (RUN.bones[key]) { if(!RUN.odKit?.claims)RUN.score += Math.round(10 * comboMult()); return 1; }
     RUN.bones[key] = 1;
-    return award(part, key, SIDE[side] + PART_LABEL[type], 'Contusion', 1, 30) && 1;
+    award(part, key, SIDE[side] + PART_LABEL[type], 'Contusion', 1, 30); return 1;
   }
   if (tier === 2 && J && runRandom() < 0.6) {
-    const key = J.k + '-' + side; if ((RUN.bones[key] || 0) >= 2) { RUN.score += 20; return 2; }
+    const key = J.k + '-' + side; if ((RUN.bones[key] || 0) >= 2) { if(!RUN.odKit?.claims)RUN.score += 20; return 2; }
     RUN.bones[key] = 2; award(part, key, SIDE[side] + J.sprain, 'Soft tissue', 2, 140); return 2;
   }
   if (tier === 3 && J && J.disloc && runRandom() < 0.35) {
-    const key = J.k + '-' + side; if ((RUN.bones[key] || 0) >= 3) { RUN.score += 40; return 3; }
+    const key = J.k + '-' + side; if ((RUN.bones[key] || 0) >= 3) { if(!RUN.odKit?.claims)RUN.score += 40; return 3; }
     RUN.bones[key] = 3; award(part, key, SIDE[side] + J.disloc, 'Dislocation', 3, 450);
     loosenJoint(part, type === 'upperArm' ? 1.2 : 0.8); return 3;
   }
@@ -242,12 +244,13 @@ function injure(part, v, contactSide) {
     if (free.length) { const n = free[Math.floor(runRandom() * free.length)]; set.add(n); name = `${SIDE[bSide]}Rib #${n}`; markRib(bSide, n, tier); }
     else { base *= 0.2; detail = 'Re-fractured'; }
   } else if ((RUN.bones[key] || 0) >= tier) { // already broken this badly: quiet points, no new card or fanfare
-    RUN.score += Math.round(base * 0.2 * comboMult()); return Math.min(tier, 2);
+    if(!RUN.odKit?.claims)RUN.score += Math.round(base * 0.2 * comboMult()); return Math.min(tier, 2);
   }
   RUN.bones[key] = Math.max(RUN.bones[key] || 0, tier);
   if (tier >= 3) { RUN.fractures++; markBone(key, tier); }
   const insured = tier >= 3 && Circuit.has('fraud');
-  award(part, key, name, insured ? detail + ' · 2×' : detail, tier, insured ? 2 * base : base);
+  const factor=(insured ? 2 : 1)*(tier>=3 && RUN.fractures===1 && RUN.odKit ? DriveKit.rebate(RUN.odKit,1) : 1);
+  award(part, key, name, factor>1 ? detail + ' · '+factor+'×' : detail, tier, base*factor);
   // physical consequences
   if (tier >= 4 && bone.long) {
     kinkLimb(part, tier === 5 ? 0.5 : 0.3);

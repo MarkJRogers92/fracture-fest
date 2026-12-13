@@ -7,7 +7,7 @@
 <link rel="preload" href="models/rider.json" as="fetch" crossorigin>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fracture Fest</title>
-<meta name="application-version" content="1.71.1">
+<meta name="application-version" content="2.3.0">
 <meta name="claude:search" content="Fracture Fest is a 3D ragdoll physics crash game: launch a shopping cart or a hospital wheelchair down stairs, ramps, a parking garage and a car wash, bail at the edge and score points for every bruise and broken bone. It has a Crash Arcade with combos, air tricks, mutators and a daily challenge, and Safety Trials where you brake and brace to land softly. Cartoon city courses with an X-ray hit camera and an ER report card. Similar to stair-dismount and ragdoll stunt games.">
 <script>
   let reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -898,13 +898,13 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
 #title .course[data-course=airport]{--route:#ffc542}
 @media(min-width:621px){
   #title .inner:has([data-course=airport]:not([hidden])){width:min(100%,704px)}
-  #course-picker:has([data-course=airport]:not([hidden])){grid-template-columns:repeat(8,minmax(0,1fr))}
-  #course-picker:has([data-course=airport]:not([hidden])):has([data-course=ramp]:not([hidden])){grid-template-columns:repeat(9,minmax(0,1fr))}
+  #course-picker:has([data-course=airport]:not([hidden])){grid-template-columns:repeat(9,minmax(0,1fr))}
+  #course-picker:has([data-course=airport]:not([hidden])):has([data-course=ramp]:not([hidden])){grid-template-columns:repeat(10,minmax(0,1fr))}
   #course-picker:has([data-course=airport]:not([hidden])) .ride-only{grid-column:auto;flex-direction:column;gap:0;align-items:stretch}
   #course-picker:has([data-course=airport]:not([hidden])) .ride-only .venue{width:100%}
 }
 @media(max-width:620px){
-  #course-picker:has([data-course=airport]:not([hidden])){grid-template-columns:repeat(4,minmax(0,1fr))}
+  #course-picker:has([data-course=airport]:not([hidden])){grid-template-columns:repeat(3,minmax(0,1fr))}
   #course-picker:has([data-course=airport]:not([hidden])) .course strong{font-size:clamp(10px,2.8vw,12px);overflow-wrap:anywhere;justify-content:center;text-align:center;min-height:30px;padding-inline:2px}
   #course-picker:has([data-course=bowling]:not([hidden])) [data-course=ramp]{grid-column:1/-1}
 }
@@ -951,6 +951,381 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
   .tv-destinations span{padding-block:10px}
   .tv-destinations svg{width:31%;flex:none}
   .tv-footer{font-size:13px}
+}
+/* FF TV • Overdrive. The selection rail stays separate from the live camera. */
+#pm-restart[hidden],#help-roll[hidden],#overdrivebtn[hidden],#partybtn[hidden],#tv-venue[hidden]{display:none!important}
+.tv-head{display:flex;align-items:center;gap:14px;justify-content:space-between}
+.tv-brand{min-width:0}
+#title h1{transform:skewX(-9deg);transform-origin:bottom left;padding-left:.07em;text-shadow:0 .09em 0 #ef4320,0 .14em 0 #87193f,0 .21em .36em #0009}
+#title h1 span{text-shadow:0 .09em 0 #ee961e,0 .14em 0 #983f17,0 .2em .3em #0008}
+#title .tagline{font-size:14px;letter-spacing:.005em;color:#e1e8fd;margin-block:14px 12px}
+#overdrivebtn{position:relative;isolation:isolate;padding:0;flex:none;width:min(39%,280px);aspect-ratio:2.58;display:flex;justify-content:center;align-items:flex-start;flex-direction:column;gap:8%;color:#fff;cursor:pointer;background:#122139;border:1.5px solid #8394ab;box-shadow:0 3px 0 #233450;border-radius:6px;transform:skewX(-6deg);margin:0 7px 8px 0;container-type:inline-size}
+#overdrivebtn svg{position:absolute;inset:0;width:100%;height:100%;border-radius:5px;z-index:-1;pointer-events:none}
+#overdrivebtn strong{font:400 9.1cqw/1 Bungee,Impact,sans-serif;text-shadow:0 .09em 0 #081323}
+#overdrivebtn .od-tab{font:900 4.05cqw/1.35 Inter,sans-serif;background:#ffce40;color:#10172a;padding:.17em .6em;text-transform:uppercase;letter-spacing:.065em}
+#overdrivebtn small{font:750 4.35cqw/1.12 Inter,sans-serif;color:#eeeaff}
+#overdrivebtn>*:not(svg){margin-left:5.3%}
+#overdrivebtn:focus-visible,#overdrivebtn:hover{border-color:#ffda59;box-shadow:0 0 0 2px #ffda59}
+#title #mode-picker{display:flex;gap:5px;padding:0;background:transparent;border:none}
+#title #mode-picker button{flex:auto;border-radius:5px;min-height:37px;border:1px solid #4b617e;background:#10203be6;color:#fcfdff;font-size:13px}
+#title #mode-picker button:hover{background:#264366;border-color:white}
+#title #mode-picker [aria-pressed=true]{color:#171427;background:#ffd344;border-color:#ffeb94;box-shadow:inset 0 -3px 0 #fbad22}
+#title #mode-picker [data-mode=safety][aria-pressed=true]{background:#91e9c6;border-color:#a1ffdf;box-shadow:inset 0 -3px 0 #38b793}
+#title #mode-picker :is(#circuitbtn,#carebtn){color:#a1fce9;border-color:#388e9c;background:#083741;box-shadow:none}
+#title #mode-picker #partybtn{background:#2d1a49;color:#ffc3ee;border-color:#9455bc}
+#title #mode-picker :is(#circuitbtn,#carebtn,#partybtn):hover{border-color:white}
+#partybtn svg{vertical-align:-3px;margin-right:6px}
+#title #ride-picker{margin-left:0;border-color:#4a5b73;border-radius:5px;background:#101a2dbf}
+#title #ride-picker button{border-radius:3px}
+#title .course{border-radius:5px}
+#title .course .venue{height:36px}
+#title .course strong{padding:5px 4px;font-size:clamp(11px,1vw,12.5px);min-height:36px;overflow-wrap:anywhere}
+#title .course[data-course=trampoline]{--route:#76ffee}
+#title .course[data-course=furniture]{--route:#ffd85b}
+#title .course[data-course=barn]{--route:#7fffd1}
+#title .course[aria-pressed=true]{box-shadow:0 0 0 1.5px #ffda52,0 4px 0 #ee902c}
+#title .venue-line{margin-top:7px}
+#title #startbtn{border-radius:6px;background:linear-gradient(105deg,#ff4c28 50%,#ff7e39);text-shadow:0 2px 0 #d13b19}
+#title #startbtn:hover{background:#ff7433}
+#title .menu-actions .quiet{border-radius:5px;background:#14213ae6}
+#title .menu-actions .quiet:hover{background:#294168}
+#title .ctrls{margin-block:10px 4px}
+.collection-hint{font-size:12px;font-weight:500;color:#acbbd2;margin-left:7px}
+#tv-venue{display:none;pointer-events:none;position:absolute;right:3.4vw;bottom:max(28px,6vh);transform:skew(-7deg);text-align:right;filter:drop-shadow(0 6px 12px #0007);width:max-content}
+.tv-live{display:flex;justify-content:end;align-items:stretch;font:400 16px/1 Bungee,sans-serif}
+.tv-live>*{padding:5px 9px;background:#070f23;color:#fff}
+.tv-live i{color:#ffe060;font-style:normal}.tv-live i span{color:white}
+.tv-live b{background:#fa3d29;letter-spacing:.08em;font:900 11px/1.5 Inter,sans-serif;text-transform:uppercase}
+.tv-live em{background:#f6faff;color:#0c162a;font:900 11px/1.5 Inter,sans-serif;letter-spacing:.06em}
+.tv-name{border-right:8px solid #ffcb33;padding:10px 15px 10px 20px;background:linear-gradient(115deg,#172441ee,#081122);font:400 clamp(16px,1.62vw,27px)/1.05 Bungee,sans-serif;box-shadow:-4px 0 0 #ff492a,-7px 0 0 #111a34,-11px 0 0 #ffd333}
+.tv-name strong{font-weight:400}
+#tv-record{display:inline-block;background:#ffd342;color:#13172b;padding:5px 11px;font-size:12px;font-weight:900}
+@media(min-width:621px){
+  #title{padding-left:clamp(20px,4vw,72px);padding-block:min(3.6vh,42px);background:linear-gradient(95deg,#080f24 0%,#0a1329f7 26%,#090f21c9 47%,#0913240c 76%),linear-gradient(0deg,#02081994,transparent 34%)}
+  #title::before,#title::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:-1}
+  #title::before{background:radial-gradient(#4d6ac84a 1px,transparent 1.5px) 0 0/6px 6px;mask-image:linear-gradient(119deg,#000,transparent 36%)}
+  #title::after{background:linear-gradient(104deg,transparent 46%,#415cbe10 46% 54%,transparent 54% 55%,#5865e014 55% 56%,transparent 56%),linear-gradient(108deg,#f53d23 0 1%,#ffd035 1% 1.35%,transparent 1.35%)}
+  #title .inner:has([data-course=airport]:not([hidden])){width:min(100%,clamp(665px,59vw,860px))}
+  #title .inner:has(#career-board:not([hidden])) .tv-head{display:none}
+  #title #ride-picker:not([hidden]){display:flex;flex-wrap:nowrap}
+  #title #ride-picker button{flex:auto;white-space:nowrap;padding:7px 3px}
+  #title .menu-actions #startbtn{min-width:29%}
+  #title .menu-actions .quiet{flex:auto}
+  #title .menu-actions #startbtn::after{content:" »";color:#ffedbf}
+  #title #course-picker:has([data-course=airport]:not([hidden])):has([data-course=ramp]:not([hidden])){grid-template-columns:repeat(5,minmax(0,1fr))}
+  #title #course-picker:has([data-course=airport]:not([hidden])):has([data-course=ramp]:not([hidden])) .course{flex-direction:row;align-items:center;text-align:left}
+  #title #course-picker:has([data-course=airport]:not([hidden])):has([data-course=ramp]:not([hidden])) .venue{width:42%;height:100%;position:absolute;top:0;left:0}
+  #title #course-picker:has([data-course=airport]:not([hidden])):has([data-course=ramp]:not([hidden])) strong{margin-left:42%;min-height:39px;font-size:clamp(11px,.93vw,12.5px);padding-inline:5px}
+  #title #course-picker .course strong{text-wrap:balance}
+  #title #course-picker [data-course=ramp] strong{letter-spacing:-.03em}
+  #title .tv-head h1{font-size:clamp(44px,min(5.3vw,8.5vh),78px)}
+  #title .inner:has([data-mode=safety][aria-pressed=true]) .tv-head h1{font-size:clamp(37px,min(4.9vw,7vh),68px)}
+}
+@media(min-width:1120px) and (min-height:540px){#tv-venue:not([hidden]){display:block}}
+@media(min-width:621px) and (max-width:800px){
+  #title{padding-left:16px;padding-right:12px}
+  #title .inner:has([data-course=airport]:not([hidden])){width:100%}
+  #course-picker:has([data-course=airport]:not([hidden])),#course-picker:has([data-course=airport]:not([hidden])):has([data-course=ramp]:not([hidden])){grid-template-columns:repeat(5,minmax(0,1fr))}
+  #title #mode-picker button{padding-inline:5px}
+  #title .tv-head{padding-right:65px}
+  #title #course-picker:has([data-course=airport]:not([hidden])):has([data-course=ramp][hidden]){grid-template-columns:repeat(3,minmax(0,1fr))}
+  #title #course-picker:has([data-course=airport]:not([hidden])):has([data-course=ramp][hidden]) .course{flex-direction:row}
+  #title #course-picker:has([data-course=airport]:not([hidden])):has([data-course=ramp][hidden]) .venue{width:40%;height:42px}
+  #title #course-picker:has([data-course=airport]:not([hidden])):has([data-course=ramp]:not([hidden])) strong{margin-left:35%;font-size:11px}
+  #title #course-picker:has([data-course=airport]:not([hidden])):has([data-course=ramp]:not([hidden])) .venue{width:35%}
+}
+@media(max-width:620px){
+  #title{padding:48px 12px max(10px,env(safe-area-inset-bottom))}
+  #title .daily-dots{display:none}
+  #title .ctrls{margin-top:5px;line-height:1.45}
+  #title .tv-head{gap:2px;align-items:center;margin-bottom:11px}
+  #title .tv-head h1{font-size:clamp(27px,9.55vw,53px)}
+  #title .tv-head .tagline{display:none}
+  #title .tv-head #overdrivebtn{width:40%;margin:0 4px 0 0}
+  #overdrivebtn small{display:none}
+  #overdrivebtn strong{font-size:9.8cqw}
+  #overdrivebtn .od-tab{font-size:4.75cqw;letter-spacing:0}
+  #title #mode-picker{gap:3px}
+  #title #mode-picker button{font-size:clamp(10px,2.85vw,13px);min-height:44px;padding:4px 3px;line-height:1.13}
+  #partybtn svg{display:none}
+  #title #ride-picker{grid-template-columns:repeat(6,minmax(0,1fr));gap:2px}
+  #title #ride-picker button{grid-column:span 2;font-size:11px}
+  #title #ride-picker button:nth-last-child(-n+2){grid-column:span 3}
+  #title .course .venue{height:33px}
+  #title .course strong{min-height:27px}
+  .collection-hint{display:none}
+  #feed .card{padding-right:5px}
+  #feed .card b{padding-right:0;width:calc(100% - 54px)}
+  #feed .card em{max-width:100%}
+  #feed .card .pts{letter-spacing:-.04em}
+  #title .menu-actions .quiet{font-size:clamp(10px,2.8vw,12px)}
+}
+@media(max-height:510px){
+  #title .tv-head h1{font-size:34px}
+  #title .tv-head .tagline{display:none}
+  #title .tv-head{justify-content:flex-start;gap:26px;margin-bottom:9px}
+  #title .tv-head #overdrivebtn{width:min(154px,40%)}
+  #title .tv-head #overdrivebtn small{display:none}
+  #title .menu-actions{padding-top:5px}
+}
+#hud #score{font-variant-numeric:tabular-nums;text-shadow:0 .06em 0 #142243,0 .095em 0 #070f22,0 0 .27em #0009}
+#hud #scorelbl{display:inline-block;background:#091329e8;transform:skewX(-7deg);border-inline:3px solid #ffcf39;padding:3px 8px 3px 11px;letter-spacing:.16em;font-weight:900}
+#hud #logo{transform:skewX(-7deg);text-shadow:0 3px 0 #07132a,0 0 .55em #000}
+#hud #logo span{color:#ffcc39}
+#hud #logo small{letter-spacing:.12em}
+#hud #feed .card{border-radius:4px;border-left-width:4px}
+#report .totals .big{transform:skew(-6deg);transform-origin:bottom left}
+#report .paper:not(.party-board){border-top:5px solid #f34c29}
+
+/* 1.81 course picker */
+#title{--accent:#ffd448}
+#title[data-screen=safety]{--accent:#8df3d8}
+#title #home-setup [hidden],#title #home-setup[hidden],#title #mode-drawer[hidden],#title #more-modes[hidden],#title #mode-drawer [hidden],#rescue-strip[hidden]{display:none!important}
+#title .tv-head{margin-bottom:12px}
+#title .tv-head .tagline{display:none}
+#title #mode-picker{border-bottom:1px solid #96b5df55;gap:5px;margin:5px 0 14px}
+#title #mode-picker button,#title #mode-picker button[aria-pressed]{background:none;border:none;border-bottom:3px solid transparent;border-radius:0;box-shadow:none;min-height:44px;font:750 14px/1.17 Inter,sans-serif;color:#c3cee1;padding:7px 5px}
+#title #mode-picker button[data-mode][aria-pressed=true],#title #mode-picker button[aria-expanded=true]{background:transparent;box-shadow:none;color:var(--accent);border-color:var(--accent)}
+#title[data-drawer=mode-drawer] #mode-picker button[data-mode][aria-pressed=true]{border-color:transparent}
+#title[data-screen=safety] #title-controls{display:none}
+#title #mode-picker button:hover{color:white;background:#fff1}
+#title #mode-picker button:focus-visible,#title #home-setup button:focus-visible,#mode-drawer button:focus-visible{outline:3px solid #fff;outline-offset:-3px}
+#title #mode-picker #more-modes:after,#title :is(.ticket-link,#ride-change) i{content:'';display:inline-block;width:6px;height:6px;margin:0 2px 3px 9px;transform:rotate(45deg);border:solid currentColor;border-width:0 2px 2px 0}
+#title #mode-picker #more-modes[aria-expanded=true]:after,#title [aria-expanded=true] i{transform:rotate(225deg);margin-bottom:0}
+#venue-ticket{position:relative;--picture:41%;margin:0 0 9px;filter:drop-shadow(0 5px 8px #0003)}
+#venue-change{display:grid;grid-template-columns:var(--picture) 1fr;text-align:left;gap:0;align-items:stretch;width:100%;padding:0;overflow:hidden;border-radius:10px;background:linear-gradient(120deg,#1b355a,#0c182c);border:1px solid #647692;color:#f4f8ff}
+#title #venue-change:hover,#title .venue-line button:hover{border-color:var(--accent);background-color:#233651}
+#ticket-scene{display:block;position:relative;overflow:hidden;min-height:116px;background:#132442}
+#ticket-scene svg.venue{width:100%;height:100%;display:block;position:absolute;inset:0;object-fit:cover;max-height:none}
+.ticket-text{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:14px 18px}
+.ticket-id{display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--accent);font:800 12px/1.3 Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase}
+.ticket-link{color:#ccdaef;font-size:11px}
+#track-name{font:400 clamp(20px,1.8vw,31px)/1.1 Bungee,sans-serif;letter-spacing:-.025em;display:block;margin:7px 0;white-space:normal}
+#title #venue-change #course-detail{color:#c0d2ed;font:600 14px/1.3 Inter,sans-serif;margin:0;padding:0;text-align:left;white-space:normal}
+#prev-track,#next-track{position:absolute;z-index:1;top:50%;transform:translateY(-50%);width:44px;height:54px;padding:0;color:white;font:600 30px/1 Inter,sans-serif;background:#0a142991;border:1px solid #ddeaff44;backdrop-filter:blur(4px);border-radius:8px;cursor:pointer}
+#prev-track{left:5px}#next-track{left:calc(var(--picture) - 49px)}
+#prev-track:disabled,#next-track:disabled{display:none}
+#prev-track:hover,#next-track:hover{background:#0b1832;box-shadow:inset 0 0 0 2px var(--accent)}
+#title .venue-line{display:flex;align-items:stretch;gap:8px;margin:8px 0}
+#title .venue-line button{min-height:44px;min-width:0;display:inline-flex;gap:7px;align-items:center;justify-content:center;padding:7px 14px;border:1px solid #506381;background:#101d32eb;border-radius:8px;color:#f0f5ff;font:750 14px/1.2 Inter,sans-serif}
+#title .venue-line #schoolbtn{color:#ffd967}
+#title .venue-line #ride-change{flex:1;justify-content:space-between}
+#ride-change span{display:flex;gap:7px;align-items:center;min-width:0}
+#ride-change small{color:#b0c0d5;font:500 12px/1.3 Inter,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#title .venue-line svg{display:inline-block;width:18px;height:18px;margin:0;flex:none}
+#title :is(#venue-drawer,#ride-drawer,#mode-drawer){background:#101d35f7;border:1px solid #445a7d;border-radius:10px;margin:10px 0;padding:10px 12px}
+#title .drawer-back{display:inline-flex;align-items:center;min-height:40px;font:750 14px/1.2 Inter,sans-serif;color:#e0eaff;background:transparent;padding:0 14px;border:1px solid #5b7091;border-radius:7px;margin:0 0 9px}
+#venue-drawer .trial-medals{margin-top:11px}
+#title[data-drawer=mode-drawer] :is(#home-setup,#course-goals,#lane-party,#title-controls),
+#title[data-drawer=venue-drawer] :is(#venue-ticket,.venue-line,#course-goals,#lane-party,#title-controls),
+#title[data-drawer=ride-drawer] :is(#venue-ticket,#lane-party,#course-goals,#title-controls){display:none!important}
+#mode-drawer .alt-modes{display:flex;gap:9px}
+#skill-choice{display:flex;align-items:center;gap:10px;margin-top:9px}
+#title[data-screen=safety] #course-goals .safety-trial{border-left:3px solid #62d4c2;background:linear-gradient(110deg,#113739f5,#0d2335f5);padding:12px 15px}
+#title[data-screen=safety] #course-goals h3{font-size:12px;letter-spacing:.09em;color:#91f2dc}
+#title[data-screen=safety] #course-goals .trial-steps{margin-block:8px}
+#title[data-screen=safety] #course-goals .trial-steps li{line-height:1.35}
+#title[data-screen=safety] #startbtn{text-shadow:none;background:#87f4d9;color:#103029;box-shadow:0 4px 0 #278177,0 6px 16px #44d3b037}
+#title[data-screen=safety] #startbtn:after{color:#125846}
+#title #title-controls{font-size:13px}
+#rescue-strip{margin-top:6px;padding-top:6px;border-top:1px solid #79a5aa50;display:flex;align-items:center;gap:5px;color:#ffdd78;font:750 11px/1.2 Inter,sans-serif}
+#rescue-strip svg{flex:none}
+#rescue-strip b{margin-left:auto}
+#rescue-strip[data-phase=off],#rescue-strip[data-phase=used]{color:#c3d4e2}
+#rescue-strip[data-phase=release],#rescue-strip[data-phase=armed]{color:#8dffca}
+#hint .sg-align{display:inline-block;font:800 12px/1.2 Inter,system-ui;color:#ffdb60}
+#hint .sg-align[data-on=true]{color:#8bffdb}
+#safety-dashboard.disqualified{border-color:#ff977f}
+#safety-dashboard.disqualified #safety-condition{color:#ffac9e}
+.rescue-score{padding:9px 12px;border-radius:7px;background:#0c3036;color:#ccfffa;margin:10px 0}
+.rescue-score>div{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 8px;font:600 12px/1.45 Inter,sans-serif}
+.rescue-score strong{color:white;font-weight:900;font-size:14px}
+.rescue-score>div+div{margin-top:5px;color:#b3bfc4}
+.rescue-score .lit{color:#85f4c7}
+#report .safety-trial summary{cursor:pointer;font-weight:750}
+@media(min-width:621px){
+ #title[data-screen=arcade] .inner,#title[data-screen=safety] .inner{width:min(100%,clamp(555px,50vw,735px))}
+ #title[data-drawer=venue-drawer] .inner{width:min(100%,clamp(665px,59vw,860px))}
+ #title[data-screen=safety] .tv-head{margin-bottom:7px}
+ #title .tv-head #overdrivebtn{width:clamp(173px,34%,235px)}
+ #title .menu-actions{flex-wrap:nowrap}
+}
+@media(max-width:800px){#ride-change small{display:none}}
+@media(max-width:620px){
+ #title #mode-picker{gap:2px}
+ #title #mode-picker button,#title #mode-picker button[aria-pressed]{font-size:clamp(10px,3.12vw,14px);padding:4px 2px}
+ #title #mode-picker #more-modes:after{display:none}
+ #venue-ticket{--picture:100%;--art:clamp(74px,13vh,136px)}
+ #venue-change{grid-template-columns:100%}
+ #ticket-scene{height:var(--art);min-height:0}
+ #prev-track,#next-track{top:calc(var(--art) / 2)}
+ .ticket-text{padding:10px 13px 12px}
+ .ticket-id{font-size:11px}.ticket-link{font-size:10px}
+ #track-name{font-size:clamp(15px,4.65vw,23px);margin:5px 0 6px}
+ #title #venue-change #course-detail{font-size:13px}
+ #title .venue-line{gap:5px}
+ #title .venue-line button{font-size:clamp(10px,3vw,13px);gap:4px;padding:6px 8px}
+ #title .venue-line svg{width:15px;height:15px}
+ #title :is(#venue-drawer,#ride-drawer,#mode-drawer){padding:8px}
+ #title[data-drawer=mode-drawer][data-screen=safety] .tv-head{display:none}
+ #title #title-controls{font-size:12px}
+ #title[data-screen=safety] #course-goals .safety-trial{padding:10px 12px}
+ #title[data-screen=safety] #course-goals h3{font-size:11px}
+ #rescue-strip{font-size:10px}
+ #hud.safety-hud #safety-dashboard>div:first-child{font-size:10px;gap:3px;letter-spacing:-.02em;flex-wrap:wrap}
+ #safety-distance,#safety-condition{white-space:nowrap}
+}
+@media(max-width:365px){
+ #hud.safety-hud #logo{font-size:10px}
+ #hud.safety-hud #score{font-size:28px}
+ #hud.safety-hud #scorebox{justify-self:end;margin-right:12px}
+ #title .venue-line button{padding-inline:5px}
+ #title .venue-line svg{width:13px}
+ #title[data-screen=safety] .tv-head{display:none}
+}
+@media(max-height:510px){
+ #title[data-drawer] .tv-head{display:none}
+ #ticket-scene{min-height:78px}
+ #title .menu-actions{padding-top:5px}
+ #hud.safety-hud #hint{bottom:6px;max-width:max(270px,calc(100vw - 300px));padding:5px 9px;font-size:12px;line-height:1.25}
+ #hud.safety-hud #hint .sg-goal,#hud.safety-hud #hint .sg-steps{display:none}
+ #hud.safety-hud #hint .sg-now{font-size:14px}
+ #hud.safety-hud #hint .sg-detail{font-size:11px;margin-top:2px}
+ #hud.safety-hud #hint .power-track{margin-top:4px}
+ #hud.safety-hud #score{font-size:29px}
+ #hud.safety-hud #safety-dashboard{top:60px;left:10px;min-width:0;width:148px;padding:5px}
+ #hud.safety-hud #logo{display:none}
+ body:has(#hud.safety-hud:not(.hidden)) #settingsbtn{top:10px;left:10px}
+}
+
+/* Crash Arcade: a single intake sheet. Shared Safety and party boards keep
+   their own controls and scoring hierarchy. */
+#report .case-file{width:min(806px,95vw);padding:0;border-radius:12px;background:#152638;box-shadow:0 20px 64px #050c1b80;max-height:94vh;max-height:94dvh}
+#report .case-file .paper{--ink:#182a3c;--muted:#516174;--rule:#c9d1d6;color:var(--ink);background:#fbfaf6;border:0;border-radius:11px;max-height:94vh;max-height:94dvh;padding:0 26px 8px;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain;overflow-wrap:anywhere;isolation:isolate}
+.case-file .case-head{align-items:center;border-bottom:2px solid var(--ink);padding:16px 0 13px;gap:12px}
+.case-file .case-brand{font:850 12px/1.25 Inter,sans-serif;letter-spacing:1.5px;text-transform:uppercase;color:#a12b23;display:flex;align-items:center;gap:7px}
+.case-brand i{display:inline-block;width:15px;height:15px;background:#cf352c;clip-path:polygon(34% 0,66% 0,66% 34%,100% 34%,100% 66%,66% 66%,66% 100%,34% 100%,34% 66%,0 66%,0 34%,34% 34%)}
+.case-file .case-head h2{color:var(--ink);font:22px/1.1 Bungee,system-ui;margin:4px 0 0}
+.case-file .case-stamp{display:flex;justify-content:flex-end;align-items:center;min-height:46px;margin-right:3px}
+#report .case-stamp .rstamp{position:static;border:2px solid currentColor;border-radius:4px;text-align:center;transform:rotate(-4deg);margin:0;padding:4px 10px 5px;font:18px/1 Bungee,sans-serif;animation:case-press .22s ease-out;box-shadow:none;max-width:100%}
+#report .case-stamp .rstamp.orange{color:#aa4218}
+#report .case-stamp .rstamp.green{color:#18724f}
+#report .case-stamp small{font:800 10px/1.2 Inter;letter-spacing:1.5px}
+@keyframes case-press{from{transform:rotate(-9deg) scale(1.22);opacity:0}}
+.case-main{display:grid;grid-template-columns:minmax(0,1fr) 166px;column-gap:26px;align-items:start;padding:16px 0}
+.case-file .case-main .totals{display:flex;gap:0;align-items:stretch;flex-flow:column;position:static;border:0;background:none;margin:0;padding:0;min-width:0}
+.case-venue{font:800 18px/1.2 Inter,sans-serif}
+.case-figures{display:flex;gap:12px 22px;align-items:end;margin:12px 0 4px;flex-wrap:wrap}
+.case-file .totals .lbl{font:800 12px/1.3 Inter,sans-serif;letter-spacing:1.3px;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.case-file .case-figures .big{font:clamp(32px,4.1vw,46px)/1 Bungee,sans-serif;letter-spacing:-1px;transform-origin:left center}
+.case-file .case-figures .big.landed{animation:none}
+.case-bill{padding-left:22px;border-left:1px solid var(--rule);font:25px/1.25 Bungee,sans-serif;color:#b13224;align-self:stretch;display:flex;flex-direction:column;justify-content:space-between}
+.case-best,.case-file .base-score{display:flex;align-items:center;gap:5px;font:700 13px/1.45 Inter,sans-serif;color:var(--muted)}
+.case-best.fresh{color:#09684f}
+.case-best .ico{width:14px;height:14px}
+#report .case-scan{position:relative;grid-column:2;grid-row:1/3;display:flex;flex-direction:column;align-items:center;align-self:stretch;justify-content:center;padding:8px 0;border:0;border-radius:6px;cursor:pointer;background-color:#10273c;background-image:linear-gradient(#b0e4ff0b 1px,transparent 1px),linear-gradient(90deg,#b0e4ff0b 1px,transparent 1px);background-size:16px 16px;color:white}
+.case-scan svg{width:100%;display:block;position:absolute;inset:10px 0 33px;height:calc(100% - 43px)}
+.case-scan span{position:absolute;bottom:10px;font:800 13px/1.15 Inter,sans-serif}
+#report .case-file .report-actions{display:flex;align-items:stretch;gap:7px;margin:14px 0 0}
+#report .case-file .report-actions button,#report .case-file .report-actions #double-take{display:flex;align-items:center;justify-content:center;gap:7px;order:0;min-height:43px;box-shadow:none;border-radius:6px;border:1px solid #9eabb7;padding:9px 13px;color:var(--ink);background:none;font:800 14px/1.1 Inter,sans-serif;text-transform:none;letter-spacing:0;text-shadow:none;transform:none;cursor:pointer}
+#report .case-file .report-actions #replaybtn{background:#183149;color:#fff;border-color:#183149}
+#report .case-file .report-actions #coursesbtn{border-color:transparent}
+#report .case-file .report-actions :is(#againbtn,#tour-next,#career-next):is([data-pad-default],:only-child),
+#report .case-file .report-actions:not(:has([data-pad-default])) #againbtn,
+#report .case-file .report-actions #double-take[data-pad-default]{background:#e64322;border-color:#ca331a;color:white;font:15px/1.1 Bungee,sans-serif;padding-inline:19px;box-shadow:0 2px 0 #9d2d19}
+.case-file #againbtn kbd{font:800 12px/1 Inter,sans-serif;border:1px solid #ffffff99;border-radius:3px;padding:3px;color:inherit;background:none}
+#report .case-file .report-actions button:hover,#report .case-file .report-actions #double-take:hover{filter:brightness(.91);border-color:#304c68}
+#report .case-file button:focus-visible,#report .case-file summary:focus-visible{outline:3px solid #1771ba;outline-offset:2px}
+#report .case-file .banter-note{flex:auto;font:italic 600 15px/1.35 Inter,sans-serif;color:#344b64;margin:15px 0 0;background:none;border:none;padding:0}
+#report .case-file .banter-note strong{font:800 12px/1 Inter,sans-serif;color:#49596a}
+#report .case-file .report-note{grid-column:1;margin:10px 0 0;padding:0;color:#344459;font:500 14px/1.45 Inter,sans-serif;text-wrap:pretty}
+#report .case-file .tip-link{font-weight:800;color:#145991}
+.case-file .case-progress{border-top:1px solid var(--rule);display:flex;flex-direction:column}
+.case-file .rank-card{padding:12px 0 5px;border:0;border-radius:0;background:none;margin:0;font-size:14px}
+.case-file .rank-card .rank-head span{font:800 12px/1 Inter;color:var(--muted);opacity:1}
+.case-file .rank-head small{font:600 12px/1.25 Inter;color:var(--muted)}
+.case-file .rank-card .rank-head em{color:#086549;white-space:nowrap}
+.case-file .case-xp,.case-file .case-ghost{margin:6px 0 0;font:600 13px/1.5 Inter;color:var(--muted)}
+#report .case-file .hh-result.case-update{display:block;padding:0;border:0;background:none;margin:0 0 8px;color:#126047;font-size:13px}
+.case-file .rank-head{flex-wrap:wrap}
+@media(max-width:500px){.case-file .rank-head small{order:3;flex-basis:100%}}
+.case-file .rank-bar{height:5px;background:#dfe5e9}
+.case-file .rank-bar i{background:#17765d}
+.case-file .rank-card p{font-size:13px;color:#455265}
+.case-file .rank-card p small{opacity:1;font-size:12px}
+.case-file .achievement-note strong{color:#09684f}
+.case-file .case-update,.case-file .unlock-note{color:#0d664e;font:700 13px/1.4 Inter;margin:0 0 5px}
+#report .case-file .report-challenges{margin:0;padding:9px 0 14px;background:none;border:0;display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px}
+#report .case-file .report-challenges h3{font:800 12px/1.3 Inter;letter-spacing:.9px;margin:0;color:var(--muted)}
+#report .case-file .challenge-chips .chip{font:700 13px/1.3 Inter;background:none;border:1px solid var(--rule);border-radius:5px;min-height:34px;color:#394658}
+#report .case-file .challenge-chips .chip[data-done=true]{color:#155f46;background:#ebf3ed;border-color:#bdd7cb}
+.case-file .chip-detail{flex-basis:100%}
+.case-fold{border-top:1px solid var(--rule);padding:0}
+.case-fold>summary{list-style:none;display:flex;align-items:center;gap:10px;cursor:pointer;font:800 15px/1.4 Inter;color:var(--ink);padding:12px 0}
+.case-fold>summary::-webkit-details-marker{display:none}
+.case-fold>summary span{margin-left:auto;font:600 13px/1.4 Inter;color:var(--muted);text-align:right;max-width:55%}
+.case-fold>summary:after{content:"";width:8px;height:8px;border-right:2px solid;border-bottom:2px solid;transform:rotate(45deg);margin:-4px 5px 0 2px;flex:none}
+.case-fold[open]>summary:after{transform:rotate(225deg);margin-top:4px}
+.case-fold[open]{padding-bottom:12px}
+.case-fold .case-patient{font-weight:700;font-size:14px;margin:0 0 10px}
+.case-fold .inj h4{font-size:12px}
+.case-fold .cols{grid-template-columns:152px minmax(0,1fr)}
+#report .case-file .case-ledger :is(.lane-score,.stunt-summary),#report .case-file .ff-claim{background:none;box-shadow:none;border:0;border-top:1px dashed var(--rule);border-radius:0;padding:9px 0;color:#334a61;text-align:left;margin:0;font:500 14px/1.45 Inter}
+#report .case-file .case-ledger :is(b,span,summary,p,.tv-inventory){color:var(--ink);font-size:14px}
+#report .case-file .case-ledger .stunt-summary>div:first-child{margin:0}
+#report .case-file .case-ledger .ff-freestyle p{font-size:13px;margin:4px 0}
+#report .case-file .case-ledger .ff-freestyle summary{padding:0}
+.case-links{border-top:1px solid var(--rule);display:flex;align-items:center;flex-wrap:wrap;gap:0 20px}
+#report .case-file .case-links button{border:0;border-radius:0;cursor:pointer;background:none;padding:4px 0;min-height:42px;color:#245577;box-shadow:none;font:750 14px/1.2 Inter;transform:none}
+.case-links button:hover,.case-scan:hover span{text-decoration:underline}
+@media (pointer:coarse){.case-file #againbtn kbd{display:none}}
+@media (max-width:780px){
+  .case-main{grid-template-columns:minmax(0,1fr) 132px;column-gap:16px}
+  #report .case-file .paper{padding:0 18px 6px}
+  #report .case-file .report-actions button,#report .case-file .report-actions #double-take{padding-inline:10px;font-size:13px}
+  .case-file .case-head h2{font-size:18px}
+}
+@media (max-width:670px),(max-height:450px){
+  #report .case-file{width:min(97vw,806px)}
+  #report .case-file .paper{padding:0 14px 4px}
+  .case-file .case-head{gap:5px;padding:10px 0}
+  .case-file .case-head h2{font-size:clamp(12px,3vw,16px)}
+  .case-file .case-brand{font-size:10px;letter-spacing:.5px;gap:4px}
+  .case-brand i{width:11px;height:11px}
+  .case-file .case-stamp{width:40%;flex:none;min-height:51px}
+  #report .case-stamp .rstamp{font-size:12px;padding:3px 5px}
+  #report .case-stamp small{font-size:9px}
+  .case-main{grid-template-columns:minmax(0,1fr) 94px;gap:0 9px;padding:10px 0}
+  .case-file .case-main .totals{display:contents}
+  .case-main .totals>*{grid-column:1}
+  .case-file .case-venue{font-size:16px}
+  .case-file .case-figures{display:block;margin:6px 0 2px}
+  .case-file .case-figures .big{font-size:31px}
+  .case-bill{margin-top:6px;display:flex;flex-flow:row wrap;justify-content:start;align-items:baseline;gap:2px 6px;border:0;padding:0;font-size:16px}
+  .case-file .totals .lbl{font-size:11px;margin-bottom:1px;letter-spacing:.4px}
+  .case-best{font-size:12px}
+  #report .case-file .case-main .report-actions{grid-column:1/-1;margin:11px 0 0;gap:6px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #report .case-file .case-main .report-actions button{padding:6px 4px;min-height:42px}
+  #report .case-main .report-actions #coursesbtn{border-color:#9eabb7}
+  #report .case-file .case-scan{grid-row:1/4;min-height:122px}
+  .case-scan span{font-size:11px;bottom:6px}
+  .case-scan svg{inset:6px 0 22px;height:calc(100% - 28px)}
+  #report .case-file .banter-note,#report .case-file .report-note{grid-column:1/-1;font-size:13px;margin-top:10px}
+  #report .case-file .report-challenges{gap:5px}
+  #report .case-file .challenge-chips .chip{padding:5px 7px;font-size:12px}
+  .case-fold>summary{font-size:14px;gap:5px}
+  .case-fold>summary span{font-size:12px;max-width:44%}
+  .case-fold .cols{grid-template-columns:minmax(56px,23%) minmax(0,1fr);gap:8px}
+  .case-links{gap:0 14px}
+  #report .case-file .case-links button{font-size:13px}
+}
+@media(max-height:450px) and (min-width:510px){
+  #report .case-file .case-main .report-actions{display:flex}
+  #report .case-file .case-main .report-actions button{flex:1}
+  .case-file .case-head{padding:4px 0}
+  .case-file .case-head h2{display:none}
+  .case-file .case-stamp{min-height:31px}
+  #report .case-stamp small{display:none}
 }
 </style>
 </head>
@@ -1023,6 +1398,7 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
   <div id="safety-dashboard" hidden>
     <div><span id="safety-distance">Landing ahead</span><strong id="safety-condition">0 damage</strong></div>
     <div class="brace-meter"><i></i></div><small id="brace-caption">Brace reserve</small>
+    <div id="rescue-strip" hidden><svg width="15" height="16" viewBox="0 0 20 22" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M10 0 19 4V10 Q18 18 10 22 Q2 18 1 10V4Z M8.5 5V8.5H5V11.5H8.5V15H11.5V11.5H15V8.5H11.5V5Z"/></svg><span></span><b></b></div>
   </div>
   <div id="air-panel" hidden><strong id="air-mode">Air control</strong><div id="air-meter" aria-hidden="true"><i></i></div><div id="air-keys" aria-hidden="true"></div><div id="air-call" hidden></div></div>
   <div id="huckCue" hidden><small id="huckLabel">BAIL WINDOW</small><strong id="huckPrompt">BAIL NOW</strong></div>
@@ -1050,6 +1426,9 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
   <symbol id="i-course-skatepark" viewBox="0 0 24 24"><path d="M3 5v3a9 9 0 0 0 18 0V5M2 5h3M19 5h3"/></symbol>
   <symbol id="i-course-garage" viewBox="0 0 24 24"><path d="M3 10l9-6 9 6v10H3z"/><path d="M7 20v-6h10v6M7 17h10"/></symbol>
   <symbol id="i-course-carwash" viewBox="0 0 24 24"><path d="M4 17l2-5h12l2 5v3H4zM7 20v1.5M17 20v1.5"/><path d="M8 8c0-1.5 1-2.5 1-3.5M12 8c0-1.5 1-2.5 1-3.5M16 8c0-1.5 1-2.5 1-3.5"/></symbol>
+  <symbol id="i-course-trampoline" viewBox="0 0 24 24"><ellipse cx="12" cy="16" rx="10" ry="3"/><path d="M4 18v4m16-4v4M12 13V3m-5 5 5-5 5 5"/></symbol>
+  <symbol id="i-course-furniture" viewBox="0 0 24 24"><path d="M4 11V6q0-3 3-3h10q3 0 3 3v5M2 11h5v4h10v-4h5v8H2zM5 19v3m14-3v3"/></symbol>
+  <symbol id="i-course-barn" viewBox="0 0 24 24"><path d="M2 21V8l10-6 10 6v13H2zM6 21V10h12v11M6 14h12M6 17h12M12 17v4"/></symbol>
   <symbol id="i-course-bowling" viewBox="0 0 24 24"><path d="M13 21c-2-4-2-7 0-11 1-2 1-3 .5-5C13 1 19 1 18.5 5 18 7 18 8 19 10c2 4 2 7 0 11zM13 10h6"/><circle cx="7" cy="16" r="5"/><path d="M6 14h.1M8 15h.1"/></symbol>
   <symbol id="i-course-airport" viewBox="0 0 24 24"><path d="M10 11 3 15v-3l7-6V4q2-4 4 0v2l7 6v3l-7-4v6l3 3v1l-5-1-5 1v-1l3-3Z"/></symbol>
   <symbol id="i-course-mall" viewBox="0 0 24 24"><path d="M3 21h18M5 21V9h14v12"/><path d="M8 21l8-8M3 9l9-5 9 5"/><path d="M15 17.5c1-1 2-1 3 0"/></symbol>
@@ -1058,7 +1437,8 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
 <main id="title" class="hidden" inert>
   <div class="inner">
     <div class="menu-content">
-      <h1>FRACTURE<span>FEST<svg class="title-cart" viewBox="0 0 200 78" aria-hidden="true">
+      <div class="tv-head">
+      <div class="tv-brand"><h1>FRACTURE<span>FEST<svg class="title-cart" viewBox="0 0 200 78" aria-hidden="true">
         <path fill="#f0502a" d="M0 29h111v10H14zm22 18h88v7H33zm34 13h59v4H61z"/>
         <path fill="#ffd844" d="M25 16h85v7H33zm20 14h68v5H51zM12 46h7v8h-7z"/>
         <path fill="#ff5036" d="m126 51-26 2 12-13-22-17 30 4-3-18 23 17 32-19-5 16 28-2-15 12 18 9-25 3 5 13-23-10Z"/>
@@ -1074,31 +1454,65 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
           <circle cx="118" cy="64" r="2"/><circle cx="151" cy="64" r="2"/>
         </g>
       </svg></span></h1>
-      <p class="tagline" id="tagline">Shopping cart. Questionable judgment.</p>
+      <p class="tagline" id="tagline">Shopping cart. Questionable judgment.</p></div>
+        <button type="button" id="overdrivebtn" aria-haspopup="dialog" aria-label="Overdrive">
+          <svg viewBox="0 0 272 106" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <defs><linearGradient id="od-ink" x1="0" x2=".94" y1=".6" y2=".22"><stop stop-color="#101b2e"/><stop offset=".6" stop-color="#152a41"/><stop offset="1" stop-color="#405674"/></linearGradient>
+              <pattern id="od-flag" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="skewX(-24)"><path d="M0 0h8v8H0zm8 8h8v8H8z" fill="white"/></pattern>
+            </defs>
+            <path fill="url(#od-ink)" d="M0 0h272v106H0z"/><path fill="#2b4159" d="M0 103 245 0h27L0 106zM0 63 177 0h28Z"/>
+            <path fill="url(#od-flag)" opacity=".18" d="M150 0h122v106H200l45-81H138Z"/>
+            <path fill="#0a1424" d="M194 106 256 0h-16l-58 106z"/>
+            <path fill="#ff572f" d="m193 52 9-23 9 5 9-23 4 17 33-20-9 24 23 2-15 14 16 18-20-1 16 30-49-18-13 20-8-19-34 11z"/>
+            <g transform="translate(226 57) rotate(-14)">
+              <circle r="34" fill="#0d1032" stroke="#f8f4ff" stroke-width="3"/>
+              <path d="M-23 12a26 26 0 1 1 45 1" stroke="#3a4270" fill="none" stroke-width="10"/>
+              <path d="M-23 12a26 26 0 0 1 34-35" stroke="#ffcc44" stroke-dasharray="4 1.7" fill="none" stroke-width="10"/>
+              <path d="M15-21a26 26 0 0 1 10 27" stroke="#ff4d74" stroke-dasharray="4 1.7" fill="none" stroke-width="10"/>
+              <path fill="white" d="m-10 1 48-13L-5 6z"/><circle r="6" fill="#fff"/><circle r="3" fill="#392379"/>
+              <path d="M-11 16H9" stroke="#8e79f5" stroke-width="5" stroke-dasharray="3 2"/>
+            </g>
+          </svg>
+          <span class="od-tab">Perk tour</span><strong>Overdrive</strong><small>Pick perks. Beat bosses.</small>
+        </button>
+      </div>
       <div id="mode-picker" role="group" aria-label="Game mode">
         <button type="button" data-mode="arcade" aria-pressed="true">Crash Arcade</button>
         <button type="button" data-mode="safety" aria-pressed="false">Safety Trials</button>
         <button type="button" data-mode="career" aria-pressed="false">Career</button>
-        <button type="button" hidden id="carebtn" aria-haspopup="dialog" aria-label="Critical Condition">✚ Critical<span> Condition</span></button>
-        <button id="circuitbtn" type="button" aria-haspopup="dialog" aria-label="Crash Circuit"><svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path d="M1 1h2v18H1zM4 2h4v4H4zm8 0h4v4h-4zM8 6h4v4H8zm8 0h3v4h-3zM4 10h4v4H4zm8 0h4v4h-4z"/></svg>Circuit</button>
+
+        <button id="more-modes" type="button" aria-expanded="false" aria-controls="mode-drawer"><svg width="16" height="16" aria-hidden="true" viewBox="0 0 16 16" fill="currentColor"><path d="M1 1h6v6H1zm8 0h6v6H9zM1 9h6v6H1zm8 0h6v6H9z"/></svg>All modes</button>
       </div>
+      <section id="mode-drawer" hidden aria-label="All modes">
+        <button class="drawer-back" type="button">‹ Back</button>
+        <div class="alt-modes">        <button type="button" hidden id="carebtn" aria-haspopup="dialog" aria-label="Critical Condition">✚ Critical Condition<small>Five rescues on one health bar</small></button>
+        <button id="circuitbtn" type="button" aria-haspopup="dialog" aria-label="Crash Circuit"><svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path d="M1 1h2v18H1zM4 2h4v4H4zm8 0h4v4h-4zM8 6h4v4H8zm8 0h3v4h-3zM4 10h4v4H4zm8 0h4v4h-4z"/></svg>Crash Circuit<small>Tour the courses and draft perks</small></button>
+        <button type="button" id="partybtn" aria-label="Lane Party, two to four players"><svg viewBox="0 0 24 20" width="18" aria-hidden="true" fill="currentColor"><circle cx="8" cy="6" r="4"/><path d="M1 19a7 8 0 0 1 14 0zm14-8a6 7 0 0 1 8 8h-6q0-6-2-8M14 3a4 4 0 1 1 0 6q2-3 0-6"/></svg>Lane Party<small>Two to four players</small></button></div>
+        <div id="skill-choice"></div>
+        <div id="special-play"></div>
+      </section>
       <div id="career-board" hidden></div>
-      <div id="ride-picker" role="group" aria-label="Ride">
-        <button type="button" data-ride="cart" aria-pressed="true">Cart</button>
-        <button type="button" data-ride="wheelchair" aria-pressed="false">Wheelchair</button>
-        <button type="button" data-ride="wagon" aria-pressed="false">Wagon</button>
-        <button type="button" data-ride="chair" aria-pressed="false">Office chair</button>
-        <button type="button" data-ride="gurney" aria-pressed="false">Gurney</button>
-      </div>
-      <div id="course-picker" role="group" aria-label="Course">
-        <button class="course" type="button" data-course="plaza" aria-pressed="true"><svg class="venue" viewBox="0 0 144 64" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <div id="home-setup">
+        <div id="venue-ticket">
+          <button type="button" id="prev-track" aria-label="Previous course">‹</button>
+          <button type="button" id="venue-change" aria-expanded="false" aria-controls="venue-drawer">
+            <span id="ticket-scene"></span>
+            <span class="ticket-text"><span class="ticket-id"><b id="track-number"></b><span class="ticket-link">Courses <i></i></span></span>
+            <strong id="track-name"></strong><span id="course-detail" aria-live="polite"></span></span>
+          </button>
+          <button type="button" id="next-track" aria-label="Next course">›</button>
+        </div>
+        <section id="venue-drawer" hidden aria-label="Course selection">
+          <button type="button" class="drawer-back">‹ Back</button>
+                <div id="course-picker" role="group" aria-label="Course">
+        <button class="course" type="button" data-course="plaza" aria-label="Civic Center Steps" aria-pressed="true"><svg class="venue" viewBox="0 0 144 64" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
           <defs><linearGradient id="sky-plaza" x2="0" y2="1"><stop stop-color="#479ed8"/><stop offset="1" stop-color="#a6f7fa"/></linearGradient></defs>
           <path fill="url(#sky-plaza)" d="M0 0h144v64H0z"/><circle cx="113" cy="19" r="13" fill="#fff3bd"/><path fill="#253653" d="M0 47h144v17H0zM20 46V22h22V11h59v11h23v25"/>
 <path fill="#ffd991" d="M18 21h108v4H18zm22-7L72 1l32 13v3H40zm5 6h54v4H45zm0 6h5v19h-5zm11 0h5v19h-5zm27 0h5v19h-5zm11 0h5v19h-5z"/>
 <path fill="#ea8058" d="M23 27h17v18H23zm81 0h17v18h-17zM66 27h12v18H66z"/>
 <path fill="#92d3c7" d="M40 46h64l21 18H19z"/>
 <path stroke="#234262" stroke-width="3" d="M34 50h76M29 55h86M21 62h102"/><path stroke="#fff7c6" stroke-width="2" d="M42 40 18 62m84-22 24 22M72 40v24"/>
-<path fill="#126060" d="M6 8-6 40H1l-7 14h26L14 40h5zm129 8-13 32h7l-6 10h27z"/></svg><strong>Civic Center Steps</strong><small>24 steps · Rails · Planters</small></button>
+<path fill="#126060" d="M6 8-6 40H1l-7 14h26L14 40h5zm129 8-13 32h7l-6 10h27z"/></svg><strong>Civic Steps</strong><small>24 steps · Rails · Planters</small></button>
         <button class="course" type="button" data-course="loading-dock" aria-pressed="false"><svg class="venue" viewBox="0 0 144 64" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
           <defs><linearGradient id="sky-loading-dock" x2="0" y2="1"><stop stop-color="#ec6247"/><stop offset="1" stop-color="#ffcd67"/></linearGradient></defs>
           <path fill="url(#sky-loading-dock)" d="M0 0h144v64H0z"/><circle cx="26" cy="19" r="13" fill="#fff3bd"/><path d="M0 48h144v16H0zM90 8h5v43h-5zm-9 6 13-12 46 12v3H81z" fill="#3c2f48"/>
@@ -1154,15 +1568,67 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
           <circle cx="56" cy="45" r="16" fill="url(#alley-ball)" stroke="#251753" stroke-width="2"/><path stroke="#f0d4ff" stroke-width="2" stroke-linecap="round" fill="none" d="M44 41q2-6 8-8"/>
           <g fill="#170833"><circle cx="59" cy="36" r="2.6"/><circle cx="65" cy="40" r="2.3"/><circle cx="57" cy="44" r="2.8"/></g>
         </svg><strong>Gutterball Lanes</strong><small>Knock down ten pins for a strike.</small></button>
+        <button class="course" type="button" data-course="barn" aria-pressed="false" aria-label="Bulk Barn Superstore"><svg class="venue" viewBox="0 0 144 64" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <defs>
+            <linearGradient id="bulk-lit" x2="0" y2="1"><stop stop-color="#05374c"/><stop offset=".7" stop-color="#62dedc"/><stop offset="1" stop-color="#fff7b2"/></linearGradient>
+            <g id="bulk-shelf"><path fill="#232038" d="M0 0h39v65H0z"/><path fill="#f34726" d="M0 13h39v6H0zm0 22h39v6H0zm0 22h39v6H0zM33 0h6v64h-6Z"/><path stroke="#ffbb62" stroke-width="2" d="M0 13h33M0 35h33M0 57h33"/>
+            <path stroke="#f4da8a" stroke-width="11" stroke-dasharray="9 2" d="M0 6h32M0 50h32"/><path stroke="#ea688c" stroke-width="13" stroke-dasharray="13 3" d="M0 27h32"/></g>
+          </defs>
+          <path fill="url(#bulk-lit)" d="M0 0h144v64H0z"/><path stroke="white" stroke-width="4" d="m53 0 10 19M91 0 81 19"/><path fill="#0f4250" d="M31 64l31-20h20l32 20"/><use href="#bulk-shelf"/><use href="#bulk-shelf" transform="translate(144)scale(-1 1)"/>
+          <g transform="rotate(-12 73 31)"><path fill="#e83532" stroke="#ffe6ad" stroke-width="2" d="M42 13h44l15 17-15 17H42z"/><circle fill="#351b36" cx="90" cy="30" r="3.5"/><path stroke="#fff398" fill="none" stroke-width="5" d="m74 20-18 20"/><circle fill="#fff398" cx="56" cy="25" r="5"/><circle fill="#fff398" cx="75" cy="35" r="5"/></g>
+          <path fill="#ffb643" stroke="#503042" stroke-width="2" d="M77 46h22v17H77zm-15 6H45v12h17z"/><path fill="#fff0b1" d="M85 46h6v9h-6zm-34 7h5v6h-5z"/>
+        </svg><strong>Bulk Barn</strong><small>3 shelves · 18 boxes · Soda machine</small></button>
+        <button class="course" type="button" data-course="trampoline" aria-pressed="false" aria-label="Orbit Trampoline Park"><svg class="venue" viewBox="0 0 144 64" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <defs><linearGradient id="t-space" x2="0" y2="1"><stop stop-color="#110f39"/><stop offset="1" stop-color="#8230a2"/></linearGradient><linearGradient id="t-planet" x2=".4" y2="1"><stop stop-color="#ffe675"/><stop offset=".55" stop-color="#ff5d88"/><stop offset="1" stop-color="#ba27bb"/></linearGradient></defs>
+          <path d="M0 0h144v64H0z" fill="url(#t-space)"/>
+          <path stroke="#443eb0" stroke-width=".7" d="M0 10h144M0 21h144M0 33h144M18 0l12 39M127 0l-13 39M48 0l5 39M95 0l-4 39"/>
+          <path fill="#d9feff" d="M15 3l1 4 4 1-4 1-1 4-1-4-4-1 4-1zm89 7 1 3 3 1-3 1-1 3-1-3-3-1 3-1zm25 12 1 4 4 1-4 1-1 4-1-4-4-1 4-1z"/>
+          <g transform="translate(38 19) rotate(-19)"><circle r="12" fill="url(#t-planet)"/><path d="M11-4C37-1 11 5 0 5S-37 0-11-4" fill="none" stroke="#5dffed" stroke-width="2.3"/></g>
+          <path d="M0 36h144v28H0z" fill="#221953"/><path d="M0 37h144M0 45h144M28 37 0 57m116-20 28 20M57 37 39 65m48-28 18 28" fill="none" stroke="#ff4fbf" stroke-width="2"/>
+          <path d="M56 39h32l11 20H45z" fill="#332477" stroke="#48faec" stroke-width="2.7"/><path d="m60 51 12-7 12 7v4l-12-6-12 6z" fill="#ffdb5c"/>
+          <g fill="none" stroke="#fffadf" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="m66 10 8 10 9-6m-9 6-2 9 8 5m-8-6-8-3-5 6"/></g><circle fill="#ffdc4c" cx="76" cy="12" r="4.2"/>
+        </svg><strong>Orbit</strong><small>12 beds · Air refills · Bank shots</small></button>
+        <button class="course" type="button" data-course="furniture" aria-pressed="false" aria-label="Flat Pack Furniture"><svg class="venue" viewBox="0 0 144 64" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <path fill="#fddca4" d="M0 0h144v64H0z"/><path fill="#21746a" d="M0 0h45v54H0zm102 0h42v52h-42z"/>
+          <path fill="#af5036" d="M0 48h144v16H0z"/><path fill="#f5ac5b" d="m14 64 16-16h84l17 16z"/><path fill="#135350" d="M36 61 48 51h49l15 10z"/>
+          <g fill="#fbc446" stroke="#543446" stroke-width="2"><path d="M45 0v13m-10 8 5-9h10l5 9zM95 0v13M85 21l5-9h10l5 9z"/></g>
+          <path fill="#d3582e" d="M59 6h23v18H59z"/><circle cx="71" cy="15" r="6" fill="#ffde78"/>
+          <g stroke="#533644" stroke-width="2" stroke-linejoin="round"><path fill="#743c30" d="M49 52v5m43-5v5"/><path fill="#de5333" d="M47 43V30q0-4 4-4h39q5 0 5 4v13z"/><path fill="#fe8352" d="M42 35h11v7h36v-7h11v18H42z"/><path fill="#ffda53" d="m55 32 11-3 3 11-11 3z"/></g>
+          <g transform="rotate(-14 25 52)" fill="#663d35" stroke="#ffdf9a" stroke-width="2.5"><path d="M14 10h19v40H14z"/><path d="M14 22h19M14 35h19"/><path stroke="#fc7848" d="M19 13v7m5-7v7m0 8v5m6-7v7"/></g>
+          <g transform="rotate(14 116 30)"><path fill="#f24d2c" d="m104 14 8-6h10l7 6v24h-25z"/><circle fill="#fff2ca" cx="117" cy="13" r="2"/><path stroke="#fff3dd" stroke-width="2.5" d="m112 32 10-13"/><g fill="#fff3dd"><circle cx="112" cy="22" r="2.5"/><circle cx="122" cy="29" r="2.5"/></g></g>
+        </svg><strong>Flat Pack</strong><small>Bookcase dominoes · Armchairs · Beds</small></button>
         <button class="course ride-only" type="button" data-course="ramp" aria-pressed="false" hidden><svg class="venue" viewBox="0 0 144 64" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
           <defs><linearGradient id="sky-ramp" x2="0" y2="1"><stop stop-color="#418bb8"/><stop offset="1" stop-color="#fff8be"/></linearGradient></defs>
           <path fill="url(#sky-ramp)" d="M0 0h144v64H0z"/><circle cx="26" cy="19" r="13" fill="#fff3bd"/><path fill="#2b3859" d="M0 24h144v40H0zM42 4h60v28H42z"/><path fill="#99e1f5" d="M4 30h136v7H4zm0 12h136v7H4z"/>
 <path fill="#f3f5ef" d="M57 6h30v35H57z"/><path fill="#dc354b" d="M68 10h8v8h7v8h-7v8h-8v-8h-7v-8h7z"/>
 <path stroke="#fbd07a" stroke-width="5" d="M0 62 58 50h30l56 12"/></svg><strong>Mercy General Ramp</strong><small>Wheelchair only · Two flights · Ambulance bay</small></button>
       </div>
-      <div class="venue-line"><p id="course-detail" aria-live="polite"></p>
-        <button type="button" id="schoolbtn" class="ff-school-open" aria-haspopup="dialog"><svg viewBox="0 0 24 20" width="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 5Q7 2 2 3v13q5-1 10 2 5-3 10-2V3q-5-1-10 2v13"/><path d="m4.5 8 5 1m-5 2 5 1M14 8l5-1"/></svg>Stunt Book</button>
+
+          <div id="venue-medals"></div>
+        </section>
+        <div class="venue-line">
+          <button id="ride-change" type="button" aria-controls="ride-drawer" aria-expanded="false"><span>Ride</span><i></i></button>
+          <button type="button" id="schoolbtn" class="ff-school-open" aria-haspopup="dialog"><svg viewBox="0 0 24 20" width="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 5Q7 2 2 3v13q5-1 10 2 5-3 10-2V3q-5-1-10 2v13"/><path d="m4.5 8 5 1m-5 2 5 1M14 8l5-1"/></svg>Stunt Book</button>
         <button type="button" id="scout-open" aria-haspopup="dialog"><svg viewBox="0 0 24 18" width="19" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 9Q12-6 23 9Q12 24 1 9Z"/><circle cx="12" cy="9" r="3"/></svg>Scout</button>
+        </div>
+        <section id="ride-drawer" hidden aria-label="Ride and collection">
+          <button class="drawer-back" type="button">‹ Back</button>
+                <div id="ride-picker" role="group" aria-label="Ride">
+        <button type="button" data-ride="cart" aria-pressed="true">Cart</button>
+        <button type="button" data-ride="wheelchair" aria-pressed="false">Wheelchair</button>
+        <button type="button" data-ride="wagon" aria-pressed="false">Wagon</button>
+        <button type="button" data-ride="chair" aria-pressed="false">Office chair</button>
+        <button type="button" data-ride="gurney" aria-pressed="false">Gurney</button>
+      </div>
+
+                <details class="rider-options">
+        <summary>Collection <span class="collection-hint">Looks &amp; mutators</span><span id="rider-rank-chip"></span></summary>
+        <div id="rank-badge"></div>
+        <div id="mutator-picker" role="group" aria-labelledby="mutator-label"><span id="mutator-label">Mutators</span></div>
+        <div id="paint-picker" role="group" aria-labelledby="paint-label"></div>
+      </details>
+
+        </section>
       </div>
       <section id="lane-party" hidden aria-label="Lane Party, local multiplayer">
         <div><b>Lane Party</b><small>Pass &amp; play · 3 frames · Pins win</small></div>
@@ -1170,12 +1636,6 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
         <button type="button" data-bowlers="3" aria-label="Start a three-player match">3P</button>
         <button type="button" data-bowlers="4" aria-label="Start a four-player match">4P</button>
       </section>
-      <details class="rider-options">
-        <summary>Rider options<span id="rider-rank-chip"></span></summary>
-        <div id="rank-badge"></div>
-        <div id="mutator-picker" role="group" aria-labelledby="mutator-label"><span id="mutator-label">Mutators</span></div>
-        <div id="paint-picker" role="group" aria-labelledby="paint-label"></div>
-      </details>
       <div id="course-goals"></div>
       <p class="ctrls" id="title-controls">Hold <kbd>Space</kbd> to charge. Release to launch. Press again to bail.</p>
     </div>
@@ -1186,6 +1646,11 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
       <button class="quiet" id="statsbtn" type="button">Medical File</button>
     </div>
   </div>
+  <aside id="tv-venue" aria-hidden="true">
+    <div class="tv-live"><i>FF<span>TV</span></i> <b>Live</b> <em id="tv-channel"></em></div>
+    <div class="tv-name"><strong id="tv-venue-name"></strong></div>
+    <div id="tv-record"></div>
+  </aside>
 </main>
 <dialog id="circuit" aria-labelledby="tour-name"></dialog>
 <dialog id="scout" aria-labelledby="scout-title">
@@ -1214,10 +1679,11 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
     <button class="pm pm-quit" id="exit-run" type="button">Quit to courses</button>
   </div>
   <div class="pause-pane" id="pause-settings" hidden>
-    <label>Graphics <select id="quality"><option value="stable">Stable · reduced effects</option><option value="performance">Performance</option><option value="balanced">Balanced</option><option value="high">High</option></select></label>
+    <label>Graphics <select id="quality"><option value="adaptive">Adaptive · adjusts between runs</option><option value="stable">Stable · reduced effects</option><option value="performance">Performance</option><option value="balanced">Balanced</option><option value="high">High</option></select></label>
     <label>Time of day <select id="tod"><option value="auto">Course default · sun sets as you play</option><option value="day">Midday</option><option value="golden">Golden hour</option><option value="sunset">Sunset</option><option value="dusk">Dusk</option></select></label>
     <label>Rider <select id="rider-style"><option value="meshy">Shaggy</option><option value="patient">The Patient</option><option value="classic">Classic</option></select></label>
-    <label>Banter <select id="banter"><option value="off">Off</option><option value="reports">Reports only</option><option value="normal">Regular</option><option value="extra">Every report out loud</option></select></label>
+    <label>Banter <select id="banter"><option value="off">Off</option><option value="reports">Reports only</option><option value="normal">Regular</option><option value="mixed">More written injury jokes</option><option value="extra">Every report voiced</option></select></label>
+    <label>Rider reactions <select id="reactions"><option value="full">Full</option><option value="light">Occasional</option><option value="off">Off</option></select></label>
     <label>Sound <input id="volume" type="range" min="0" max="100" step="5"></label>
     <label>Voice captions <input id="captions" type="checkbox"></label>
     <label>Impact effects <select id="impact-detail"><option value="graphic">Graphic</option><option value="standard">Standard</option></select></label>
@@ -1226,7 +1692,7 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
     <label>Best-run ghost <input id="ghost" type="checkbox"></label>
     <label>Controller rumble <input id="rumble" type="checkbox"></label>
     <label>Reduce motion and flashes <input id="motion" type="checkbox"></label>
-    <div class="save-row"><span>Your save</span><div><button class="btn" id="save-file" type="button">Save to file</button><button class="btn" id="save-copy" type="button">Copy save code</button><button class="btn" id="save-load" type="button">Load save</button></div></div>
+    <div class="save-row"><span>Your save</span><div><button class="btn" id="save-file" type="button">Save to file</button><button class="btn" id="save-copy" type="button">Copy save code</button><button class="btn" id="save-load" type="button">Load save</button><button class="btn" id="save-recover" type="button" hidden>Undo last import</button></div></div>
     <div id="save-panel" hidden>
       <textarea id="save-code" data-view="code" readonly rows="3" aria-label="Your save code" spellcheck="false"></textarea>
       <div data-view="load">
@@ -1246,17 +1712,19 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
         <tr><td>Start rolling</td><td><kbd>Space</kbd> hold, release</td><td><kbd>A</kbd> hold, release</td></tr>
         <tr><td>Steer, guide</td><td><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></td><td>Left stick, d-pad</td></tr>
         <tr class="style-key"><td>Load before bailing</td><td>Hold <kbd>Shift</kbd> until loaded</td><td>Hold <kbd>LT</kbd></td></tr>
-        <tr class="style-key"><td>Pose in the air</td><td>Hold <kbd>Shift</kbd> + arrow</td><td>Hold <kbd>LT</kbd> + stick</td></tr>
+        <tr class="style-key"><td>Pose in the air</td><td>Hold <kbd>Shift</kbd> + arrow</td><td>Hold <kbd>LT</kbd> + left stick</td></tr>
+        <tr class="style-key" id="help-roll"><td>Aftertouch · 2 rolls</td><td>Tap an arrow after impact. Hit again for +250, or hit a different surface for +500.</td><td>Flick the left stick</td></tr>
         <tr class="style-key"><td>Rebound after impact</td><td>Release, then tap <kbd>Shift</kbd> on cue</td><td>Tap <kbd>LT</kbd> again</td></tr>
         <tr class="trial-key"><td>Brake</td><td><kbd>Shift</kbd></td><td><kbd>LT</kbd></td></tr>
         <tr class="arcade-key"><td>Bail</td><td><kbd>Space</kbd></td><td><kbd>A</kbd></td></tr>
-        <tr class="arcade-key"><td>Flip, twist</td><td>Hold <kbd>Space</kbd> + arrow</td><td>Hold <kbd>A</kbd> + stick</td></tr>
+        <tr class="arcade-key"><td>Flip, twist</td><td>Hold <kbd>Space</kbd> + arrow</td><td>Hold <kbd>A</kbd> + left stick</td></tr>
         <tr class="trial-key"><td>Safety: line up in the air</td><td><kbd>←</kbd> <kbd>→</kbd></td><td>Left stick ← →</td></tr>
         <tr class="trial-key"><td>Safety: tip your body</td><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Left stick ↑ ↓</td></tr>
         <tr class="trial-key"><td>Safety · brace on green ring</td><td>Hold <kbd>Space</kbd></td><td>Hold <kbd>A</kbd></td></tr>
         <tr><td>Retry</td><td><kbd>R</kbd></td><td><kbd>Y</kbd></td></tr>
         <tr><td>Pause</td><td><kbd>Esc</kbd> <kbd>P</kbd></td><td><kbd>Start</kbd></td></tr>
-        <tr><td>Camera</td><td>Drag, scroll</td><td>Right stick</td></tr>
+        <tr><td>Replay camera path</td><td>E edits · drag to orbit · K pins an angle</td><td>LT edits · right stick aims · RT pins</td></tr>
+        <tr><td>Camera · run and replay</td><td>Drag in a run or Orbit replay. Scroll to zoom in a run.</td><td>Right stick · Click (R3) to recenter</td></tr>
       </tbody>
     </table>
     <div class="pause-controls"><button class="btn back" id="help-back" type="button" data-pad-default>Back</button></div>
@@ -1272,7 +1740,7 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
   </div>
 </div>
 <div id="report" class="hidden" inert></div>
-<script>window.__ffFiles = {"rapier":"rapier.wasm","models":{"meshy-rider-glb":"models/rider.json","meshy-medic-glb":"models/medic.json","meshy-patient-glb":"models/patient.json","meshy-guard-glb":"models/guard.json","meshy-attendant-glb":"models/attendant.json","meshy-crown-glb":"models/crown.json","meshy-rocket-glb":"models/rocket-pack.json","meshy-fan-a-glb":"models/fan-a.json","meshy-fan-b-glb":"models/fan-b.json","meshy-fan-c-glb":"models/fan-c.json","meshy-fan-d-glb":"models/fan-d.json","meshy-fan-e-glb":"models/fan-e.json"},"sfx":["amb_airport","amb_bowling","amb_carwash","amb_garage","amb_plaza","amb_ramp","amb_skate","amb_yard","bench","birds","bullet","car","cart","cheer","crack1","crack2","fall","foam","glass","hit_chair","hit_gurney","hit_wagon","mall_amb","mall_chime","oof","ooh","pa_aisle","pa_cart","pa_escalator","pa_paramedic","pa_sale","ribs","roll_chair","roll_gurney","roll_wagon","scream","slam","splash","vo_arm","vo_back","vo_breathe","vo_chair","vo_gurney","vo_head","vo_leg","vo_meant","vo_okay","vo_ow","vo_wagon","whoosh"],"voice":["00b68031","00f58895","0335fd99","03e164a5","046d0789","05b169ff","05c60159","0742368f","07561346","093d2d1f","0be1d468","0c657ff3","0d0d2fcc","0e666f44","111791fe","11ffdb32","133f9457","145fe4e5","14f0de12","166366be","168fe363","16f075d2","171028c1","1753645e","190ba82f","19e2fa09","19ff484c","1ba3567b","1bf9d8a8","1c2510b0","1c4412f4","1d538ec4","21b60655","21ba9a54","21bb985c","22a99931","22b988c0","22c9f0c6","23cc2e9e","24b19948","262f7fd6","26a81cdd","29817f5b","29e4ad66","2e232bd1","2e934a10","2eb972f9","2fa487fd","2fdfa009","300abd66","312c14e0","3183ea37","32b45e9e","331b6d4d","34f4c3f9","38680d77","393c5220","3a0e3b59","3aa3b731","3aad4908","3c609b3e","3cbe0840","3cc28ecb","3f2e8c5d","3f6d8795","4005d540","402ee209","413f3ac2","43ffa8fc","44cf3da9","46a9f836","47b4ca9c","4809774f","4a4366ab","4b86541d","4de9d3d8","4f61a1a5","4f8007a3","52f48511","530c5528","531c4791","5458f859","57d2a4a6","59f24aa2","5c461f45","61028356","61a4b009","62b43cef","6460a2a0","64ab7822","65d26cf8","6644977a","66ee0242","675d0215","67eb188a","68be3ff5","6c013faf","6c4be067","6cc87b86","6e0b7069","6fc08767","6fc4601c","7113c820","7131c53d","71add475","74733866","74fa2ca2","762e7896","76ac8cc0","787e514e","78f406f9","78f9ccc1","79fa3250","7b81d6aa","7d95b116","7e4d42f9","81517bb9","82a0ff5c","82ccbe5c","837654fd","84835f83","8487ebcc","84914a34","865e684d","88699a8f","892a5ef9","8cada690","8d729ed5","8f0c526f","8fa9dc76","8feb9030","91183969","91199bb3","913cf1a2","915106c3","9225561b","932964d1","93b92adc","941eb711","94a3c867","94d6fca6","953f10e6","95ec9d35","99bac62d","99fc6dae","9b64e6bc","9c78a74e","9cda6590","9eac869a","9f2d4335","a2579709","a3f8558e","a56b05e0","a7d8b4a4","a82553e8","a8314de5","aad8f067","ab12d670","ab877757","ac2a1a66","ac44f10a","ad0178d1","ad37cd05","ae4bbe8e","b0280795","b21f2a77","b2e8c687","b372602e","b5779453","b5bb0dec","b6a54e08","b6c9f04a","b6edf4f0","b6fd1734","b71efd67","b796c0f6","b7f54f88","b80b62fc","ba63074b","bbe1f3ee","bc46687b","bd073541","bf1c637a","c078d8ae","c0a0d5a3","c2dcdb6a","c4f0212e","c508a10d","c6b8e24a","c6eec07e","c853c7f8","c9dea388","ca3486bf","ca3a531f","caa680ed","cb0c7311","cbdbd2b5","cc0de3c7","cc2e8b85","cdc9e2c5","cf595f23","cf8fced1","cfe627fe","cff34915","d0f3ed58","d1ab7ab4","d2887531","d33d627b","d60a3518","d761fbf7","d775bdb8","d82992fa","d8c0a86f","d905f806","d9fd0fe2","da7ef57b","db6482b2","dd658adc","de24f746","de4ab57e","e05e71ab","e3a8c843","e4769767","e4ac1e4d","e873036b","eabbcc32","eb1094b1","eb86837c","eb8e3f4f","ebf820bd","ec06b937","ed5df80c","ed8a13ab","ee6a5956","ef226a61","efc2de64","f14bb49f","f1cce25a","f1dc6e81","f22784ce","f23e9181","f280d1c7","f41e8b22","f4bd8e54","f516be8c","f58c7a03","f5a644fd","f5e0cec8","f7927a74","f8f34ef2","fa54ebe9","fa78ffdb","faf034fe","fb940e24","fbd785be","fd5b1883","fe0f89cf","fe68dd8e","ff3c9103","ff8d45c6"]};</script>
+<script>window.__ffFiles = {"rapier":"rapier.wasm","models":{"meshy-rider-glb":"models/rider.json","meshy-medic-glb":"models/medic.json","meshy-patient-glb":"models/patient.json","meshy-guard-glb":"models/guard.json","meshy-attendant-glb":"models/attendant.json","meshy-crown-glb":"models/crown.json","meshy-rocket-glb":"models/rocket-pack.json","meshy-fan-a-glb":"models/fan-a.json","meshy-fan-b-glb":"models/fan-b.json","meshy-fan-c-glb":"models/fan-c.json","meshy-fan-d-glb":"models/fan-d.json","meshy-fan-e-glb":"models/fan-e.json"},"sfx":["amb_airport","amb_barn","amb_bowling","amb_carwash","amb_garage","amb_plaza","amb_ramp","amb_skate","amb_yard","bench","birds","bullet","car","cart","cheer","crack1","crack2","fall","foam","glass","hit_chair","hit_gurney","hit_wagon","mall_amb","mall_chime","oof","ooh","pa_aisle","pa_cart","pa_escalator","pa_paramedic","pa_sale","ribs","rider_v1","roll_chair","roll_gurney","roll_wagon","scream","slam","splash","vo_arm","vo_back","vo_breathe","vo_chair","vo_gurney","vo_head","vo_leg","vo_meant","vo_okay","vo_ow","vo_wagon","whoosh"],"voice":["00b68031","00f58895","0335fd99","03e164a5","046d0789","05b169ff","05c60159","0742368f","07561346","093d2d1f","0be1d468","0c657ff3","0d0d2fcc","0e666f44","111791fe","11ffdb32","133f9457","145fe4e5","14f0de12","166366be","168fe363","16f075d2","171028c1","1753645e","190ba82f","19e2fa09","19ff484c","1ba3567b","1bf9d8a8","1c2510b0","1c4412f4","1d538ec4","21b60655","21ba9a54","21bb985c","22a99931","22b988c0","22c9f0c6","23cc2e9e","24b19948","262f7fd6","26a81cdd","29817f5b","29e4ad66","2e232bd1","2e934a10","2eb972f9","2fa487fd","2fdfa009","300abd66","312c14e0","3183ea37","32b45e9e","331b6d4d","34f4c3f9","38680d77","393c5220","3a0e3b59","3aa3b731","3aad4908","3c609b3e","3cbe0840","3cc28ecb","3f2e8c5d","3f6d8795","4005d540","402ee209","413f3ac2","43ffa8fc","44cf3da9","46a9f836","47b4ca9c","4809774f","4a4366ab","4b86541d","4de9d3d8","4f61a1a5","4f8007a3","52f48511","530c5528","531c4791","5458f859","57d2a4a6","59f24aa2","5c461f45","61028356","61a4b009","62b43cef","6460a2a0","64ab7822","65d26cf8","6644977a","66ee0242","675d0215","67eb188a","68be3ff5","6c013faf","6c4be067","6cc87b86","6e0b7069","6fc08767","6fc4601c","7113c820","7131c53d","71add475","74733866","74fa2ca2","762e7896","76ac8cc0","787e514e","78f406f9","78f9ccc1","79fa3250","7b81d6aa","7d95b116","7e4d42f9","81517bb9","82a0ff5c","82ccbe5c","837654fd","84835f83","8487ebcc","84914a34","865e684d","88699a8f","892a5ef9","8cada690","8d729ed5","8f0c526f","8fa9dc76","8feb9030","91183969","91199bb3","913cf1a2","915106c3","9225561b","932964d1","93b92adc","941eb711","94a3c867","94d6fca6","953f10e6","95ec9d35","99bac62d","99fc6dae","9b64e6bc","9c78a74e","9cda6590","9eac869a","9f2d4335","a2579709","a3f8558e","a56b05e0","a7d8b4a4","a82553e8","a8314de5","aad8f067","ab12d670","ab877757","ac2a1a66","ac44f10a","ad0178d1","ad37cd05","ae4bbe8e","b0280795","b21f2a77","b2e8c687","b372602e","b5779453","b5bb0dec","b6a54e08","b6c9f04a","b6edf4f0","b6fd1734","b71efd67","b796c0f6","b7f54f88","b80b62fc","ba63074b","bbe1f3ee","bc46687b","bd073541","bf1c637a","c078d8ae","c0a0d5a3","c2dcdb6a","c4f0212e","c508a10d","c6b8e24a","c6eec07e","c853c7f8","c9dea388","ca3486bf","ca3a531f","caa680ed","cb0c7311","cbdbd2b5","cc0de3c7","cc2e8b85","cdc9e2c5","cf595f23","cf8fced1","cfe627fe","cff34915","d0f3ed58","d1ab7ab4","d2887531","d33d627b","d60a3518","d761fbf7","d775bdb8","d82992fa","d8c0a86f","d905f806","d9fd0fe2","da7ef57b","db6482b2","dd658adc","de24f746","de4ab57e","e05e71ab","e3a8c843","e4769767","e4ac1e4d","e873036b","eabbcc32","eb1094b1","eb86837c","eb8e3f4f","ebf820bd","ec06b937","ed5df80c","ed8a13ab","ee6a5956","ef226a61","efc2de64","f14bb49f","f1cce25a","f1dc6e81","f22784ce","f23e9181","f280d1c7","f41e8b22","f4bd8e54","f516be8c","f58c7a03","f5a644fd","f5e0cec8","f7927a74","f8f34ef2","fa54ebe9","fa78ffdb","faf034fe","fb940e24","fbd785be","fd5b1883","fe0f89cf","fe68dd8e","ff3c9103","ff8d45c6"]};</script>
 <script type="module" src="game.js"></script>
 <!--
 Three.js

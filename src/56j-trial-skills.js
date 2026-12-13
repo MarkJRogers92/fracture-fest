@@ -32,7 +32,7 @@ const TrialSkills = (() => {
   open.id = 'ts-open';
   open.type = 'button';
   open.hidden = true;
-  $('startbtn').after(open);
+  $('skill-choice').append(open);
   const card = document.createElement('div');
   card.id = 'ts-card';
   card.hidden = true;
@@ -72,8 +72,8 @@ const TrialSkills = (() => {
     selected = null;
     card.hidden = true;
   }
-  function preview(id) {
-    if (!available(id)) return '';
+  function preview(id,browsing=false) {
+    if (browsing ? !courses[id] || !Safety.isUnlocked(id) : !available(id)) return '';
     const c = courses[id], saved = records(), mask = saved[id];
     const ride = id === 'garage' ? 'Coast first. Brake on cue and hold through EXIT.' :
       id === 'ramp' ? 'Brake down the first ramp. Release on cue, then brake again on cue.' : '';
@@ -247,9 +247,6 @@ const TrialSkills = (() => {
 
   const style = document.createElement('style');
   style.textContent = `
-    #title .menu-actions:has(#ts-open:not([hidden])) {display:grid;grid-template-columns:1.18fr 1fr 1fr 1fr 1.08fr;gap:5px}
-    #title .menu-actions:has(#ts-open:not([hidden])) button {min-width:0;padding-inline:3px;line-height:1.16;white-space:normal;overflow-wrap:anywhere}
-    @media(min-width:621px){#title .menu-actions:has(#ts-open:not([hidden])) #startbtn {font-size:14px}}
     #ts-open {font:800 13px/1.1 Inter,system-ui,sans-serif;min-height:44px;border:1px solid #85efd2;background:#123637;color:#c1ffed;border-radius:8px;cursor:pointer}
     #ts-open small {display:block;font-size:10px;color:#ffdf80}
     #ts-open:hover {background:#1a4948}
@@ -268,8 +265,6 @@ const TrialSkills = (() => {
     #ts-meter b {position:absolute;top:-3px;margin-left:-2px;height:12px;width:4px;border-radius:2px;background:#fff;box-shadow:0 0 0 1px #142637}
     #ts-call {margin-top:2px;color:#ffe699}
     @media(max-width:620px){
-      #title .menu-actions:has(#ts-open:not([hidden])) {grid-template-columns:1fr .95fr 1.1fr .95fr 1.1fr;gap:3px}
-      #title .menu-actions:has(#ts-open:not([hidden])) button {padding-inline:1px;font-size:11px}
     }
     @media(max-height:500px){
       #ts-card {font-size:10px}

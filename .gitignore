@@ -7,3 +7,5 @@ tools/tour-shots/
 rides-*.png
 /clip.mp4
 /portrait.mp4
+# Standalone offline build. Web distribution is tracked separately.
+/index.html

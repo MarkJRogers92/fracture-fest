@@ -87,8 +87,9 @@ const Scars = (() => {
     return mesh;
   }
   function update(dt) {
+    CrashKit.draw();
     for (const mesh of meshes) if (mesh.visible && mesh.material.opacity < 0.92) mesh.material.opacity = Math.min(0.92, mesh.material.opacity + dt * 6);
   }
-  function reset() { for (const mesh of meshes) { mesh.visible = false; mesh.material.opacity = 0; } next = 0; }
+  function reset() { CrashKit.reset(); for (const mesh of meshes) { mesh.visible = false; mesh.material.opacity = 0; } next = 0; }
   return { add, update, reset, meshes, get count() { return meshes.filter(m => m.visible).length; } };
 })();

@@ -91,8 +91,15 @@ function cityFacade(m) {
 }
 // visible boxes get rounded edges, except big slabs (decks, floors) whose flush joints would show as grooves
 const propBox = (w, h, d) => Math.min(w, h, d) > 0.6 && Math.max(w, h, d) > 4 ? new THREE.BoxGeometry(w, h, d) : Look.box(w, h, d);
+const printedLabels=new WeakMap();
 let FOOT = null;   // footprint boxes of the course being built, for the backdrop terrain
 function addStatic(geo, mat, { cast = true, receive = true, uv = 0 } = {}) {
+  // Keep thin labels above their backing when viewed nearly edge-on.
+  // Clone once per ink material so an offset cannot follow it onto walls.
+  if(geo.type==='PlaneGeometry'&&mat.map&&!mat.transparent&&!mat.polygonOffset&&!cast){
+    if(!printedLabels.has(mat))printedLabels.set(mat,Object.assign(mat.clone(),{polygonOffset:true,polygonOffsetUnits:-4,polygonOffsetFactor:-.12}));
+    mat=printedLabels.get(mat);
+  }
   let g = geo.index ? geo.toNonIndexed() : geo;
   for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', ...(mat.vertexColors ? ['color'] : [])].includes(k)) g.deleteAttribute(k);
   if (!g.attributes.normal) g.computeVertexNormals();
@@ -107,6 +114,7 @@ function addStatic(geo, mat, { cast = true, receive = true, uv = 0 } = {}) {
 function flushStatic() {
   for (const b of buckets.values()) {
     const m = new THREE.Mesh(mergeGeometries(b.list), b.mat);
+    if (activeCourse.id === "garage") Cascade.bindCabins(m, b.list);
     m.castShadow = b.cast; m.receiveShadow = b.receive; m.matrixAutoUpdate = false; m.updateMatrix(); m.userData.static = true;
     courseGroup.add(m);
   }
@@ -164,7 +172,7 @@ const MAT = {
   bark: std(0xffffff, 0.95, 0, { map: TX.bark }),
   leaf: std(0xffffff, 0.85, 0, { vertexColors: true }),
   window: phys(0xffffff, { map: TX.blinds, roughness: 0.06, clearcoat: 1, envMapIntensity: 1.5 }),
-  manhole: std(0xffffff, 0.55, 0.35, { map: TX.manhole, alphaTest: 0.5 }),
+  manhole: std(0xffffff, 0.55, 0.35, { map: TX.manhole, alphaTest: 0.5, ...INK_DEPTH }),
   stain: new THREE.MeshStandardMaterial({ map: TX.stain, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 }),
   noSkate: std(0xffffff, 0.5, 0, { map: TX.noSkate, ...INK_DEPTH }),
   asphalt: std(0x3b3e42, 0.95),
@@ -418,7 +426,9 @@ function buildPlaza() {
   }
 
   // --- lower plaza ---
-  addStatic(xf(new THREE.PlaneGeometry(44, 40), 0, 0.003, Z3 + 20 - 0.3, -Math.PI / 2), MAT.pavers, { cast: false, uv: 0.5 });
+  // Start at the end of the last tread. Millimetre overlap hid the painted
+  // stair edge intermittently in long, grazing-angle views.
+  addStatic(xf(new THREE.PlaneGeometry(44, 39.7), 0, 0.003, Z3 + 19.85, -Math.PI / 2), MAT.pavers, { cast: false, uv: 0.5 });
   // Stop the lawn at the road edges. An uninterrupted sheet of grass
   // under the asphalt won the depth test in patches as the camera moved.
   for (const [za, zb] of [[-400, 47.5], [56.5, 400]]) {
@@ -629,10 +639,14 @@ function buildDock() {
   box(0, TOP_Y - 0.12, Z0 - 0.035, DOCK_WIDTH, 0.22, 0.075, shadow);
   paint(0, TOP_Y + 0.007, Z0 - 0.14, DOCK_WIDTH - 0.1, 0.26, mutedYellow);
   // The black/yellow pad corresponds to the start of the manual huck window.
-  for (let x = -7.9; x < 8.2; x += 0.55) paint(x, TOP_Y + 0.007, activeCourse.lip - activeCourse.huckBack + 0.19, 0.28, 0.49, mutedYellow, -0.55);
+  const stripe = std(0xffb92f, 0.77, 0, { emissive: 0xdb7c10, emissiveIntensity: 0.16,
+    polygonOffset: true, polygonOffsetFactor: -0.35, polygonOffsetUnits: -6 });
+  for (let x = -7.9; x < 8.2; x += 0.55) paint(x, TOP_Y + 0.012, activeCourse.lip - activeCourse.huckBack + 0.19, 0.28, 0.49, stripe, -0.55);
+  // Keep the white approach tape below the yellow bail chevrons at crossings.
+  const tape = std(0xf2f2ee, 0.5, 0, INK_DEPTH);
   for (const x of [-7.6, -2.4, 2.4, 7.6]) {
-    paint(x, TOP_Y + 0.005, -13.3, 0.075, 9, MAT.white);
-    paint(x, TOP_Y + 0.006, -8.95, 0.4, 0.18, MAT.white);
+    paint(x, TOP_Y + 0.005, -13.44, 0.075, 8.72, tape);
+    paint(x, TOP_Y + 0.006, -8.95, 0.4, 0.18, tape);
   }
   // Mark the cargo lanes here and below the lip. High contrast gives a clean sightline at dusk.
   for (const [i, x] of [-4.95, 0, 4.95].entries()) {
@@ -656,7 +670,7 @@ function buildDock() {
   addStatic(xf(new THREE.PlaneGeometry(210, 170), 0, 0, 15, -Math.PI / 2), road, { cast: false, uv: 0.28 });
   staticBox(0, -1, 25, 125, 1, 120, SURF.asphalt);
   for (const x of [-8.8, -2.5, 2.5, 8.8]) {
-    for (let z = 0; z < 28; z += 3.4) paint(x, 0.005, z, 0.10, 1.85, mutedYellow);
+    for (let z = 0; z < 28; z += 3.4) paint(x, 0.005, z, 0.10, 1.85, stripe);
   }
   for (let i = 0; i < 22; i++) {
     const x = rand(-13, 13), z = rand(-3, 25);
@@ -797,7 +811,7 @@ const COURSES = {
 const courseCache = new Map();
 function selectCourse(id) {
   if (!Object.hasOwn(COURSES, id) || activeCourse?.id === id) return;
-  if (courseGroup) courseGroup.visible = false;
+  if (courseGroup) { courseGroup.visible = false; scene.remove(courseGroup); }
   activeCourse = COURSES[id];
   Lighting.course(id);
   let cached = courseCache.get(id);
@@ -811,6 +825,7 @@ function selectCourse(id) {
     courseCache.set(id, cached);
   }
   courseGroup = cached.group;
+  if (!courseGroup.parent) scene.add(courseGroup);
   STATIC = cached.static; PROPS = cached.props;
   courseGroup.visible = true;
 }

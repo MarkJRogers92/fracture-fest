@@ -15,6 +15,9 @@ const Backdrop = (() => {
     garage: { palette: 'urban', hills: 12, mtn: 110, city: { a: Math.PI / 2, spread: 1.15, r: [170, 250], n: 60, h: [20, 95] } },
     carwash: { palette: 'desert', hills: 18, mtn: 150 },
     airport: { palette: 'urban', hills: 6, mtn: 86, city: { a: Math.PI / 2, spread: 1.4, r: [240, 285], n: 25, h: [10, 60] } },
+    trampoline: { palette: 'urban', hills: 12, mtn: 110 },
+    furniture: { palette: 'urban', hills: 12, mtn: 110 },
+    barn: { palette: 'urban', hills: 12, mtn: 110 },
     bowling: { palette: 'urban', hills: 12, mtn: 110 }, // enclosed lanes, no skyline through the walls
     mall: { palette: 'urban', hills: 14, mtn: 120, city: { a: Math.PI / 2, spread: 0.9, r: [170, 240], n: 44, h: [18, 80] } },
     ramp: { palette: 'green', hills: 18, mtn: 120, city: { a: Math.PI / 2, spread: 0.8, r: [180, 250], n: 30, h: [10, 40] } },

@@ -348,7 +348,8 @@ function buildGarage() {
   const sedan = parkadeSedans(tire, chromeMat, sodium);
   function car(x, z, ry, color) {
     const grp = new THREE.Group(); grp.position.set(x, 0, z); grp.rotation.y = ry; grp.updateMatrixWorld();
-    for (const [mat,geo] of sedan(color)) addStatic(geo.applyMatrix4(grp.matrixWorld),mat);
+    const panels = sedan(color);
+    for (const [mat,geo] of panels) addStatic(geo.applyMatrix4(grp.matrixWorld),mat);
     // lights are real meshes so the alarm can flash them
     const lights = [];
     for (const [z, col, base] of [[2.13, 0xfff4d0, 0.04], [-2.13, 0xff2a1a, 0.12]]) {
@@ -359,6 +360,8 @@ function buildGarage() {
       courseGroup.add(mesh); lights.push(mesh);
     }
     const record = Garage.register(lights);
+    Object.assign(record,{x,z});
+    for (const [,geo] of panels) geo.userData.parked=record;
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)), rot = { x: q.x, y: q.y, z: q.z, w: q.w };
     const surfBody = { name: 'Parked car', hard: 1.0, metal: true, car: record };
     const surfGlass = { name: 'Windshield', hard: 0.72, car: record };

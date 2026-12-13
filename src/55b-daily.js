@@ -17,7 +17,7 @@ const Daily = (() => {
     const r = seededRandom('fracture-fest:' + date);
     // ride-only courses never come up, so every shift works on either ride; a course joins the rotation from its
     // first day, so the shifts already played (and the weekly board's targets for them) never change
-    const courses = Object.keys(COURSES).filter(id => id !== 'bowling' && !COURSES[id].ride && !(JOINED[id] > date));
+    const courses = Object.keys(COURSES).filter(id => !COURSES[id].trip && id !== 'bowling' && id !== 'barn' && id !== 'trampoline' && id !== 'furniture' && !COURSES[id].ride && !(JOINED[id] > date));
     const course = courses[Math.floor(r() * courses.length)];
     const pool = Mutators.ORDER.filter(id => !Mutators.LIST[id].unlock);   // unlockables never appear, so every player can play every shift
     const count = r() < 0.55 ? 1 : 2;

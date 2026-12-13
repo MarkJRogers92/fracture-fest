@@ -13,6 +13,8 @@ const Outfits = (() => {
   // back), hair how far a rider's hair stands off that skull on top, chin where a chin strap passes under the jaw
   // [y, z]; all read off close-ups of each rider.
   const FIT = {
+    // The race shell can fit over the actual Safety gear instead of stacking two helmets.
+    protected: { brow: 0.074, skull: { cy: 0.025, cz: 0, ax: 0.191, ay: 0.18, az: 0.199 } },
     classic: { headTop: 0.176, back: -0.112, s: 1, brow: 0.085, hair: 0, skull: { cy: 0.01, cz: -0.008, ax: 0.158, ay: 0.166, az: 0.165 }, chin: [-0.165, 0.045] },
     meshy: { headTop: 0.134, back: -0.104, s: 0.92, brow: 0.022, hair: 0.008, skull: { cy: -0.01, cz: -0.004, ax: 0.134, ay: 0.146, az: 0.138 }, chin: [-0.16, 0.07] },
     patient: { headTop: 0.125, back: -0.15, s: 0.9, brow: 0.03, hair: 0.005, skull: { cy: -0.01, cz: -0.028, ax: 0.108, ay: 0.136, az: 0.12 }, chin: [-0.14, 0.05] },
@@ -154,7 +156,23 @@ const Outfits = (() => {
   });
 
   // ---------- materials ----------
+  function checks(ctx, x0, y0, cols, rows, size) {
+    for (let row = 0; row < rows; row++) for (let c = 0; c < cols; c++) {
+      ctx.fillStyle = (row + c) % 2 ? '#10203d' : '#fff7dc';
+      ctx.fillRect(x0 + size*c, y0 + size*row, size, size);
+    }
+  }
   const mat = {
+    racing: phys(0xffffff, { clearcoat: 1, roughness: 0.29, map: canvasTex(128, 8, ctx => {
+      ctx.fillStyle = '#ff491b'; ctx.fillRect(0, 0, 128, 8);
+      ctx.fillStyle = '#10203d'; ctx.fillRect(43, 0, 42, 8);
+      ctx.fillStyle = '#fff7dc'; ctx.fillRect(47, 0, 14, 8); ctx.fillRect(67, 0, 14, 8);
+    }) }),
+    silk: std(0xffffff, 0.66, 0, { side: THREE.DoubleSide, map: canvasTex(144, 768, ctx => {
+      ctx.fillStyle = '#ff5117'; ctx.fillRect(0, 0, 144, 768);
+      checks(ctx, 8, 0, 4, 24, 32);
+      ctx.fillStyle = '#ffbf37'; for (const y of [704, 720]) ctx.fillRect(0, y, 144, 9);
+    }) }),
     paper: phys(0xffffff, { map: speckle(), roughness: 0.88, sheen: 0.7, sheenRoughness: 0.45, sheenColor: new THREE.Color(0xe4f3ff) }),
     paperBand: phys(0xb8d6ea, { map: speckle(), roughness: 0.8, sheen: 0.5, sheenColor: new THREE.Color(0xe4f3ff) }),
     cone: std(0xffffff, 0.5, 0, { map: scuffed() }), reflect: std(0xffffff, 0.3, 0, { map: prism(), emissive: 0x303030 }), rubber: std(0x1d1f22, 0.85),
@@ -288,6 +306,21 @@ const Outfits = (() => {
   // the head's top the brim sits, and they scale by the rider's s. Fitted hats (brow: true) are built in head space
   // for one rider's skull and rebuilt when the rider changes.
   const HATS = {
+    victory(g, fit) {
+      const edge = a => fit.brow + 0.008 - 0.102 * Math.min(1, 1 - Math.cos(a));
+      const clear = 0.019, dome = shell(fit, clear, edge);
+      // Project the stripes straight across the crown to keep their width constant.
+      const pos = dome.attributes.position;
+      for (let i = 0; i < pos.count; i++) dome.attributes.uv.setXY(i, .5 + .48 * pos.getX(i) / (fit.skull.ax + clear), .5);
+      add(g, dome, mat.racing);
+      add(g, new THREE.TubeGeometry(loop(fit, edge, clear), 80, .007, 6, true), mat.dummyK);
+      for (const s of [-1, 1]) {
+        const y = fit.skull.cy + .016, x = skullAt(fit, y, clear).rx;
+        add(g, new THREE.CylinderGeometry(.039, .039, .015, 20), mat.dummyK, s*x, y, fit.skull.cz, 0, 0, Math.PI/2);
+        add(g, new THREE.CylinderGeometry(.029, .029, .01, 20), mat.gold, s*(x+.01), y, fit.skull.cz, 0, 0, Math.PI/2);
+      }
+      return { brow: true };
+    },
     cap(g, fit) {   // a crinkled paper bouffant scrub cap on a pleated elastic edge
       const base = a => fit.brow + 0.016 - 0.012 * (1 - Math.cos(a));
       const crinkle = (t, a) => Math.sin(Math.PI * t ** 1.5) * (0.13 + 0.035 * Math.sin(a * 11 + Math.sin(t * 9) * 1.4) + 0.02 * Math.sin(a * 23 + t * 14)) + 0.012 * Math.sin(t * 31 + a * 5) * t;
@@ -386,6 +419,29 @@ const Outfits = (() => {
   // the back). Lying on the gurney (pose 'supine') it is built in the ride's own frame about the chest (+y up, -z
   // towards the head, +x to the rider's left) and the group is turned to match, so nothing ends up under the rider.
   const BACKS = {
+    scarf(g, fit, pose) {
+      const lying = pose === 'supine';
+      // Two separate ribbons share one cloth mesh and the existing wind animation.
+      for (const s of [-1, 1]) {
+        const strip = new THREE.PlaneGeometry(1, 1, 4, 22), pos = strip.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const u = pos.getX(i), v = .5 - pos.getY(i);
+          const run = v * (s > 0 ? .61 : .47) - Math.abs(u) * v ** 9 * .055;
+          const x = s * (.042 + run * .32) + u * .109;
+          const wave = Math.sin(run * 15 + s) * (.006 + run * .035) + u * run * .068;
+          if (lying) pos.setXYZ(i, x, .162 - Math.max(0, Math.abs(x) - .16) * .38 + wave, -.095 + run);
+          else pos.setXYZ(i, x, .163 + run * (.14 * s - .049) + wave, -.027 - run);
+        }
+        strip.computeVertexNormals();
+        add(g, strip, mat.silk);
+      }
+      if (lying) add(g, new RoundedBoxGeometry(.33, .053, .065, 2, .022), mat.ruby, 0, .16, -.092);
+      else {
+        add(g, new THREE.TorusGeometry(.119, .026, 8, 32), mat.ruby, 0, .172, .088, Math.PI/2, 0, 0, 1.15, 1, 1.22);
+        add(g, new RoundedBoxGeometry(.112, .079, .07, 2, .026), mat.gold, 0, .17, -.042, 0, .19, .2);
+      }
+      return { cloth: true, clothMaterial: mat.silk };
+    },
     iv(g, fit, pose) {  // a brushed IV pole with a clear bag, a drip chamber and a line to the arm
       const lying = pose === 'supine', x = lying ? 0.31 : 0.07, z = lying ? 0.04 : -0.05, y0 = lying ? -0.24 : -0.2, top = y0 + 0.98;
       add(g, new THREE.CylinderGeometry(0.0105, 0.0105, top - y0, 12), mat.halo, x, (y0 + top) / 2, z);
@@ -518,7 +574,7 @@ const Outfits = (() => {
   function rig(item) {
     item.anim = null;
     if (item.spec.cloth) {
-      const mesh = item.inner.children.find(m => m.material === mat.gown), attr = mesh.geometry.attributes.position;
+      const mesh = item.inner.children.find(m => m.material === (item.spec.clothMaterial || mat.gown)), attr = mesh.geometry.attributes.position;
       attr.setUsage(THREE.DynamicDrawUsage);
       const rest = attr.array.slice(), n = attr.count, free = new Float32Array(n);
       let lo = Infinity, hi = -Infinity;
@@ -623,8 +679,26 @@ const Outfits = (() => {
     MeshyRider.setXrayColor?.(xrayMat.uniforms.uColor.value);
   }
 
+  // The three cart number plates share a single map. Replace the print without
+  // adding a coplanar decal or interfering with the player's chosen paint.
+  const plate = cartGroup.children.find(m => m.geometry?.type === 'PlaneGeometry' && m.material?.map)?.material;
+  const stockPlate = plate?.map;
+  let podiumPlate;
   function apply() {
     const worn = Wardrobe.worn();
+    if (plate) {
+      if (worn.hat === 'victory') {
+        podiumPlate ??= canvasTex(256, 112, ctx => {
+          ctx.fillStyle = '#fd481d'; ctx.fillRect(0, 0, 256, 112);
+          for (const x of [0, 200]) checks(ctx, x, 0, 4, 8, 14);
+          ctx.translate(128, 56); ctx.transform(1, 0, -.18, 1, 0, 0);
+          ctx.font = '900 94px sans-serif'; ctx.textAlign = 'center';
+          ctx.fillStyle = '#10203d'; ctx.fillText('05', 2, 38);
+          ctx.fillStyle = '#fff7dc'; ctx.fillText('05', -2, 33);
+        });
+        plate.map = podiumPlate;
+      } else plate.map = stockPlate;
+    }
     for (const id of Object.values(worn)) if (showpieces[id]) { const load = showpieces[id]; delete showpieces[id]; load(); }
     currentRider = riderKey();
     const fit = FIT[currentRider], helmet = helmetShown();
@@ -633,10 +707,11 @@ const Outfits = (() => {
       item.group.visible = on;
       if (!on) continue;
       if (item.slot === 'hat') {
-        refit(item, currentRider, 'seated');
+        const cover = item.id === 'victory' && helmet;
+        refit(item, cover ? 'protected' : currentRider, 'seated');
         const s = item.spec.brow ? 1 : fit.s;
         let y = item.spec.brow ? 0 : fit.headTop - (item.spec.sink ?? 0.04) * s;
-        if (helmet) y = Math.max(y, HELMET_TOP - 0.012 - item.minY * s);
+        if (helmet && !cover) y = Math.max(y, HELMET_TOP - 0.012 - item.minY * s);
         item.group.position.set(0, y, 0);
         item.group.scale.setScalar(s);
       } else {

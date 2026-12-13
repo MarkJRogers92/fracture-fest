@@ -20,7 +20,8 @@ const { chromium } = require('playwright');
     await page.waitForFunction(() => Boolean(window.FF), null, { timeout: 120000 });
     await page.evaluate(() => { FF.manualFrames = true; });
     await page.locator('[data-mode="safety"]').click();
-    await page.locator('#ironbtn').click();
+    await page.click('#more-modes');
+    await page.click('#pick-iron');await page.locator('#ironbtn').click();
 
     // Finish through the real report code, with controlled results to avoid depending on a particular crash.
     const result = cleared => page.evaluate(cleared => {

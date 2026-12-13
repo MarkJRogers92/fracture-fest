@@ -10,12 +10,19 @@ const { pathToFileURL } = require('node:url');
 const path = require('node:path');
 
 const html = process.env.FF_TEST_HTML || path.resolve(__dirname, '../../index.html');
-const COURSES = ['plaza', 'skatepark', 'garage', 'carwash', 'ramp', 'loading-dock', 'mall', 'airport', 'bowling'];
+const COURSES = ['plaza', 'skatepark', 'garage', 'carwash', 'ramp', 'loading-dock', 'mall', 'airport', 'bowling', 'barn'];
+// A successful spring or foam landing need not cause a fracture. Exercise the
+// actual first landing and keep the X-ray requirement on the ten original courses.
+const EXPANSION = ['trampoline', 'furniture', 'splash', 'midway', 'putt', 'royal', 'cinema', 'picnic'];
+const ALL = [...COURSES,...EXPANSION];
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.FF_CHROMIUM_PATH || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const errors = [], report = [];
   try {
-    for (const course of COURSES) {
+    const selected = process.argv.slice(2);
+    for (const course of selected.length ? selected : ALL) {
+      assert.ok(ALL.includes(course), 'Unknown course '+course);
+      console.log('Checking '+course);
       const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
       page.on('pageerror', e => errors.push(`${course}: ${e.message}`));
       await page.addInitScript(() => {
@@ -25,9 +32,15 @@ const COURSES = ['plaza', 'skatepark', 'garage', 'carwash', 'ramp', 'loading-doc
       await page.goto(pathToFileURL(html).href + '?nointro&balanceSeed=warm', { timeout: 180000 });
       await page.waitForFunction(() => window.FF && FF.G.state === 'title', null, { timeout: 180000 });
       // pick the course, then let the title run as a player would see it while the models arrive
-      await page.evaluate(c => document.querySelector(`[data-course="${c}"]`).click(), course);
+      await page.evaluate(c => {
+        if(c==='ramp') FF.chooseRide('wheelchair');
+        document.getElementById('venue-change').click();
+        const button=document.querySelector(`[data-course="${c}"]`);
+        if(!button || button.disabled || button.hidden) throw Error('Unavailable venue '+c);
+        button.click();
+      },course);
       await page.waitForTimeout(4000);
-      const r = await page.evaluate(async () => {
+      const r = await page.evaluate(async expansion => {
         const info = FF.renderer.info, frame = () => new Promise(done => requestAnimationFrame(() => done()));
         const step = async () => { await frame(); FF.advance(1 / 60, 60, true); };
         const built = [];
@@ -36,7 +49,7 @@ const COURSES = ['plaza', 'skatepark', 'garage', 'carwash', 'ramp', 'loading-doc
         document.getElementById('startbtn').click(); FF.advance(0.4, 30, true);
         // up to three crashes, until one breaks a bone and shows the X-ray; a shader built in any of them counts
         let xray = 0, tries = 0;
-        for (; tries < 3 && xray < 0.9; tries++) {
+        for (; tries < (expansion ? 1 : 3) && xray < 0.9; tries++) {
           if (tries) { FF.key('KeyR'); FF.advance(0.4, 30, true); }
           const programs = new Set(info.programs);
           // launch and bail at the cue, as the X-ray test does: the bail throws the rider hard enough to break a bone
@@ -47,11 +60,12 @@ const COURSES = ['plaza', 'skatepark', 'garage', 'carwash', 'ramp', 'loading-doc
           for (let i = 0; i < 240; i++) { await step(); xray = Math.max(xray, FF.G.xray || 0); }
           for (const p of info.programs) if (!programs.has(p)) built.push(`${p.name || p.cacheKey.split(',').slice(0, 2).join(',')} (crash ${tries + 1})`);
         }
-        return { course: FF.course.id, state: FF.G.state, xray, tries, built };
-      });
+        return { course: FF.course.id, state: FF.G.state, xray, tries, built, hits:[...FF.run.surfaces] };
+      }, EXPANSION.includes(course));
       report.push(`${r.course}: ${r.built.length} built in ${r.tries} crash(es) ${r.built.join(', ')}`);
       assert.equal(r.course, course);
-      assert.ok(r.xray > 0.9, `${course}: the crash reached the X-ray (${r.xray})`);
+      if (EXPANSION.includes(course)) assert.ok(r.hits.length, course+': the rider reached a surface');
+      else assert.ok(r.xray > 0.9, `${course}: the crash reached the X-ray (${r.xray})`);
       assert.deepEqual(r.built, [], `${course}: no shader built during the first crash`);
       await page.close();
     }

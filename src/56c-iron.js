@@ -71,9 +71,9 @@ const Iron = (() => {
   }
 
   function cardHTML() {
-    if (!unlocked()) return `<section class="safety-trial iron-card"><h3>Iron Patient · Locked</h3><p>Medal at ${COURSES.plaza.name} to open the gauntlet.</p></section>`;
+    if (!unlocked()) return `<section class="safety-trial iron-card"><h3>Locked</h3><p>Medal at ${COURSES.plaza.name} to open the gauntlet.</p></section>`;
     const best = saved().best || 0;
-    return `<section class="safety-trial iron-card"><div class="iron-row"><div><h3>Iron Patient · Gauntlet</h3>
+    return `<section class="safety-trial iron-card"><div class="iron-row"><div><h3>Gauntlet</h3>
       <p>Reach each target to advance. Miss and retry on the same health bar.${best ? ` · best ${best}` : ''}</p></div>
       <button class="btn iron-start" id="ironbtn" type="button">Start</button></div></section>`;
   }

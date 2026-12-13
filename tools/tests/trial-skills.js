@@ -26,7 +26,12 @@ const { chromium } = require('playwright');
       const { top, bottom, left, right } = el.getBoundingClientRect();
       return top >= 0 && bottom <= innerHeight && left >= 0 && right <= innerWidth;
     }));
-    assert.equal(bounds.length, 5);
+    assert.equal(bounds.length, 4);
+    await page.click('#more-modes');
+    await page.click('#pick-skill');
+    assert.ok(await page.isVisible('#skill-start'));
+    await page.click('#mode-brief [data-back]');
+    await page.click('#mode-drawer .drawer-back');
     assert.ok(bounds.every(Boolean));
     const ride = async (id, mode = 'timed') => page.evaluate(({ id, mode }) => {
       const { key, G } = FF, click = q => document.querySelector(q).click();

@@ -24,7 +24,7 @@ const WORDS_148 = Number(process.env.FF_WORDS_148 || 203);
 const REPORT_WORDS_148 = Number(process.env.FF_REPORT_WORDS_148 || 74);
 const ICONS = ['coin', 'lock', 'star', 'check', 'cross', 'trophy', 'info', 'calendar', 'flame',
   'ride-cart', 'ride-wheelchair', 'ride-wagon', 'ride-chair', 'ride-gurney',
-  'course-plaza', 'course-loading-dock', 'course-skatepark', 'course-garage', 'course-carwash', 'course-mall', 'course-airport', 'course-bowling', 'course-ramp'];
+  'course-plaza', 'course-loading-dock', 'course-skatepark', 'course-garage', 'course-carwash', 'course-mall', 'course-airport', 'course-bowling', 'course-barn', 'course-trampoline', 'course-furniture', 'course-ramp'];
 // a played save: two stars (so the wagon is locked at 4), a Daily Shift best, credits to show
 const SEED = {
   'ff-settings-v1': JSON.stringify({ quality: 'performance', rider: 'classic', motion: true }),
@@ -84,12 +84,14 @@ async function title(browser, errors) {
   const count = await words(page);
   assert.ok(count <= WORDS_148 * 0.6, `title words ${count} vs 1.48's ${WORDS_148} (need <= ${Math.floor(WORDS_148 * 0.6)})`);
   const names = await page.evaluate(() => [...document.querySelectorAll('#course-picker .course')].map(b => ({ id: b.dataset.course, name: b.textContent, label: b.getAttribute('aria-label') || '', hidden: b.hidden })));
-  const FULL = { plaza: 'Civic Center Steps', 'loading-dock': 'Freight Yard', skatepark: 'Drainpipe Skatepark', garage: 'Skyline Parkade', carwash: 'Suds City Car Wash', mall: 'Final Sale Mall', airport: 'Airport Baggage Claim', bowling: 'Gutterball Lanes', ramp: 'Mercy General Ramp' };
+  const FULL = { plaza: 'Civic Center Steps', 'loading-dock': 'Freight Yard', skatepark: 'Drainpipe Skatepark', garage: 'Skyline Parkade', carwash: 'Suds City Car Wash', mall: 'Final Sale Mall', airport: 'Airport Baggage Claim', bowling: 'Gutterball Lanes', barn: 'Bulk Barn Superstore', trampoline: 'Orbit Trampoline Park', furniture: 'Flat Pack Furniture', splash: 'Undertow Waterpark', midway: 'Tilt County Fair', putt: 'Last Putt Mini Golf', royal: 'Lucky Break Casino', cinema: 'Roxy Cinema', picnic: 'Briar Lane BBQ', ramp: 'Mercy General Ramp', superstore:'Black Friday Superstore', court:'County Courthouse', cruise:'Cruise Ship', wedding:'Wedding Reception', studio:'Movie Studio', site:'Construction Site', village:'Retirement Community', funeral:'Funeral Home' };
+  assert.deepEqual(names.map(n=>n.id).sort(),Object.keys(FULL).sort());
+  assert.equal(names.filter(n=>!n.hidden).length,25);
   for (const n of names) assert.ok((n.label || n.name).includes(FULL[n.id]), `${n.id} keeps its full name (${n.label || n.name})`);
   assert.equal((await page.textContent('#course-detail')).trim(), '24 steps · Rails · Planters', 'the plaza detail line');
-  await page.click('[data-course="garage"]');
+  await page.click('#venue-change'); await page.click('[data-course="garage"]');
   assert.equal((await page.textContent('#course-detail')).trim(), 'Ramps · Pillars · Car alarms', 'the detail follows the selected course');
-  await page.click('[data-course="plaza"]');
+  await page.click('#venue-change'); await page.click('[data-course="plaza"]');
 
   // a locked ride: lock icon, star cost, full words for screen readers
   const wagon = await page.evaluate(() => { const b = document.querySelector('[data-ride="wagon"]'); return { label: b.getAttribute('aria-label'), lock: !!b.querySelector('use[href="#i-lock"]'), ride: !!b.querySelector('use[href="#i-ride-wagon"]'), text: b.innerText }; });
@@ -106,6 +108,9 @@ async function title(browser, errors) {
   assert.match(actions.learn, /Learn the controls/);
 
   // the Daily Shift row: Start in the row, the rest behind More
+  await page.click('.chip[data-chip="challenges"]');
+  await page.click('#more-modes');
+  await page.click('#pick-day');
   const daily = await page.evaluate(() => { const row = document.querySelector('.daily-row'), more = document.querySelector('.daily-more'), toggle = document.querySelector('.daily-shift [aria-controls="daily-more"]');
     return { row: !!row, start: !!row?.querySelector('#dailybtn'), moreHidden: more?.hidden, toggle: toggle?.getAttribute('aria-expanded') }; });
   assert.deepEqual(daily, { row: true, start: true, moreHidden: true, toggle: 'false' });
@@ -115,11 +120,14 @@ async function title(browser, errors) {
   await page.click('.daily-shift [aria-controls="daily-more"]');
   assert.equal(await page.isVisible('[data-fr=add]'), true, 'the friend-code action opens on tap');
   // Escape inside the Daily details closes them only: not Settings, not an open Challenges list
-  await page.click('.chip[data-chip="challenges"]');
   await page.focus('[data-fr=add]'); await page.keyboard.press('Escape');
   const esc = await page.evaluate(() => ({ more: document.getElementById('daily-more').hidden, pause: document.getElementById('pause').open,
     challenges: document.querySelector('.chip[data-chip="challenges"]').getAttribute('aria-expanded'), focus: document.activeElement?.classList.contains('daily-toggle') }));
   assert.deepEqual(esc, { more: true, pause: false, challenges: 'true', focus: true }, 'Escape in the Daily details');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.isVisible('#mode-brief'),false);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.isVisible('#mode-drawer'), false);
   await page.click('.chip[data-chip="challenges"]');
 
   // fits: no scrolling at 720p
@@ -139,6 +147,13 @@ async function title(browser, errors) {
   assert.equal(await page.isVisible('#course-goals-list'), false, 'Escape closes the list');
   assert.equal(await page.evaluate(() => document.activeElement?.dataset.chip), 'challenges', 'focus returns to the chip');
   assert.equal(await page.evaluate(() => document.getElementById('pause').open), false, 'Escape did not open Settings');
+  assert.equal(await page.locator('#overdrivebtn').count(), 1);
+  assert.equal(await page.locator('#boot-tip, .splash-bar').count(), 0, 'the splash is fully dismissed');
+  await page.click('#more-modes'); await page.click('#partybtn');
+  assert.deepEqual(await page.evaluate(() => [FF.course.id, document.activeElement.dataset.bowlers]), ['bowling', '2']);
+  await page.click('#venue-change'); await page.click('[data-course="barn"]');
+  assert.equal(await page.textContent('#tv-venue-name'), 'Bulk Barn Superstore');
+  assert.equal(await page.isVisible('#lane-party'), false);
   await page.context().close();
 
   // controller: A on the chip opens it
@@ -199,8 +214,8 @@ async function shop(browser, errors) {
 // the notes, rank, challenges and contract: the part of the report between the totals and the diagnoses
 const reportWords = page => page.evaluate(() => {
   const style = document.head.appendChild(Object.assign(document.createElement('style'), { textContent: '.vh{display:none!important}' })), paper = document.querySelector('#report .paper'), kids = [...paper.children];
-  const from = kids.findIndex(k => k.classList.contains('totals')), to = kids.findIndex(k => k.classList.contains('cols'));
-  const n = kids.slice(from + 1, to).map(k => k.innerText).join(' ').split(/\s+/).filter(Boolean).length;
+  const visible = [paper.querySelector('.report-note'), ...kids.filter(k => !k.matches('header,.case-main,details,.case-links'))].filter(Boolean);
+  const n = visible.map(k => k.innerText).join(' ').split(/\s+/).filter(Boolean).length;
   style.remove(); return n;
 });
 const crashToReport = page => page.evaluate(() => {

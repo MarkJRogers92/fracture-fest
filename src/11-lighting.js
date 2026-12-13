@@ -30,7 +30,25 @@ const Lighting = (() => {
       exposure: 1.22, env: 0.55, glow: 0.62, lit: 0.62, shade: 0.18, flare: 0.85, tint: [1, 0.5, 0.3],
     },
   };
-  const AUTO = { plaza: 'day', 'loading-dock': 'golden', skatepark: 'sunset', garage: 'day', carwash: 'sunset', mall: 'day', bowling: 'day', airport: 'golden', ramp: 'golden' };
+  const AUTO = { midway:'golden', putt:'day', royal:'dusk', cinema:'day', picnic:'golden', splash:'day', plaza: 'day', 'loading-dock': 'golden', skatepark: 'sunset', garage: 'day', carwash: 'sunset', mall: 'day', bowling: 'day', barn: 'day', trampoline: 'day', furniture: 'day', airport: 'golden', ramp: 'golden' };
+  // A different key, overhead wash and bounce for each interior. Reuse
+  // the existing two lights so phone and desktop share the same palette.
+  // The fixed time setting and the After Hours art direction take priority.
+  const interiors = {
+    royal:      [0xffb453,0xaca5ff,0xad496b],
+    cinema:     [0xffc274,0x9eb4ff,0x98355a],
+    mall:       [0xfff1d8,0xbadfff,0xda946a],
+    airport:    [0xffe1b2,0xbddeff,0x859fc0],
+    bowling:    [0xffc465,0xbfb4ff,0x923b6a],
+    barn:       [0xfff7dd,0xd6ebff,0xb8895a],
+    trampoline: [0xffda96,0x95e4ff,0x8d5cbb],
+    furniture:  [0xffe9b2,0xd1e2ff,0xb97c42],
+    superstore: [0xedffff,0x9dceff,0x618aa9],
+    court:      [0xffe9c8,0xcedaff,0xa9633d],
+    wedding:    [0xffc67b,0xffdfd9,0xa64c87],
+    funeral:    [0xffcfab,0xb4b7fc,0x86517c],
+  };
+  Object.assign(AUTO,{site:'golden',studio:'sunset',village:'golden',funeral:'sunset',wedding:'golden'});
   const NAMES = { day: 'Midday', golden: 'Golden hour', sunset: 'Sunset', dusk: 'Dusk' };
   const CYCLE = ['day', 'golden', 'sunset', 'dusk'];
   const HEX = ['sun', 'hemiSky', 'hemiGround', 'top', 'mid', 'fog', 'fogSun', 'ground'];
@@ -108,15 +126,32 @@ vec3 ffFogTint( vec3 fogC ) {
   let clock = 0, bakedAt = -9, tween = null, newDay = false;
   const sunScreen = new THREE.Vector3(), camDir = new THREE.Vector3();
 
+  // A visual variant can borrow the lighting while preserving the user's sun clock.
+  // A fixed time of day always wins. Avoid a second environment bake on quality changes.
+  let venue = null, neutral = null;
+  const hasVenue = () => mode==='auto' && venue?.id===courseId;
+  function venueStyle(p) {
+    if (p?.id===venue?.id) return;
+    const had = hasVenue();
+    venue = p;
+    if (neutral && (had || hasVenue())) applyP(neutral, true);
+  }
   function applyP(P, bake = true) {
+    neutral = P;
+    if (hasVenue()) P = venue;
     current = P;
     SUN_DIR.set(...P.dir).normalize();
     // The skylight has diffuse fill and a steeper key. Keep its reflection off the
     // line from the upper deck to the fountain, including with shadows disabled.
-    const indoor = courseId === 'mall' || courseId === 'airport' || courseId === 'bowling';
+    const indoor = interiors[courseId];
     if (indoor) { SUN_DIR.x -= 0.22; SUN_DIR.y += 0.43; SUN_DIR.normalize(); }
     sun.color.setHex(P.sun); sun.intensity = P.sunI * (indoor ? 0.64 : 1);
     hemi.color.setHex(P.hemiSky); hemi.groundColor.setHex(P.hemiGround); hemi.intensity = P.hemiI + (indoor ? 0.56 : 0);
+    if (indoor && mode==='auto' && !hasVenue()) {
+      sun.color.lerp(ca.setHex(indoor[0]),.55);
+      hemi.color.lerp(ca.setHex(indoor[1]),.55);
+      hemi.groundColor.lerp(ca.setHex(indoor[2]),.64);
+    }
     const U = skyUniforms;
     U.top.value.setHex(P.top); U.mid.value.setHex(P.mid); U.horizon.value.setHex(P.fogSun); U.horizonAway.value.setHex(P.fog);
     U.ground.value.setHex(P.ground); U.hazeK.value = P.haze;
@@ -132,7 +167,7 @@ vec3 ffFogTint( vec3 fogC ) {
     if (bake) bakeEnv();
   }
   function syncCloud() {
-    cloud.x = shadeOn && current ? current.shade * skyUniforms.uCloud.value : 0;
+    cloud.x = shadeOn && current && !interiors[courseId] ? current.shade * skyUniforms.uCloud.value : 0;
     cloud.z = SUN_DIR.x / SUN_DIR.y; cloud.w = SUN_DIR.z / SUN_DIR.y;
   }
   const startClock = () => CYCLE.indexOf(AUTO[courseId] || 'day');
@@ -152,6 +187,7 @@ vec3 ffFogTint( vec3 fogC ) {
 
   // called every frame with real seconds; `playing` is false in menus and pauses
   function tick(dt, playing) {
+    if (hasVenue()) return;
     if (tween) {
       tween.k = Math.min(1, tween.k + dt / tween.dur);
       const e = tween.k * tween.k * (3 - 2 * tween.k);
@@ -169,6 +205,7 @@ vec3 ffFogTint( vec3 fogC ) {
   }
   // a new run nudges the clock on; after dusk the next run starts a new day at the course's own mood
   function nextRun() {
+    if (hasVenue()) return null;
     if (mode !== 'auto') return null;
     if (newDay || clock >= DUSK_HOLD) { newDay = false; glide(startClock(), 3); return 'A new day'; }
     glide(Math.min(DUSK_HOLD, clock + PER_RUN), 1.2);
@@ -184,7 +221,7 @@ vec3 ffFogTint( vec3 fogC ) {
     U.uXray.value = clamp(U.uXray.value, 0, 1);
     camera.getWorldDirection(camDir);
     // Do not project a sun on the camera plane (w = 0) into the grade shader.
-    if (currentQuality === 'stable' || camDir.dot(SUN_DIR) <= 0.001) {
+    if (currentQuality === 'stable' || interiors[courseId] || settings.motion || camDir.dot(SUN_DIR) <= 0.001) {
       U.uFlare.value = 0;
       U.uSunUV.value.set(0.5, 0.5);
       return;
@@ -199,7 +236,7 @@ vec3 ffFogTint( vec3 fogC ) {
   grade.render = (...args) => { beforeGrade(); gradeRender(...args); };
 
   return {
-    PRESETS, NAMES, cloud, lit,
+    PRESETS, NAMES, cloud, lit, venueStyle,
     get active() { return label; },
     get clock() { return clock; },
     register(m) { facades.add(m); m.emissiveIntensity = (current || PRESETS.day).glow; return m; },

@@ -1,14 +1,72 @@
 # Fracture Fest
 
-[Version 1.71 release notes](HANDOFF-1.71.md)
+[Play Fracture Fest](https://fracture-fest.markjrogers92.chatgpt.site) · [2.3.0 release notes](HANDOFF-2.3.md)
+
+To play online, use the link above. For an offline copy from GitHub, run `npm ci` and `npm run build` in the project folder. This creates **index.html** at the root. The ready-to-host build is in **dist/**.
 
 Open **index.html** in a current desktop Chrome browser. After the splash screen, press any key (or tap, or press a controller button) to start. Choose **Crash Arcade**, **Safety Trials** or **Career**, select a course or contract and start your run. The built game runs offline with no installation or local server.
 
-## Three quick ways to play
+Use the arrows to browse courses or select the course picture to see the whole lineup. Your ride button opens vehicles and the collection. **Stunt Book** is beside **Scout** in Crash Arcade. **All modes** opens the same menu from all three tabs. Choose a game under Stunts & tours, Rescue, Multiplayer or Challenges. Hall of Shame and FF TV are at the bottom. Back returns to the setup you left. Escape or the controller back button closes an open panel.
 
-- **For a short game with friends**, choose Crash Arcade → Gutterball Lanes. Under Lane Party, choose 2P, 3P or 4P. Pass the device between turns for three frames. Each pin is a point. A strike adds three. To play solo with Arcade scoring, choose Crash now instead.
+## Chain Reactions
+
+Try **All modes → Crash Circuit → Three Takes, One Wreck**. In Bulk Barn, aim straight at about 45% power to break the wall. Choose **Next take** to keep the damage, knock over the shelf, then use a lighter push around 20% to ride it. A clean sweep earns 25,000 bonus points. Open **Chain reactions** under the four event cards for a checklist of 78 discoveries in Crash Arcade.
+
+Try **Overdrive → Choose a starting perk → Third Gear** for a second launch in midair. Buy it at the first pit stop and link three different Style moves. Sign a sponsor under **Hall of Shame → Gazette** to earn Gear credits in free play.
+
+In **Watch replay**, use **Edit camera** (E or LT). Drag or use the right stick to frame the rider, pin an angle with K or RT, move along the timeline and pin another. Preview plays the edited shots.
+
+## The Big Break
+
+Open **All modes** to find these three games.
+
+- **Stunt Company** gives you eight shoots to turn a profit. Hire a performer, choose a job and weigh the payout against the risk of losing your best rider to an injury. Build up your headquarters between seasons. You can also open the studio from Career.
+- **Crash & Rescue** lets you play both sides of an accident. First, score a crash. Choose **Plan rescue** and spend up to six tokens on equipment along the red path. Start with an air mat under the first big impact. Steer and brace on the second take. Prevent half the damage to earn a 50% bonus. Find it under Rescue.
+- **Party Play** hands the device around for H.O.R.S.E., Crash Auction, Sabotage or a three-round House Cup. For a friend elsewhere, choose Ghost Battle and send the link after your run. Your friend can follow your trajectory and try to beat your score.
+
+Open the course picture and press **8 new venues ↓** for the new locations. Try hitting the wedding cake, racing a golf cart or sending an empty casket down the aisle. There are 26 venues in all. Choose the wheelchair for Mercy General Ramp.
+
+For a close look at your landing, open **Hall of Shame → FF TV**. Choose **Impact lab** for quarter-speed playback of the hardest hit or **Interview** for the rider’s side of the story. These recaps use recorded paths from this browser.
+
+In Settings, **Adaptive** adjusts resolution between attempts. After importing progress, **Undo last import** lets you inspect and restore your previous progress in the same tab if the browser could keep a backup. Keep a separate exported copy before moving devices.
+
+## Bad Decisions
+
+- **Try to save your own crash.** On a hard hit in free Crash Arcade, choose **Rescue rider**. Follow the red ghost to see where you went wrong, steer away and brace on green. You keep the original score and can compare both landings.
+- **Run a rescue call.** Choose All modes → Dispatch. Start with Human Catch, where you control the mat. In Fragile Cargo the cart is already lined up. Stay seated and hold Brake through EXIT.
+- **Link three moves.** In free Arcade, hold ↓ while rolling. Tap Space on orange with the front wheels up, then hold Shift and ↓ in the air. That gives you Wheelie → Vault → Grab. Each new Freestyle move in the same run increases the next multiplier by 0.5, up to 3×. See Stunt Book for all seven moves.
+- **Play the new venues.** Select the course picture for the full lineup. Try the jets at Undertow Waterpark, bounce off the trampoline at Briar Lane BBQ or knock down the displays at Flat Pack Furniture. Select After Hours for alternate scenery on the original ten.
+- **Chase a finisher.** In All modes → Hall of Shame, browse all twelve, find a rival or watch your week on FF TV. Check the Gazette on the report for your headline and unlocks. One finisher unlocks a scarf. Five different finishers unlock a helmet and matching cart plates.
+- **Beat a friend.** Choose Challenge on the report to send a score or property damage target. The recipient gets three attempts. Share tour sends an Overdrive route and a target. These friendly challenges use a link and keep your saves on your device.
+
+## Overdrive
+
+Pick **All modes → Overdrive**, or open All modes → Crash Circuit. You have three lives. Your first job is to stay airborne for a second. Aim down the center of Civic Steps, charge nearly to full, then bail when the strip turns orange. Check the goal on the way down.
+
+New tours have 100 perks and 40 legendary combinations. Clear three goals to draft one of three ultimates for the rest of the tour.
+
+Each stop gives you one attempt. Clear the goal to earn cash, or miss and lose a life. Between stops you can shop for perks, accept a trade or keep the cash. Pick route A for the easier job or B for more money. Your best tour score and four permanent shop unlocks carry over. Each new tour starts with a fresh inventory.
+
+- **Stage 5** takes you to Gutterball. Drop three pins and get a fracture in the same run. Aim a little off center at 90% power.
+- **Stage 10** takes you to Bulk Barn. Knock over a shelf and hold a pose in the air. Start with a straight 75% push and hold Shift after bailing.
+- A missed boss takes a life and sends you back to that boss. Clear stage 10 to win. Choose **Go endless** for another boss every five stages.
+- To take a break, finish a stage and use **Save & exit**. The checkpoint includes purchases. It expires at the next launch. A route code reproduces the choices with the same unlocks and decisions.
+
+## Aftertouch and the crash reel
+
+In free Crash Arcade and Overdrive, tap an arrow at the roll cue to redirect the rider after impact. You have two rolls. A follow-up contact pays 250 points, or 500 for hitting a different surface. For a rebound, release Shift before landing and tap it again at the bounce cue. Rebounding takes priority over rolling.
+
+Look for loose sneakers, odd socks, dirt and runaway wheels. Choose reduced motion or Standard impact detail to suppress flying gear and crowd recoil. On a highlight reel, use **H** for Cinema and **G** for the TV overlay. Use the on-screen controls on phones. The postcard keeps its clean frame.
+
+## Bulk Barn Superstore
+
+Select **Crash Arcade → Bulk Barn**. Try a straight push at 75% and bail on orange. Each toppled shelf pays 1,200 and each box you dislodge pays 150. For the 1,800-point soda machine at the back, aim closer to 90%. Clear all three shelves, 18 boxes and the machine for 8,100 points in merchandise damage.
+
+## Three more ways to play
+
+- **For a short game with friends**, choose All modes → Lane Party. Under Lane Party, choose 2P, 3P or 4P. Pass the device between turns for three frames. Each pin is a point. A strike adds three. To play solo with Arcade scoring, choose Crash now instead.
 - **To learn stunts**, choose Crash Arcade → Stunt Book. Open a card and practice on the selected course. A completed run counts once per move, with Bronze at one, Silver at three and Gold at five. Retry keeps the lesson. Courses ends it.
-- **For a longer run**, choose Crash Arcade → Circuit → Crash Crown. The ten-stop championship combines damage and Style. Pick a perk between stops and look for matching pairs. You can redraw a hand twice per tour. High stakes double the goal bonus but cost a quarter of the stop score on a miss. Bad Bet raises both figures to triple and half. Ten stars earn an extra 75,000.
+- **For a longer run**, choose All modes → Crash Circuit → Crash Crown. The ten-stop championship combines damage and Style. Pick a perk between stops and look for matching pairs. You can redraw a hand twice per tour. High stakes double the goal bonus but cost a quarter of the stop score on a miss. Bad Bet raises both figures to triple and half. Ten stars earn an extra 75,000.
 
 ## Gutterball Lanes and Domino
 
@@ -18,13 +76,23 @@ On other courses, break props and panes less than 1.4 seconds apart to build a *
 
 ## Sound and graphics
 
-**Settings → Banter** has four choices. Off skips dialogue and jokes. Reports only keeps the written punchlines. Regular adds recorded rider and mall speech, and a cast of eight voices reads every other report joke out loud. Every report out loud reads all of them. Leave sound on and the report open for a moment. Every joke has a recording; if one ever does not, Every report out loud falls back to an installed English voice, and otherwise the joke stays on the page. Some jokes are crude. Reports only keeps them silent; Off skips them.
+**Settings → Rider reactions** controls the rider’s sounds during play. With Full and spoken banter enabled, the rider rotates through 16 short lines. Shaggy, Classic and The Patient share one voice for dialogue and all 14 wordless reactions. You’ll hear one to three wordless starts between lines. Pick **Reports only** in Banter to keep the effort sounds without dialogue. Full varies the push, bail, descent, rebound and impacts. Occasional keeps bails, rebounds and hard hits. Off silences these reactions. Banter controls the spoken lines separately.
+
+**Settings → Banter** controls dialogue. The old limb and vehicle shouts are retired. A rider can start a joke on landing and finish it over the same printed line. Retry cuts it short. A hard crash gets at most one punchline, even when the chart runs out of room.
+
+- **Regular** is the default. A recording plays on alternate reports. A landing joke counts as that report’s recording. New injury jokes appear in writing.
+- **More written injury jokes** gives up some spoken turns for a joke about the injury. Written jokes stay on the page. This replaces the local voice option.
+- **Every report voiced** selects a recorded line for each report when available. A missing clip leaves the text in place without substituting a device voice.
+- **Reports only** prints jokes in silence. **Off** skips the jokes and the mall PA. Both leave the wordless rider reactions on their own setting.
+
+The game mixes 260 recorded lines, 195 new injury jokes, 32 earlier written lines and 1,200 possible Kit and June calls. It remembers up to 80 recent lines in this browser. Repeating the same stunt can eventually exhaust a small set of relevant recordings.
+
 
 For flickering surfaces, try **Settings → Graphics → Stable**. This limits resolution and disables shadows and extra lighting effects. **Reduce motion and flashes** is a separate option for camera movement and impact effects.
 
 ## Critical Condition
 
-Choose **Safety Trials → ✚ Critical Condition**. Get the same patient through five stops on 100 HP. Take one of three medical perks after each of the first four stops. Pick the next course and its bonus. You can take the harder objective for twice the points. Finish at Airport Baggage Claim with HP left and reach the evacuation mat or the line to post a record.
+Choose **All modes → Critical Condition**. Get the same patient through five stops on 100 HP. Take one of three medical perks after each of the first four stops. Pick the next course and its bonus. You can take the harder objective for twice the points. Finish at Airport Baggage Claim with HP left and reach the evacuation mat or the line to post a record.
 
 - **Zero Copay** pays 5,000 points. On a course with a blue mat, send the cart during the approach. The cart must crumple or smash a prop after the rider separates, and the patient must earn a medal.
 - **Recovery** slows the tumble and reduces impact for 0.65 seconds. You get one use per stop. Time it just before landing and brace on green.
@@ -35,7 +103,7 @@ Choose **Safety Trials → ✚ Critical Condition**. Get the same patient throug
 
 **Rebound** needs a fresh press. Let go of Shift before landing. On a hard impact, watch for **Tap Shift now** and tap once before the cyan bar empties. If you see **Release Shift**, release it first. On a controller use LT. On touch lift your thumb off Pose, then tap Bounce. A successful rebound throws you back up and restores air control.
 
-Choose **Crash Arcade → Circuit → Stunt Circuit**. Link launches, poses, full rotations and a timed rebound across five stops. Only Style, air tricks, perk bonuses and tour goals score here. Injuries still show on the report. Pause to inspect your build.
+Choose **All modes → Crash Circuit → Stunt Circuit**. Link launches, poses, full rotations and a timed rebound across five stops. Only Style, air tricks, perk bonuses and tour goals score here. Injuries still show on the report. Pause to inspect your build.
 
 Try **Human Bowling** on the steps. Hold Load for 0.2 seconds, then release it. Hold ↓ as you bail. In the air keep ↓ held and switch from Bail to Pose to tuck. Tap Bounce after a hard hit to launch again. On a keyboard, Shift handles Load, Pose and Bounce while Space handles Bail and Flail.
 
@@ -50,7 +118,7 @@ A new move adds half a step to the Style multiplier after the first move, up to 
 
 ## Terminal Velocity
 
-Open **Crash Arcade → Circuit → Terminal Velocity**. Launch from Civic Center Steps and make your way to Airport Baggage Claim. Between crashes, pick one of three perks. Choose a standard goal or take on a harder goal worth double. The fourth pick takes you straight to the airport with all four perks. Shatter a pane for 20,000 extra points. Hit all five goals for a further 25,000.
+Open **All modes → Crash Circuit → Terminal Velocity**. Launch from Civic Center Steps and make your way to Airport Baggage Claim. Between crashes, pick one of three perks. Choose a standard goal or take on a harder goal worth double. The fourth pick takes you straight to the airport with all four perks. Shatter a pane for 20,000 extra points. Hit all five goals for a further 25,000.
 
 **Retry** replaces the current crash and keeps the same choices. A stop goes into the bank when you choose the next course. You can back out of the route picker to change a perk. Pause to see your loadout and active combos. Finishing updates a separate tour record. Exiting early discards the trip. Ordinary course bests, challenge clears and ghosts stay separate.
 
@@ -68,7 +136,7 @@ Open **Crash Arcade → Circuit → Terminal Velocity**. Launch from Civic Cente
 
 Watch for a gold bonus line on the perk cards. Lead Foot and Frequent Flyer together unlock **Jet stream**, worth another 4,000 points each time you finish a stop with at least one second of air.
 
-**Classic tours** are also under **Crash Arcade → Circuit**. Pick Street Heat, Late Shift or Code Blue. Each takes you through three courses. After the first two, pick a boost to keep for the rest of the tour. You can retry before choosing. A retry replaces that stop’s score. The last course has both boosts.
+**Classic tours** are also under **All modes → Crash Circuit**. Pick Street Heat, Late Shift or Code Blue. Each takes you through three courses. After the first two, pick a boost to keep for the rest of the tour. You can retry before choosing. A retry replaces that stop’s score. The last course has both boosts.
 
 Each stop has one optional goal. Earn 2,500, 5,000 and 7,500 extra tour points in order, plus 10,000 for all three. Your highest total and most goals in a single tour are saved separately for each route. Stars here measure goals and do not unlock gear. **Exit tour** restores your Arcade setup. Finish before leaving or closing the game to save a tour record.
 
@@ -83,13 +151,15 @@ Choose **Crash now** to play your selected course immediately, or **Learn the co
 | Action | Keyboard | Standard gamepad | Touch |
 | --- | --- | --- | --- |
 | Aim or lean the cart | Left and right arrows, or A and D | Left stick or D-pad | Left and right buttons |
+| Look around | Drag to orbit, scroll to zoom during a run | Right stick to orbit, click it (R3) to recenter | Drag on the scene |
 | Guide the rider in flight | Arrows or WASD | Left stick or D-pad | Direction buttons |
 | Start rolling | Hold Space and release | Hold the bottom face button and release | Hold Push in Safety or Charge in Arcade, then release |
 | Bail in Crash Arcade | Press Space | Bottom face button | Bail button |
 | Flip or roll in Crash Arcade | Keep Space held after the bail + an arrow | Keep the bottom face button held + left stick | Keep Bail held + an arrow |
 | Load a bail in Arcade or Stunt Circuit | Hold Shift for 0.2 s | Hold left trigger | Hold Load |
 | Pose in flight | Shift with optional direction | Left trigger and stick | Pose and arrows |
-| Rebound after impact | Tap Shift | Tap left trigger | Tap Bounce |
+| Rebound after impact | Release, then tap Shift on cue | Release, then tap left trigger | Tap Bounce |
+| Roll after impact | Tap an arrow or WASD | Flick left stick | Tap an arrow |
 | Send cart in Critical Condition | Tap Space on a mat approach | Bottom face button | Send cart |
 | Recover in Critical Condition | Tap Shift in flight | Tap left trigger | Recover |
 | Tip your body in Safety Trials | Up and down arrows in the air | Left stick up and down | Up and down buttons |
@@ -99,6 +169,8 @@ Choose **Crash now** to play your selected course immediately, or **Learn the co
 | Pause | Esc or P | Start | Settings |
 | Skip to the report | Space while the rider settles | Bottom face button | View report |
 | Menus | Mouse, Tab and Enter | D-pad or left stick to move, bottom button to press, right button to go back, left/right to change a setting | Tap |
+
+**Camera.** Use the right stick to look around while the left stick steers or performs tricks. Click the right stick (R3) to look down the course from behind the rider. The camera follows your chosen angle until you retry. During replay, move the right stick or choose **More → Camera → Orbit** and drag on the scene. You can pause first to inspect a single impact. Choose **Director** or **Wide** to resume automatic framing.
 
 On the title screen, **Start** on a controller begins the run, **Back** or the top face button opens Settings, and the left face button switches between Arcade and Safety. In the replay, the right bumper saves a clip and the left bumper a postcard. **Esc** (or **Start**) pauses a run. The pause menu has Resume, Restart run, Settings, Controls (a full keyboard and controller list), the tutorial, and Quit to courses.
 
@@ -110,7 +182,7 @@ On the title screen, **Start** on a controller begins the run, **Back** or the t
 
 The biggest X-ray break of a run cuts to a slow-motion close-up from the side. During the X-ray the scene drops to a dark navy film so the white skeleton stands out, and the broken bone glows red. The **CRACK!** label rides on that bone. The hit itself blinks at the point of contact, kicks up a puff off the surface and jolts the camera along the direction of the hit. It leaves a crack in the paving (or a torn divot in grass), so after the cut you can still see where it happened. The marks stay for the run and clear on retry. Other breaks punch the camera in for a moment and freeze the action briefly, and the chase camera trails a falling rider a little. A controller rumbles harder the harder the hit (**Settings → Controller rumble**). On a portrait phone the approach camera looks over the rider toward the lip. During a tumble, a wall or parked vehicle can move the chase camera to a clear side. Once the rider stops moving, the camera finds a side with a clear view of them (cutting round if a wall, a crate or the cart is in the way), and they react: they clutch the worst injury and rock in pain, drag themselves along on their arms when a leg is broken, give a dazed thumbs-up after a clean landing, or stay down when knocked out.
 
-The report counts your score up, slides each diagnosis in, then stamps a verdict on the form (on a phone, beside the bill rather than over the title): the hospital's condition grade in Crash Arcade (Treated & Released, Stable, Serious, Critical) or your medal in Safety Trials. Beating your course best or winning a better medal adds a **New record** banner.
+The Crash Arcade report shows the course, score, estimated bill and condition next to an X-ray of your run. Tap the X-ray or **Medical chart** to see every diagnosis. Open **Score breakdown** for bonus points, tricks and progress details. **Retry** starts another run. **Watch replay** shows what just happened. Safety Trials gives you a medal for your finish.
 
 ## Rides and ghosts
 
@@ -120,7 +192,7 @@ Pick a ride on the course menu: **Cart** (the shopping cart) or **Wheelchair**, 
 - **Office chair** (★ 8): fast and slidey, and the seat swivels after a turn. A perfect bail sends the rider off in a full flat spin. Its casters squeak.
 - **Gurney** (★ 12): a hospital gurney. Heavy, slow to turn, and the rider lies feet first. A bail throws them further than any other ride. Its frame and IV pole clatter.
 
-Each of the three has its own rolling sound, its own crash and its own complaint on the first fall of a run (*Are we there yet?!*, *This is NOT ergonomic!*, *I said I was FINE!*). Each also has a stunt contract: **Swivel Shift** (office chair, Civic Center Steps: land a flat spin on your feet), **Recall Notice** (wagon, Freight Yard: a perfect sideways bail into a cardboard box) and **Code Blue** (gurney, Skyline Parkade: get thrown 25 m). Picking one of these contracts switches you to its ride, or shows the stars the ride still needs.
+Each of the three has its own rolling and crash sounds. Each also has a stunt contract: **Swivel Shift** (office chair, Civic Center Steps: land a flat spin on your feet), **Recall Notice** (wagon, Freight Yard: a perfect sideways bail into a cardboard box) and **Code Blue** (gurney, Skyline Parkade: get thrown 25 m). Picking one of these contracts switches you to its ride, or shows the stars the ride still needs.
 
 The three unlockable rides are for Crash Arcade and the Daily Shift. Safety Trials switch back to the cart.
 
@@ -134,8 +206,14 @@ Each new rank pays Gear credits. Ranks 3, 5, 7, 9 and 11 also unlock a colour fo
 
 ## Safety Trials
 
-**Start trial** runs the regular route. **Skill run** adds three optional goals. A medal banks the badges you earned. Each new badge pays five credits. The first time you get all three in one run pays ten more. On Skyline Parkade aim all the way right, let go of steering and release your push in the gold band. Stay in the ride and cross the green EXIT line while moving. In a skill run, coast first, brake when prompted, then keep holding the brake through EXIT. There is no manual bail or parking step.
+**Start trial** runs the regular route. Choose **All modes → Skill Run**, then pick a course to add three optional goals. A medal banks the badges you earned. Each new badge pays five credits. The first time you get all three in one run pays ten more. On Skyline Parkade aim all the way right, let go of steering and release your push in the gold band. Stay in the ride and cross the green EXIT line while moving. In a skill run, coast first, brake when prompted, then keep holding the brake through EXIT. There is no manual bail or parking step.
 
+
+**Earn a shield.** In a regular trial, release your push inside the gold band. A chime and “Shield ready” confirm it. The shield softens your first hard impact. Keep steering and bracing.
+
+**Chain medals.** Each consecutive medal after your first pays two more credits, up to ten extra per run. Earn another five for all three checks in a single trial. Push in the gold band, land on the mat or cross within 1.5 m of the center of a line target, and earn a medal. A failed or abandoned push ends the streak. Your best streak stays on this device. Special modes use their own rules.
+
+**Practice a landing.** Choose **Retry same mat** on the report to work on the same approach. **New mat (R)** moves the target.
 
 **Start the ride with one push.** Aim, hold Space (A on a controller or Push on a phone), then release in the gold band to roll the cart or wheelchair. The number beside the meter shows how much power you have. You stay aboard automatically until the course or a crash throws you out. There is no manual bail in Safety.
 
@@ -160,9 +238,9 @@ Each landing gets one call that sums it up, such as *BULLSEYE · perfect brace �
 
 **Landing judges.** On crash-mat stages, three judges score your first landing out of 10, and their cards come up a moment after the landing call. The score counts the mat (a bullseye is best), how you came down (feet first beats your back, your front or your head) and the brace. Dr. Okafor cares most about your body, Nurse Pat about the brace, and The Intern goes by feel. Straight 10s pay the **Perfect 10s** skill. Your best total for each stage shows on its card.
 
-**Daily Drill** sits under the stage card. Each day picks one crash-mat stage, one mat lane and sometimes a crosswind, the same for everyone on that date, and the mat stays in the same spot every attempt. Your drill score is your rider condition, plus 25 for a bullseye or 10 for the mat, plus 15 for a perfect brace or 6 for a good one. A trial you don't pass scores 0. Meet the target to start or extend your streak; the first time you meet it each day pays Gear Shop credits (20, plus 5 for each day of streak, up to 50). Meeting a target for the first time ever unlocks **The Patient** rider. On a windy day, pale gusts drift across the view so you can see which way the wind blows, and the line under your condition shows the target and the wind. The landing ring allows for the wind, so it shows where the gust will carry you. Iron Patient's crosswind works the same way. The drill card also shows this week's drills, Monday to Sunday: green for a target met, amber for tried, with your best score on each day. If today's stage is still locked for you, the drill runs on Civic Center Steps with the same lane and wind.
+**Daily Drill** is under **All modes**. Each day picks one crash-mat stage, one mat lane and sometimes a crosswind, the same for everyone on that date, and the mat stays in the same spot every attempt. Your drill score is your rider condition, plus 25 for a bullseye or 10 for the mat, plus 15 for a perfect brace or 6 for a good one. A trial you don't pass scores 0. Meet the target to start or extend your streak; the first time you meet it each day pays Gear Shop credits (20, plus 5 for each day of streak, up to 50). Meeting a target for the first time ever unlocks **The Patient** rider. On a windy day, pale gusts drift across the view so you can see which way the wind blows, and the line under your condition shows the target and the wind. The landing ring allows for the wind, so it shows where the gust will carry you. Iron Patient's crosswind works the same way. The drill card also shows this week's drills, Monday to Sunday: green for a target met, amber for tried, with your best score on each day. If today's stage is still locked for you, the drill runs on Civic Center Steps with the same lane and wind.
 
-**Iron Patient** sits under the Daily Drill card in the Safety course menu once you have a medal at Civic Center Steps. It runs the five circuit stages back to back on one health bar, looping until the bar runs out. Damage carries over. One stage can take at most 45% of the bar. Missing a landing costs health, and you go again. A Silver run heals you a little and a Gold run heals more. From lap 2, a crosswind pushes you around in the air, stronger every lap. The HUD shows the stage, lap, wind and health. Each stage cleared pays credits when the gauntlet ends, and your best number of stages is saved. Retry (or R) during a stage restarts the gauntlet from stage 1.
+**Iron Patient** unlocks under **All modes** once you have a medal at Civic Center Steps. It runs the five circuit stages back to back on one health bar, looping until the bar runs out. Damage carries over. One stage can take at most 45% of the bar. Missing a landing costs health, and you go again. A Silver run heals you a little and a Gold run heals more. From lap 2, a crosswind pushes you around in the air, stronger every lap. The HUD shows the stage, lap, wind and health. Each stage cleared pays credits when the gauntlet ends, and your best number of stages is saved. Retry (or R) during a stage restarts the gauntlet from stage 1.
 
 Earn a medal to open the next course. The order is Civic Center Steps, Freight Yard, Drainpipe Skatepark, Skyline Parkade, Suds City Car Wash and Final Sale Mall. At the Car Wash, too much power can carry the rider past the foam pit. At the mall the fountain is close. Aim for the mat beside the water jet and use a gentle push.
 
@@ -222,7 +300,7 @@ Toggle **Mutators** under the course list to change the rules: **Moon Day** (low
 
 **Mercy General Ramp** is for the wheelchair only. Its button appears in the course list when you pick the wheelchair. Bail at the foot of the hospital ramp and send the patient across the ambulance bay toward the gurney and the ambulance.
 
-**Daily Shift** sits at the top of the course menu. Each day picks one course, one or two mutators and a target score, the same for everyone on that date. Beat the target to start or extend your streak. A daily run still counts toward that course's normal records. The card shows this week's board from Monday to Sunday. Each day scores up to 200 points, based on your best run against that day's target. The weekly total is measured against your best earlier week.
+**Daily Shift** is under **All modes**. Each day picks one course, one or two mutators and a target score, the same for everyone on that date. Beat the target to start or extend your streak. A daily run still counts toward that course's normal records. The card shows this week's board from Monday to Sunday. Each day scores up to 200 points, based on your best run against that day's target. The weekly total is measured against your best earlier week.
 
 **Friends board.** The game has no online leaderboard, so friends swap scores as codes. After a Daily Shift, **Share score** asks once for a nickname, then gives a code with your bests from the last seven days. Send it to friends however you like. They paste it under the Daily card with **Add a friend's code**, see whose it is, and confirm. You then appear on their board: **Today** ranks everyone's best on today's shift, and **This week** ranks the weekly points. The Daily card names the next friend to beat, and the report says who you passed. Share again any day: a newer code from the same player updates them instead of adding them twice. Damaged, impossible or newer-version codes are refused. The board holds 30 friends, each with a **Remove** link. Scores come from the codes people share, and nothing checks them online. The friends list moves with your save.
 
@@ -256,9 +334,9 @@ For development, serve the folder with `python3 -m http.server 8000`. Add `?noin
 
 The Safety route test in `tools/tests/safety-route.js` checks the course briefing, Controls, EXIT sign visibility, brake prompts, the rider crossing while seated and moving, and feedback for missing the lane. It uses keyboard and on-screen controls.
 
-The scouting test in `tools/tests/scouting.js` checks all nine courses, keyboard navigation, reduced motion, Safety tips, charging and rewinding glass and water effects. The mall frame check in `tools/tests/mall-frame.js` samples the main picture at the bail cue. `mall-water-motion.js` checks that the fountain flows on the title, in Scout and while aiming, and holds still with reduced motion.
+The scouting test in `tools/tests/scouting.js` checks the course picker, keyboard navigation, reduced motion, Safety tips, charging and rewinding glass and water effects. The mall frame check in `tools/tests/mall-frame.js` samples the main picture at the bail cue. `mall-water-motion.js` checks that the fountain flows on the title, in Scout and while aiming, and holds still with reduced motion.
 
-The 1.71 checks cover strikes and replay, Lane Party, Domino, the ten-stop Crown, all seven badge sweeps, Stunt School, short rebound taps, banter, moving camera depth and stale startup frames. Run `node --test tools/tests/*.test.mjs` for the unit checks.
+Run `node --test tools/tests/*.test.mjs` for unit checks and `bash tools/run-tests.sh` for the full browser and unit suite. See [the 2.0 checks](HANDOFF-2.0.md#verification).
 
 The 1.70 checks play both five-stop tours, including retries and score isolation (`risk-play.js`). Rules for health, perks, Style, rotation and repeat limits have separate tests in `risk-rules.test.mjs`.
 

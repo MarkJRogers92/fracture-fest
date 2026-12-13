@@ -234,7 +234,7 @@ const Airport = (() => {
         const z = FEED+i, y0=runY(z), y1=runY(z+1);
         const y = (y0+y1)/2, angle = Math.atan(y0-y1), len = Math.hypot(1,y1-y0);
         const rail = (dy,w,h,c,m) => piece(xf(new THREE.BoxGeometry(w,h,len+0.01),x,y+dy,z+0.5,angle),c,m,quiet);
-        rail(0.115,0.2,0.14,navy,mat); rail(0.17,0.215,0.044,gold,lamp);
+        rail(0.115,0.2,0.14,navy,mat); rail(0.18,0.23,0.054,gold,lamp);
         rail(0.8,0.12,0.09,steel,metal);
         if (i%2 === 0) box(x,y0+0.5,z,0.08,0.66,0.08,steel,metal,quiet);
         staticBox(x,y+0.3,z+0.5,0.1,0.54,len/2,surf.rail,rotation.setFromAxisAngle(V3(1,0,0), angle).clone());
@@ -498,8 +498,8 @@ const Airport = (() => {
         box(0,y,s*34,32,0.15,0.19,navy);
         box(s*16,y,0,0.17,0.16,68,navy);
       }
-      box(s*16,0.4,0,0.2,0.8,68,steel,metal);
-      box(0,0.4,s*34,32,0.8,0.2,steel,metal);
+      box(s*16,0.4,0,0.25,0.8,68,steel,metal);
+      box(0,0.4,s*34,32,0.8,0.25,steel,metal);
     }
   }
 

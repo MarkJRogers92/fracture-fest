@@ -1,6 +1,6 @@
 // Exercise the real settings, report, retry and subtitle flow. Recorded reads play
 // for real; device speech is stubbed, since the test browser may have no voices.
-// A last pass removes the recordings to prove "Every report" falls back to it.
+// Removing the recordings must never switch the rider to device speech.
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -26,7 +26,7 @@ const { chromium } = require('playwright');
     await page.goto(pathToFileURL(path.resolve(__dirname, '../../index.html')).href + '?nointro&balanceSeed=banter');
     await page.waitForFunction(() => window.FF, null, { timeout: 120000 });
     await page.evaluate(() => { FF.manualFrames = true; FF.AU.init(); FF.SFX.load(); });
-    await page.waitForFunction(() => FF.SFX.loaded() >= 50, null, { timeout: 60000 });
+    await page.waitForFunction(() => FF.SFX.loaded() >= 51, null, { timeout: 60000 });
     assert.equal(await page.locator('#banter').inputValue(), 'normal');
     const quotes = new Set();
     const keyOf = text => page.evaluate(async text => (await import('data:text/javascript,' + encodeURIComponent(
@@ -66,11 +66,11 @@ const { chromium } = require('playwright');
       await page.waitForTimeout(1550);
       const voiced = await page.evaluate(n => FF.Banter.voiced.slice(n), before);
       assert.deepEqual(voiced, pass === 2 || pass === 3 ? [await keyOf(result.quote)] : []);
-      assert.deepEqual(await page.evaluate(() => said), pass === 4 ? [[result.quote, 'en-GB', 0.4]] : []);
+      assert.deepEqual(await page.evaluate(() => said), []);
       await page.evaluate(() => { said.length = 0; });
       await page.evaluate(() => document.getElementById('coursesbtn').click());
     }
-    assert.equal(await page.evaluate(() => said.at(-1)), 'stop');
+    assert.deepEqual(await page.evaluate(() => said), []);
     assert.deepEqual(errors, []);
     console.log('PASS banter-ui');
   } finally { await browser.close(); }

@@ -12,28 +12,41 @@ const SFX = (() => {
   }
 
   // opts: gain, rate, vary (random pitch spread), delay (s), cool (per-sample cooldown, s), dry (skip the muffle)
-  function play(name, { gain = 1, rate = 1, vary = 0.06, delay = 0, cool = 0, dry = false } = {}) {
+  function play(name, { gain = 1, rate = 1, vary = 0.06, delay = 0, cool = 0, dry = false, cut=false, offset=0, span=0, glide=0 } = {}) {
     if (!AU.ctx) return null;
     load();
     const buffer = buffers[name];
     if (!buffer) return null;
     const now = AU.ctx.currentTime;
     if (cool && now - (last[name] ?? -99) < cool) return null;
-    last[name] = now;
-    recent.push(name); if (recent.length > 60) recent.shift();
+    if(!cut)last[name] = now;
+    recent.push(cut ? "effort_"+name : name); if (recent.length > 60) recent.shift();
     const src = AU.ctx.createBufferSource(), g = AU.ctx.createGain();
     src.buffer = buffer;
     src.playbackRate.value = rate * (1 + (Math.random() * 2 - 1) * vary);
     g.gain.value = gain;
     src.connect(g); g.connect(dry ? AU.dry : AU.out);
-    src.start(now + delay);
-    const length = buffer.duration / src.playbackRate.value;
+    const at=now+delay, speed=src.playbackRate.value;
+    const length = (span ? Math.min(span,buffer.duration-offset) : buffer.duration)/speed;
+    if(cut) {
+      // A short attack and a soft tail keep cuts and early landings click-free.
+      src.playbackRate.setValueAtTime(speed-glide/2,at);
+      src.playbackRate.linearRampToValueAtTime(speed+glide/2,at+length);
+      g.gain.setValueAtTime(0,at);
+      g.gain.linearRampToValueAtTime(gain,at+.009);
+      g.gain.setValueAtTime(gain,at+length-Math.min(.085,length*.3));
+      g.gain.linearRampToValueAtTime(0,at+length);
+      src.start(at,offset);src.stop(at+length);
+    }else src.start(at);
     return {
       length,
       stop(fade = 0.12) {
         const t = AU.ctx.currentTime;
-        g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0.0001, t + fade);
-        try { src.stop(t + fade + 0.02); } catch {}
+        if(t>=at+length)return;
+        const level=t<at?0:g.gain.value;
+        g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(level,t);
+        g.gain.linearRampToValueAtTime(0,Math.min(at+length,t+fade));
+        try { src.stop(Math.min(at+length,t + fade + 0.02)); } catch {}
       },
     };
   }
@@ -41,12 +54,6 @@ const SFX = (() => {
 
   // One voice and one crowd reaction at a time: overlapping screams turn to mush.
   let voiceUntil = 0, crowdUntil = 0, falling = null, roll = null, bed = null;
-  const lines = {
-    vo_head: 'Ohhh… my head…', vo_arm: 'Aaah! My arm!', vo_leg: 'My leg! My leeeeg!',
-    vo_back: 'Ohhh… my back… my back!', vo_breathe: 'Can’t… breathe…',
-    vo_okay: 'I’m okay! …I’m okay.', vo_meant: 'Totally… meant to do that.', vo_ow: 'Ow. Ow! Ow ow ow ow OW!',
-    vo_wagon: 'Are we there yet?!', vo_chair: 'This is NOT ergonomic!', vo_gurney: 'I said I was FINE!',
-  };
   // the mall's speakers, read out after some of their chimes
   const PA = {
     pa_aisle: 'Attention shoppers: clean-up on aisle five.',
@@ -74,25 +81,153 @@ const SFX = (() => {
     el.hidden = false;
     captionTimer = setTimeout(clearCaption, Math.max(1400, seconds * 1000));
   }
-  // The sample library is small. Keep the history across Retry, count only
-  // lines actually played, and let some runs go by without a spoken line.
-  const heard = new Map();
-  let attempt = 0, spoken = 0, current = null, lineTimer = 0;
-  const canSay = name => talking() && spoken < 2 && buffers[name] &&
-    attempt - (heard.get(name) ?? -10) >= 4 && AU.ctx.currentTime - (last[name] ?? -99) >= 35;
-  function voice(name, opts = {}) {
-    if (!AU.ctx || (lines[name] && !canSay(name))) return null;
-    const now = AU.ctx.currentTime;
-    if (now < voiceUntil && !opts.force) return null;
-    const h = play(name, { dry: true, vary: 0.08, ...opts });
+  // Track the audible rider so a second reaction cannot talk over the first.
+  let current = null;
+  function effortClip(name, opts) {
+    const h = play(name, { ...opts, dry: true, cut: true });
     if (h) {
       cutPA();
-      if (opts.force) { current?.stop(0.06); falling = null; }
       current = h;
-      voiceUntil = now + (opts.delay ?? 0) + h.length;
-      if (lines[name]) { heard.set(name, attempt); spoken++; caption(lines[name], h.length); }
+      voiceUntil = AU.ctx.currentTime + opts.delay + h.length;
     }
     return h;
+  }
+  // The three rider skins share one actor. Never substitute a bystander,
+  // older stock yell or device voice. Each slot is from a Rider recording.
+  // [source key, vowel start, vowel end, play length, gain, glide]
+  const efforts = {
+    hup:    ['865e684d',.695,.863,.21,.73,.06],
+    grunt:  ['db6482b2',2.49,2.65,.22,.89,-.08],
+    oh:     ['c9dea388',.28,.41,.24,.76,-.03],
+    gasp:   ['fe0f89cf',1.60,1.74,.19,.64,.08],
+    heave:  ['0be1d468',.555,.705,.24,.83,-.07],
+    yip:    ['99bac62d',.30,.46,.22,.68,.05],
+    holler: ['8feb9030',.192,.414,.53,1.04,.08],
+    wobble: ['4f61a1a5',.25,.41,.38,.97,-.10],
+    panic:  ['6cc87b86',.13,.31,.43,1.02,.06],
+    yelp:   ['3aa3b731',.31,.445,.28,1.05,.04],
+    moan:   ['3aad4908',1.665,1.915,.43,.91,-.08],
+    groan:  ['3f2e8c5d',1.15,1.345,.32,.92,-.09],
+    howl:   ['8cada690',.565,.695,.31,1.14,-.07],
+    drop:   ['675d0215',1.26,1.46,.47,1.02,-.12],
+  };
+  const effortIds = Object.keys(efforts);
+  const pools = {
+    launch:['hup','oh','gasp','heave','yip'],
+    bail:['holler','yelp','wobble','panic','howl'],
+    drop:['drop','panic','wobble','yelp','holler'],
+    rebound:['yip','heave','oh','hup'],
+    bump:['grunt','groan','moan','yelp'],
+    impact:['howl','yelp','groan','wobble']
+  };
+  // Least recently heard first, with random tie breaks. Retry resets the
+  // flight but retains these histories. Sound variation never uses runRandom.
+  const used={}, prior={}, reactions=[];
+  let serial=0, latest='', inFlight=false, bounced=false, lastBig=-99, lastBump=-99;
+  function effort(kind, pitch=1, strength=1, delay=0){
+    const ctx=AU.ctx;
+    if(!ctx || ctx.state==='suspended'||settings.reactions==='off'||!settings.volume||
+       (settings.reactions==='light'&&['launch','drop','bump'].includes(kind)))return;
+    const now=ctx.currentTime;
+    if(now<voiceUntil||kind==='bump'&&now-lastBump<.85)return;
+    if(!buffers.rider_v1)return;
+    const pool=pools[kind];
+    const valid=pool.filter(id=>efforts[id][0]!==prior[kind]&&efforts[id][0]!==latest);
+    const choices=valid.length?valid:pool.filter(id=>efforts[id][0]!==prior[kind]);
+    if(!choices.length)return;
+    // A yelp at bail and a yelp at impact can share the same take. Prefer
+    // two intervening source recordings, even across different events.
+    const spaced=choices.filter(id=>serial-(used[efforts[id][0]]??-9)>=2);
+    const available=spaced.length?spaced:choices;
+    const age=id=>used[kind+id]||0, oldest=Math.min(...available.map(age));
+    const fresh=available.filter(id=>age(id)===oldest);
+    const id=fresh[Math.floor(Math.random()*fresh.length)];
+    const [name,,,span,level,glide]=efforts[id];
+    const offset=launchCalls.length*1.6+effortIds.indexOf(id)*.6;
+    const h=effortClip('rider_v1',{offset,span,glide,delay,
+      rate:pitch,gain:level*strength,vary:.018});
+    if(!h)return;
+    used[name]=used[kind+id]=++serial;prior[kind]=latest=name;
+    if(kind==='impact')lastBig=now;
+    if(kind==='bump')lastBump=now;
+    if(['launch','bail','drop','rebound'].includes(kind))falling=h;
+    reactions.push([kind,id,name]);if(reactions.length>32)reactions.shift();
+    return h;
+  }
+  // [source key, in, out, role, caption]. See tools/audio/launch.py.
+  const launchCalls = [
+    ["915106c3", 2.26, 3.47, "Rider", "Big mistake."],
+    ["b6c9f04a", 0, 1.53, "Rider", "I have a coupon for this."],
+    ["fa78ffdb", 1.55, 2.16, "Rider", "Great."],
+    ["d775bdb8", 0, 1.22, "Rider", "I got sponsored!"],
+    ["24b19948", 2.57, 3.88, "Rider", "Is that a bad sign?"],
+    ["f58c7a03", 0, 1.43, "Rider", "I’m on a first date."],
+    ["c508a10d", 0, 0.91, "Rider", "Look at that."],
+    ["16f075d2", 1.76, 2.65, "Rider", "Give me a second."],
+    ["3183ea37", 2.23, 3.65, "Rider", "Tell me we’ve got time."],
+    ["f1dc6e81", 1.87, 3.12, "Rider", "Everybody look away."],
+    ["4005d540", 1.48, 3.06, "Rider", "You’ll love the after."],
+    ["3cc28ecb", 0, 1.51, "Rider", "Never doubted myself."],
+    ["6fc08767", 0, 1.27, "Rider", "I see two of you."],
+    ["05b169ff", 3.03, 4.26, "Rider", "I don’t care for that."],
+    ["6644977a", 3.38, 4.59, "Rider", "Somebody write that down."],
+    ["cdc9e2c5", 0, 1.59, "Rider", "I said I was done."]
+  ];
+  let callGap = 0, lastCall = null;
+  const launchKey = 'ff-launch-v1';
+  let callHistory = [];
+  try {
+    const saved = JSON.parse(localStorage.getItem(launchKey));
+    if (Array.isArray(saved)) callHistory = [...new Set(saved.filter(key => launchCalls.some(c => c[0] === key)))];
+  } catch {}
+  function launchVoice() {
+    if (!talking() || settings.reactions !== 'full' || !settings.volume ||
+        !buffers.rider_v1 || AU.ctx?.state !== 'running' || AU.ctx.currentTime < voiceUntil) return false;
+    if (callGap > 0) { callGap--; return false; }
+    // On a new cycle exclude the last line, even after a reload.
+    const last = callHistory.at(-1);
+    if (callHistory.length === launchCalls.length) callHistory = [];
+    const deck = launchCalls.filter(c => !callHistory.includes(c[0]) && c[0] !== last);
+    const call = deck[Math.floor(Math.random()*deck.length)];
+    const [key, start, end, speaker, text] = call;
+    const h = play('rider_v1', { dry:true, cut:true, offset:launchCalls.indexOf(call)*1.6,
+      span:end-start, gain:.84, vary:.015 });
+    if (!h) return false;
+    cutPA();
+    current = lastCall = h;
+    voiceUntil = AU.ctx.currentTime + h.length;
+    caption(text, h.length);
+    callGap = 1 + Math.floor(Math.random()*3);
+    callHistory = callHistory.filter(k => k !== key).slice(1-launchCalls.length);
+    callHistory.push(key);
+    try { localStorage.setItem(launchKey, JSON.stringify(callHistory)); } catch {}
+    Banter.reserve(key);
+    reactions.push(['launch',key,speaker]); if (reactions.length > 32) reactions.shift();
+    return true;
+  }
+  function stopCall() {
+    if (!lastCall) return;
+    if (current === lastCall) {
+      current.stop(.04); current = null; voiceUntil = 0; clearCaption();
+    }
+    lastCall = null;
+  }
+  function takeoff(charge){
+    inFlight=bounced=false;
+    if (launchVoice()) return;
+    effort('launch',.98+.04*charge,.74+.26*charge);
+  }
+  function descend(air,vy){
+    if(!inFlight||air<.65||vy> -2.8||!AU.ctx||AU.ctx.currentTime<voiceUntil+.14)return;
+    inFlight=false;
+    effort('drop',vy< -9?1.025:.98);
+  }
+  function rebound(){
+    if(bounced)return;
+    bounced=true;inFlight=false;
+    // An existing spoken line or major injury takes priority.
+    if(falling)stopFall(.04);
+    effort('rebound',1.04,1,.045);
   }
   function crowd(name, opts = {}) {
     if (!AU.ctx || AU.ctx.currentTime < crowdUntil) return null;
@@ -108,28 +243,23 @@ const SFX = (() => {
     }
   }
   function endLines() {
-    clearTimeout(lineTimer);
-    current?.stop(0.05); current = falling = null;
-    voiceUntil = 0;
+    current?.stop(0.05); current = falling = lastCall = null;
+    voiceUntil = 0;inFlight=bounced=false;
     cutPA(); clearCaption();
   }
-  function line(name, after = 0, opts = {}) {
-    if (!AU.ctx || !canSay(name)) return false;
-    clearTimeout(lineTimer);
-    const wait = Math.max(0, voiceUntil - AU.ctx.currentTime) + after;
-    lineTimer = setTimeout(() => {
-      if (G.state !== 'title' && G.state !== 'report' && AU.ctx.state !== 'suspended')
-        voice(name, { gain: 0.95, vary: 0.03, ...opts });
-    }, wait * 1000);
-    return true;
+  function landingCaption(text, duration) {
+    cutPA();
+    caption(text, duration);
   }
-  const PART_LINE = p => /head|neck/.test(p) ? 'vo_head' : /Arm|hand|forearm/i.test(p) ? 'vo_arm' : /thigh|shin|foot/.test(p) ? 'vo_leg'
-    : /pelvis|spine|abdomen/.test(p) ? 'vo_back' : /chest/.test(p) ? 'vo_breathe' : null;
 
   return {
+    takeoff,descend,rebound,reactions,landingCaption,stopCall,
+    voiceBusy: () => AU.ctx && AU.ctx.currentTime < voiceUntil,
     load, play, clearCaption, endLines, recent, loaded: () => Object.keys(buffers).length,
     banterChanged() {
       if (!talking()) endLines();
+      if(settings.reactions!=='full'||!settings.volume)stopCall();
+      if(settings.reactions==='off')stopFall(.045);
       Banter.prepare();
     },
     // a bone gives way: the snap, then (for the big ones) the scream and the crowd
@@ -139,20 +269,16 @@ const SFX = (() => {
       play(torso ? 'ribs' : 'crack1', { gain: big ? 1 : 0.7, rate: heavy ? 0.85 : 1.08, vary: 0.1 });
       if (big) play('crack2', { gain: 0.55, rate: heavy ? 0.8 : 1, delay: 0.035, vary: 0.12 });
       if (big) {
-        // in the X-ray slow motion the scream drops an octave-ish with the clock
         // the scream cuts off the falling yell, but a second break inside 4 s only gets a grunt
         stopFall(0.05);
-        const yelled = voice('scream', { cool: 4, rate: xray ? 0.62 : 1, gain: 0.95, delay: xray ? 0.05 : 0.08 });
-        if (!yelled) voice('oof', { gain: 0.7, delay: 0.04, cool: 0.6 });
-        crowd('ooh', { gain: 0.7, delay: xray ? 0.55 : 0.3 });
-        // then, once the scream is out, the complaint about what just broke
-        const what = PART_LINE(part); if (what) line(what, xray ? 0.9 : 0.35);
-      } else if (Math.random() < 0.7) voice('oof', { gain: 0.85, delay: 0.05 });
+        if(AU.ctx && AU.ctx.currentTime-lastBig>=4)effort('impact',xray ? .95 : 1,1,xray ? .05 : .08);
+        else effort('bump',.96,.83,.05);
+      } else if (Math.random() < 0.7) effort('bump',1,1,.05);
     },
     // a heavy unbroken hit: fleshy slap, maybe a grunt
     bodyHit(speed, surfaceName, quiet) {
       if (!quiet && speed > 6.5) play('slam', { gain: clamp((speed - 5) / 8, 0.3, 1), rate: rand(0.85, 1.05), cool: 0.12 });
-      if (!quiet && speed > 5.5 && Math.random() < 0.45) { if (speed > 8 && Math.random() < 0.3) line('vo_ow', 0.15); else voice('oof', { gain: 0.75 }); }
+      if (!quiet && speed > 5.5 && Math.random() < 0.36) effort('bump',1,.88);
       const name = /car|bus|windshield/i.test(surfaceName) ? 'car' : /bench|pallet|box|crate/i.test(surfaceName) ? 'bench'
         : /foam|cushion|padding/i.test(surfaceName) ? 'foam' : null;
       if (name && speed > 3) play(name, { gain: clamp(speed / 10, 0.35, 1), cool: 0.18, vary: 0.1 });
@@ -213,7 +339,7 @@ const SFX = (() => {
     // a PA announcement: every line once, in a shuffled order, before any repeats. It waits for the next chime rather
     // than talk over the rider, and the rider can still yell over it.
     announce() {
-      if (!AU.ctx || !talking() || G.state === 'report' || AU.ctx.currentTime < voiceUntil) return null;
+      if (!AU.ctx || !talking() || Banter.landingActive() || G.state === 'report' || AU.ctx.currentTime < voiceUntil) return null;
       if (!paQueue.length) {
         paQueue = Object.keys(PA).filter(n => buffers[n]);
         for (let i = paQueue.length - 1; i > 0; i--) {
@@ -228,27 +354,20 @@ const SFX = (() => {
       if (h) { cutPA(); announcement = h; paLast = name; if (G.state !== 'title') caption('PA: ' + PA[name], h.length); }
       return h ?? null;
     },
-    fall() {
-      stopFall(0.05);
-      // The ride-specific first-fall complaint also observes the retry cooldown.
-      const ride = 'vo_' + Vehicles.current.id;
-      if (buffers[ride] && voice(ride, { gain: 0.95, vary: 0.03, force: true })) return;
-      if (Math.random() < 0.6) falling = voice('fall', { gain: 0.7, rate: rand(0.92, 1.1), cool: 7 });
+    fall(perfect=false) {
+      stopFall(0.035);inFlight=true;
+      effort('bail',perfect ? 1.025 : .98,1,.038);
     },
-    land(speed) { if (speed > 3) stopFall(0.08); },
+    land(speed) { if (speed > 3) {inFlight=false;stopFall(.04)} },
     stopFall,
     bulletTime(deep) { play('bullet', { gain: deep ? 0.9 : 0.6, rate: deep ? 0.85 : 1, dry: true, vary: 0, cool: 1 }); },
     spin(rate) { play('whoosh', { gain: 0.42, rate: clamp(rate, 0.75, 1.35), vary: 0.08, cool: 0.12 }); },
-    knockout() { play('birds', { gain: 0.55, dry: true, cool: 3 }); line('vo_head', 0.6); },
-    // the rider comes to rest: a verdict on how it went
+    knockout() { play('birds', { gain: 0.55, dry: true, cool: 3 }); },
     settle(run, knockedOut) {
-      if (knockedOut) return;
-      if (run.fractures === 0 && run.injuries.length <= 2) line('vo_okay', 0.2);
-      else if ((run.tricks?.length || run.huck) && Math.random() < 0.6) line('vo_meant', 0.3);
-      else if (run.fractures <= 3 && Math.random() < 0.7) line('vo_ow', 0.25);
+      if (!knockedOut) Banter.landing(run);
     },
     cheer(gain = 0.6, delay = 0) { crowd('cheer', { gain, delay }); },
     ooh(gain = 0.6, delay = 0) { crowd('ooh', { gain, delay }); },
-    reset() { endLines(); Banter.stop(); crowdUntil = spoken = 0; attempt++; },
+    reset() { endLines(); Banter.stop(); crowdUntil = 0; },
   };
 })();

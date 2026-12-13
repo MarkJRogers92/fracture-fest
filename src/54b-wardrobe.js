@@ -12,10 +12,12 @@ const Wardrobe = (() => {
     crown: { slot: 'hat', name: 'Golden Crown', blurb: 'For the chief of the crash ward.', price: 350, unlock: { rank: 10, achievement: 'complete-skeleton' }, model: 'meshy-crown-glb' },
     bandage: { slot: 'hat', name: 'Head Bandage', blurb: 'Earned the hard way. Ten bones of it.', price: null, unlock: { achievement: 'bone-collector' } },
     halo: { slot: 'hat', name: 'Ortho Halo', blurb: 'Four pins, one crown of steel.', price: null, unlock: { achievement: 'iron-patient' } },
+    victory: { slot: 'hat', name: 'Victory Lap Helmet', blurb: 'Racing stripes and matching No. 05 cart plates. Looks only.', price: null, unlock: { finishers: 5 } },
     iv: { slot: 'back', name: 'IV Drip Pole', blurb: 'Stays hydrated through every landing.', price: 140 },
     wings: { slot: 'back', name: 'Cardboard Wings', blurb: 'Lift not included. Tape very much included.', price: 160 },
     rocket: { slot: 'back', name: 'Rocket Pack', blurb: 'Sparks when you bail. Thrust sold separately.', price: 240, model: 'meshy-rocket-glb' },
     cape: { slot: 'back', name: 'Hospital Gown Cape', blurb: 'Open at the back, as is tradition.', price: null, unlock: { achievement: 'every-ride' } },
+    scarf: { slot: 'back', name: 'Checkered Scarf', blurb: 'Cross the finish line. Keep the flag.', price: null, unlock: { finishers: 1 } },
     navy: { slot: 'film', name: 'Classic Navy', blurb: 'The film the ward has always used.', price: 0 },
     phosphor: { slot: 'film', name: 'Phosphor Green', blurb: 'An old monitor in a dark basement.', price: 120 },
     amber: { slot: 'film', name: 'Thermal Amber', blurb: 'Every bone glows like a hot coal.', price: 180 },
@@ -29,10 +31,20 @@ const Wardrobe = (() => {
   let leavePeek = null;
 
   const isItem = id => typeof id === 'string' && Object.hasOwn(ITEMS, id);
+  function finishers() {
+    // The first read of equipped items happens before Hall has initialized.
+    try { return Hall.unlocked(); } catch {}
+    try {
+      const medals = JSON.parse(localStorage.getItem('ff-hall-v1'))?.medals;
+      if (medals && typeof medals === 'object' && !Array.isArray(medals)) return Object.keys(medals).length;
+    } catch {}
+    return 0;
+  }
   function unlocked(id) {
     if (!isItem(id)) return false;
     const rule = ITEMS[id].unlock;
     if (!rule) return true;
+    if (rule.finishers) return finishers() >= rule.finishers;
     // Rank and Stats load after this module: while the page is still starting up they cannot be asked yet
     const ask = fn => { try { return fn(); } catch { return false; } };
     if (rule.rank !== undefined && ask(() => typeof Rank !== 'undefined' && Rank.index() >= rule.rank)) return true;
@@ -48,7 +60,7 @@ const Wardrobe = (() => {
     try {
       const saved = JSON.parse(localStorage.getItem(KEY));
       if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return;
-      if (Array.isArray(saved.owned)) for (const id of saved.owned) if (isItem(id)) owned.add(id);
+      if (Array.isArray(saved.owned)) for (const id of saved.owned) if (isItem(id) && !ITEMS[id].unlock?.finishers) owned.add(id);
       const want = saved.equipped && typeof saved.equipped === 'object' ? saved.equipped : {};
       for (const slot of SLOTS) if (want[slot] !== undefined && fits(want[slot], slot) && (want[slot] === null || has(want[slot]))) equipped[slot] = want[slot];
     } catch { /* a broken save falls back to nothing owned */ }
@@ -107,6 +119,7 @@ const Wardrobe = (() => {
   function lockText(id) {
     if (unlocked(id)) return null;
     const rule = ITEMS[id].unlock;
+    if (rule.finishers) return rule.finishers === 1 ? 'Find a finisher' : 'Find 5 finishers';
     if (rule.rank !== undefined) return typeof Rank !== 'undefined' ? `Reach ${Rank.RANKS?.[rule.rank]?.[0] ?? 'Chief of Crash'}` : 'Reach Chief of Crash';
     return `Earn ${ACHIEVEMENT_NAMES[rule.achievement] ?? 'an achievement'}`;
   }
@@ -149,7 +162,8 @@ const Wardrobe = (() => {
       const item = ITEMS[id];
       row.querySelector('.ward-try').addEventListener('click', () => {
         tryOn(id);
-        say(equipped[item.slot] === id ? `Wearing ${item.name}.` : has(id) ? `Trying on ${item.name}. Wear it to keep it on.` : `Trying on ${item.name}. Buy to keep it.`);
+        const action = has(id) ? 'Wear it to keep it on' : lockText(id) || 'Buy to keep it';
+        say(equipped[item.slot] === id ? `Wearing ${item.name}.` : `Trying on ${item.name}. ${action}.`);
       });
       row.querySelector('.ward-act').addEventListener('click', () => {
         if (equipped[item.slot] === id) { if (item.slot !== 'film' && wear(null, item.slot)) say(`${item.name} taken off.`); return; }

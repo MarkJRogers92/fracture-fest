@@ -167,6 +167,8 @@ const Destruction = (() => {
   function reset() {
     kicked.clear();
     events = []; pending.clear(); fragile.clear(); loose.clear();
+    Backlot.reset(events);
+    SurfaceFX.reset(events);
     perk = Circuit.has('butterfingers');
     dent = null; damage = 0; lastDent = -1;
     if (RUN) { RUN.wrecks = RUN.scattered = 0; RUN.smashChain = null; }
@@ -205,6 +207,8 @@ const Destruction = (() => {
   }
 
   function flush() {
+    Backlot.enter(events,fragments,link);
+    SurfaceFX.step();
     if (dent) {
       const p = world.getCollider(dent.cart).translation();
       point.copy(p).sub(cartBody.translation()).applyQuaternion(rot.copy(cartBody.rotation()).invert());
@@ -221,6 +225,7 @@ const Destruction = (() => {
     for (const [target, { impulse, part }] of pending) {
       const { b, mesh, spec } = target;
       if (!b.isEnabled()) continue;
+      if (RUN.odKit?.baggage && DriveKit.protectedCargo(b)) continue;
       if (spec && impulse >= rules[spec.kind][0] * (perk ? 0.6 : 1)) {
         const position = V3().copy(b.translation());
         rot.copy(b.rotation());
@@ -229,6 +234,7 @@ const Destruction = (() => {
         b.setEnabled(false); mesh.visible = false;
         events.push({ t: G.simT, mesh, pieces: fragments(spec, position, rot, velocity) });
         RUN.wrecks++;
+        if(RUN.odKit?.jackpad)DriveKit.pad(position);
         if(Circuit.care && !part && !G.riderAttached && RUN.sent)RUN.cartWrecks++;
         if (!isSafety() && !Daily.active && !Career.active) {
           const [, points, label] = rules[spec.kind], mult = comboMult(), pts = Math.round(points * mult * hypeMult());
@@ -250,6 +256,9 @@ const Destruction = (() => {
   // Playback uses the same clock as the live run, including slow motion, so
   // seeking backwards heals the cart and puts a broken prop back in view.
   function update(t = G.simT, log = events) {
+    Backlot.draw(log,t);
+    SurfaceFX.draw(log,t);
+    DriveKit.drawPads(log,t);
     if (visibleLog !== log) {
       // A personal best might never have hit a static bench that was hidden
       // during the latest run. Static scenery isn't in replay pose snapshots.

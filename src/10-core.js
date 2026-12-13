@@ -91,7 +91,9 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene();
 // Spend more of the depth buffer on the course. The closest chase camera
 // still clears the cart. Stable trades a little extra near clearance for depth.
-const CAMERA_NEAR = 0.18;
+// Extra precision on high density displays. The nearest helmet and chase
+// camera stay on the visible side of the plane.
+const CAMERA_NEAR = devicePixelRatio>=1.5 ? 0.225 : 0.18;
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, CAMERA_NEAR, 900);
 camera.position.set(14, 9, 4);
 

@@ -1,6 +1,6 @@
 // Acceptance test for 1.38: each new ride has its own sounds.
 // - The wagon, office chair and gurney play their own rolling loop while moving, and it stops at the report.
-// - The first fall of a run is the ride's own complaint (with its caption) instead of the plain yell.
+// - The first fall uses a wordless effort instead of a fixed ride-specific line.
 // - A crash with the ride uses the ride's own hit when the crash is hard enough to sound.
 // - The cart keeps the synth rattle only: no loop.
 const assert = require('node:assert/strict');
@@ -17,15 +17,15 @@ const starsFixture = n => JSON.stringify({ plaza: { best: 1, cleared: Array.from
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.addInitScript(fixture => {
-      localStorage.setItem('ff-settings-v1', JSON.stringify({ quality: 'performance', rider: 'classic', motion: false, captions: true }));
+      localStorage.setItem('ff-settings-v1', JSON.stringify({ quality: 'performance', rider: 'classic', motion: false, captions: true, banter: 'reports' }));
       localStorage.setItem('ff-course-records-v1', fixture);
     }, starsFixture(12));
     await page.goto(pathToFileURL(path.resolve(__dirname, '../../index.html')).href + '?nointro&balanceSeed=sounds');
     await page.waitForFunction(() => window.FF, null, { timeout: 120000 });
     await page.evaluate(() => { FF.manualFrames = true; FF.AU.init?.(); FF.SFX.load(); });
-    await page.waitForFunction(() => FF.SFX.loaded() >= 33, null, { timeout: 60000 });
+    await page.waitForFunction(() => FF.SFX.loaded() >= 52, null, { timeout: 60000 });
     for (const ride of ['wagon', 'chair', 'gurney', 'cart']) {
-      await page.click(`[data-ride="${ride}"]`); await page.click('[data-course="plaza"]');
+      await page.click('#ride-change'); await page.click(`[data-ride="${ride}"]`); await page.click('#venue-change'); await page.click('[data-course="plaza"]');
       const r = await page.evaluate(async () => {
         FF.SFX.recent.length = 0;
         document.getElementById('startbtn').click(); FF.advance(0.2, 30, false);
@@ -48,8 +48,9 @@ const starsFixture = n => JSON.stringify({ plaza: { best: 1, cleared: Array.from
         assert.ok(!r.recent.some(n => /^(roll|hit|vo)_(wagon|chair|gurney)$/.test(n)), 'the cart plays no ride sounds');
       } else {
         assert.equal(r.rolling, `roll_${ride}`, `${ride} rolls with its own loop`);
-        assert.ok(r.recent.includes(`vo_${ride}`), `${ride} yells its own line on the fall`);
-        assert.ok(r.caption.length > 0, `${ride} line has a caption`);
+        assert.ok(r.recent.some(n => n.startsWith('effort_')), 'wordless rider effort');
+        assert.ok(!r.recent.some(n => n.startsWith('vo_')), 'no stock complaint');
+        assert.equal(r.caption, '', 'no subtitle for a wordless bail');
         assert.ok(!r.recent.includes('cart'), `${ride} never plays the cart's crash`);
       }
       assert.equal(r.after, '', 'the loop stops by the report');

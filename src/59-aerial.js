@@ -184,7 +184,7 @@ const Aerial = (() => {
     const trick = flail && steer > 0.3;
     // Bullet Time (the Arcade mutator) is where doubles live: held tricks spin faster and draw the reserve slower
     const bullet = trick && bulletTime();
-    const cost = (trick ? 0.95 * (bullet ? BULLET_COST : 1) : steer * 0.78 + (flail ? 0.48 : 0)) * (Circuit.has("battery") ? .7 : 1);
+    const cost = (trick ? 0.95 * (bullet ? BULLET_COST : 1) : steer * 0.78 + (flail ? 0.48 : 0)) * (Circuit.has("battery") ? .7 : 1) * (RUN.odKit ? DriveKit.energy(RUN.odKit,trick,flail) : 1);
     if (cost < 0.03) return;
 
     const applied = Math.min(h, timeLeft / cost);
@@ -195,7 +195,7 @@ const Aerial = (() => {
     air.side = side / Math.max(1, magnitude);
     air.lean = lean / Math.max(1, magnitude);
     const c = Math.cos(yaw), s = Math.sin(yaw);
-    const drive = (isSafety() ? 7.2 * Gear.airControl() : Circuit.has('flyer') ? 11.5 : 8.2) * (trick ? 0.5 : 1);
+    const drive = (isSafety() ? 7.2 * Gear.airControl() : Circuit.has('flyer') ? 11.5 : 8.2) * (trick && !RUN.odKit?.jet ? 0.5 : 1) * (RUN.odKit ? DriveKit.steer(RUN.odKit) : 1);
     const ix = (-c * air.side + s * air.lean * 0.84) * drive * applied;
     const iz = (s * air.side + c * air.lean * 0.84) * drive * applied;
     if (steer > 0.1) {
@@ -217,7 +217,7 @@ const Aerial = (() => {
     // Finishing assist: once a held trick is most of the way round its current turn, the spin speeds up so a
     // flip held through an ordinary perfect-bail hang lands instead of stalling just short.
     const finish = trick ? finishBoost() : { pitch: 1, roll: 1 };
-    const spin = bullet ? BULLET_SPIN : trick && Circuit.has('gymnast') ? 1.25 : 1;
+    const spin = (bullet ? BULLET_SPIN : trick && Circuit.has('gymnast') ? 1.25 : 1) * (trick && RUN.odKit?.dizzy ? 1.4 : 1);
     const roll = air.side * (flail ? 6.1 : 1.1) * finish.roll * spin + rollWobble;
     const pitch = air.lean * (flail ? 5.9 : 0.9) * finish.pitch * spin + pitchWobble;
     const blend = 1 - Math.exp(-(flail ? 6.1 : 2.5) * applied * Math.max(finish.pitch, finish.roll));
@@ -276,13 +276,13 @@ const Aerial = (() => {
   // The in-air key card: what each input does, lit while it is held.
   function drawKeys() {
     const touch = matchMedia('(pointer: coarse)').matches;
-    const mode = (isSafety() ? 'safety' : 'arcade') + (touch ? '-touch' : '');
+    const mode = (isSafety() ? 'safety' : 'arcade') + (G.padSeen ? '-pad' : touch ? '-touch' : '');
     if (mode !== keysFor) {
       keysFor = mode;
-      const act = touch ? (isSafety() ? 'Brace' : 'Flail') : 'Space';
+      const act = G.padSeen ? 'A' : touch ? (isSafety() ? 'Brace' : 'Flail') : 'Space';
       const rows = isSafety()
-        ? [['steer', '<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd>', 'steer'], ['act', `<kbd>${act}</kbd>`, 'brace']]
-        : [['act', `hold <kbd>${act}</kbd> +`, ''], ['up', '<kbd>↑</kbd>', 'front flip'], ['down', '<kbd>↓</kbd>', 'back flip'], ['side', '<kbd>←</kbd><kbd>→</kbd>', 'roll']];
+        ? [['steer', G.padSeen ? '<kbd>Left stick</kbd>' : '<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd>', 'steer'], ['act', `<kbd>${act}</kbd>`, 'brace']]
+        : [['act', `hold <kbd>${act}</kbd> +${G.padSeen ? ' left stick' : ''}`, ''], ['up', '<kbd>↑</kbd>', 'front flip'], ['down', '<kbd>↓</kbd>', 'back flip'], ['side', '<kbd>←</kbd><kbd>→</kbd>', 'roll']];
       airKeys.innerHTML = rows.map(([id, keys, label]) => `<span data-k="${id}">${keys}${label ? ` <b>${label}</b>` : ''}</span>`).join('');
       for (const el of airKeys.children) keyChips[el.dataset.k] = el;
       for (const id of Object.keys(keyChips)) if (!airKeys.contains(keyChips[id])) delete keyChips[id];
@@ -317,6 +317,10 @@ const Aerial = (() => {
         airCall.textContent = shot.match ? `Landing: ${shot.label} ✓` : `Landing: ${shot.label} · want ${CalledShot.want}`;
         airCall.dataset.k = shot.match ? 'want' : 'meh';
       }
+    }
+    if (call && point && RUN.rescue && SafetyMat.current && !RUN.safe?.target && landIn > 0.35) {
+      const miss = point.x - SafetyMat.current.x;
+      if (Math.abs(miss) > SafetyMat.W/2) airCall.textContent += miss > 0 ? ' · Steer right →' : ' · ← Steer left';
     }
     airCall.hidden = !call;
     if (point && (!showGuide || xray)) { marker.visible = false; arc.visible = false; spotted = false; return; }
@@ -358,7 +362,7 @@ const Aerial = (() => {
     read: () => ({ ...air }),
     airborne: () => air.airborne,
     tipping: () => air.tip,
-    tumble,
+    tumble, spinWhole,
     recover() {
       tumble(0); tipped=true;
       spinWhole(0,0,.82);

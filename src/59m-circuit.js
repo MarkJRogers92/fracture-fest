@@ -47,22 +47,76 @@ const Circuit = (() => {
       #circuit #crown-roll{font-size:12px;padding-inline:9px}
     }
   `;
+  css.textContent+=`
+    #circuit #wreck-card{background:#fbae3b;color:#132239;display:flex;align-items:center;text-align:left;padding:10px 18px;gap:18px;position:relative;isolation:isolate;border-radius:10px;margin:0 0 12px;border:1px solid #ffdc74;width:100%;font:700 14px/1.25 Inter,sans-serif;overflow:hidden}
+    #wreck-card:before{content:"";position:absolute;inset:0;z-index:-1;background:repeating-conic-gradient(from 11deg at 85% 75%,#ffcc57 0deg 12deg,transparent 12deg 27deg);mask-image:linear-gradient(to left,black,transparent 58%)}
+    #wreck-card svg{width:16%;max-height:81px;flex:none}
+    #wreck-card strong{display:block;font:clamp(17px,3.6vw,29px)/1.05 Bungee;letter-spacing:-.035em;margin:2px 0 4px}
+    #circuit #wreck-card small{color:#73291e}
+    #circuit #wreck-card:hover{background:#ffc456}
+    #circuit .wr-lead{color:#e3ebf9;font:500 16px/1.45 Inter;margin:0 0 17px}
+    #circuit .wr-lead b{color:#ffc356}
+    .wr-select{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    #circuit .wr-select button{border:1px solid #71849d;border-radius:9px;overflow:hidden;text-align:left;padding:0;background:#1d324b;color:white;font:500 14px/1.38 Inter;display:flex;flex-direction:column}
+    #circuit .wr-select button:hover{background:#284361;border-color:#ffe48a}
+    #circuit .wr-select svg{width:100%;height:100px;display:block;background:#0c1d31}
+    .wr-select span{display:flex;flex-direction:column;align-items:flex-start;padding:12px 15px;flex:1}
+    .wr-select b{font:400 20px/1.13 Bungee;letter-spacing:-.02em;margin:0 0 6px}
+    .wr-select em,.wr-book em{color:#ffcf69;font:800 13px/1.3 Inter;display:block;padding:9px 0 0;margin-top:auto}
+    .wr-book{margin-top:16px;border-top:1px solid #ffffff40;color:#d3dfeb;font:500 14px/1.4 Inter}
+    .wr-book summary{cursor:pointer;color:#ffcf69;font-weight:800;padding:16px 0}
+    .wr-book p{margin:0 0 12px}
+    .wr-book div{border-top:1px solid #fff3;padding:11px 0}
+    .wr-book :is(b,strong,span){display:block}
+    .wr-book b{color:white;font-size:16px}
+    .wr-book strong{color:#8bf7d6}
+    #circuit .wr-routes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    #circuit .wr-routes :is(#tv-start,#overdrive-card){background:#1c2d49;color:#fff;border:1px solid #536982;box-shadow:none;margin:0;text-align:left;padding:7px 12px;display:grid;grid-template-columns:27% 1fr;grid-template-rows:auto auto;gap:1px 10px;align-items:center}
+    #circuit .wr-routes :is(#tv-start,#overdrive-card):hover {background:#2b405d}
+    #circuit .wr-routes :is(#tv-start,#overdrive-card)>b,#circuit .wr-routes #tv-start small{display:none}
+    #circuit .wr-routes strong{font:400 clamp(16px,2.4vw,20px)/1.1 Bungee;transform:none;letter-spacing:-.035em;color:#ffdc77;margin:0 0 3px;align-self:end}
+    #circuit .wr-routes #overdrive-card strong{color:#cff98a}
+    #circuit .wr-routes #overdrive-card svg,#circuit .wr-routes .tv-art{width:100%;grid-row:1/3;min-height:48px;border-radius:5px;clip-path:none}
+    #circuit .wr-routes span:not(.tv-art){color:#e2eafa;padding:0;font:600 13px/1.25 Inter}
+    #circuit .wr-routes #overdrive-card span{align-self:start}
+    #circuit .wr-routes #tv-start>span:nth-child(2){grid-row:1/3}
+    #circuit .wr-routes span:after{content:none}
+    @media(max-width:600px){
+      #circuit #wreck-card{padding:11px 8px;gap:7px;font-size:12px}
+      #circuit #wreck-card strong{font-size:clamp(15px,4.2vw,20px)}
+      #circuit .wr-routes :is(#tv-start,#overdrive-card){display:flex;justify-content:center;flex-direction:column;padding:8px 4px;gap:0;text-align:center}
+      #circuit .wr-routes :is(#tv-start,#overdrive-card) :is(.tv-art,svg){display:none}
+      #circuit .wr-routes strong,#circuit .wr-routes #overdrive-card span{align-self:center}
+      #circuit .wr-routes span:not(.tv-art){font-size:12px}
+      #circuit .wr-lead{font-size:14px}
+      .wr-select{grid-template-columns:1fr;gap:9px}
+      #circuit .wr-select button{flex-direction:row;font-size:13px}
+      #circuit .wr-select svg{width:29%;height:auto;flex:none}
+      .wr-select span{padding:10px}
+      .wr-select b{font-size:17px;margin-bottom:3px}
+      #circuit .wr-select small{font-size:10px}
+      .wr-select em{padding-top:4px}
+    }
+`;
   document.head.append(css);
   let selected = 'street', trip = null, result = null, opener;
-  const route = () => trip?.flight || routes[selected];
+  const route = () => trip?.flight || trip?.wreck || routes[selected];
   const variant=()=>trip?.flight?.kind;
   const championship=()=>variant()==='champion';
-  const engine=()=>championship()?Championship:variant()?Risk:Terminal;
+  const overdrive=()=>variant()==='overdrive';
+  const engine=()=>overdrive()?Overdrive:championship()?Championship:variant()?Risk:Terminal;
   const perkName=(t,id)=>variant()?engine().perk(t,id)[0]:Terminal.perks[id][0];
-  const length = () => championship() ? 10 : trip?.flight ? 5 : 3;
+  const length = () => overdrive() ? Math.max(10,Math.ceil(route().stops.length/5)*5) : championship() ? 10 : trip?.flight ? 5 : 3;
   const has = id => !!trip?.flight?.perks.includes(id);
-  const index = () => trip.done.length;
-  const bank = () => trip ? trip.done.reduce((n, s) => n + s.score + s.bonus, 0) : 0;
+  const index = () => overdrive() ? route().stops.length-1 : trip.done.length;
+  const bank = () => overdrive() ? route().total : trip ? trip.done.reduce((n, s) => n + s.score + s.bonus, 0) : 0;
   const goal = i => goals[route().stops[i][1]];
   const reward = i => route().stops[i][2] ?? (i+1) * 2500;
   const stake = i => route().stops[i][3] || 0;
   const insured = () => has('cover') && !trip.done.some(s=>s.covered);
   const goalText = () => {
+    if(Wreck.active)return Wreck.goal;
+    if(overdrive())return OverdriveUI.goal(route());
     const i=index(), loss=stake(i);
     return goal(i)[0]+' +'+fmt(reward(i))+(loss?(insured()?' · Insured':' · Miss −'+loss+'% this stop'):'');
   };
@@ -93,9 +147,9 @@ const Circuit = (() => {
   function header(title, tag) {
     return `<header><div><small>${tag}</small><h2 id="tour-name">${title}</h2></div><button type="button" id="tour-back" class="quiet">Back</button></header>`;
   }
-  function show() {
+  function show(trigger) {
     if (!modal.open) {
-      opener = trip ? $('tour-next') : $(isSafety()?'carebtn':'circuitbtn');
+      opener = trigger || (trip ? $('tour-next') : document.activeElement.closest('#mode-drawer button') || $('circuitbtn'));
       modal.showModal(); UI.sound('open');
     }
     modal.querySelector('[data-pad-default]')?.focus({preventScroll:true});
@@ -109,8 +163,14 @@ const Circuit = (() => {
   function menu() {
     const saved = records(), record = saved[selected];
     modal.innerHTML = header('Crash Circuit', 'Choose a tour') +
-      `<button id="tv-start"><span class="tv-art">${picture('airport')}</span><span><small>5 stops · 4 perks</small>
+      `<button id="wreck-card" type="button" data-pad-default><svg viewBox="0 0 98 72" aria-hidden="true"><g transform="rotate(-9 47 38)">
+        <rect x="10" y="27" width="73" height="41" rx="4" fill="#0c1d32"/><path stroke="#fff6da" d="M12 33H82 M12 20 82 7" stroke-width="12"/>
+        <path stroke="#0c1d32" stroke-width="9" d="M15 26l7-14m10 11 7-14m10 11 7-14m10 11 7-14M23 39l-8-12m25 12-8-12m25 12-8-12m25 12-8-12"/>
+        <path fill="#fdbb3c" d="m48 40 3 8 17-4-10 9 12 6-19-2-5 9-4-10-19 4 11-8-8-8 16 4z"/></g></svg>
+        <span><small>Chain Reaction</small><strong>Three Takes, One Wreck</strong>Keep the damage between runs</span></button>
+      <div class="wr-routes"><button id="tv-start"><span class="tv-art">${picture('airport')}</span><span><small>5 stops · 4 perks</small>
         <strong>Terminal Velocity</strong><span>${saved.terminal ? 'Best '+fmt(saved.terminal.best)+' '+ '★'.repeat(saved.terminal.stars) : 'Choose your route to the airport'}</span></span><b aria-hidden="true">➜</b></button>
+      ${OverdriveUI.tile}</div>
       <div class="risk-links">
         <button id="champion-card"><svg viewBox="0 0 52 52" aria-hidden="true" fill="currentColor">${crown}</svg> Crash Crown <small>10 stops</small></button>
         <button id="stunt-card"><span>★</span> Stunt Circuit <small>5 stops</small></button><button id="book-btn">Stunt Book</button></div>
@@ -123,6 +183,78 @@ const Circuit = (() => {
       <button class="btn" id="tour-start" data-pad-default>Start tour</button></footer>`;
     if (modal.open) modal.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
     else show();
+  }
+  // The pit stop can open on top of a report, or on the title when
+  // resuming. A suspended tour only becomes active when a route is picked.
+  let suspended=null, fromCircuit=false, seed;
+  const driveTrip=()=>overdrive()?route():suspended;
+  function overdriveMenu(trigger){
+    if(trip || G.state!=='title')return;
+    fromCircuit=trigger?.id==='overdrive-card';
+    driveIntro(trigger);
+  }
+  function driveIntro(trigger){
+    suspended=Overdrive.resume();
+    modal.innerHTML=OverdriveUI.intro(suspended);
+    show(trigger);
+    $('od-seed').oninput=e=>{e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'')};
+  }
+  function pit(message=''){
+    modal.innerHTML=OverdriveUI.pit(driveTrip(),picture,message);
+    show();
+  }
+  function driveLaunch(t){
+    modal.close();suspended=null;
+    if(!trip){
+      Home.route('arcade');enableGameAudio();
+      trip={ride:Vehicles.current.id,course:activeCourse.id,done:[],mods:[],flight:t};
+    }else trip.flight=t;
+    launch();
+  }
+  function driveClick(b){
+    const t=driveTrip();
+    if(b.dataset.odCode){
+      $('od-seed').value=b.dataset.odCode;
+      b.closest('details').open=false;
+      $('od-start').focus();
+      UI.sound('step');
+      return;
+    }
+    if(b.id==='od-start')seed=$('od-seed').value.trim();
+    if(b.id==='od-start'&&suspended){
+      modal.innerHTML=OverdriveUI.confirm(suspended);show();
+    }else if(b.id==='od-start'||b.id==='od-replace'){
+      driveLaunch(Overdrive.begin(seed));
+    }else if(b.id==='od-resume'){
+      if(!t.result.retry)pit();
+      else if(Overdrive.choose(t,0))driveLaunch(t);
+    }
+    else if(b.dataset.odRoute!==undefined){
+      if(Overdrive.choose(t,Number(b.dataset.odRoute)))driveLaunch(t);
+    }else if(b.dataset.odBuy||b.id==='od-event'){
+      const shop=b.dataset.odBuy,ok=shop?Overdrive.buy(t,shop):Overdrive.take(t);
+      if(!ok){UI.sound('deny');return}
+      UI.sound('step');
+      const scroll=modal.scrollTop;
+      pit(shop?'Purchased · '+b.querySelector('strong').textContent:'Deal accepted');
+      modal.scrollTop=scroll;
+      if(overdrive()){
+        $('report').querySelector('.od-report').outerHTML=OverdriveUI.report(t,result);
+        $('report').querySelector('.totals>div:nth-child(2) .big').textContent=fmt(t.total);
+        $('coursesbtn').textContent=t.saved?'Save & exit':'Exit tour';
+      }
+    }
+  }
+  function takes(){
+    modal.innerHTML=header('Three Takes, One Wreck','Crash Circuit / Choose a set')+Wreck.intro(picture);
+    show();
+  }
+  function shoot(id){
+    if(trip||G.state!=='title'||!Object.hasOwn(leadSets,id))return;
+    Home.route('arcade');modal.close();enableGameAudio();
+    Wreck.start(id);
+    trip={ride:Vehicles.current.id,course:activeCourse.id,done:[],mods:[],wreck:{name:'Three Takes',ride:'cart',stops:Array.from({length:3},()=>[id])}};
+    launch();
   }
   function crownIntro(){
     const record=records().champion;
@@ -211,7 +343,8 @@ const Circuit = (() => {
     startRun();
   }
   function begin(terminal = false) {
-    if (trip || G.state !== 'title' || Career.viewing || isSafety()!==(terminal==='care')) return;
+    if (trip || G.state !== 'title') return;
+    Home.route(terminal==='care'?'safety':'arcade');
     modal.close(); enableGameAudio();
     if(terminal==='care'){Iron.end();Drill.end()}
     trip = { ride: Vehicles.current.id, course: activeCourse.id, done: [], mods: [], flight: terminal==='champion' ? Championship.begin() : typeof terminal==='string' ? Risk.begin(terminal) : terminal ? Terminal.begin() : null };
@@ -219,7 +352,9 @@ const Circuit = (() => {
   }
   function leave() {
     if (!trip) return;
+    if(overdrive())OverdriveUI.clear();
     const prev = trip;
+    if(trip.wreck)Wreck.leave();
     trip = result = null;
     Mutators.force(null);
     chooseRide(prev.ride, false);
@@ -227,6 +362,15 @@ const Circuit = (() => {
   }
   function finish(score) {
     if (!trip) return '';
+    if(trip.wreck){
+      const {res,html}=Wreck.report(trip.done,score);
+      result=res;
+      return html;
+    }
+    if(overdrive()){
+      result=Overdrive.finish(route(),RUN,score);
+      return OverdriveUI.report(route(),result);
+    }
     const i = index(), hit = goal(i)[1](RUN), last = i === length()-1;
     const covered = !hit && insured();
     const stars = trip.done.filter(s => s.hit).length + Number(hit);
@@ -305,6 +449,27 @@ const Circuit = (() => {
   function bind() {
     if (!trip) return;
     const btn = $('tour-next');
+    if(trip.wreck){
+      btn.onclick=()=>{
+        if(!result)return;
+        Wreck.accept(result);
+        if(result.last)trip.done=[];else trip.done.push(result);
+        launch();
+      };
+      btn.focus({preventScroll:true});
+      return;
+    }
+    if(overdrive()){
+      const again=$('againbtn');
+      if(again){again.hidden=true;again.disabled=true;again.onclick=null}
+      if(result.won)UI.sound('record');
+      if(result.lost)btn.onclick=()=>driveLaunch(Overdrive.begin());
+      else if(result.retry)btn.onclick=()=>{if(Overdrive.choose(route(),0))driveLaunch(route())};
+      else btn.onclick=()=>pit();
+      if(route().saved)$('coursesbtn').textContent='Save & exit';
+      btn.focus({preventScroll:true});
+      return;
+    }
     btn.onclick = () => {
       if (!result.lost && index() < length()-1) trip.flight ? hand() : draft();
       else { trip.done = []; trip.mods = []; if (trip.flight) trip.flight=engine().begin(variant()); launch(); }
@@ -312,7 +477,14 @@ const Circuit = (() => {
     btn.focus({preventScroll:true});
   }
   function back() {
-    if (modal.querySelector('[data-destination]')) hand();
+    if(modal.querySelector('.wr-select')){menu();$('wreck-card').focus()}
+    else if(modal.querySelector('.od-view')){
+      if(overdrive())close();
+      else if(!modal.querySelector('#od-start'))driveIntro();
+      else if(fromCircuit){menu();$('overdrive-card').focus()}
+      else close();
+    }
+    else if (modal.querySelector('[data-destination]')) hand();
     else if (modal.querySelector('[data-kind="stunt"],[data-kind="champion"],.stunt-entry')) {
       const focus=$('risk-start')?$('risk-start').dataset.kind+'-card':'book-btn';menu();$(focus).focus();
     }
@@ -321,7 +493,11 @@ const Circuit = (() => {
   modal.addEventListener('cancel',e=>{ e.preventDefault(); back(); });
   modal.addEventListener('keydown',e=>{
     e.stopPropagation();
-    if (modal.querySelector('.stunt-entry') && ['ArrowLeft','ArrowRight'].includes(e.code)) {
+    if(e.target.id==='od-seed'&&e.code==='Enter'){
+      e.preventDefault();$('od-start').click();return;
+    }
+    if(e.target.id==='od-seed'&&['ArrowLeft','ArrowRight'].includes(e.code))return;
+    if (modal.querySelector('.stunt-entry,.od-view,.wr-select') && ['ArrowLeft','ArrowRight'].includes(e.code)) {
       e.preventDefault(); UI.move(e.code==='ArrowLeft'?-1:1,0); return;
     }
     if (['ArrowUp','ArrowDown'].includes(e.code)) {
@@ -343,6 +519,10 @@ const Circuit = (() => {
     const b = e.target.closest('button');
     if (!b || !modal.open) return;
     if (b.id==='tour-back') back();
+    else if(b.id==='wreck-card')takes();
+    else if(b.dataset.wreck)shoot(b.dataset.wreck);
+    else if (b.id==='overdrive-card') overdriveMenu(b);
+    else if (modal.querySelector('.od-view')) driveClick(b);
     else if (b.id==='champion-card') crownIntro();
     else if (b.id==='stunt-card') intro('stunt');
     else if (b.id==='book-btn') book();
@@ -371,6 +551,23 @@ const Circuit = (() => {
   $('carebtn').onclick = ()=>intro('care');
   $('circuitbtn').onclick = menu;
   return {
+    get overdriveRoute(){
+      if(!overdrive())return null;
+      const {seed,unlocked,rules}=route();
+      return {seed,unlocked:[...unlocked],rules};
+    },
+    startFromLink(seed,unlockIds,rules=2){
+      if(trip||G.splash||G.state!=='title'||Career.viewing||isSafety()||Daily.active||LaneParty.active||StuntSchool.current||Tutorial.active)
+        return {ok:false,error:'Return to the Crash Arcade menu to play this route.'};
+      const result=Overdrive.shared(seed,unlockIds,rules);
+      if(!result.ok)return result;
+      driveLaunch(result.trip);
+      return {ok:true};
+    },
+    get overdriveKit(){return overdrive()?Overdrive.stats(route()):null},
+    overdriveMenu,get overdrive(){return overdrive()},get lives(){return route().lives},
+    get nextLabel(){return result?.lost?'New run':result?.retry?(result.rewind?'Rewind stage':'Retry boss'):result?.won?'Go endless':'Pit stop'},
+    hud(){if(overdrive())OverdriveUI.hud(route(),RUN)},
     get championship(){return championship()},get variant(){return variant()},get care(){return variant()==='care'},get stunt(){return variant()==='stunt'},
     get hp(){return trip?.flight?.hp},get matKey(){return route().key+':'+index()+':'+activeCourse.id},
     finishCare,
@@ -382,12 +579,13 @@ const Circuit = (() => {
       const panel = $('tv-manifest');
       panel.hidden = !trip?.flight;
       if (panel.hidden) return;
+      if(overdrive()){panel.innerHTML=OverdriveUI.manifest(route());return}
       panel.innerHTML = `<strong>${route().name} · ${index()+1}/${length()} · ${fmt(bank())} pts</strong>
         <div>${goalText()}</div>` +
         engine().manifest(trip.flight,trip.done.some(s=>s.covered));
     },
     has, impact: Terminal.impact, bonuses: run=>engine().bonuses(trip.flight,run),
-    get active(){return !!trip;}, get open(){return modal.open;}, get leg(){return trip ? index()+1 : 0;},
+    get wreck(){return !!trip?.wreck},get active(){return !!trip;}, get open(){return modal.open;}, get leg(){return trip ? index()+1 : 0;},
     get result(){return result;}, get bank(){return bank();},
     goalText,
     onStart(){result=null;}, leave, finish, bind,

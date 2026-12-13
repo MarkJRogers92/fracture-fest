@@ -2,6 +2,13 @@
 // running underneath the dialog. Cuts keep the camera out of walls between the three shots.
 const Scout = (() => {
   const shots = {
+    ...Object.fromEntries(Object.entries(Roadshow.routes).map(([id,[name,title,tip,prop]])=>[id,[
+      [[6,8,-6],[0,2,-12],name,'Try a straight push at 75%. Bail on orange.'],
+      [[-6,7,2],[0,2,9],title,tip+'.'],
+      Locations.goals[id]
+        ? [[4.9,5.7,3],[0,1,id==='wedding'?8:11],Locations.goals[id][0],Locations.goals[id][3]]
+        : [[7,6,10],[0,1,17],prop,'Move a prop 0.9 m for a bonus. Each additional prop pays more.'],
+    ]])),
     plaza: [
       [[6, 10, 10], [0, 3.5, -4], 'The steps', 'Two flights, 24 steps. Bail at the top step for the longest flight.', 'Aim at the ✚ beacon. The top step throws your rider clear.'],
       [[-3, 5, 7], [0, 2.7, -1], 'The handrail', 'Line up with the middle rail for a hard first hit.', 'Steer clear of the center rail on the way to the mat.'],
@@ -26,6 +33,21 @@ const Scout = (() => {
       [[-6, 9, -8], [0, 3.5, -16], 'Roof chute', 'Stay between the rails to build speed down the chute.', 'Release in the gold band. The ramp throws you toward the mat.'],
       [[6, 6, 0], [0, 1.2, 12], 'Foam pit', 'A medium launch puts you in the foam. More power clears the pit.', 'Aim for the mat among the cubes. The pit alone is no guarantee.'],
       [[-1.6, 3.3, 9.5], [0, 2, 20], 'Wash tunnel', 'Reach the conveyor for a trip through the brushes.', 'If you reach the brushes, try less power on your next run.'],
+    ],
+    trampoline: [
+      [[5.9,10,-14], [0,2,-3], 'Launch chute', 'Aim straight and bail on orange. A gold bed gives the most height.'],
+      [[6,8,2], [0,0,9], 'Orbit', 'Steer between beds. Each new bed adds 450 to the payout. Five jumps per run.'],
+      [[-5,5,9], [0,0,17], 'Bank shots', 'Pink and cyan send you back to center. Each jump restores air control.'],
+    ],
+    furniture: [
+      [[5,8,-12], [0,1,2], 'Special delivery', 'Try 75% power. Bail on orange and aim for the bookcases.'],
+      [[5,4.7,2], [0,1.5,9], 'Book club', 'Tip the first cabinet into the others. Four in a row earn 10,000 points.'],
+      [[-4,4,14.2], [0,1,18.4], 'Power nap', 'Give it a strong push to fly over the bookcases and bounce off a mattress.'],
+    ],
+    barn: [
+      [[7,8,-15], [0,2,-5], 'Loading ramp', 'Aim straight. Try 75% power and bail on orange for the front shelf.'],
+      [[4.7,4.6,1.6], [0,1.8,8], 'Bulk deals', 'Each shelf is worth 1,200 points. Knock boxes loose for 150 each.'],
+      [[-4.4,3,13], [0,1.4,18], 'Soda machine', 'Push closer to 90% to reach the back wall. Tip the machine for 1,800 points.'],
     ],
     bowling: [
       [[6,8,-14], [0,2,-5], 'Roll-in', 'Give it a strong push. Try 90% power and bail on orange.'],

@@ -190,7 +190,18 @@ const SafetyMat = (() => {
       b.setLinvel({ x: v.x * keep, y: v.y, z: v.z * keep }, true);
       b.setAngvel({ x: w.x * keep, y: w.y * keep, z: w.z * keep }, true);
     }
-    if (on && RUN.safe) RUN.safe.onMat = (RUN.safe.onMat || 0) + h;
+    const s = RUN.safe;
+    if (!on || !s) return;
+    s.onMat = (s.onMat || 0) + h;
+    // Catch a braced rider as a whole. Slowing just the feet trips them on the stairs.
+    if (RUN.rescue && s.onMat <= 0.32 && Safety.onMat(RUN) &&
+        (s.pose === 'upright' || s.pose === 'back') && (s.brace === 'perfect' || s.brace === 'good')) {
+      const keep = Math.exp(-(s.brace === 'perfect' ? 8 : 5) * h);
+      for (const k of ORDER) {
+        const b = RB[k], v = b.linvel();
+        b.setLinvel({ x:v.x * keep, y:v.y, z:v.z * keep }, true);
+      }
+    }
   }
   // the beacon bobs while you line up, and fades once the rider is in the air
   function update(dt, t) {
@@ -232,6 +243,11 @@ const SafetyMat = (() => {
   }
 
   return {
+    // The Human Catch mat moves across the flat yard, so no stair geometry needs rebuilding.
+    slide(x) {
+      if (current?.course === 'loading-dock' && Number.isFinite(x))
+        current.x = mesh.position.x = beacon.g.position.x = x;
+    },
     place, hide, preview, next, covers, rate, step, update, side, laneName, surface, landed, skill, power,
     has: id => !!STAGES[id] && (id!=='airport'||Circuit.care),
     get current() { return current; },

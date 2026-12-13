@@ -106,7 +106,7 @@ const Ghost = (() => {
 
   function reset() {
     rec = null; savedThisRun = false;
-    active = Circuit.terminal || LaneParty.active ? null : decode(store[key()]);
+    active = Circuit.terminal || Wreck.active || LaneParty.active ? null : decode(store[key()]);
     buildTrail();
     setVisible(true);
   }
@@ -146,7 +146,7 @@ const Ghost = (() => {
 
   function update() {
     const running = ['rolling', 'ragdoll', 'settle'].includes(G.state);
-    if (running && !Circuit.terminal && !LaneParty.active) {
+    if (running && !Circuit.terminal && !Wreck.active && !LaneParty.active) {
       if (!rec) startRecording();
       const t = G.simT - launchT;
       if (t <= MAX_TIME && t >= rec.frames.length / RATE) { rec.frames.push(sample()); rec.scores.push(RUN?.score ?? 0); }

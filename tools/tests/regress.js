@@ -40,12 +40,13 @@ async function main() {
     const cases = [];
     for (const mode of ['arcade', 'safety']) {
       for (const ride of ['cart', 'wheelchair']) {
-        for (const course of mode === 'arcade' ? [...courses, 'airport', 'bowling'] : courses) {
+        for (const course of mode === 'arcade' ? [...courses, 'airport', 'bowling', 'barn', 'trampoline', 'furniture', 'splash', 'midway', 'putt', 'royal', 'cinema', 'picnic'] : courses) {
           if (ride === 'wheelchair' || course !== 'ramp') cases.push({ mode, ride, course });
         }
       }
     }
-    assert.equal(cases.length, 30);
+    assert.equal(cases.length, 48);
+    await page.evaluate(() => { FF.manualFrames = true; });
     const today = await page.evaluate(() => FF.Daily.plan());
     cases.push({ mode: 'arcade', ride: 'cart', course: today.course, daily: true });
     for (const scenario of cases) {
@@ -62,9 +63,11 @@ async function main() {
         }
         expectState('title');
         click('[data-mode="' + mode + '"]');
+        click('#ride-change');
         click('[data-ride="' + ride + '"]');
-        if (daily) click('#dailybtn');
+        if (daily) { click('#more-modes'); click('#dailybtn'); }
         else {
+          click('#venue-change');
           click('[data-course="' + course + '"]');
           click('#startbtn');
         }
@@ -116,7 +119,7 @@ async function main() {
     }
     assert.deepEqual(errors, []);
     assert.deepEqual(outbound, []);
-    console.log('PASS 30 base runs and Daily, offline, without browser errors or HTTP requests');
+    console.log('PASS 48 base runs and Daily, offline, without browser errors or HTTP requests');
   } finally {
     await browser.close();
   }

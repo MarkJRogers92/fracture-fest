@@ -58,7 +58,59 @@ function createGlass(wallLabel = 'shop window', wallKey = 'window') {
     }
   }
 
+  // The first solid tap leaves a star fracture. It never changes the
+  // threshold for a clean break or uses the simulation's random stream.
+  // Limit the whole registry to one dynamic line buffer per active venue.
+  let fissures = null, shownCracks = null, lastCrackFrame = -1;
+  function crack(p, point, side) {
+    if (p.crack) return;
+    const marks = sprays.fractures ??= [];
+    const r = seededRandom('pane:'+p.key), lines=[];
+    const origin=V3().copy(point||p.c).sub(p.c);
+    const x=clamp(origin.dot(p.ax),-.44*p.w,.44*p.w), y=clamp(origin.dot(p.ay),-.44*p.h,.44*p.h);
+    const v=(a,b) => p.c.clone().addScaledVector(p.ax,clamp(a,-p.w/2,p.w/2))
+      .addScaledVector(p.ay,clamp(b,-p.h/2,p.h/2)).addScaledVector(p.az,side*(p.thick/2+.004));
+    const size=Math.min(.94,.53*Math.min(p.w,p.h));
+    for(let i=0;i<9;i++){
+      let u=x,w=y,prev=v(x,y);
+      const theta=(i+r()*.58)*2*Math.PI/9;
+      for(let j=0;j<4;j++){
+        const a=theta+r()*.58-.29,d=size*(.065+r()*.19);
+        u+=Math.cos(a)*d; w+=Math.sin(a)*d;
+        const next=v(u,w);
+        lines.push(...prev.toArray(),...next.toArray());
+        if(j===1||j===2) lines.push(...next.toArray(),...v(u+Math.cos(a+1)*d*.67,w+Math.sin(a+1)*d*.67).toArray());
+        prev=next;
+      }
+    }
+    p.crack={t:G.simT,until:Infinity,lines};marks.push(p.crack);
+  }
+  function drawCracks(events,t) {
+    if(!fissures)return;
+    const marks=events?.fractures;
+    if(!marks?.length||t==null){fissures.visible=false;shownCracks=null;return;}
+    let flag=0;
+    for(let i=0;i<marks.length;i++){
+      const m=marks[i];
+      if(m.t<=t&&t<m.until)flag|=1<<i;
+    }
+    if(shownCracks===marks && flag===lastCrackFrame)return;
+    shownCracks=marks; lastCrackFrame=flag;
+    const pos=fissures.geometry.attributes.position;
+    let offset=0;
+    for(const m of marks)if(m.t<=t&&t<m.until && offset+m.lines.length<=pos.array.length){
+      pos.array.set(m.lines,offset);offset+=m.lines.length;
+    }
+    fissures.geometry.setDrawRange(0,offset/3);
+    fissures.visible=offset>0;
+    if(offset)pos.needsUpdate=true;
+  }
   function initSpray() {
+    const geoLines=new THREE.BufferGeometry();
+    geoLines.setAttribute('position',new THREE.BufferAttribute(new Float32Array(54*6*24),3).setUsage(THREE.DynamicDrawUsage));
+    fissures=new THREE.LineSegments(geoLines,new THREE.LineBasicMaterial({color:0xe8fcff,transparent:true,opacity:.91,depthWrite:false,toneMapped:false}));
+    fissures.name='stress-lines';fissures.frustumCulled=false;fissures.visible=false;fissures.renderOrder=4;
+    courseGroup.add(fissures);
     materials();
     const geo = new THREE.TetrahedronGeometry(1, 0);
     sprayMesh = new THREE.InstancedMesh(geo, chunkMat, SPRAY_MAX);
@@ -69,7 +121,8 @@ function createGlass(wallLabel = 'shop window', wallKey = 'window') {
   // after every world rebuild (start, retry, course change): every pane whole and solid, every chunk parked
   function reset() {
     broken = []; sprays = []; chunked = 0; nextSlot = 0; sprayCount = 0;
-    for (const p of panes.values()) { p.broken = false; p.slots = []; p.spray = []; p.body = null; }
+    drawCracks(null,null);
+    for (const p of panes.values()) { p.crack=null; p.broken = false; p.slots = []; p.spray = []; p.body = null; }
     for (const c of pool) { c.body = null; c.pane = null; }
     for (const pb of propBodies) {
       if (pb.pr.glass) { const p = panes.get(pb.pr.glass); p.body = pb.b; pb.b.setEnabled(true); pb.mesh.visible = true; }
@@ -114,6 +167,8 @@ function createGlass(wallLabel = 'shop window', wallKey = 'window') {
   function brk(key, point = null, vel = null, part = null) {
     const p = panes.get(key);
     if (!p || p.broken || !p.body) return false;
+    if(!p.crack)crack(p,point,point&&V3().copy(point).sub(p.c).dot(p.az)>0?1:-1);
+    p.crack.until=G.simT+(settings.motion?0:.076);
     p.broken = true; p.t = G.simT; broken.push(key);
     p.body.setEnabled(false); p.pr.mesh.visible = false;
     if (chunked < GLASS_CHUNKED_MAX) {
@@ -150,6 +205,7 @@ function createGlass(wallLabel = 'shop window', wallKey = 'window') {
         RUN.score += pts; RUN.chain += 1; RUN.comboT = 1.8;
         HUD.card('SMASH', what, '#9fe8ff', pts, mult);
         Destruction.link();
+        if(RUN.odKit?.jackpad)DriveKit.pad(point||p.c);
       }
       if (point) spawnText(_p.set(point.x, point.y + 0.6, point.z).clone(), 'SMASH!', what, '#9fe8ff', true);
     }
@@ -162,8 +218,10 @@ function createGlass(wallLabel = 'shop window', wallKey = 'window') {
     const dx = t.x - p.c.x, dy = t.y - p.c.y, dz = t.z - p.c.z;
     const lx = dx * p.ax.x + dy * p.ax.y + dz * p.ax.z, ly = dx * p.ay.x + dy * p.ay.y + dz * p.ay.z, lz = dx * p.az.x + dy * p.az.y + dz * p.az.z;
     const vn = v.x * p.az.x + v.y * p.az.y + v.z * p.az.z;
-    return Math.abs(vn) >= GLASS_SPEED && lz * vn < 0 && Math.abs(lx) < p.w / 2 + r * 0.5 && Math.abs(ly) < p.h / 2 + r * 0.5
-      && Math.abs(lz) < p.thick / 2 + r + Math.abs(vn) * h * 3;
+    if (Math.abs(vn)<1.45 || lz*vn>=0 || Math.abs(lx)>=p.w/2+r*.5 || Math.abs(ly)>=p.h/2+r*.5 ||
+        Math.abs(lz)>=p.thick/2+r+Math.abs(vn)*h*3) return false;
+    if(!p.crack)crack(p,t,lz>0?1:-1);
+    return Math.abs(vn)>=GLASS_SPEED;
   };
   function step(h) {
     if (!panes.size || Replay.active || !RUN || !cartBody) return;
@@ -175,7 +233,7 @@ function createGlass(wallLabel = 'shop window', wallKey = 'window') {
       for (const [b, r, part] of bodies) {
         const t = b.translation(), v = b.linvel();
         if (!near(p, t, v, r, h)) continue;
-        brk(p.key, t, v, part);
+        if(brk(p.key, t, v, part) && !part && p.key.startsWith(wallKey)) RUN.cartGlass=true;
         b.setLinvel({ x: v.x * 0.82, y: v.y * 0.82, z: v.z * 0.82 }, true);   // the sheet takes a little speed with it
         // going through it bare hurts a little (Safety too: the glass is no softer there)
         if (part) onImpact(part, Math.abs(v.x * p.az.x + v.y * p.az.y + v.z * p.az.z) * GLASS_CUT, GLASS_SURF);
@@ -187,6 +245,7 @@ function createGlass(wallLabel = 'shop window', wallKey = 'window') {
   // the spray, drawn from time since each break: the live clock, or the replay's
   function update(t = G.simT, events = sprays) {
     if (!sprayMesh) return;
+    drawCracks(events,t);
     let n = 0;
     if (t != null) for (const p of events) {
       if (t < p.t) continue;
@@ -206,7 +265,7 @@ function createGlass(wallLabel = 'shop window', wallKey = 'window') {
   function info(key) {
     const p = panes.get(key); if (!p) return null;
     return {
-      x: p.c.x, y: p.c.y, z: p.c.z, visible: p.pr.mesh.visible, solid: Boolean(p.body?.isEnabled()),
+      cracked:!!p.crack&&!p.broken, x: p.c.x, y: p.c.y, z: p.c.z, visible: p.pr.mesh.visible, solid: Boolean(p.body?.isEnabled()),
       chunks: p.slots.map(c => { const v = c.body.linvel(); return { visible: c.pr.mesh.visible, dynamic: c.body.isEnabled() && c.body.isDynamic(), speed: Math.hypot(v.x, v.y, v.z), collides: c.body.isEnabled() }; }),
     };
   }

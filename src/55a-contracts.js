@@ -23,6 +23,14 @@ const Contracts = (() => {
   const FOOD_COURT = ['Food court table', 'Food court chair', 'Pretzel kiosk'];
 
   const courses = {
+    ...Object.fromEntries(Object.entries(Roadshow.routes).map(([id,[,title,,prop]])=>[id,[
+      {id:'road-'+id,name:title,payout:1800,goals:[perfectBail,{text:'Move at least one '+(id==='superstore'?'TV box':prop.toLowerCase()),met:r=>r.trip?.seen.size>0}]},
+      {id:'road-flip-'+id,name:'Opening act',payout:2400,goals:[trick(null,'Finish an air trick'),guide(.15)]},
+      Locations.goals[id] ? {
+        id:'set-link-'+id,name:Locations.goals[id][0],payout:3000,
+        goals:[{text:Locations.goals[id][1],met:r=>r.trip?.seen.size>=Locations.goals[id][2]},guide(.12)]
+      } : {id:'road-link-'+id,name:'Traffic violation',payout:3000,goals:[{text:'Move at least two props',met:r=>r.trip?.seen.size>=2},guide(.12)]}
+    ]])),
     plaza: [
       { id: 'rail-diversion', name: 'Rail Diversion', payout: 1400, goals: [
         guide(0.25), surface('Handrail', 'Hit a stair handrail'),
@@ -73,6 +81,27 @@ const Contracts = (() => {
       ] },
       { id: 'soft-landing', name: 'Soft Landing', payout: 1500, goals: [
         trick('flip', 'Land a flip'), { text: 'Land it in the foam pit', met: run => (run.tricks || []).some(t => t.kinds.includes('flip')) && (run.surfaces.has('Foam pit') || run.surfaces.has('Foam cube')) },
+      ] },
+    ],
+    trampoline: [
+      {id:'moonwalk',name:'Moonwalk',payout:1500,goals:[perfectBail,{text:'Jump twice',met:r=>r.boosts>=2}]},
+      {id:'bank-shot',name:'Bank Holiday',payout:2100,goals:[guide(.25),{text:'Bank off a side bed',met:r=>r.banks>=1}]},
+      {id:'station',name:'Space Station',payout:2800,goals:[trick('flip','Complete a flip'),{text:'Jump from three different beds',met:r=>r.bedCount>=3}]},
+    ],
+    furniture: [
+      {id:'club',name:'Book Club',payout:1600,goals:[perfectBail,{text:'Tip two bookcases',met:r=>r.stacks>=2}]},
+      {id:'recline',name:'Fully Reclined',payout:2200,goals:[guide(.2),{text:'Topple an armchair',met:r=>r.chairs>=1}]},
+      {id:'nap',name:'Sleeping on the Job',payout:2900,goals:[{text:'Bounce off a mattress at the back',met:r=>r.nap>0}]},
+    ],
+    barn: [
+      { id: 'sample', name: 'Free Samples', payout: 1400, goals: [
+        { text: 'Dislodge six boxes', met: run => run.barnGoods >= 6 },
+      ] },
+      { id: 'restock', name: 'Restock Required', payout: 2200, goals: [
+        perfectBail, { text: 'Topple a shelf', met: run => run.barnShelves >= 1 },
+      ] },
+      { id: 'soda', name: 'Exact Change', payout: 3200, goals: [
+        { text: 'Tip the soda machine at the back', met: run => !!run.barnVend },
       ] },
     ],
     bowling: [

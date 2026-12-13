@@ -90,7 +90,7 @@ const Championship = (() => {
     return rows;
   }
   return {
-    begin,deal,reroll,preview,goals,bonuses,perks,
+    begin,deal,reroll,preview,goals,bonuses,perks,pairs,
     cards(t){deal(t);return Terminal.cards(t,perks,pairs)},
     manifest:(t,spent)=>Terminal.manifest(t,spent,perks,pairs),
     names:t=>t.perks.map(id=>perks[id][0]).join(' · '),

@@ -104,7 +104,7 @@ export const banter = {
       'The revolving door would like a turn.'),
   ],
   mall: [
-    ...by('Mall PA',
+    ...by('Mall security',
       'Would the parent of a fully grown adult please claim them at the fountain?',
       'Attention shoppers. The floor model has become available.',
       'Please stop throwing coins at the person making the wish.',
@@ -137,6 +137,46 @@ export const banter = {
       'First time we’ve had a suitcase file a missing person report.',
       'Somebody get a pen. We’re adding a pictogram to the carousel.'),
   ],
+  barn: [
+    ...by('Returns desk',
+      'Did you keep the receipt? We’ll need proof you came in here with two good knees.',
+      'You can return the cart. The ass print in the bread is a little trickier.',
+      'Sir, this is the third time you’ve brought that shoulder back.',
+      'We sell those in pairs. Let me check the freezer for your other one.'),
+    ...by('Rider',
+      'I came for a rotisserie chicken. How the hell did I spend four hundred dollars?',
+      'So am I the free sample or do I still get one?',
+      'Could somebody grab me a thirty-pack of ice packs?',
+      'Good news. I finally got that pickle jar open.',
+      'I think I got a splinter in my membership.'),
+    ...by('Floor manager',
+      'I need somebody in produce who knows where the human tailbone goes.',
+      'If you hear a beeping sound, please stop sitting on the scanner.',
+      'Would you like to round up to the nearest whole person?',
+      'Keep the little yellow sign out. We’ve got a bus coming.',
+      'That lady just stepped over you for a cube of cheese.',
+      'We’ll be deducting the damage from your two percent cash back.'),
+  ],
+  soda: by('Vending service',
+    'It wanted exact change. I’d say your voice is an octave higher.',
+    'You got the can loose. Any chance you can get the guy behind it?',
+    'Pick a flavor, champ. You’ve already hit every button.',
+    'The machine is fine. It just needs a minute to process what you two did.',
+    'That was the last diet cola. You both fought beautifully.'),
+  roll: by('Color commentary',
+    'That second one looked personal.',
+    'You made a conscious decision to go back for seconds. Fascinating.',
+    'Heard a little pop there. Could be a knee. Could be my recliner.',
+    'You had some momentum left and absolutely nowhere appropriate to put it.',
+    'A textbook recovery, right up to the part where the textbook ends.'),
+  overdrive: by('Pit crew',
+    'We found a spare in the trunk. Quick question. What size collarbone are you?',
+    'We could fix that rattle if we knew whether it was you or the cart.',
+    'Nobody tell the sponsor how little of this is covered.',
+    'We’re out of gauze. How attached are you to that shirt?',
+    'You still owe the last guy half a shift and a perfectly good spatula.',
+    'My ex said I never commit to anything. I just watched that replay six times.',
+    'We can buff that out. Lie still.'),
   bowling: [
     ...by('Lane desk',
       'The rental shoes go in the bin. You can hand the underwear straight to me.',
@@ -400,6 +440,9 @@ export function banterTopics(run, course, ride, safety = null) {
     else if (run.pinCount === 9) topics.push('oneLeft');
     else if (run.pinCount === 0) topics.push('gutter');
   }
+  if (course === 'barn' && run.barnVend) topics.push('soda');
+  if (run.aftertouch?.hits) topics.push('roll');
+  if (run.overdrive) topics.push('overdrive');
   if (run.smashChain?.best >= 2) topics.push('domino');
   if (run.maxAir >= 1.7) topics.push('highFlyer');
   if (run.style?.rebounds) topics.push('rebound');
@@ -413,25 +456,35 @@ export function banterTopics(run, course, ride, safety = null) {
 
 // Use every eligible line before a repeat. When runs differ, carry the recent
 // history across courses and rides and vary the speaker as well as the subject.
-export function makeBanterDeck(random = Math.random) {
+export function makeBanterDeck(random = Math.random, age = () => Infinity) {
   const last = new Map();
   const pickOne = arr => arr[Math.floor(random() * arr.length)];
   let turn = 0, previous = '', speaker = '';
-  return (run, course, ride, safety) => {
+  return (run, course, ride, safety, allow = null, freshOnly = false) => {
     const topics = banterTopics(run, course, ride, safety);
     // Shuffle each cycle. The recency guard keeps a cycle boundary from
     // serving up one of the same jokes that just finished the last one.
-    const lines = topics.flatMap(t => banter[t]);
+    const all = topics.flatMap(t => banter[t]);
+    const matching = allow && new Set(all.filter(allow));
+    if (freshOnly && !matching?.size) return null;
+    const candidates = matching?.size ? [...matching] : all;
+    const unseen = candidates.filter(line => age(line.text) === Infinity);
+    if (freshOnly && !unseen.length) return null;
+    // Exhaust even a small pool before a repeat. Once exhausted, shuffle
+    // within the oldest quarter rather than replaying the previous order.
+    const sorted = unseen.length ? unseen : candidates.slice().sort((a,b) => age(b.text) - age(a.text));
+    const lines = unseen.length ? unseen : sorted.slice(0, Math.ceil(sorted.length / 4));
+    const allowed = new Set(lines);
     const count = line => last.get(line)?.count || 0;
     const fewest = Math.min(...lines.map(count));
-    const eligible = line => count(line) === fewest;
+    const eligible = line => allowed.has(line) && count(line) === fewest;
     const cooled = line => eligible(line) && turn - (last.get(line)?.turn ?? -99) >= 8;
     const fresh = lines.some(cooled) ? cooled : eligible;
     const choices = topics.filter(t => banter[t].some(fresh));
     const alternate = choices.filter(t => t !== previous);
     // Open each course with a local punchline, then mix in the ride and result.
     const firstVisit = choices.includes(course) && !banter[course].some(line => last.has(line));
-    const special = alternate.find(t => ['strike','oneLeft','gutter','domino','highFlyer'].includes(t));
+    const special = alternate.find(t => ['strike','oneLeft','gutter','domino','highFlyer','roll','soda'].includes(t));
     const topic = firstVisit ? course : special && random() < .65 ? special : pickOne(alternate.length ? alternate : choices);
     const options = banter[topic].filter(fresh);
     const different = options.filter(q => q.speaker !== speaker);

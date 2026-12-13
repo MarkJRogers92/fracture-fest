@@ -23,7 +23,9 @@ const Look = (() => {
       let s = 1 - base * k * side * (1 - t) * (1 - t);
       s *= 1 - under * Math.max(0, -ny);
       if (h > 1.5) s *= 1 - grad * side + grad * side * (y / h);
-      col.setXYZ(i, col.getX(i) * s, col.getY(i) * s, col.getZ(i) * s);
+      // Reflected skylight keeps the shadowed edges of props cool.
+      const cool = (1-s)*.13;
+      col.setXYZ(i, col.getX(i)*s*(1-cool), col.getY(i)*s, col.getZ(i)*s*(1+cool));
     }
     col.needsUpdate = true;
     shaded++;
@@ -117,10 +119,10 @@ const Look = (() => {
     const c = document.createElement('canvas'); c.width = c.height = 64;
     const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
     // three.js reads an alpha map's green channel, so the falloff is drawn white → black, not in the canvas alpha
-    g.addColorStop(0, '#fff'); g.addColorStop(0.45, '#999'); g.addColorStop(1, '#000');
+    g.addColorStop(0, '#fff'); g.addColorStop(.25,'#e0e0e0'); g.addColorStop(.53,'#777'); g.addColorStop(.82,'#181818'); g.addColorStop(1, '#000');
     x.fillStyle = g; x.fillRect(0, 0, 64, 64);
     const tex = new THREE.CanvasTexture(c);
-    const mat = new THREE.MeshBasicMaterial({ color: 0x1b140f, alphaMap: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const mat = new THREE.MeshBasicMaterial({ color: 0x121529, alphaMap: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     const shade = new THREE.InstancedBufferAttribute(new Float32Array(MAX_CONTACTS), 1);
     mat.onBeforeCompile = sh => {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aShade;\nvarying float vShade;')
@@ -140,13 +142,13 @@ const Look = (() => {
     // radius in metres, or a function returning it; rest = height of the object's origin above its own base
     // (measured from its bounds when left out); course = the course id it belongs to (left out: everywhere)
     // floor = a fixed ground height for things standing on decks the course's ground function does not know about
-    add(obj, radius, name = '', { rest, course: courseId = '', when = null, floor } = {}) {
+    add(obj, radius, name = '', { rest, course: courseId = '', when = null, floor, fade = FADE_H, weight = 1 } = {}) {
       if (rest === undefined || radius == null) {
         const b = new THREE.Box3().setFromObject(obj), o = obj.getWorldPosition(new THREE.Vector3());
         if (rest === undefined) rest = b.isEmpty() ? 0 : Math.max(0, o.y - b.min.y);
         if (radius == null) radius = b.isEmpty() ? 0.4 : Math.max(b.max.x - b.min.x, b.max.z - b.min.z) * 0.58;
       }
-      const e = { obj, radius, name, rest, course: courseId, when, floor, x: 0, y: 0, z: 0, height: 0, opacity: 0 };
+      const e = { obj, radius, name, rest, course: courseId, when, floor, fade, weight, x: 0, y: 0, z: 0, height: 0, opacity: 0 };
       entries.push(e); return e;
     },
     remove(obj) { for (let i = entries.length - 1; i >= 0; i--) if (entries[i].obj === obj) entries.splice(i, 1); },
@@ -164,6 +166,7 @@ const Look = (() => {
     if (!sx && !sz) return q0;
     return qt.setFromUnitVectors(up, nrm.set(-sx, 1, -sz).normalize());
   }
+  const shadowStretch = new THREE.Matrix4();
   const live = o => { for (; o; o = o.parent) { if (!o.visible) return false; if (o === scene) return true; } return false; };
   const active = e => (!e.course || e.course === activeCourse.id) && (!e.when || e.when()) && live(e.obj);
   function update() {
@@ -171,17 +174,24 @@ const Look = (() => {
     baseOpacity = (settings.quality === 'performance' || settings.quality === 'stable') ? 0.55 : 0.3;
     if (xray) sunTint.value.setRGB(0, 0, 0); else sunTint.value.copy(sun.color);   // x-ray reads flat: no sun edge
     const shade = mesh.geometry.attributes.aShade;
+    // A short, soft tail points away from the key. Apply the stretch
+    // in the local tangent plane so the far edge stays on ramps.
+    const stretch = (baseOpacity > .4 ? .44 : .18) * (1-SUN_DIR.y);
+    const x = SUN_DIR.x, z = SUN_DIR.z;
+    shadowStretch.set(1+stretch*x*x,0,stretch*x*z,-.43*stretch*x,
+                      0,1,0,0,stretch*x*z,0,1+stretch*z*z,-.43*stretch*z,0,0,0,1);
     let i = 0; shown = 0;
     for (const e of entries) {
       if (!active(e)) continue;
       e.obj.getWorldPosition(v);
-      const ground = e.floor ?? groundAt(v.x, v.z), h = v.y - e.rest - ground, k = clamp(1 - h / FADE_H, 0, 1);
-      e.x = v.x; e.y = ground; e.z = v.z; e.height = h; e.opacity = baseOpacity * k;
-      if (i >= MAX_CONTACTS || k <= 0) continue;
-      const r = (typeof e.radius === 'function' ? e.radius() : e.radius) * 2 * (0.55 + 0.45 * k);
+      const ground = e.floor ?? groundAt(v.x, v.z), h = v.y - e.rest - ground, k = clamp(1 - h / e.fade, 0, 1);
+      e.x = v.x; e.y = ground; e.z = v.z; e.height = h; e.opacity = baseOpacity * k * e.weight;
+      if (i >= MAX_CONTACTS || k <= 0 || !Number.isFinite(ground)) continue;
+      const r = (typeof e.radius === 'function' ? e.radius() : e.radius) * 2 * (1 + .25 * (1-k));
       if (!e.q || Math.abs(e.qx - v.x) + Math.abs(e.qz - v.z) > 0.02) { e.q = (e.q || new THREE.Quaternion()).copy(e.floor == null ? tilt(v.x, v.z, ground, r * 0.5) : q0); e.qx = v.x; e.qz = v.z; }
       m4.compose(p3.set(v.x, ground + 0.015, v.z), e.q, s3.set(r, 1, r));
-      mesh.setMatrixAt(i, m4); shade.setX(i, k); i++; shown++;
+      m4.multiply(shadowStretch);
+      mesh.setMatrixAt(i, m4); shade.setX(i, k * e.weight); i++; shown++;
     }
     mesh.count = i; mesh.instanceMatrix.needsUpdate = true; shade.needsUpdate = true;
     mesh.material.opacity = baseOpacity;

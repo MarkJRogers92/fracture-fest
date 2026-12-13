@@ -1,28 +1,117 @@
 // A cut is a short edit of the *recorded* poses. All transport, clip export,
 // audio and the timeline use the edit clock. World effects use the original
 // recording and simulation clocks. No physics are run again.
+// Landed trick timestamps describe touchdown. Find the turn earlier.
+// Prefer a visibly inverted torso at mid-rotation. For upright spins the
+// centre of the move wins, even when the live game crossed into slow-mo.
+function trickFrame(frames, trick) {
+  if (!trick) return;
+  const flight = frames.filter(f => f.time >= trick.start && f.time <= trick.time && !f.attached);
+  if (flight.length < 3) return;
+  const start = flight[0].sim, duration = flight.at(-1).sim - start;
+  if (duration < .16) return;
+  const hip = 7 * (2 + ORDER.indexOf('pelvis')) + 1;
+  const head = 7 * (2 + ORDER.indexOf('head')) + 1;
+  let best, score = -Infinity;
+  for (const f of flight) {
+    const phase = (f.sim - start) / duration;
+    if (phase < .18 || phase > .82) continue;
+    const interest = f.transforms[hip] - f.transforms[head] - Math.abs(phase - .5);
+    if (interest > score) { best = f; score = interest; }
+  }
+  return best;
+}
+
 function makeCrashReel(source) {
   const { frames: originals, moments, highlight, end } = source;
   const cue = id => moments.find(m => m.id === id);
   const hero = cue('hit') || cue('apex') || cue('release');
   const shots = [];
-  function offer(mark, kind, before, after) {
-    if (!mark || shots.some(s => Math.abs(s.at - mark.time) < .8)) return;
-    shots.push({ ...mark, kind, at: mark.time, before, after });
+  function offer(mark, kind, before, after, detail) {
+    if (!mark || shots.length >= 4 || shots.some(s => Math.abs(s.at - mark.time) < .8)) return;
+    const shot = { ...mark, kind, at: mark.time, before, after, detail };
+    shots.push(shot);
+    return shot;
   }
   if (settings.motion) {
     // One continuous passage with the player's steady camera.
     offer(hero || { time: end / 2, id: 'run', label: 'Run' }, 'Steady', 1.3, 1.8);
   } else {
-    offer(cue('hit'), 'Impact', .48, 1.02);
-    offer(cue('release'), 'Takeoff', .64, .65);
-    offer(cue('apex'), 'Flight', .45, .5);
-    // A second bounce has to earn a cut. Don't replay the same collision twice.
-    const next = source.impacts.filter(h => h.time > highlight + 1.42 && h.speed >= 4.5)
-      .sort((a, b) => b.speed - a.speed)[0];
-    if (next) offer({ time: next.time, id: 'after', label: 'Bounce', color: '#dfa9ff',
-      description: 'Bounce · ' + next.surface }, 'Aftershock', .43, .72);
-    if (!shots.length) offer({ time: end / 2, id: 'run', label: 'Run' }, 'Finish', 1.3, 1.8);
+    const hit = offer(cue('hit'), 'Impact', .57, 1.07, source.peak?.surface);
+    const trick = source.bestTrick, turn = trickFrame(originals, trick);
+    if (turn) {
+      const detail = trick.name + '  /  ' + fmt(trick.pts) + ' pts';
+      const stunt = offer({ time: turn.time, id: 'stunt', label: 'Trick', color: '#66f4c6',
+        description: detail }, 'Best trick', .68, .7, detail);
+      // A quick trick and a landing can be one continuous shot.
+      if (!stunt && hit) {
+        hit.before = Math.max(hit.before, hit.at - trick.start, .74);
+        hit.detail = detail;
+        hit.description += ' · ' + detail;
+      }
+    }
+    // Keep one continuous shot when a named finish shares a trick or
+    // impact. In particular the strongest-hit frame stays seekable.
+    const finale = source.finale;
+    if (finale) {
+      const near = shots.find(s => Math.abs(s.at - finale.time) < .8);
+      const cut = near || offer({time:finale.time, id:'finale', label:'Final', description:finale.name},
+        'Finisher', .62, .77, finale.name);
+      if (cut) {
+        cut.finale = true;
+        cut.color = '#ffcf43';
+        if (near) {
+          cut.before = Math.max(cut.before, cut.at - finale.time + .24);
+          cut.after = Math.max(cut.after, finale.time - cut.at + .38);
+          cut.kind = finale.name;
+          cut.description += ' · ' + finale.name;
+        }
+      }
+    }
+    const roll = source.roll;
+    if (roll) {
+      const title = roll.bank ? 'Bank shot' : 'Follow-up';
+      const detail = 'Roll ' + roll.label + '  /  +' + roll.points + ' pts';
+      const extra = offer({ time: roll.time, id: 'roll', label: roll.bank ? 'Bank' : 'Roll', color: '#85ffce',
+        description: title + ' · ' + detail }, title, .7, .58, detail);
+      // A roll can itself deliver the biggest hit. Keep a single angle
+      // and retain the strongest-impact marker for frame stepping.
+      if (!extra && hit && Math.abs(hit.at - roll.time) < .8 && hit.detail === source.peak?.surface) {
+        hit.kind = title;
+        hit.detail = detail;
+        hit.description += ' · ' + detail;
+      }
+    }
+    const bounce = originals.find(f => f.rebounds > 0);
+    if (bounce) {
+      // Show the upward kick, not the same contact a second time.
+      const y = 7 * (2 + ORDER.indexOf('pelvis')) + 1;
+      const rise = originals.filter(f => f.time >= bounce.time && f.sim <= bounce.sim + .52)
+        .reduce((best, f) => f.transforms[y] > best.transforms[y] ? f : best, bounce);
+      const detail = '+' + (rise.transforms[y] - bounce.transforms[y]).toFixed(1) + ' m on the bounce';
+      if (rise !== bounce) offer({ time: rise.time, id: 'rebound', label: 'Kick', color: '#ffe063',
+        description: 'Rebound · ' + detail }, 'Rebound', .56, .55, detail);
+    }
+    offer(cue('release'), 'Takeoff', .64, .65, source.bail?.verdict || 'Out of the seat');
+    const peak = cue('apex');
+    if (!turn || (peak && (peak.time < trick.start || peak.time > trick.time)))
+      offer(peak, 'Flight', .45, .5, peak?.description);
+    // A second impact can happen on either side of the loudest one. Keep
+    // contacts from the same slow-motion tumble together in simulation time.
+    if (hit && shots.length < 4) {
+      const simAt = time => (originals.find(f => f.time >= time) || originals.at(-1)).sim;
+      const peakSim = simAt(highlight);
+      const next = source.impacts.filter(h => Math.abs(h.time - highlight) > 1.42 && h.speed >= 4.5 &&
+        !shots.some(s => Math.abs(s.at - h.time) < .8) && Math.abs(simAt(h.time) - peakSim) > .35)
+        .sort((a, b) => b.speed - a.speed)[0];
+      if (next) {
+        const early = next.time < highlight;
+        offer({ time: next.time, id: 'after', label: early ? 'Lead' : 'Bounce', color: '#dfa9ff',
+          description: 'Hit · ' + next.surface }, early ? 'Lead hit' : 'Aftershock', .43, .72, next.surface);
+      }
+    }
+    if (!shots.length) offer({ time: Math.max(0, end - .65), id: 'run', label: 'Finish' }, 'Finish', 2.45, .65,
+      source.safety ? originals.at(-1).score + '% condition' : fmt(source.total) + ' pts');
   }
   shots.sort((a, b) => a.at - b.at);
   const frames = [], impacts = [];
@@ -35,8 +124,9 @@ function makeCrashReel(source) {
     shot.number = n + 1;
     shot.description ||= shot.kind;
     shot.color ||= '#70dcff';
-    const hit = shot.id === 'hit' || shot.id === 'after';
-    if (!settings.motion && (hit || shot.id === 'apex')) shot.eye = crashLens(poses, shot);
+    const hit = shot.id === 'hit' || shot.id === 'after' || shot.id === 'roll';
+    const stunt = shot.id === 'stunt' || shot.id === 'rebound';
+    if (!settings.motion && (shot.finale || hit || shot.id === 'apex' || stunt)) shot.eye = crashLens(poses, shot, source.course);
     // One display frame on the outgoing shot at the cut. Never interpolate
     // across a skip or trigger the sounds in the skipped stretch.
     if (frames.length) clock += 1 / 30;
@@ -46,8 +136,10 @@ function makeCrashReel(source) {
         const p = poses[i - 1], t = (p.time + f.time) / 2;
         // Ease into slow motion before contact. Only stretch time the physics
         // actually advanced, so recorded hit-stop never becomes a long freeze.
-        const focus = hit && !settings.motion ? 1 - THREE.MathUtils.smoothstep(Math.abs(t - shot.at), .05, .4) : 0;
-        clock += f.time - p.time + 1.5 * focus * Math.min(f.time - p.time, f.sim - p.sim);
+        const d = Math.abs(t - shot.at);
+        const weight = settings.motion ? 0 : hit ? 2.3 * (1 - THREE.MathUtils.smoothstep(d, .045, .37))
+          : stunt ? .85 * (1 - THREE.MathUtils.smoothstep(d, .06, .42)) : 0;
+        clock += f.time - p.time + weight * Math.min(f.time - p.time, Math.max(0, f.sim - p.sim));
       }
       const pose = { ...f, shot, time: clock, originalTime: f.time };
       frames.push(pose); part.push(pose);
@@ -72,12 +164,13 @@ function makeCrashReel(source) {
 // Plan each tripod once, on entry into the reel. Props and the cart are tested
 // at their recorded transforms, not their resting positions in the physics world.
 // showFrame installs the actual first pose immediately after making the edit.
-function crashLens(poses, shot) {
+function crashLens(poses, shot, course) {
   const chest = (frame, part = 'chest') => V3().fromArray(frame.transforms, 7 * (2 + ORDER.indexOf(part)));
   const frame = poses.find(f => f.time >= shot.at) || poses.at(-1);
   const center = chest(frame), travel = center.clone().sub(chest(poses[0]));
   const direction = Math.atan2(travel.x, travel.z);
-  const air = shot.id === 'apex', bounce = shot.id === 'after';
+  const stunt = shot.id === 'stunt' || shot.id === 'rebound';
+  const air = shot.id === 'apex' || stunt, bounce = shot.id === 'after' || shot.id === 'roll';
   const ray = new THREE.Raycaster(), roots = [courseGroup, cartGroup];
   ray.camera = camera;
   // The live camera can fade brushes or look through a pane. The edit has
@@ -108,16 +201,19 @@ function crashLens(poses, shot) {
   const walls = groups(0xffff, GRP.WORLD);
   for (const turn of [1.21, -1.21, 1.93, -1.93, 2.45, -2.45]) {
     const yaw = direction + (air || bounce ? -turn : turn);
-    const radius = air ? 3.7 : 3.15;
+    const radius = shot.finale && shot.id !== 'hit' ? 4.05 : stunt ? 3.05 : air ? 3.7 : 3.15;
     const eye = center.clone().add(V3(Math.sin(yaw) * radius, 0, Math.cos(yaw) * radius));
-    const high = bounce || Math.abs(turn) > 2;
+    if (course && COURSES[course]?.trip) eye.z = Math.min(eye.z, 26.6);
+    if (course === 'bowling') eye.z = Math.min(eye.z, 15.8);
+    if (course === 'barn' || course === 'trampoline' || course === 'furniture') eye.z = Math.min(eye.z, 22.8);
+    const high = shot.id === 'finale' || bounce || Math.abs(turn) > 2;
     eye.y = Math.max(groundAt(eye.x, eye.z) + .42, center.y + (high ? 2.1 : air ? -1.45 : -.96));
     // A clear centre ray can still put the edge of the picture inside
     // the airport's window frame. Leave room around the lens as well.
     if (world.intersectionWithShape(eye, upright, clearance, undefined, walls)) continue;
     const dir = eye.clone().sub(center), len = dir.length();
     if (world.castRay(new RAPIER.Ray(center, dir.divideScalar(len)), len + .15, true, undefined, walls)) continue;
-    if ([frame, poses[0], poses.at(-1)].every(f => {
+    if ([frame, poses[0], poses.at(-1), poses[poses.length >> 2], poses[(3 * poses.length) >> 2]].every(f => {
       restoreProp(cartGroup, f, 1);
       propBodies.forEach(({ mesh }, i) => {
         restoreProp(mesh, f, 2 + ORDER.length + i);
@@ -130,13 +226,54 @@ function crashLens(poses, shot) {
 }
 
 function frameCrashShot(shot, target, time) {
-  const t = THREE.MathUtils.smoothstep(time - shot.time, -.63, .14);
-  const angle = lerp(60, 47, t);
+  // Compress the frame just before contact and widen as the rider
+  // leaves it. All lens motion is derived from the edit clock, never dt.
+  const t = time - shot.time, contact = shot.id === 'hit' || shot.id === 'after' || shot.id === 'roll';
+  const push = THREE.MathUtils.smoothstep(t, -.66, .04);
+  const easeOut = THREE.MathUtils.smoothstep(t, .18, .94);
+  const acrobatic = shot.id === 'stunt' || shot.id === 'rebound';
+  const angle = shot.finale ? 65 - 17 * push + 16 * easeOut : contact ? 62 - 18 * push + 12 * easeOut : 61 - (acrobatic ? 6 : 10) * push + 5 * easeOut;
   const tangent = Math.tan(angle * Math.PI / 360) * Math.max(1, .94 / camera.aspect, Math.min(1.4, 530 / innerHeight));
   camera.position.copy(shot.eye);
-  target.copy(RV.chest.g.position).lerp(RV.pelvis.g.position, .22).lerp(RV.head.g.position, .13);
+  // An inverted rider needs headroom for both feet above the torso.
+  target.copy(RV.chest.g.position).lerp(RV.pelvis.g.position, acrobatic ? .54 : .32).lerp(RV.head.g.position, .1);
   camera.lookAt(target);
   // Place the rider above the playback controls, preserving headroom in portrait.
   camera.rotateX(-Math.atan((innerHeight < 540 ? .16 : .1) * tangent));
   return Math.atan(tangent) * 360 / Math.PI;
+}
+
+// Draw once per cut. The screen and the clip encoder share this small
+// transparent layer, so a portrait export keeps the whole caption.
+function paintCrashTV(canvas, shot) {
+  const ctx = canvas.getContext('2d');
+  const ink = '#0b162a', yellow = '#ffda38', color = shot.color;
+  canvas.setAttribute('aria-label', shot.kind + (shot.detail ? ' · ' + shot.detail : ''));
+  ctx.save();
+  ctx.setTransform(2, 0, 0, 2, 0, 0);
+  ctx.clearRect(0, 0, 300, 72);
+  const stripe = (x, y, w, h, fill) => {
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.moveTo(x + h * .2, y); ctx.lineTo(x + w + h * .2, y);
+    ctx.lineTo(x + w, y + h); ctx.lineTo(x, y + h);
+    ctx.closePath(); ctx.fill();
+  };
+  stripe(3, 5, 268, 63, shot.finale ? '#ffb323' : '#ee4652');
+  stripe(0, 0, 270, 64, ink);
+  stripe(0, 0, 60, 64, yellow);
+  stripe(70, 0, 200, 4, color);
+  for (let n = 0; n < 2; n++) stripe(276 + n * 9, 0, 5, 34, color);
+  ctx.transform(1, 0, -.16, 1, 0, 0);
+  ctx.fillStyle = ink;
+  ctx.font = '30px Bungee,sans-serif'; ctx.fillText('FF', 22, 32);
+  ctx.font = '20px Bungee,sans-serif'; ctx.fillText('TV', 22, 54);
+  ctx.fillRect(52, 39, 10, 4); ctx.fillRect(52, 45, 7, 4); ctx.fillRect(52, 51, 4, 4);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '20px Bungee,sans-serif'; ctx.fillText(shot.kind.toUpperCase(), 82, 31, 152);
+  ctx.fillStyle = color;
+  ctx.font = '16px Bungee,sans-serif'; ctx.fillText(String(shot.number).padStart(2, '0'), 244, 30);
+  ctx.font = '800 15px Inter,sans-serif';
+  ctx.fillText(shot.detail || shot.description, 82, 53, 187);
+  ctx.restore();
 }

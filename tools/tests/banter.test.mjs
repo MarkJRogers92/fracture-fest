@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
+import { makeBoothDeck, voices as commentators } from '../../src/modules/booth.mjs';
+import {wisecrack, injuryTopic, boneLines, partLines} from '../../src/modules/wisecracks.mjs';
 import { banter, banterTopics, makeBanterDeck, banterKey } from '../../src/modules/banter.mjs';
 
 const clean = { injuries: [] };
@@ -14,19 +16,30 @@ test('Every course has original, short, voiced-as-printed material', () => {
   for (const { speaker, text } of quotes) {
     assert.ok(speaker && text.trim() === text && text.length <= 90, text);
   }
-  for (const course of ['plaza', 'loading-dock', 'skatepark', 'garage', 'carwash', 'ramp', 'mall', 'airport', 'bowling'])
+  for (const course of ['plaza', 'loading-dock', 'skatepark', 'garage', 'carwash', 'ramp', 'mall', 'airport', 'bowling', 'barn'])
     assert.ok(banter[course].length >= 12, course);
   assert.deepEqual(banterTopics(clean, 'garage', 'cart', { passed: true }), ['garage', 'cart', 'clean', 'passed']);
   assert.deepEqual(banterTopics(hit, 'mall', 'gurney', { passed: false }),
     ['mall', 'gurney', 'injury', 'missed', 'rebound', 'style', 'pileup', 'head', 'seat']);
 });
 
-test('Every printed line has its own recorded read, and no recording is orphaned', () => {
+test('All recorded reads and the explicit 1.80 pickup script match the printed lines', () => {
   const keys = Object.values(banter).flat().map(q => banterKey(q.text));
   assert.equal(new Set(keys).size, keys.length);
   assert.equal(banterKey('a'), 'e40c292c'); // FNV-1a 32-bit reference value
   const clips = readdirSync(new URL('../../assets/voice/', import.meta.url)).filter(f => f.endsWith('.mp3'));
-  assert.deepEqual(clips.map(f => f.slice(0, -4)).sort(), [...keys].sort());
+  const script = JSON.parse(readFileSync(new URL('../audio/overdrive-lines.json', import.meta.url)));
+  const pickups = ['barn','soda','overdrive','roll'].flatMap(topic => banter[topic].map(q => ({ key: banterKey(q.text), topic, ...q })));
+  assert.deepEqual(script, pickups);
+  const available = new Set(clips.map(f => f.slice(0, -4)));
+  assert.ok(available.size >= 260);
+  assert.deepEqual([...new Set([...available,...script.map(q => q.key)])].sort(), [...keys].sort());
+  const choose = makeBanterDeck(() => .6);
+  const backed = line => available.has(banterKey(line.text));
+  for (let i = 0; i < 120; i++) {
+    const q = choose({ ...clean, overdrive:true, barnVend:true }, 'barn', 'cart', null, i%2 ? null : backed);
+    if (!(i%2)) assert.ok(backed(q));
+  }
   for (const f of clips) {
     const bytes = readFileSync(new URL('../../assets/voice/' + f, import.meta.url));
     assert.ok(bytes.length > 4000 && bytes.length < 40000, f);
@@ -49,7 +62,7 @@ test('Identical retries exhaust the full eligible deck before any repeat', () =>
   }
 });
 
-function fixture() {
+function fixture(storage = new Map()) {
   const source = name => readFileSync(new URL('../../src/' + name, import.meta.url), 'utf8');
   const timers = new Set(), spoken = [], voices = [], played = [], fetched = [];
   let note = null;
@@ -59,9 +72,9 @@ function fixture() {
   };
   const ctx = {
     currentTime: 0, state: 'running',
-    decodeAudioData: async () => ({ duration: 1 }),
+    decodeAudioData: async () => ({ duration: 34 }),
     createGain: () => ({ gain: { cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime() {}, setTargetAtTime() {} }, connect(to) { this.to = to; } }),
-    createBufferSource: () => ({ playbackRate: {}, start() { played.push(this); }, stop() { this.stopped = true; }, connect(to) { this.to = to; } }),
+    createBufferSource: () => ({ playbackRate: { setValueAtTime() {}, linearRampToValueAtTime() {} }, start() { played.push(this); }, stop() { this.stopped = true; }, connect(to) { this.to = to; } }),
   };
   const globals = {
     settings: { volume: 40, banter: 'normal', captions: true }, AU: { ctx, dry: { bus: 'dry' } }, Vehicles: { current: { id: 'chair' } },
@@ -73,52 +86,79 @@ function fixture() {
     SpeechSynthesisUtterance: class { constructor(text) { this.text = text; } },
     window: { speechSynthesis: synth, addEventListener() {} },
     setTimeout: fn => { timers.add(fn); return fn; }, clearTimeout: fn => timers.delete(fn),
-    makeBanterDeck, banterKey, rand: () => 1, SHIPPED: { voice: [] },
+    localStorage: {getItem: k=>storage.get(k), setItem:(k,v)=>storage.set(k,v)},
+    wisecrack, makeBoothDeck, commentators, makeBanterDeck, banterKey, rand: () => 1, SHIPPED: { voice: [] },
     fetch: async url => { fetched.push(url); return { ok: true, arrayBuffer: async () => new ArrayBuffer(8) }; },
-    loadSounds: visit => ['vo_chair', 'vo_okay', 'pa_cart', 'fall'].forEach(name => visit(name)),
+    loadSounds: visit => ['rider_v1', 'vo_chair', 'vo_okay', 'pa_cart', 'fall','scream','oof','vo_head','vo_back','vo_arm','vo_leg','vo_ow','vo_meant','vo_breathe','vo_gurney','vo_wagon','crack2'].forEach(name => visit(name)),
   };
   const api = runInNewContext(source('50b-sfx.js') + '\n' +
-    source('50c-banter.js').replace(/^import .*$/m, '') + '\n({ SFX, Banter })', globals);
+    source('50c-banter.js').replace(/^import .*$/gm, '') + '\n({ SFX, Banter })', globals);
   const flush = () => { for (const fn of timers) { timers.delete(fn); fn(); } };
-  return { ...globals, ...api, flush, caption, synth, voices, spoken, played, fetched, report() { note = null; api.Banter.showReport(); return note; } };
+  return { ...globals, ...api, get RUN(){return globals.RUN}, set RUN(r){globals.RUN=r}, flush, caption, synth, voices, spoken, played, fetched, report() { note = null; api.Banter.showReport(); return note; } };
 }
 
-test('The ride complaint survives retry history, respects a clock floor, and stops on demand', async () => {
-  const { SFX, settings, AU, caption, flush } = fixture();
+test('Repeated hard landings, KOs and every ride leave all eleven old spoken callouts retired', async () => {
+  const { SFX, AU, caption, flush, Vehicles } = fixture();
   SFX.load(); await Promise.resolve();
-  const ride = () => { SFX.reset(); SFX.fall(); };
-  ride();
-  assert.match(caption.textContent, /ergonomic/);
-  for (let i = 1; i <= 4; i++) { AU.ctx.currentTime += 5; ride(); assert.equal(caption.textContent, ''); }
-  AU.ctx.currentTime += 20; ride();
-  assert.match(caption.textContent, /ergonomic/);
-  SFX.settle({ ...clean, fractures: 0 }, false);
-  settings.banter = 'reports'; SFX.banterChanged(); flush();
-  assert.equal(caption.textContent, '');
-  assert.equal(SFX.recent.includes('vo_okay'), false);
-  assert.equal(SFX.announce(), null);
-  assert.equal(SFX.recent.filter(x => x === 'vo_chair').length, 2);
+  for (let i = 0; i < 100; i++) {
+    AU.ctx.currentTime += 45;
+    Vehicles.current.id = ['chair','cart','wagon','gurney','wheelchair'][i%5];
+    SFX.reset(); SFX.fall(); SFX.land(10);
+    SFX.fracture(['upperArmL','forearmR','shinL','thighR','head','chest','pelvis'][i%7],10,true,false);
+    SFX.knockout(); SFX.settle({ ...clean, fractures: 0 }, false); flush();
+    assert.equal(caption.textContent, '');
+    assert.ok(!SFX.recent.some(name=>name.startsWith('vo_')));
+  }
+  assert.ok(SFX.recent.some(name=>name.startsWith('effort_')));
 });
 
-test('Report narration uses only local English voices, obeys volume, and never leaks across retries', () => {
-  const { settings, voices, synth, spoken, SFX, report, G, flush } = fixture();
-  G.state = 'report';
-  voices.push({ localService: false, lang: 'en-US' }, { localService: true, lang: 'fr' });
-  settings.banter = 'extra'; report(); flush();
-  assert.equal(spoken.length, 0);
-  voices.push({ localService: true, lang: 'en-GB' });
-  report(); SFX.reset(); flush();
-  settings.volume = 0; report(); flush();
-  settings.volume = 40; settings.banter = 'normal'; report(); flush();
-  settings.banter = 'reports'; assert.ok(report()); flush();
-  settings.banter = 'off'; assert.equal(report(), null);
-  assert.equal(spoken.length, 0);
-  settings.banter = 'extra'; const note = report(); flush();
-  assert.equal(spoken.length, 1);
-  assert.equal(spoken[0].text, note.nodes[2].textContent);
-  assert.equal(spoken[0].voice, voices[2]);
-  assert.equal(spoken[0].volume, 0.4);
-  SFX.reset(); assert.equal(synth.cancelled, true);
+test('No browser voice fills in for a missing character recording in any setting', async () => {
+  const f = fixture();
+  f.G.state = 'report';
+  f.voices.push({localService:true,lang:'en-GB'}, {localService:true,lang:'en-US'});
+  for(const setting of ['extra','mixed','normal','reports','off']) {
+    f.settings.banter = setting;
+    for(let i=0;i<8;i++) {
+      assert.equal(!!f.report(),setting!=='off');
+      f.flush(); await tick();
+    }
+  }
+  assert.deepEqual(f.spoken,[]);
+  assert.deepEqual(f.played,[]);
+});
+
+test('All rider skins use only rider sources for every launch and nonverbal reaction', async()=>{
+  const data = readFileSync(new URL('../../src/50b-sfx.js',import.meta.url),'utf8');
+  const {launchCalls,efforts}=runInNewContext(data.slice(data.indexOf('const efforts ='),data.indexOf('let callGap ='))+';({launchCalls,efforts})');
+  const rider=new Map(Object.values(banter).flat().filter(q=>q.speaker==='Rider').map(q=>[banterKey(q.text),q.text]));
+  assert.equal(launchCalls.length,16);
+  assert.equal(Object.keys(efforts).length,14);
+  for(const [k,a,b,role,line] of launchCalls) {
+    assert.equal(role,'Rider');
+    assert.ok(rider.get(k)?.includes(line),line);
+    assert.ok(recordings.includes(k) && b-a<=1.6);
+  }
+  for(const [k,a,b,span] of Object.values(efforts))
+    assert.ok(rider.has(k) && recordings.includes(k) && b>a && span<.6);
+  const storage=new Map([['ff-launch-v1',JSON.stringify(['00b68031','8487ebcc','093d2d1f'])]]);
+  for(const skin of ['classic','meshy','patient']) {
+    const f=fixture(storage);
+    Object.assign(f.settings,{rider:skin,reactions:'full'});
+    f.SFX.load(); await Promise.resolve();
+    for(let i=0;i<75;i++){
+      f.SFX.reset(); f.AU.ctx.currentTime+=6; f.SFX.takeoff(.82);
+      f.AU.ctx.currentTime+=2; f.SFX.fall();
+      f.AU.ctx.currentTime+=1; f.SFX.descend(1,-10);
+      f.SFX.land(8); f.SFX.rebound();
+      f.AU.ctx.currentTime+=1; f.SFX.fracture('shin',9,true,true);
+      for(const [event,id,key] of f.SFX.reactions){
+        if(key==='Rider') assert.ok(rider.has(id) && event==='launch');
+        else assert.ok(rider.has(key) && key===efforts[id][0]);
+      }
+      assert.ok(f.SFX.recent.filter(id=>id.startsWith('effort_')).every(id=>id==='effort_rider_v1'));
+    }
+    assert.ok(JSON.parse(storage.get('ff-launch-v1')).every(k=>rider.has(k)));
+  }
 });
 
 test('Recorded reads play on the dry bus, alternate on Regular, never fall back to device speech, and stop cleanly', async () => {
@@ -156,4 +196,198 @@ test('Special-event jokes follow the results and stay out of unrelated runs', ()
   }
   const stunt={...clean, maxAir:1.8, smashChain:{best:3}};
   assert.deepEqual(banterTopics(stunt,'plaza','cart').slice(-2), ['domino','highFlyer']);
+});
+
+test('In-run reactions rotate across retries and wait for the fall, contact or rebound', async()=>{
+  const {SFX,AU,settings,Vehicles,caption}=fixture();
+  Vehicles.current.id='cart';
+  SFX.load();await Promise.resolve();
+  const last=k=>{
+    const [type,cut,source]=SFX.reactions.at(-1);
+    assert.equal(type,k);return source;
+  };
+  const prev={},heard={};
+  const take=k=>{
+    const source=last(k);
+    assert.notEqual(source,prev[k]);prev[k]=source;
+    (heard[k]??=new Set()).add(source);
+  };
+  for(let i=0;i<30;i++){
+    SFX.reset(); AU.ctx.currentTime+=6;
+    SFX.takeoff(.8);take('launch');
+    AU.ctx.currentTime+=1;SFX.fall(i%2===0);take('bail');
+    AU.ctx.currentTime+=1.6;
+    SFX.descend(.2,-8);SFX.descend(.8,1);last('bail');
+    SFX.descend(.9,-8);take('drop');
+    SFX.land(7);AU.ctx.currentTime+=.4;
+    SFX.descend(1,-8);last('drop');
+    SFX.rebound();take('rebound');
+    AU.ctx.currentTime+=1;
+    SFX.fracture('shin',9,true,false);take('impact');
+  }
+  for(const set of Object.values(heard))assert.ok(set.size>=3);
+  assert.equal(caption.textContent,'');
+  SFX.reset();settings.reactions='light';
+  SFX.takeoff(1);last('impact');SFX.fall();last('bail');
+  SFX.reset();settings.reactions='off';
+  SFX.reactions.length=SFX.recent.length=0;
+  SFX.takeoff(.5);SFX.fall();SFX.descend(1,-5);SFX.rebound();SFX.fracture('arm',9,true,false);
+  assert.equal(SFX.reactions.length,0);
+  assert.ok(SFX.recent.includes('crack2'));
+});
+
+const recordings = readdirSync(new URL('../../assets/voice/', import.meta.url))
+  .filter(file => file.endsWith('.mp3')).map(file=>file.slice(0,-4));
+const tick = () => new Promise(r => setImmediate(r));
+
+test('All chart bones, joints and bruises have unique lines, even shared foot keys', () => {
+  const src = readFileSync(new URL('../../src/50-injury.js',import.meta.url),'utf8');
+  const medical = runInNewContext(src.slice(src.indexOf('const PART_BONES'),src.indexOf('const COMPOUND_NAME')) +
+    '({PART_BONES, PART_JOINT, PART_LABEL})');
+  const seen = new Set(['concussion']);
+  for (const [part, bones] of Object.entries(medical.PART_BONES)) {
+    for(const {k,n} of bones){
+      const topic = injuryTopic({key:k+'-R', label:'Right '+n});
+      assert.ok(topic, n);
+      seen.add(topic);
+      const run = { injuries: [{key:k+'-L',label:'Left '+n,part:part+'L',tier:4}] };
+      const used = new Set();
+      for(let i=0;i<10;i++){
+        const {text} = wisecrack(run, t=>used.has(t)?1:Infinity);
+        assert.ok((i<5?boneLines[topic]:partLines[part]).includes(text),n);
+        used.add(text);
+      }
+      assert.equal(used.size,10);
+      assert.equal(wisecrack(run,()=>0),null);
+    }
+  }
+  for(const {k} of Object.values(medical.PART_JOINT))seen.add(injuryTopic({key:k+'-R'}));
+  assert.deepEqual(seen,new Set(Object.keys(boneLines)));
+  assert.deepEqual(Object.keys(medical.PART_LABEL),Object.keys(partLines));
+  assert.equal(injuryTopic({key:'foot-L',label:'Left Metatarsals'}),'midfoot');
+  assert.equal(injuryTopic({key:'foot-R',label:'Right Talus'}),'talus');
+  assert.equal(injuryTopic({key:'foot-L',label:'Left Calcaneus (heel)'}),'heel');
+  const jokes = [...Object.values(boneLines), ...Object.values(partLines)].flat();
+  assert.equal(new Set(jokes).size,195);
+  assert.ok(jokes.every(t=>!recordings.includes(banterKey(t)) && t.length<=90));
+});
+
+test('A recorded landing carries into the report once, stops on retry and cannot leak after a late decode',async()=>{
+  const f=fixture();
+  f.SHIPPED.voice = recordings;
+  f.G.state='settle';
+  f.SFX.settle(f.RUN,false); await tick();
+  const quote=f.caption.textContent;
+  assert.ok(quote);
+  assert.equal(f.Banter.landingActive(),true);
+  assert.equal(f.Banter.voiced[0],banterKey(quote));
+  assert.equal(f.SFX.announce(),null);
+  f.G.state='report';
+  assert.equal(f.report().nodes[2].textContent,quote);
+  f.flush(); await tick();
+  assert.equal(f.played.length,1);
+  assert.equal(f.played[0].stopped,undefined);
+  f.SFX.reset();assert.ok(f.played[0].stopped);
+  const delayed=fixture();
+  delayed.SHIPPED.voice=recordings;
+  delayed.G.state='settle'; delayed.SFX.settle(delayed.RUN,false);
+  delayed.SFX.reset(); await tick();
+  assert.equal(delayed.played.length,0);
+  delayed.SFX.settle(delayed.RUN,true); await tick();
+  assert.equal(delayed.fetched.length,1);
+});
+
+test('Reloading on the same injury avoids recent lines and keeps Regular at half the reports',async()=>{
+  const stored=new Map(), heard=[], seen=[];
+  for(let round=0;round<6;round++){
+    const f=fixture(stored);
+    f.SHIPPED.voice=recordings;
+    f.G.state='report';
+    for(let i=0;i<6;i++){
+      f.RUN={injuries:[{part:'forearmR',key:'wrist-R',tier:4}]};
+      const quote=f.report().nodes[2].textContent;
+      seen.push(quote);
+      f.flush(); await tick();
+      if(i%2===0) assert.equal(f.Banter.voiced.at(-1),banterKey(quote));
+    }
+    assert.equal(f.Banter.voiced.length,3);
+    heard.push(...f.Banter.voiced);
+  }
+  assert.equal(new Set(heard).size,18);
+  assert.equal(new Set(seen).size,36);
+  assert.equal(seen.filter(t=>boneLines.wrist.includes(t)).length,5);
+});
+
+test('More written injury jokes keeps the matching line in print and skips synthetic reads',async()=>{
+  const f=fixture();
+  f.settings.banter='mixed';f.G.state='report';f.SHIPPED.voice=recordings;
+  f.RUN={injuries:[{part:'shinL',key:'tibia-L',tier:3}]};
+  f.voices.push({localService:false,lang:'en-US'},{localService:true,lang:'en-US'});
+  const notes=[];
+  for(let i=0;i<4;i++){
+    notes.push(f.report().nodes[2].textContent);f.flush();await tick();
+  }
+  assert.equal(f.Banter.voiced.length,1);
+  assert.equal(f.spoken.length,0);
+  assert.ok(boneLines.tibia.includes(notes[2]));
+
+  f.settings.volume=0;f.SFX.banterChanged();f.report();f.flush();await tick();
+  assert.equal(f.spoken.length,0);assert.equal(f.Banter.voiced.length,1);
+});
+
+test('A quick report reuses the landing request and a silent setting cancels pending playback',async()=>{
+  for(const mute of [false,true]){
+    const f=fixture();
+    f.SHIPPED.voice=recordings;
+    f.G.state='settle';f.SFX.settle(f.RUN,false);
+    f.G.state='report';const printed=f.report().nodes[2].textContent;
+    if(mute){f.settings.banter='reports';f.SFX.banterChanged();}
+    f.flush();await tick();
+    assert.deepEqual(f.fetched,['voice/'+banterKey(printed)+'.mp3']);
+    assert.equal(f.played.length,mute?0:1);
+    assert.equal(f.caption.textContent,'');
+  }
+});
+
+test('Recording script matches the full set of new lines without collisions',()=>{
+  const rows=JSON.parse(readFileSync(new URL('../audio/rider-lines.json',import.meta.url)));
+  const expected=[];
+  for(const [type,groups] of Object.entries({bone:boneLines,region:partLines}))
+    for(const [name,lines] of Object.entries(groups))
+      for(const text of lines)expected.push({key:banterKey(text),topic:type+'.'+name,speaker:'Rider',text});
+  assert.deepEqual(rows,expected);
+  const keys=rows.map(q=>q.key).concat(Object.values(banter).flat().map(q=>banterKey(q.text)));
+  assert.equal(new Set(keys).size,keys.length);
+});
+
+test('Launch clips exhaust the rider pool across reloads and respect voice, caption and reaction controls', async () => {
+  const storage = new Map(), keys = new Set();
+  async function launch(settings = {}) {
+    const f = fixture(storage);
+    Object.assign(f.settings, { reactions: 'full' }, settings);
+    f.SFX.load();
+    await Promise.resolve();
+    f.SFX.takeoff(.82);
+    return f;
+  }
+  for (let i=0; i<16; i++) {
+    const f = await launch();
+    const key = JSON.parse(storage.get('ff-launch-v1')).at(-1);
+    assert.ok(f.caption.textContent);
+    assert.equal(f.SFX.reactions.at(-1)[1], key);
+    keys.add(key);
+    f.SFX.reset();
+    assert.equal(f.caption.textContent, '');
+  }
+  assert.equal(keys.size, 16);
+  const saved = storage.get('ff-launch-v1');
+  for (const setting of [{banter:'reports'}, {banter:'off'}, {volume:0}, {reactions:'light'}, {reactions:'off'}]) {
+    const f = await launch(setting);
+    assert.ok(!f.caption.textContent);
+    assert.equal(storage.get('ff-launch-v1'), saved);
+  }
+  const f = await launch({captions:false});
+  assert.ok(!f.caption.textContent);
+  assert.equal(JSON.parse(storage.get('ff-launch-v1')).length, 1);
+  assert.notEqual(JSON.parse(storage.get('ff-launch-v1'))[0], JSON.parse(saved).at(-1));
 });

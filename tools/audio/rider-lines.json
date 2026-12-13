@@ -1,0 +1,1172 @@
+[
+  {
+    "key": "8ecc52c5",
+    "topic": "bone.skull",
+    "speaker": "Rider",
+    "text": "Knock again. I think somebody’s in there."
+  },
+  {
+    "key": "993bf6bc",
+    "topic": "bone.skull",
+    "speaker": "Rider",
+    "text": "Oh good. The dent took care of the bald spot."
+  },
+  {
+    "key": "3c7b9615",
+    "topic": "bone.skull",
+    "speaker": "Rider",
+    "text": "My head made the exact sound of a ripe cantaloupe."
+  },
+  {
+    "key": "afe181db",
+    "topic": "bone.skull",
+    "speaker": "Rider",
+    "text": "I can feel the breeze on an idea."
+  },
+  {
+    "key": "68461ee6",
+    "topic": "bone.skull",
+    "speaker": "Rider",
+    "text": "That’s where I kept my good password."
+  },
+  {
+    "key": "6b446453",
+    "topic": "bone.jaw",
+    "speaker": "Rider",
+    "text": "Is my chin supposed to get here before I do?"
+  },
+  {
+    "key": "83eccedd",
+    "topic": "bone.jaw",
+    "speaker": "Rider",
+    "text": "I bit down and missed."
+  },
+  {
+    "key": "76f2dda8",
+    "topic": "bone.jaw",
+    "speaker": "Rider",
+    "text": "Can you put my jaw back a little more handsome?"
+  },
+  {
+    "key": "33a2e302",
+    "topic": "bone.jaw",
+    "speaker": "Rider",
+    "text": "I ordered a milkshake. The straw’s gonna have to come to me."
+  },
+  {
+    "key": "575f08a2",
+    "topic": "bone.jaw",
+    "speaker": "Rider",
+    "text": "I can finally eat corn through a fence."
+  },
+  {
+    "key": "dbd2df75",
+    "topic": "bone.nasal",
+    "speaker": "Rider",
+    "text": "I can smell my own ear."
+  },
+  {
+    "key": "0808d5de",
+    "topic": "bone.nasal",
+    "speaker": "Rider",
+    "text": "Which way am I facing? Don’t go by the nose."
+  },
+  {
+    "key": "ed3da117",
+    "topic": "bone.nasal",
+    "speaker": "Rider",
+    "text": "I sneezed and blew the hair off my shoulder."
+  },
+  {
+    "key": "8798418a",
+    "topic": "bone.nasal",
+    "speaker": "Rider",
+    "text": "I’ve got a straight nose if you’re standing over there."
+  },
+  {
+    "key": "f1a0c77b",
+    "topic": "bone.nasal",
+    "speaker": "Rider",
+    "text": "Well, that’s one way to get a side part."
+  },
+  {
+    "key": "4ccef611",
+    "topic": "bone.orbital",
+    "speaker": "Rider",
+    "text": "One eye’s still watching the crash."
+  },
+  {
+    "key": "570b0e7e",
+    "topic": "bone.orbital",
+    "speaker": "Rider",
+    "text": "I can see my own eyebrow. From behind."
+  },
+  {
+    "key": "67b02730",
+    "topic": "bone.orbital",
+    "speaker": "Rider",
+    "text": "I’m making eye contact with both of you. Oh, it’s just you."
+  },
+  {
+    "key": "363c7c6a",
+    "topic": "bone.orbital",
+    "speaker": "Rider",
+    "text": "Quit winking back. I’m trying to get help."
+  },
+  {
+    "key": "b473efc3",
+    "topic": "bone.orbital",
+    "speaker": "Rider",
+    "text": "I think one of my contacts is in the cheap seats."
+  },
+  {
+    "key": "0e4852ec",
+    "topic": "bone.concussion",
+    "speaker": "Rider",
+    "text": "Ask me who the president is again. I’ve narrowed it down to three."
+  },
+  {
+    "key": "aaf5ac5c",
+    "topic": "bone.concussion",
+    "speaker": "Rider",
+    "text": "I know where I am. What year is this parking lot?"
+  },
+  {
+    "key": "fa488d0f",
+    "topic": "bone.concussion",
+    "speaker": "Rider",
+    "text": "I remember the whole thing. When do we start?"
+  },
+  {
+    "key": "b7f4aa48",
+    "topic": "bone.concussion",
+    "speaker": "Rider",
+    "text": "Somebody answer that phone. It’s been ringing in my teeth."
+  },
+  {
+    "key": "5ca032de",
+    "topic": "bone.concussion",
+    "speaker": "Rider",
+    "text": "I’m seeing stars. One of them owes me child support."
+  },
+  {
+    "key": "21ac67e8",
+    "topic": "bone.neck",
+    "speaker": "Rider",
+    "text": "I checked my blind spot all the way around."
+  },
+  {
+    "key": "d3513488",
+    "topic": "bone.neck",
+    "speaker": "Rider",
+    "text": "I nodded once. The rest was involuntary."
+  },
+  {
+    "key": "51791091",
+    "topic": "bone.neck",
+    "speaker": "Rider",
+    "text": "Could you come around to the front? Further. Keep going."
+  },
+  {
+    "key": "51831b86",
+    "topic": "bone.neck",
+    "speaker": "Rider",
+    "text": "I just read the tag on my own shirt."
+  },
+  {
+    "key": "6f02184b",
+    "topic": "bone.neck",
+    "speaker": "Rider",
+    "text": "That neck pillow from the airport suddenly seems worth forty bucks."
+  },
+  {
+    "key": "97f731f4",
+    "topic": "bone.ribs",
+    "speaker": "Rider",
+    "text": "Nobody make me laugh. Especially you, with the mustache."
+  },
+  {
+    "key": "6869adb3",
+    "topic": "bone.ribs",
+    "speaker": "Rider",
+    "text": "I asked for a half rack. I should’ve been more specific."
+  },
+  {
+    "key": "71916e22",
+    "topic": "bone.ribs",
+    "speaker": "Rider",
+    "text": "Every time I breathe in, something plays the xylophone."
+  },
+  {
+    "key": "bbb0ab43",
+    "topic": "bone.ribs",
+    "speaker": "Rider",
+    "text": "If I sneeze, you’ll need to start counting again."
+  },
+  {
+    "key": "57b8cf5e",
+    "topic": "bone.ribs",
+    "speaker": "Rider",
+    "text": "I can hear a little click when I lie. I’m fine. There it is."
+  },
+  {
+    "key": "675ba7db",
+    "topic": "bone.clavicle",
+    "speaker": "Rider",
+    "text": "My collarbone just went from crew neck to off the shoulder."
+  },
+  {
+    "key": "cdd0d158",
+    "topic": "bone.clavicle",
+    "speaker": "Rider",
+    "text": "Why’s my necklace hanging like a tire swing?"
+  },
+  {
+    "key": "049325be",
+    "topic": "bone.clavicle",
+    "speaker": "Rider",
+    "text": "My collarbone’s sticking up like the timer on a turkey."
+  },
+  {
+    "key": "a5288798",
+    "topic": "bone.clavicle",
+    "speaker": "Rider",
+    "text": "Could you hang my keys on that little bump?"
+  },
+  {
+    "key": "7dd81571",
+    "topic": "bone.clavicle",
+    "speaker": "Rider",
+    "text": "This side of the shirt’s a V-neck now."
+  },
+  {
+    "key": "3b9bd408",
+    "topic": "bone.sternum",
+    "speaker": "Rider",
+    "text": "I’ve got cleavage. I was going to pay good money for that."
+  },
+  {
+    "key": "93ab7c6f",
+    "topic": "bone.sternum",
+    "speaker": "Rider",
+    "text": "I think the middle of my chest has a cup holder now."
+  },
+  {
+    "key": "05c4010e",
+    "topic": "bone.sternum",
+    "speaker": "Rider",
+    "text": "I tried to puff out my chest. It popped right back in."
+  },
+  {
+    "key": "27892e73",
+    "topic": "bone.sternum",
+    "speaker": "Rider",
+    "text": "If you knock on my chest, the upstairs neighbor knocks back."
+  },
+  {
+    "key": "c81c6aba",
+    "topic": "bone.sternum",
+    "speaker": "Rider",
+    "text": "There’s a new place for the remote to get stuck."
+  },
+  {
+    "key": "d16400cf",
+    "topic": "bone.scapula",
+    "speaker": "Rider",
+    "text": "Is that a wing? Little late, buddy."
+  },
+  {
+    "key": "1b0787dd",
+    "topic": "bone.scapula",
+    "speaker": "Rider",
+    "text": "My shoulder blade just cut the tag out of my shirt."
+  },
+  {
+    "key": "a58d9e20",
+    "topic": "bone.scapula",
+    "speaker": "Rider",
+    "text": "I can scratch my back by shrugging now."
+  },
+  {
+    "key": "fe183a33",
+    "topic": "bone.scapula",
+    "speaker": "Rider",
+    "text": "I feel like a chicken somebody gave up carving."
+  },
+  {
+    "key": "28dabe3e",
+    "topic": "bone.scapula",
+    "speaker": "Rider",
+    "text": "Do me a favor. Tuck that back under my shoulder strap."
+  },
+  {
+    "key": "c3f7380a",
+    "topic": "bone.spineT",
+    "speaker": "Rider",
+    "text": "I just got shorter halfway through a sentence."
+  },
+  {
+    "key": "4882535e",
+    "topic": "bone.spineT",
+    "speaker": "Rider",
+    "text": "Who zipped up my back? You caught some skin."
+  },
+  {
+    "key": "8d5df4f1",
+    "topic": "bone.spineT",
+    "speaker": "Rider",
+    "text": "I straightened up and three people yelled bingo."
+  },
+  {
+    "key": "6d206f03",
+    "topic": "bone.spineT",
+    "speaker": "Rider",
+    "text": "My back made the sound of a kid running down piano keys."
+  },
+  {
+    "key": "72108e83",
+    "topic": "bone.spineT",
+    "speaker": "Rider",
+    "text": "I think my chiropractor just put in a pool."
+  },
+  {
+    "key": "604f1c1d",
+    "topic": "bone.pelvis",
+    "speaker": "Rider",
+    "text": "Somebody call my wife. Tell her the weekend’s wide open."
+  },
+  {
+    "key": "2c7d21e2",
+    "topic": "bone.pelvis",
+    "speaker": "Rider",
+    "text": "I’d like the good drugs before I look down."
+  },
+  {
+    "key": "00707556",
+    "topic": "bone.pelvis",
+    "speaker": "Rider",
+    "text": "My belt’s still a thirty-four. It’s just an oval now."
+  },
+  {
+    "key": "de767b4a",
+    "topic": "bone.pelvis",
+    "speaker": "Rider",
+    "text": "The doctor said no sex for six weeks. Can we count the last five?"
+  },
+  {
+    "key": "cc89d9c7",
+    "topic": "bone.pelvis",
+    "speaker": "Rider",
+    "text": "Check the family jewels. I heard something roll under a car."
+  },
+  {
+    "key": "e999f94b",
+    "topic": "bone.coccyx",
+    "speaker": "Rider",
+    "text": "I landed right on the little factory reset button."
+  },
+  {
+    "key": "04553b9e",
+    "topic": "bone.coccyx",
+    "speaker": "Rider",
+    "text": "My ass just hit a note I thought only dogs could hear."
+  },
+  {
+    "key": "a80fec96",
+    "topic": "bone.coccyx",
+    "speaker": "Rider",
+    "text": "Could I get a standing appointment? Very literally."
+  },
+  {
+    "key": "b0618792",
+    "topic": "bone.coccyx",
+    "speaker": "Rider",
+    "text": "I’m gonna have to sit on somebody else’s ass for a while."
+  },
+  {
+    "key": "4089756e",
+    "topic": "bone.coccyx",
+    "speaker": "Rider",
+    "text": "Put the ice where the sun don’t shine. It’s got a skylight now."
+  },
+  {
+    "key": "03f9b5f8",
+    "topic": "bone.spineL",
+    "speaker": "Rider",
+    "text": "I just made the noise my dad makes getting off the couch."
+  },
+  {
+    "key": "c4269d3f",
+    "topic": "bone.spineL",
+    "speaker": "Rider",
+    "text": "My lower back went out. Did it say when it’d be home?"
+  },
+  {
+    "key": "6aa4c8e3",
+    "topic": "bone.spineL",
+    "speaker": "Rider",
+    "text": "I dropped a dollar. That’s somebody else’s dollar now."
+  },
+  {
+    "key": "d15eb3eb",
+    "topic": "bone.spineL",
+    "speaker": "Rider",
+    "text": "Could you move the floor up here? I need to tie my shoes."
+  },
+  {
+    "key": "b5e1ae37",
+    "topic": "bone.spineL",
+    "speaker": "Rider",
+    "text": "That’s it. I’m buying the hot tub and telling insurance it was your idea."
+  },
+  {
+    "key": "5c610f11",
+    "topic": "bone.sacrum",
+    "speaker": "Rider",
+    "text": "The top of my ass is getting terrible reception."
+  },
+  {
+    "key": "bcd204f8",
+    "topic": "bone.sacrum",
+    "speaker": "Rider",
+    "text": "I felt that right where the plumber starts charging overtime."
+  },
+  {
+    "key": "2db9ea56",
+    "topic": "bone.sacrum",
+    "speaker": "Rider",
+    "text": "The tattoo on my lower back just changed fonts."
+  },
+  {
+    "key": "74032719",
+    "topic": "bone.sacrum",
+    "speaker": "Rider",
+    "text": "I think I chipped the little shelf my pants were hanging on."
+  },
+  {
+    "key": "f4e9e64f",
+    "topic": "bone.sacrum",
+    "speaker": "Rider",
+    "text": "The doctor drew an X above my crack. Please tell me that washes off."
+  },
+  {
+    "key": "f92947ab",
+    "topic": "bone.humerus",
+    "speaker": "Rider",
+    "text": "That was my good bicep. I’d been working on it since Tuesday."
+  },
+  {
+    "key": "95cbe77d",
+    "topic": "bone.humerus",
+    "speaker": "Rider",
+    "text": "Hey, look. Two elbows on one arm."
+  },
+  {
+    "key": "d69ac05c",
+    "topic": "bone.humerus",
+    "speaker": "Rider",
+    "text": "If anybody says funny bone, I’ve still got the other fist."
+  },
+  {
+    "key": "59f11de4",
+    "topic": "bone.humerus",
+    "speaker": "Rider",
+    "text": "I flexed and the muscle went around the back."
+  },
+  {
+    "key": "4a0c2fb2",
+    "topic": "bone.humerus",
+    "speaker": "Rider",
+    "text": "Can you sign the cast where the tattoo was supposed to go?"
+  },
+  {
+    "key": "b4673772",
+    "topic": "bone.shoulder",
+    "speaker": "Rider",
+    "text": "Pop it back in. Wait. Wash your hands. Where were those?"
+  },
+  {
+    "key": "1cb59554",
+    "topic": "bone.shoulder",
+    "speaker": "Rider",
+    "text": "I can put sunscreen on my whole back now."
+  },
+  {
+    "key": "0413cffe",
+    "topic": "bone.shoulder",
+    "speaker": "Rider",
+    "text": "I raised my hand. The shoulder stayed seated."
+  },
+  {
+    "key": "be84e6ee",
+    "topic": "bone.shoulder",
+    "speaker": "Rider",
+    "text": "That’s the first time I’ve ever lost a fight taking off a shirt."
+  },
+  {
+    "key": "b87e0611",
+    "topic": "bone.shoulder",
+    "speaker": "Rider",
+    "text": "Did you hear that pop? I thought somebody opened champagne."
+  },
+  {
+    "key": "cff4bd68",
+    "topic": "bone.radius",
+    "speaker": "Rider",
+    "text": "I turned my palm up and my watch stayed put."
+  },
+  {
+    "key": "bd1931ed",
+    "topic": "bone.radius",
+    "speaker": "Rider",
+    "text": "That arm used to be the same length as the sleeve."
+  },
+  {
+    "key": "6b7164d8",
+    "topic": "bone.radius",
+    "speaker": "Rider",
+    "text": "I went to give a thumbs up and signaled a left turn."
+  },
+  {
+    "key": "d1c5502f",
+    "topic": "bone.radius",
+    "speaker": "Rider",
+    "text": "I can stir coffee without moving my hand."
+  },
+  {
+    "key": "94443ca1",
+    "topic": "bone.radius",
+    "speaker": "Rider",
+    "text": "My forearm’s got a passing lane now."
+  },
+  {
+    "key": "7412cd8b",
+    "topic": "bone.ulna",
+    "speaker": "Rider",
+    "text": "I leaned on my arm and accidentally folded it for storage."
+  },
+  {
+    "key": "b039ed0f",
+    "topic": "bone.ulna",
+    "speaker": "Rider",
+    "text": "I’ve got a little kickstand under my sleeve."
+  },
+  {
+    "key": "6fb9906d",
+    "topic": "bone.ulna",
+    "speaker": "Rider",
+    "text": "The outside of my arm just became the inside of my arm."
+  },
+  {
+    "key": "aae5ab4c",
+    "topic": "bone.ulna",
+    "speaker": "Rider",
+    "text": "Tell the arm wrestling league I’m retiring undefeated. Zero and zero."
+  },
+  {
+    "key": "17feb9ec",
+    "topic": "bone.ulna",
+    "speaker": "Rider",
+    "text": "I think I could reach around a corner with this thing."
+  },
+  {
+    "key": "d564a408",
+    "topic": "bone.elbow",
+    "speaker": "Rider",
+    "text": "I just licked my elbow. That used to be a bar bet."
+  },
+  {
+    "key": "4359d10c",
+    "topic": "bone.elbow",
+    "speaker": "Rider",
+    "text": "My elbow went the other way. Is that worth anything?"
+  },
+  {
+    "key": "e90c8021",
+    "topic": "bone.elbow",
+    "speaker": "Rider",
+    "text": "That tingling went all the way to a finger I don’t have."
+  },
+  {
+    "key": "cc7c7c22",
+    "topic": "bone.elbow",
+    "speaker": "Rider",
+    "text": "I knew my mother was right about elbows on the table."
+  },
+  {
+    "key": "3e034a30",
+    "topic": "bone.elbow",
+    "speaker": "Rider",
+    "text": "I can finally get both armrests at the movies."
+  },
+  {
+    "key": "65b16536",
+    "topic": "bone.wrist",
+    "speaker": "Rider",
+    "text": "My watch thinks I just swam the English Channel."
+  },
+  {
+    "key": "2be98a16",
+    "topic": "bone.wrist",
+    "speaker": "Rider",
+    "text": "I can wave goodbye in cursive."
+  },
+  {
+    "key": "81bc64e2",
+    "topic": "bone.wrist",
+    "speaker": "Rider",
+    "text": "You’re gonna have to clear my browser history for me."
+  },
+  {
+    "key": "ce4f17b9",
+    "topic": "bone.wrist",
+    "speaker": "Rider",
+    "text": "My watch called an ambulance and then told me to stand up."
+  },
+  {
+    "key": "b5d3951d",
+    "topic": "bone.wrist",
+    "speaker": "Rider",
+    "text": "I went to check the time and slapped myself."
+  },
+  {
+    "key": "0792351d",
+    "topic": "bone.hand",
+    "speaker": "Rider",
+    "text": "I’m trying to give you the finger. Work with me here."
+  },
+  {
+    "key": "70244aa0",
+    "topic": "bone.hand",
+    "speaker": "Rider",
+    "text": "How many fingers am I holding up? Seriously, I need a count."
+  },
+  {
+    "key": "63debd02",
+    "topic": "bone.hand",
+    "speaker": "Rider",
+    "text": "I swear this was a thumbs up when I started."
+  },
+  {
+    "key": "b42c97e0",
+    "topic": "bone.hand",
+    "speaker": "Rider",
+    "text": "Can somebody get my wedding ring off before that swells? The hand, genius."
+  },
+  {
+    "key": "d59f50d4",
+    "topic": "bone.hand",
+    "speaker": "Rider",
+    "text": "Good news. I finally cracked that last knuckle."
+  },
+  {
+    "key": "a68ba6b3",
+    "topic": "bone.femur",
+    "speaker": "Rider",
+    "text": "I think my thigh just tried to pole vault out of my shorts."
+  },
+  {
+    "key": "87b5236a",
+    "topic": "bone.femur",
+    "speaker": "Rider",
+    "text": "I felt that one all the way up to the good underwear."
+  },
+  {
+    "key": "a7549dcc",
+    "topic": "bone.femur",
+    "speaker": "Rider",
+    "text": "My quad’s down to a trio."
+  },
+  {
+    "key": "6672fd82",
+    "topic": "bone.femur",
+    "speaker": "Rider",
+    "text": "I ordered a thigh and got two drumsticks."
+  },
+  {
+    "key": "1a6d94f5",
+    "topic": "bone.femur",
+    "speaker": "Rider",
+    "text": "Could you cut the pants on the seam? I’ve got the receipt."
+  },
+  {
+    "key": "ba087a36",
+    "topic": "bone.hip",
+    "speaker": "Rider",
+    "text": "My hips don’t lie. That one just confessed to everything."
+  },
+  {
+    "key": "b5bf3360",
+    "topic": "bone.hip",
+    "speaker": "Rider",
+    "text": "I heard a pop and immediately qualified for early bird pricing."
+  },
+  {
+    "key": "4e8ecbb6",
+    "topic": "bone.hip",
+    "speaker": "Rider",
+    "text": "I can do the splits. How do you undo the splits?"
+  },
+  {
+    "key": "8c85dc45",
+    "topic": "bone.hip",
+    "speaker": "Rider",
+    "text": "My dance instructor’s been trying to get that to open up for years."
+  },
+  {
+    "key": "beecf448",
+    "topic": "bone.hip",
+    "speaker": "Rider",
+    "text": "The doctor said I need a new hip. Do they come with pockets?"
+  },
+  {
+    "key": "cdea81fa",
+    "topic": "bone.tibia",
+    "speaker": "Rider",
+    "text": "Every coffee table I’ve ever owned just got its revenge."
+  },
+  {
+    "key": "b56e3d9b",
+    "topic": "bone.tibia",
+    "speaker": "Rider",
+    "text": "I can feel a speed bump in my sock."
+  },
+  {
+    "key": "fa9251f4",
+    "topic": "bone.tibia",
+    "speaker": "Rider",
+    "text": "I’ve been hit in the shin before. Usually I owe the kid money."
+  },
+  {
+    "key": "8752fed8",
+    "topic": "bone.tibia",
+    "speaker": "Rider",
+    "text": "Could you pull the sock up? I liked it better when I couldn’t see."
+  },
+  {
+    "key": "7a228786",
+    "topic": "bone.tibia",
+    "speaker": "Rider",
+    "text": "My shin just left a forwarding address on the pavement."
+  },
+  {
+    "key": "490c65c4",
+    "topic": "bone.fibula",
+    "speaker": "Rider",
+    "text": "The skinny bone in my leg just put in its two weeks."
+  },
+  {
+    "key": "7163a2a3",
+    "topic": "bone.fibula",
+    "speaker": "Rider",
+    "text": "I didn’t even know there were two bones down there. Were there?"
+  },
+  {
+    "key": "93a22301",
+    "topic": "bone.fibula",
+    "speaker": "Rider",
+    "text": "Why is the side of my calf pointing at the exit?"
+  },
+  {
+    "key": "b51d18b9",
+    "topic": "bone.fibula",
+    "speaker": "Rider",
+    "text": "Something in my leg snapped like a breadstick. Now I want pasta."
+  },
+  {
+    "key": "c6c1745b",
+    "topic": "bone.fibula",
+    "speaker": "Rider",
+    "text": "I can play the spoons just by crossing my legs."
+  },
+  {
+    "key": "26edb2b2",
+    "topic": "bone.knee",
+    "speaker": "Rider",
+    "text": "My knee bent like a lawn chair with a guy still in it."
+  },
+  {
+    "key": "5e488aac",
+    "topic": "bone.knee",
+    "speaker": "Rider",
+    "text": "That kneecap’s headed for the border."
+  },
+  {
+    "key": "3844309a",
+    "topic": "bone.knee",
+    "speaker": "Rider",
+    "text": "I went down on one knee and the lady said absolutely not."
+  },
+  {
+    "key": "6e35be1f",
+    "topic": "bone.knee",
+    "speaker": "Rider",
+    "text": "I can hear the weather for next Thursday."
+  },
+  {
+    "key": "4b0ea48d",
+    "topic": "bone.knee",
+    "speaker": "Rider",
+    "text": "I just took a knee. Has anybody seen where I put it?"
+  },
+  {
+    "key": "08884ecc",
+    "topic": "bone.heel",
+    "speaker": "Rider",
+    "text": "Somewhere in China a guy just looked up at the ceiling."
+  },
+  {
+    "key": "82ca93e0",
+    "topic": "bone.heel",
+    "speaker": "Rider",
+    "text": "Great. Now I need a high heel for the other foot."
+  },
+  {
+    "key": "527e8bac",
+    "topic": "bone.heel",
+    "speaker": "Rider",
+    "text": "That heel’s gonna need a little more than a gel insert."
+  },
+  {
+    "key": "4e649299",
+    "topic": "bone.heel",
+    "speaker": "Rider",
+    "text": "I’m walking on my toes until Christmas."
+  },
+  {
+    "key": "7cc4bd6c",
+    "topic": "bone.heel",
+    "speaker": "Rider",
+    "text": "My heel hit so hard the lights in my shoes came back on."
+  },
+  {
+    "key": "c199fa83",
+    "topic": "bone.midfoot",
+    "speaker": "Rider",
+    "text": "My toes are throwing gang signs."
+  },
+  {
+    "key": "b2a98644",
+    "topic": "bone.midfoot",
+    "speaker": "Rider",
+    "text": "Is the shoe supposed to be wider than it is long?"
+  },
+  {
+    "key": "a87f4021",
+    "topic": "bone.midfoot",
+    "speaker": "Rider",
+    "text": "My arch collapsed. Is there a tiny architect in the house?"
+  },
+  {
+    "key": "fde3b993",
+    "topic": "bone.midfoot",
+    "speaker": "Rider",
+    "text": "The little piggies are gonna need separate lawyers."
+  },
+  {
+    "key": "2263f7e0",
+    "topic": "bone.midfoot",
+    "speaker": "Rider",
+    "text": "If the shoe comes off, write down the order the toes were in."
+  },
+  {
+    "key": "4142487d",
+    "topic": "bone.talus",
+    "speaker": "Rider",
+    "text": "My foot’s pointing at whoever did this."
+  },
+  {
+    "key": "c38ce778",
+    "topic": "bone.talus",
+    "speaker": "Rider",
+    "text": "My ankle’s making the sound of a pepper grinder."
+  },
+  {
+    "key": "4328c667",
+    "topic": "bone.talus",
+    "speaker": "Rider",
+    "text": "I can look down and see the back of my shoe."
+  },
+  {
+    "key": "064c6a7a",
+    "topic": "bone.talus",
+    "speaker": "Rider",
+    "text": "I just found a whole extra setting on this ankle."
+  },
+  {
+    "key": "4f88c38d",
+    "topic": "bone.talus",
+    "speaker": "Rider",
+    "text": "That boot better come with a handicap parking spot."
+  },
+  {
+    "key": "4427621c",
+    "topic": "bone.ankle",
+    "speaker": "Rider",
+    "text": "I rolled my ankle so far it came back with a souvenir."
+  },
+  {
+    "key": "471c6cd6",
+    "topic": "bone.ankle",
+    "speaker": "Rider",
+    "text": "I can point both feet north if you give me a minute."
+  },
+  {
+    "key": "1e116be6",
+    "topic": "bone.ankle",
+    "speaker": "Rider",
+    "text": "I just crossed my ankles without moving the other leg."
+  },
+  {
+    "key": "b6f836b9",
+    "topic": "bone.ankle",
+    "speaker": "Rider",
+    "text": "My sock’s on straight. The rest of it’s a little off."
+  },
+  {
+    "key": "531d5bc2",
+    "topic": "bone.ankle",
+    "speaker": "Rider",
+    "text": "I knew I should’ve worn the sexy orthopedic shoes."
+  },
+  {
+    "key": "862168ec",
+    "topic": "region.head",
+    "speaker": "Rider",
+    "text": "Did I get that on camera? Is that a camera? Are you my dad?"
+  },
+  {
+    "key": "9909a530",
+    "topic": "region.head",
+    "speaker": "Rider",
+    "text": "I think I can taste the color yellow."
+  },
+  {
+    "key": "73cd5708",
+    "topic": "region.head",
+    "speaker": "Rider",
+    "text": "Somebody tell my barber we’re gonna have to work around this."
+  },
+  {
+    "key": "3b31e8f5",
+    "topic": "region.head",
+    "speaker": "Rider",
+    "text": "I can still do long division. That’s new."
+  },
+  {
+    "key": "a5e7f779",
+    "topic": "region.head",
+    "speaker": "Rider",
+    "text": "I just remembered where I parked in 2009."
+  },
+  {
+    "key": "55d0854d",
+    "topic": "region.chest",
+    "speaker": "Rider",
+    "text": "That knocked the wind out of me and a little out the other end."
+  },
+  {
+    "key": "b3252adf",
+    "topic": "region.chest",
+    "speaker": "Rider",
+    "text": "I’ve got a heartbeat in surround sound."
+  },
+  {
+    "key": "b527ffbb",
+    "topic": "region.chest",
+    "speaker": "Rider",
+    "text": "I’m gonna need a sports bra for the ride home."
+  },
+  {
+    "key": "a08c03a5",
+    "topic": "region.chest",
+    "speaker": "Rider",
+    "text": "I think I’ve got a nipple on the wrong side of the equator."
+  },
+  {
+    "key": "92b66d85",
+    "topic": "region.chest",
+    "speaker": "Rider",
+    "text": "Somebody unzip this shirt. Oh, that’s me."
+  },
+  {
+    "key": "fc49608f",
+    "topic": "region.pelvis",
+    "speaker": "Rider",
+    "text": "Good thing I wore the brown pants. These were khaki."
+  },
+  {
+    "key": "6e6754d6",
+    "topic": "region.pelvis",
+    "speaker": "Rider",
+    "text": "Somebody check on the twins. They went very quiet."
+  },
+  {
+    "key": "51fe93b0",
+    "topic": "region.pelvis",
+    "speaker": "Rider",
+    "text": "Can you tell which pocket my wallet was in?"
+  },
+  {
+    "key": "46fc9a55",
+    "topic": "region.pelvis",
+    "speaker": "Rider",
+    "text": "Tell the guy holding the ice pack we’re basically engaged now."
+  },
+  {
+    "key": "63251ac6",
+    "topic": "region.pelvis",
+    "speaker": "Rider",
+    "text": "I think I sat on my keys. I came here on foot."
+  },
+  {
+    "key": "ac2f3708",
+    "topic": "region.upperArm",
+    "speaker": "Rider",
+    "text": "If they ask, I did this benching three fifteen."
+  },
+  {
+    "key": "cb3cf9b9",
+    "topic": "region.upperArm",
+    "speaker": "Rider",
+    "text": "I’d like to file a complaint with whoever invented short sleeves."
+  },
+  {
+    "key": "db92d69e",
+    "topic": "region.upperArm",
+    "speaker": "Rider",
+    "text": "Can you roll up my sleeve? I want to watch it turn purple."
+  },
+  {
+    "key": "ef93c0fe",
+    "topic": "region.upperArm",
+    "speaker": "Rider",
+    "text": "I’m not waving you over. I have no idea how to stop."
+  },
+  {
+    "key": "9af34e75",
+    "topic": "region.upperArm",
+    "speaker": "Rider",
+    "text": "My arm feels like I slept on it. Under a Buick."
+  },
+  {
+    "key": "86ea91b1",
+    "topic": "region.forearm",
+    "speaker": "Rider",
+    "text": "I caught myself. Did that look like a catch to you?"
+  },
+  {
+    "key": "c84dd6e0",
+    "topic": "region.forearm",
+    "speaker": "Rider",
+    "text": "Get a picture before the bruise stops looking like Elvis."
+  },
+  {
+    "key": "c48cae47",
+    "topic": "region.forearm",
+    "speaker": "Rider",
+    "text": "I’m switching hands. For everything. Don’t make this weird."
+  },
+  {
+    "key": "4826e6a6",
+    "topic": "region.forearm",
+    "speaker": "Rider",
+    "text": "I can still hold a beer. Somebody run the test."
+  },
+  {
+    "key": "e291e5f9",
+    "topic": "region.forearm",
+    "speaker": "Rider",
+    "text": "I think I just found out how much of me is left-handed."
+  },
+  {
+    "key": "085b86c3",
+    "topic": "region.thigh",
+    "speaker": "Rider",
+    "text": "That bruise is gonna peek out of my shorts and scare the neighbors."
+  },
+  {
+    "key": "a6fb9a2e",
+    "topic": "region.thigh",
+    "speaker": "Rider",
+    "text": "How far up are you planning to ice that? I’d like a name first."
+  },
+  {
+    "key": "7e393b6d",
+    "topic": "region.thigh",
+    "speaker": "Rider",
+    "text": "I’m getting a charley horse. Feels like the whole damn horse."
+  },
+  {
+    "key": "70cc11de",
+    "topic": "region.thigh",
+    "speaker": "Rider",
+    "text": "I’m gonna feel that every time I get off a toilet."
+  },
+  {
+    "key": "843b2308",
+    "topic": "region.thigh",
+    "speaker": "Rider",
+    "text": "Tell the masseuse I’m bringing a note and a diagram."
+  },
+  {
+    "key": "413d74a8",
+    "topic": "region.shin",
+    "speaker": "Rider",
+    "text": "I need a minute to hold my leg and hiss through my teeth."
+  },
+  {
+    "key": "e4e22b08",
+    "topic": "region.shin",
+    "speaker": "Rider",
+    "text": "Get the frozen peas. The big bag."
+  },
+  {
+    "key": "c6c9c029",
+    "topic": "region.shin",
+    "speaker": "Rider",
+    "text": "I can feel my pulse in my sock. Is that where we keep it?"
+  },
+  {
+    "key": "6687da72",
+    "topic": "region.shin",
+    "speaker": "Rider",
+    "text": "I’m gonna wear shin guards in the shower after this."
+  },
+  {
+    "key": "0059d3be",
+    "topic": "region.shin",
+    "speaker": "Rider",
+    "text": "You can actually read the brand name in that bruise."
+  },
+  {
+    "key": "802f6d05",
+    "topic": "region.foot",
+    "speaker": "Rider",
+    "text": "That’s one hell of a way to break in a shoe."
+  },
+  {
+    "key": "7b52f28b",
+    "topic": "region.foot",
+    "speaker": "Rider",
+    "text": "I just felt all five toes try to get out through the laces."
+  },
+  {
+    "key": "447c7614",
+    "topic": "region.foot",
+    "speaker": "Rider",
+    "text": "I think I went down half a size."
+  },
+  {
+    "key": "3d6bbc80",
+    "topic": "region.foot",
+    "speaker": "Rider",
+    "text": "Somebody loosen my shoe. Stand to the side when you do it."
+  },
+  {
+    "key": "47358917",
+    "topic": "region.foot",
+    "speaker": "Rider",
+    "text": "I’ll take the left shoe in a ten and the right in a salad bowl."
+  }
+]
