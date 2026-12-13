@@ -18,10 +18,10 @@ if command -v timeout >/dev/null; then timer=timeout
 elif command -v gtimeout >/dev/null; then timer=gtimeout
 fi
 
-# The remaining JavaScript files are acceptance tests. These six are manual diagnostic probes.
+# The remaining JavaScript files are acceptance tests. Skip manual probes and the in-page release harness.
 cases=()
 for file in "$tests"/*.js "$tests"/*.test.mjs; do
-  case "${file##*/}" in padtest.js|reactmeasure.js|reacttest.js|reportshot.js|splash.js|titlecams.js) continue;; esac
+  case "${file##*/}" in release-23.js|padtest.js|reactmeasure.js|reacttest.js|reportshot.js|splash.js|titlecams.js) continue;; esac
   cases+=("$file")
 done
 # Keep all slots busy when long video or course tests finish after their neighbours.

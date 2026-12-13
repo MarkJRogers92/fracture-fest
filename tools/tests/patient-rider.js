@@ -21,6 +21,10 @@ const open = async (browser, drill) => {
   url.search = '?nointro&balanceSeed=patient';
   await page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.waitForFunction(() => window.FF && FF.MeshyRider.skin === 'meshy', null, { timeout: 120000 });
+  assert.ok(await page.evaluate(() => {
+    const gl = FF.renderer.getContext();
+    return gl instanceof WebGL2RenderingContext && !gl.isContextLost() && FF.renderer.info.programs.length > 0;
+  }), 'Expected a live WebGL 2 renderer');
   return { page, errors };
 };
 const skins = page => page.evaluate(() => {

@@ -265,7 +265,10 @@ function huckSpan() {
   // ramps speed the cart up on the approach, so size the window for the speed it will have by then
   const vz = cartBody ? Math.max(cartBody.linvel().z, 0) : 0;
   const ahead = course.rideRamps && cartBody ? windowSpeed(course, end) : vz + Math.max(G.approachAccel || 0, 0) * (HUCK_READY_S + HUCK_WINDOW_S / 2);
-  const from = Math.max(Math.min(course.lip - course.huckBack, end - ahead * HUCK_WINDOW_S), course.start.z + 1);
+  // A cart can pitch up on the kicker before its centre reaches the edge.
+  // Reserve room for the front axle, without moving the late cutoff.
+  const axle = course.launchChute ? .72 : 0;
+  const from = Math.max(Math.min(course.lip - course.huckBack, end - axle - ahead * HUCK_WINDOW_S), course.start.z + 1);
   return { from, end };
 }
 // The speed the cart will carry at z: what it has now plus the drop still ahead of it. Unlike a measured
@@ -842,7 +845,7 @@ function handleForce(e) {
   }
   if (cartHandles.has(h1) || cartHandles.has(h2)) {
     const hitSurf = surfByHandle.get(cartHandles.has(h1) ? h2 : h1);
-    if (G.state === 'rolling' && F > 2200 * (hitSurf?.jolt ?? 1)) releaseRider(false, 'impact:' + (hitSurf?.name ?? '?') + ':' + Math.round(F));
+    if (G.state === 'rolling' && F > 2200 * (hitSurf?.jolt ?? 1) && !(hitSurf?.chute && onLaunchChute())) releaseRider(false, 'impact:' + (hitSurf?.name ?? '?') + ':' + Math.round(F));
     if (F > 2500 && G.simT - G.lastClang > 0.09) {
       G.lastClang = G.simT; AU.clang(Math.min(10, F / 900));
       if (F > 5200) SFX.cartCrash(F / 900);
@@ -922,8 +925,19 @@ function onImpact(part, dv, surf) {
   } else if (v > 5.5) spawnText(cpt, pick(['OOF!', 'THUD!', 'WHAM!', 'BONK!']), '', '#ffffff');
 }
 
-// Cosine of the cart's tilt. Ramp courses measure it against the surface under the wheels, not world up,
-// or a 15 degree ramp would use up most of the tipping allowance before the first bump.
+// At high speed the cart skips the concave section of a continuous chute.
+// Check against world up while it crosses the dip. Measuring against the
+// rising kicker below it would register a fall, then a tip, before the jump.
+function onLaunchChute() {
+  if (!activeCourse.launchChute) return false;
+  const p = cartBody.translation();
+  if (p.z >= activeCourse.lip || Math.abs(p.x) > activeCourse.huckWidth / 2 || cartBody.linvel().z <= 0) return false;
+  const q = cartBody.rotation();
+  // A wheelie on the upslope is normal. A side roll or inversion is not.
+  const up = 1 - 2 * (q.x*q.x + q.z*q.z);
+  const side = 2 * (q.x*q.y - q.w*q.z);
+  return up > .38 && Math.abs(side) < .52;
+}
 function rampDrop() {
   const t = cartBody.translation(), v = cartBody.linvel(), g = groundAt(t.x, t.z);
   const slope = (groundAt(t.x, t.z + 0.25) - groundAt(t.x, t.z - 0.25)) / 0.5;
@@ -1008,7 +1022,7 @@ function physicsStep(simDt) {
         // the slope. Only a real drop counts: well clear of the surface and falling relative to its slope.
         const dropping = activeCourse.rideRamps ? rampDrop() : cy < activeCourse.start.y - 0.15;
         const tipLimit = activeCourse.rideRamps ? 0.85 : 0.9;
-        if (uy < tipLimit || dropping) releaseRider(false, uy < tipLimit ? 'tipped:' + uy.toFixed(2) : 'falling');
+        if ((uy < tipLimit || dropping) && !onLaunchChute()) releaseRider(false, uy < tipLimit ? 'tipped:' + uy.toFixed(2) : 'falling');
       }
     }
     if (isSafety() && (G.state === 'rolling' || G.state === 'ragdoll')) {
@@ -1823,7 +1837,9 @@ function updateCoursePicker() {
   updateMutatorPicker();
   for (const button of modeButtons) button.setAttribute('aria-pressed', button.dataset.mode === (Career.viewing ? 'career' : mode));
   const career = Career.viewing;
-  $('overdrivebtn').hidden = career || isSafety();
+  // First visit keeps the one-click Arcade start in focus. All modes still
+  // lists Overdrive, and returning players can always resume their tour.
+  $('overdrivebtn').hidden = career || isSafety() || (Tutorial.unseen && !Stats.runs() && !Overdrive.hasSave());
   $('career-board').hidden = !career;
   for (const id of ['ride-picker', 'course-picker', 'course-goals']) $(id).hidden = career;
   if (career) { $('mutator-picker').hidden = true; Career.render($('career-board')); }

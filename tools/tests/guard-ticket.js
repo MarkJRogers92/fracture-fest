@@ -67,7 +67,7 @@ const LINES = { plaza: 'unauthorised cart use', 'loading-dock': 'joyriding compa
       out.ticket = { visible: FF.Guard.ticket.visible, off: Math.hypot(s.x - p.x, s.y - p.y, s.z - p.z) };
       const row = document.querySelector('#report .row.citation');
       out.row = row ? { text: row.textContent, points: row.querySelector('.p')?.textContent } : null;
-      out.heading = [...document.querySelectorAll('#report .inj h4')].map(h => h.textContent);
+      out.heading = [...document.querySelectorAll('#report .inj h4')].map(h => h.textContent.toUpperCase());
       return out;
     }, { course, skip });
 

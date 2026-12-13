@@ -26,7 +26,7 @@ const { chromium } = require('playwright');
       const start={...FF.run.smashChain},wrecks=FF.run.wrecks, scattered=FF.run.scattered;
       step(45);
       const should=FF.run.score;
-      const recap=document.querySelector('.lane-score')?.textContent;
+      const recap=[...document.querySelectorAll('#case-score .lane-score')].map(p=>p.textContent).find(t=>t.includes('Domino'));
       click('replaybtn'); FF.Replay.seek(0); FF.Replay.seek(FF.Replay.span[1]); FF.Replay.close();
       const delta=FF.run.score-should;
       click('againbtn');step(.25);

@@ -1,6 +1,6 @@
 # Fracture Fest
 
-[Play Fracture Fest](https://fracture-fest.markjrogers92.chatgpt.site) · [2.3.0 release notes](HANDOFF-2.3.md)
+[Play Fracture Fest](https://fracture-fest.markjrogers92.chatgpt.site) · [2.3.1 release notes](HANDOFF-2.3.1.md)
 
 To play online, use the link above. For an offline copy from GitHub, run `npm ci` and `npm run build` in the project folder. This creates **index.html** at the root. The ready-to-host build is in **dist/**.
 
@@ -12,7 +12,7 @@ Use the arrows to browse courses or select the course picture to see the whole l
 
 Try **All modes → Crash Circuit → Three Takes, One Wreck**. In Bulk Barn, aim straight at about 45% power to break the wall. Choose **Next take** to keep the damage, knock over the shelf, then use a lighter push around 20% to ride it. A clean sweep earns 25,000 bonus points. Open **Chain reactions** under the four event cards for a checklist of 78 discoveries in Crash Arcade.
 
-Try **Overdrive → Choose a starting perk → Third Gear** for a second launch in midair. Buy it at the first pit stop and link three different Style moves. Sign a sponsor under **Hall of Shame → Gazette** to earn Gear credits in free play.
+Try **All modes → Overdrive → Choose a starting perk → Third Gear** for a second launch in midair. Buy it at the first pit stop and link three different Style moves. Sign a sponsor under **Hall of Shame → Gazette** to earn Gear credits in free play.
 
 In **Watch replay**, use **Edit camera** (E or LT). Drag or use the right stick to frame the rider, pin an angle with K or RT, move along the timeline and pin another. Preview plays the edited shots.
 

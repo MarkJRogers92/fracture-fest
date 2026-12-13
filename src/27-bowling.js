@@ -8,7 +8,7 @@ const Bowling = (() => {
   }
   const surf = {
     pin: { name: 'Bowling pin', hard: .83 },
-    approach: { name: 'Launch ramp', hard: .91, jolt: 5 },
+    approach: { name: 'Launch ramp', hard: .91, jolt: 5,chute:true },
     lane: { name: 'Maple lane', hard: .91 },
     rail: { name: 'Gutter rail', hard: .84 },
     wall: { name: 'Pinsetter', hard: .96, metal: true },
@@ -433,7 +433,7 @@ const Bowling = (() => {
 
 COURSES.bowling = {
   id:'bowling', name:'Gutterball Lanes', start:V3(0,4,-20), lip:-3, lipName:'foul line',
-  bed:'amb_bowling', rideRamps:true, huckBack:3.2, huckForward:.45, huckWidth:6,
+  bed:'amb_bowling', rideRamps:true,launchChute:true, huckBack:3.2, huckForward:.45, huckWidth:6,
   huckLift:[2.45,.7], bailLift:[1.15,.3], crowdRows:[10.7,11.7,12.65], crowdReach:14,
   previewTarget:V3(0,2,5), previewYaw:.87, previewPitch:.32, previewDist:21,
   build:Bowling.build, groundAt:Bowling.groundAt, step:Bowling.step,

@@ -33,14 +33,15 @@ async function player(browser, bests, errors) {
   }, [SETTINGS, bests]);
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 180000 });
   await page.waitForFunction(() => window.FF && FF.G.state === 'title', null, { timeout: 180000 });
-  // 1.49: the friends board sits behind the Daily Shift row's More; open it once, it stays open on this page
+  await page.click('#more-modes');
+  await page.click('#pick-day');
   const more = page.locator('.daily-shift [aria-controls="daily-more"]');
   if (await more.count() && await more.getAttribute('aria-expanded') === 'false') await more.click();
   return page;
 }
 let url;
 const friends = page => page.evaluate(() => localStorage.getItem('ff-friends-v1'));
-const card = page => page.textContent('#course-goals .daily-shift');
+const card = page => page.textContent('#special-play .daily-shift');
 async function paste(page, code) {
   if (!await page.isVisible('#fr-paste')) await page.click('[data-fr=add]');
   await page.fill('#fr-paste', code);

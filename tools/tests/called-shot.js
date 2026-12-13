@@ -19,7 +19,7 @@ const ODDS_TEXT = {
   'loading-dock': { feet: /×1\.25 · SAFE BET/, knees: LONG },
 };
 const CASES = [
-  { course: 'plaza', want: 'hands', move: 'backflip', hit: true },
+  { course: 'plaza', want: 'hands', move: 'backflip', charge: 0.83, hit: true },
   { course: 'plaza', want: 'tailbone', move: 'backflip', hit: true },
   { course: 'loading-dock', want: 'feet', move: 'frontflip', hit: true },
   { course: 'loading-dock', want: 'knees', move: 'diagonal', charge: 1, hit: true },

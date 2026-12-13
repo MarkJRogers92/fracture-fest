@@ -1,17 +1,17 @@
 # Fracture Fest: start here
 
-This is the single handoff for picking the project up cold. It covers the game, the code, the build, the tests, the assets, the release and publish routine, the rules, and what is open. Each release also has its own changelog (`HANDOFF-1.3.md` to `HANDOFF-2.3.md`), and `README.md` is the player guide. Where this file and the code disagree, the code is right.
+This is the single handoff for picking the project up cold. It covers the game, the code, the build, the tests, the assets, the release and publish routine, the rules, and what is open. Each release also has its own changelog (`HANDOFF-1.3.md` to `HANDOFF-2.3.1.md`), and `README.md` is the player guide. Where this file and the code disagree, the code is right.
 
 ## 1. Where things stand
 
 | | |
 |---|---|
-| Current version | **2.3.0** · See [release notes](HANDOFF-2.3.md). |
-| Development base | `claude/brave-babbage-ivkq4f` through `0a82809` (1.71.1), the 1.80 package and 1.81 and Bad Decisions 1.90 at `7655540`, then 2.0 at `7491a92` and 2.1 at `969e736`, 2.1.1 at `729c4dd`, 2.2.0 at `0a52aff` and 2.2.1 at `d280882`, followed by 2.2.2 at `3a18304`. Preserve later work. |
-| Last publication before this build | **2.2.2**, ChatGPT Sites version 9, December 12, 2026. |
+| Current version | **2.3.1** · See [release notes](HANDOFF-2.3.1.md). |
+| Development base | `claude/brave-babbage-ivkq4f` through `0a82809` (1.71.1), the 1.80 package and 1.81 and Bad Decisions 1.90 at `7655540`, then 2.0 at `7491a92` and 2.1 at `969e736`, 2.1.1 at `729c4dd`, 2.2.0 at `0a52aff` and 2.2.1 at `d280882`, followed by 2.2.2 at `3a18304` and 2.3.0 at `3bba669`. Preserve later work. |
+| Last publication before this build | **2.3.0**, ChatGPT Sites version 10. |
 | Public link | https://fracture-fest.markjrogers92.chatgpt.site |
 | Contributor role | Development and testing only. The owner controls publishing. This supersedes instructions in older handoffs. |
-| Tests | See the [2.3.0 verification notes](HANDOFF-2.3.md#verification) for coverage and remaining checks. |
+| Tests | See the [2.3.1 verification notes](HANDOFF-2.3.1.md#verification) for coverage and remaining checks. |
 | Audio | 195 written injury lines with [a recording script](tools/audio/rider-lines.json). 260 recorded report lines from 1.71.1. Kit and June now have 1,200 written combinations. The 32 additions in 1.80 have a [pickup script](tools/audio/overdrive-lines.json). No new paid generation. |
 
 ## 2. The game

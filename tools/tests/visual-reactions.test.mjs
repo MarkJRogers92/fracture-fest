@@ -105,3 +105,15 @@ test('stationary replay poses never accumulate a spectator head tilt',()=>{
   gaze(f,0,0);
   assert.ok(Math.abs(head.rotation.x)<1e-6);
 });
+
+import {programs} from './rider-program.mjs';
+test('rider and patient shader hooks keep preprocessor directives on their own lines', () => {
+  for (const patient of [false,true]) {
+    const {vertex,fragment} = programs(patient);
+    assert.ok(vertex.includes('USE_SKINNING') && fragment.includes('ffFeatures') && fragment.includes('lookSun'));
+    for (const source of [vertex,fragment]) {
+      const glued = source.split('\n').find(line => /\S\s*#(?:define|include|ifdef|if|endif|extension)\b/.test(line));
+      assert.equal(glued,undefined);
+    }
+  }
+});

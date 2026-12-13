@@ -10,7 +10,7 @@ const Roadshow=(()=>{
     picnic:['Briar Lane BBQ','Fence jumper','Hit the trampoline or skim the pool','Lawn cooler','amb_plaza',0x547e41,0xf9c748,0x46cde0,4.1,1.4,.48]
   };
   const arena = new Set(['royal','cinema']);
-  const wall={name:'Boundary',hard:.92}, lip={name:'Launch ramp',hard:.85,jolt:6};
+  const wall={name:'Boundary',hard:.92}, lip={name:'Launch ramp',hard:.85,jolt:6,chute:true};
   const paint=std(0xffffff,.65,.06,{vertexColors:true});
   const lights=new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false});
   const base=0x172139, ivory=0xfff1ce;
@@ -250,7 +250,7 @@ const Roadshow=(()=>{
     if (venue) ids.push(id);
     const height=z=>z<=-18?start:z>-6?drop+lift*((z+6)/3)**2:start-(start-drop)*((z+18)/12)**2*(3-2*(z+18)/12);
     const groundAt=(x,z)=>z<=-3&&Math.abs(x)<=3.62?height(z):venue?.groundAt?venue.groundAt(x,z):id==='cinema'&&z>=-2.15&&z<16.25&&Math.abs(x)<12.5?2.4-.3*Math.floor((z+2.15)/2.3):0;
-    COURSES[id]={id,name,trip:true,tip,bed,start:V3(0,start,-20),lip:-3,lipName:'jump',rideRamps:true,huckBack:3.1,huckForward:.45,huckWidth:6,huckLift:[2.5,.72],bailLift:[1.15,.32],crowdRows:venue?.crowd??(id==="splash"?[7.17,7.86,8.55]:id==="midway"?[4.64,5.03]:id==="cinema"?[]:[5.9,6.6,7.15]),crowdRise:1.05,crowdReach:14,previewTarget:V3(0,2.1,6),previewYaw:.4,previewPitch:.27,previewDist:17,
+    COURSES[id]={id,name,trip:true,tip,bed,start:V3(0,start,-20),lip:-3,lipName:'jump',rideRamps:true,launchChute:true,huckBack:3.1,huckForward:.45,huckWidth:6,huckLift:[2.5,.72],bailLift:[1.15,.32],crowdRows:venue?.crowd??(id==="splash"?[7.17,7.86,8.55]:id==="midway"?[4.64,5.03]:id==="cinema"?[]:[5.9,6.6,7.15]),crowdRise:1.05,crowdReach:14,previewTarget:V3(0,2.1,6),previewYaw:.4,previewPitch:.27,previewDist:17,
       build:()=>build(id,height,venue),groundAt,step,reset(){if(RUN)RUN.trip={score:0,t:0,seen:new Set(),jet:0,at:-10};}};
   }
   for(const [id,data] of Object.entries(routes))register(id,data);

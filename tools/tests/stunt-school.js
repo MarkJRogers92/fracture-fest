@@ -125,7 +125,7 @@ const {chromium}=require('playwright');
     assert.deepEqual(await page.evaluate(()=>[FF.G.state,FF.StuntSchool.current,FF.Style.progress().eject]),['aim','eject',1]);
     await key('Escape');await click('#exit-run');
     assert.equal(await page.evaluate(()=>FF.StuntSchool.current),null);
-    await click('#circuitbtn');await click('#book-btn');
+    await click('#more-modes');await click('#circuitbtn');await click('#book-btn');
     await click('#circuit [data-stunt="side"]');await checkFocus('[data-school-back]');
     await key('Escape');await checkFocus('#circuit [data-stunt="side"]');
     await click('#circuit [data-stunt="dive"]');await click('[data-practice]');

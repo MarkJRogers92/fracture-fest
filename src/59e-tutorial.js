@@ -191,6 +191,7 @@ const Tutorial = (() => {
   }
   return {
     start, onStart, update, finish, leave, canContinue, resumeSpeed,
+    get unseen() { return !progress(); },
     pendingSafety: () => progress() === 'safety',
     shouldStart: () => new URLSearchParams(location.search).has('tutorial') && !active && progress() !== 'done',
     get active() { return active && step !== 'done'; },

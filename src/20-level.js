@@ -97,7 +97,12 @@ function addStatic(geo, mat, { cast = true, receive = true, uv = 0 } = {}) {
   // Keep thin labels above their backing when viewed nearly edge-on.
   // Clone once per ink material so an offset cannot follow it onto walls.
   if(geo.type==='PlaneGeometry'&&mat.map&&!mat.transparent&&!mat.polygonOffset&&!cast){
-    if(!printedLabels.has(mat))printedLabels.set(mat,Object.assign(mat.clone(),{polygonOffset:true,polygonOffsetUnits:-4,polygonOffsetFactor:-.12}));
+    if (!printedLabels.has(mat)) {
+      const ink = Object.assign(mat.clone(), {polygonOffset:true,polygonOffsetUnits:-4,polygonOffsetFactor:-.12});
+      // The shaded material is cloned from this intermediate copy.
+      if (Lighting.registered(mat)) Lighting.register(ink);
+      printedLabels.set(mat,ink);
+    }
     mat=printedLabels.get(mat);
   }
   let g = geo.index ? geo.toNonIndexed() : geo;

@@ -92,7 +92,7 @@ const MeshyRider = (() => {
       sh.uniforms.ffFeatures = features;
       sh.vertexShader = faceShape + '\nvarying vec3 vFFBind;\n' +
         sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvFFBind = position; transformed = ffAct(transformed);');
-      sh.fragmentShader = faceColor + sh.fragmentShader.replace('#include <roughnessmap_fragment>',
+      sh.fragmentShader = faceColor + '\n' + sh.fragmentShader.replace('#include <roughnessmap_fragment>',
         '#include <roughnessmap_fragment>\nffPortrait(diffuseColor.rgb,roughnessFactor);');
     };
     return features;

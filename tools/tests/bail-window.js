@@ -19,34 +19,40 @@ const { chromium } = require('playwright');
     url.search = '?nointro&balanceSeed=bail-window';
     await page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForFunction(() => window.FF, null, { timeout: 120000 });
-    const courses = await page.evaluate(() => [...document.querySelectorAll('[data-course]')].map(b => b.dataset.course));
+    const courses = await page.evaluate(() => [...new Set([...document.querySelectorAll('.course[data-course]')].map(b => b.dataset.course))]);
+    assert.ok(courses.length >= 26);
+    await page.evaluate(() => { FF.manualFrames = true; });
     const rows = [];
-    for (const course of courses) for (const charge of [0.4, 0.7, 1]) {
-      const row = await page.evaluate(([course, charge, late]) => {
+    const measure = (course, charge, tap) => page.evaluate(([course, charge, tap]) => {
         const toTitle = () => { for (let i = 0; i < 4 && FF.G.state !== 'title'; i++) { document.getElementById('coursesbtn')?.click(); FF.advance(0.05, 60, false); } };
         toTitle();
         document.querySelector('[data-mode=arcade]').click();
+        FF.chooseRide(course === 'ramp' ? 'wheelchair' : 'cart');
         const pick = document.querySelector(`[data-course="${course}"]`);
-        if (!pick || pick.disabled) return { course, skipped: true };
+        if (!pick || pick.hidden || pick.disabled) throw Error('Unavailable course ' + course);
         pick.click();
+        if (FF.course.id !== course) throw Error('Failed to select ' + course);
         document.getElementById('startbtn').click(); FF.advance(0.3, 60, false);
         FF.key('Space'); FF.advance(1 / 60, 60, false); FF.G.charge = charge; FF.key('Space', 'keyup');
         const cue = document.getElementById('huckCue');
-        let soon = 0, open = 0, closedAt = -1, frame = 0, bailed = false;
+        let soon = 0, open = 0, frame = 0;
         for (; frame < 1500 && FF.G.state === 'rolling'; frame++) {
           FF.advance(1 / 60, 60, false);
           if (!cue.hidden && cue.classList.contains('bail-soon')) soon++;
           else if (!cue.hidden) open++;
-          else if (open && closedAt < 0) closedAt = frame;
-          if (late && closedAt >= 0 && frame === closedAt + 6) { FF.key('Space'); FF.advance(1 / 60, 60, false); FF.key('Space', 'keyup'); bailed = true; break; }
+          if (tap && open === 13) {
+            tap = false;
+            FF.key('Space'); FF.advance(1 / 60, 60, false); FF.key('Space', 'keyup');
+          }
         }
         for (let i = 0; i < 1200 && FF.G.state !== 'report'; i++) FF.advance(1 / 30, 30, false);
-        const tip = [...document.querySelectorAll('#report .trial-tip')].map(n => n.textContent).join(' | ');
-        return { course, charge, ready: +(soon / 60).toFixed(2), window: +(open / 60).toFixed(2), bailed, tip };
-      }, [course, charge, false]);
-      if (!row.skipped) rows.push(row);
+        return { course, charge, ready: +(soon / 60).toFixed(2), window: +(open / 60).toFixed(2), perfect: !!FF.run.huck };
+      }, [course, charge, tap]);
+    for (const course of courses) {
+      for (const charge of [0.4, 0.7, 1]) rows.push(await measure(course, charge, false));
+      assert.equal((await measure(course, 1, true)).perfect, true, course + ': pressing bail 0.2 s into the window');
     }
-    console.table(rows.map(({ tip, bailed, ...r }) => r));
+    console.table(rows);
     for (const row of rows) {
       assert.ok(row.ready >= 0.4, `${row.course} at ${row.charge}: ready phase ${row.ready} s`);
       assert.ok(row.window >= 0.33, `${row.course} at ${row.charge}: window ${row.window} s`);

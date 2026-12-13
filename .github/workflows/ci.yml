@@ -1,4 +1,4 @@
-name: Build and smoke test
+name: Build, render and verify
 
 on: [push, pull_request]
 
@@ -22,8 +22,15 @@ jobs:
       - run: node --test tools/tests/*.test.mjs
       - run: npm ci --prefix tools/tests
       - run: npx --prefix tools/tests playwright install --with-deps chromium
-      - name: Browser smoke tests
+      - name: Render both characters with OpenGL ES 3
         run: |
-          node tools/tests/regress.js
-          node tools/tests/iron-retry.js
-          node tools/tests/web-build.js
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libgles2 libgl1-mesa-dri python3-numpy python3-pil
+          node tools/tests/rider-program.mjs | /usr/bin/python3 tools/tests/rider-render.py
+      - name: Browser regression suite with WebGL
+        run: FF_TEST_JOBS=2 bash tools/run-tests.sh
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: regression-logs
+          path: tools/test-results/

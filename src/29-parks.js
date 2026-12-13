@@ -1,7 +1,7 @@
 // Orbit and Flat Pack share the same approach. The rider lands on twelve
 // spring beds in one hall and a chain of free-standing cabinets in the other.
 const Parks = (() => {
-  const ramp={name:'Launch chute',hard:.8,jolt:5}, net={name:'Safety padding',hard:.37};
+  const ramp={name:'Launch chute',hard:.8,jolt:5,chute:true}, net={name:'Safety padding',hard:.37};
   const wood={name:'Parquet',hard:.93}, frame={name:'Bookcase',hard:.81};
   const lounge={name:'Lounge chair',hard:.49}, textile={name:'Pillow',hard:.28};
   const paper={name:'Book set',hard:.43}, spring={name:'Spring bed',hard:.32};
@@ -464,7 +464,7 @@ const Parks = (() => {
     return {
       id:orbit?'trampoline':'furniture',name:orbit?'Orbit Trampoline Park':'Flat Pack Furniture',
       start:V3(0,4.3,-20),lip,lipName:orbit?'jump ramp':'delivery chute',
-      bed:orbit?'amb_skate':'mall_amb',rideRamps:true,huckBack:3.2,huckForward:.45,huckWidth:6,
+      bed:orbit?'amb_skate':'mall_amb',rideRamps:true,launchChute:true,huckBack:3.2,huckForward:.45,huckWidth:6,
       huckLift:[2.45,.7],bailLift:[1.15,.3],crowdRows:orbit?[7.82,9.23,10.64]:[6.46,7.47],crowdReach:23,
       previewTarget:V3(0,1,8),previewYaw:.25,previewPitch:orbit?.5:.32,previewDist:17,
       build:orbit?orbitPark:showroom,groundAt,reset,riderHit:jump,step:orbit?undefined:furnitureStep,

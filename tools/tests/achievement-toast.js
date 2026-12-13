@@ -1,4 +1,4 @@
-// Acceptance test for the 1.47 achievement pop-up. A run's achievement pops up as the report appears; one an older
+// Acceptance test for the 1.47 achievement pop-up. Arcade puts earned achievements on the report; one an older
 // save already proves pops up on the title with a Wear it button that puts the item on and opens the Wardrobe; two
 // at once queue; above an open dialog the card is information only; reduced motion drops the slide. The Medical
 // File's rows are no longer focus stops, an earned free item gets its own Wear it button, and a controller scrolls
@@ -72,14 +72,13 @@ async function playedRun(browser, errors) {
     FF.key('Space'); FF.advance(1 / 60, 60, false);
   });
   assert.equal(await page.evaluate(() => FF.G.state), 'report');
-  await waitCard(page, /First Admission/);
-  const c = await card(page);
-  assert.match(c.text, /Achievement/i);
-  assert.equal(c.wear, null, 'First Admission hands over no item, so no Wear it');
+  const note = page.locator('#report .achievement-note').filter({hasText:'First Admission'});
+  assert.match(await note.innerText(), /Achievement/i);
+  assert.equal(await note.locator('[data-wear]').count(),0);
   await page.waitForTimeout(400);
   await shot(page, 'toast-report-desktop');
   await page.context().close();
-  console.log('PASS a run\'s achievement pops up as the report appears');
+  console.log('PASS Arcade reports First Admission inline');
 }
 
 // the report line's Wear it works on an Arcade report, with no Safety report shown first in the session

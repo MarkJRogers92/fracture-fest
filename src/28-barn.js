@@ -3,7 +3,7 @@
 // supply the collisions and replay poses. The mask stores one-time sales.
 const Barn = (() => {
   const surf = {
-    approach:{name:'Loading ramp',hard:.91,jolt:5}, floor:{name:'Superstore floor',hard:.92},
+    approach:{name:'Loading ramp',hard:.91,jolt:5,chute:true}, floor:{name:'Superstore floor',hard:.92},
     steel:{name:'Warehouse rack',metal:true,hard:.96}, shelf:{name:'Sale shelf',metal:true,hard:.83},
     box:{name:'Bulk pack',hard:.49}, vend:{name:'Soda machine',metal:true,hard:.97},
   };
@@ -409,7 +409,7 @@ const Barn = (() => {
 })();
 COURSES.barn={
   id:'barn', name:'Bulk Barn Superstore', start:V3(0,4.3,-20), lip:-3, lipName:'loading ramp',
-  bed:'amb_barn', rideRamps:true,huckBack:3.2,huckForward:.45,huckWidth:6,
+  bed:'amb_barn', rideRamps:true,launchChute:true,huckBack:3.2,huckForward:.45,huckWidth:6,
   huckLift:[2.45,.7],bailLift:[1.15,.3],crowdRows:[5.5,6.55,7.45],crowdReach:16,
   previewTarget:V3(0,2,5),previewYaw:.36,previewPitch:.31,previewDist:17,
   build:Barn.build,groundAt:Barn.groundAt,step:Barn.step,enter:Barn.reset,reset:Barn.reset,update:Barn.update,

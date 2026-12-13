@@ -37,15 +37,17 @@ async function main() {
     }
 
     const courses = ['plaza', 'loading-dock', 'skatepark', 'garage', 'carwash', 'mall', 'ramp'];
+    const arcade = await page.evaluate(() => [...new Set([...document.querySelectorAll('.course[data-course]')].map(b => b.dataset.course))]);
+    assert.ok(arcade.length >= 26);
     const cases = [];
     for (const mode of ['arcade', 'safety']) {
       for (const ride of ['cart', 'wheelchair']) {
-        for (const course of mode === 'arcade' ? [...courses, 'airport', 'bowling', 'barn', 'trampoline', 'furniture', 'splash', 'midway', 'putt', 'royal', 'cinema', 'picnic'] : courses) {
+        for (const course of mode === 'arcade' ? arcade : courses) {
           if (ride === 'wheelchair' || course !== 'ramp') cases.push({ mode, ride, course });
         }
       }
     }
-    assert.equal(cases.length, 48);
+    assert.equal(cases.length, 2 * (arcade.length + courses.length) - 2);
     await page.evaluate(() => { FF.manualFrames = true; });
     const today = await page.evaluate(() => FF.Daily.plan());
     cases.push({ mode: 'arcade', ride: 'cart', course: today.course, daily: true });
@@ -65,7 +67,7 @@ async function main() {
         click('[data-mode="' + mode + '"]');
         click('#ride-change');
         click('[data-ride="' + ride + '"]');
-        if (daily) { click('#more-modes'); click('#dailybtn'); }
+        if (daily) { click('#more-modes'); click('#pick-day'); click('#dailybtn'); }
         else {
           click('#venue-change');
           click('[data-course="' + course + '"]');

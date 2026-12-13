@@ -16,7 +16,6 @@ const path = require('node:path');
     await page.goto(pathToFileURL(process.env.FF_TEST_HTML || path.resolve(__dirname, '../../index.html')).href + '?nointro&balanceSeed=tour', {timeout:180000});
     await page.waitForFunction(() => !!window.FF, null, {timeout:180000});
     await page.evaluate(async () => { FF.manualFrames = true; await document.fonts.ready; });
-    assert.ok(await page.isVisible('#circuitbtn'), 'Crash Circuit is missing from Arcade');
     const click = selector => page.evaluate(selector => {
       const el = document.querySelector(selector);
       if (!el || !el.getClientRects().length) throw Error('Missing button ' + selector);
@@ -30,7 +29,10 @@ const path = require('node:path');
       return FF.Circuit.result;
     });
 
+    await click('#venue-change');
     await click('[data-course="mall"]');
+    await click('#more-modes');
+    assert.ok(await page.isVisible('#circuitbtn'), 'Crash Circuit is missing from Arcade');
     await click('#circuitbtn');
     assert.ok(await page.isVisible('#tv-start'), 'Missing Terminal Velocity');
     await click('#tv-start');

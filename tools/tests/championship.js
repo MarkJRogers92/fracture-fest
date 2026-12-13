@@ -48,7 +48,7 @@ const {chromium}=require('playwright');
       if(G.state!=='report')throw Error('No report');
       return {...FF.Circuit.result,style:FF.run.style.moves};
     });
-    await click('#circuitbtn');await fit();await click('#champion-card');await fit();
+    await click('#more-modes');await click('#circuitbtn');await fit();await click('#champion-card');await fit();
     await click('#tour-back');assert.equal(await page.evaluate(()=>document.activeElement.id),'champion-card');
     await click('#champion-card');await click('#risk-start');
     const before=await saved(),venues=new Set(),perks=new Set();

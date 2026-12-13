@@ -13,7 +13,7 @@ const html = process.env.FF_TEST_HTML || path.resolve(__dirname, '../../index.ht
 const COURSES = ['plaza', 'skatepark', 'garage', 'carwash', 'ramp', 'loading-dock', 'mall', 'airport', 'bowling', 'barn'];
 // A successful spring or foam landing need not cause a fracture. Exercise the
 // actual first landing and keep the X-ray requirement on the ten original courses.
-const EXPANSION = ['trampoline', 'furniture', 'splash', 'midway', 'putt', 'royal', 'cinema', 'picnic'];
+const EXPANSION = ['trampoline', 'furniture', 'splash', 'midway', 'putt', 'royal', 'cinema', 'picnic', 'superstore', 'court', 'cruise', 'wedding', 'studio', 'site', 'village', 'funeral'];
 const ALL = [...COURSES,...EXPANSION];
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.FF_CHROMIUM_PATH || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -25,6 +25,7 @@ const ALL = [...COURSES,...EXPANSION];
       console.log('Checking '+course);
       const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
       page.on('pageerror', e => errors.push(`${course}: ${e.message}`));
+      page.on('console', msg => { if (msg.type() === 'error') errors.push(course + ': ' + msg.text()); });
       await page.addInitScript(() => {
         localStorage.setItem('ff-settings-v1', JSON.stringify({ quality: 'performance', rider: 'classic', motion: false }));
         localStorage.setItem('ff-tutorial-v1', 'done');
@@ -50,10 +51,10 @@ const ALL = [...COURSES,...EXPANSION];
         // up to three crashes, until one breaks a bone and shows the X-ray; a shader built in any of them counts
         let xray = 0, tries = 0;
         for (; tries < (expansion ? 1 : 3) && xray < 0.9; tries++) {
-          if (tries) { FF.key('KeyR'); FF.advance(0.4, 30, true); }
+          if (tries) { FF.key('KeyR'); FF.key('KeyR','keyup'); FF.advance(0.4, 30, true); }
           const programs = new Set(info.programs);
           // launch and bail at the cue, as the X-ray test does: the bail throws the rider hard enough to break a bone
-          FF.key('Space'); FF.advance(1 / 60, 60, true); FF.G.charge = 0.9; FF.key('Space', 'keyup');
+          FF.key('Space'); FF.advance(1 / 60, 60, true); FF.G.charge = [0.9, 0.75, 1][tries]; FF.key('Space', 'keyup');
           const cue = document.getElementById('huckCue');
           for (let i = 0; i < 900 && FF.G.state === 'rolling'; i++) { await step(); if (!cue.hidden && !cue.classList.contains('bail-soon')) { FF.key('Space'); await step(); FF.key('Space', 'keyup'); break; } }
           for (let i = 0; i < 240 && FF.G.state !== 'ragdoll'; i++) await step();
