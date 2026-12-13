@@ -173,20 +173,24 @@ function createGlass(wallLabel = 'shop window', wallKey = 'window') {
     p.body.setEnabled(false); p.pr.mesh.visible = false;
     if (chunked < GLASS_CHUNKED_MAX) {
       chunked++;
+      // Physical shards can hit the cart or rider. Isolate their stream
+      // from cosmetic spray, sound and the next injury roll.
+      const rng = seededRandom((balanceSeed ?? rulesSeed) + ':glass:' + activeCourse.id + ':' + key);
+      const scatter = (lo, hi) => lo + rng() * (hi - lo);
       // spread the chunks over the pane, biggest shards to the biggest panes
       const cells = [[-0.3, 0.25], [0.3, 0.25], [0, 0], [-0.3, -0.25], [0.3, -0.25]];
       for (let j = 0; j < PER_PANE && nextSlot < pool.length; j++) {
         const c = pool[nextSlot++], [u, w] = cells[j];
         const at = p.c.clone().addScaledVector(p.ax, u * p.w).addScaledVector(p.ay, w * p.h);
-        _q.copy(p.q).multiply(new THREE.Quaternion().setFromEuler(_e.set(rand(-0.3, 0.3), rand(-0.3, 0.3), rand(0, Math.PI * 2))));
+        _q.copy(p.q).multiply(new THREE.Quaternion().setFromEuler(_e.set(scatter(-0.3, 0.3), scatter(-0.3, 0.3), scatter(0, Math.PI * 2))));
         const side = vel ? Math.sign(vel.x * p.az.x + vel.y * p.az.y + vel.z * p.az.z) || 1 : 1;
-        const lv = V3(rand(-0.8, 0.8), rand(0.2, 1.6), rand(-0.8, 0.8)).addScaledVector(p.az, side * rand(0.8, 2.4));
-        if (vel) lv.addScaledVector(_v.set(vel.x, vel.y, vel.z), rand(0.3, 0.6));
+        const lv = V3(scatter(-0.8, 0.8), scatter(0.2, 1.6), scatter(-0.8, 0.8)).addScaledVector(p.az, side * scatter(0.8, 2.4));
+        if (vel) lv.addScaledVector(_v.set(vel.x, vel.y, vel.z), scatter(0.3, 0.6));
         c.body.setEnabled(true);
         c.body.setTranslation({ x: at.x, y: at.y, z: at.z }, true);
         c.body.setRotation({ x: _q.x, y: _q.y, z: _q.z, w: _q.w }, true);
         c.body.setLinvel({ x: lv.x, y: lv.y, z: lv.z }, true);
-        c.body.setAngvel({ x: rand(-8, 8), y: rand(-8, 8), z: rand(-8, 8) }, true);
+        c.body.setAngvel({ x: scatter(-8, 8), y: scatter(-8, 8), z: scatter(-8, 8) }, true);
         c.pr.mesh.position.copy(at); c.pr.mesh.quaternion.copy(_q);
         const scale = clamp(Math.sqrt(p.area) / 1.6, 1, 2.2); c.pr.mesh.scale.setScalar(scale);
         c.pr.mesh.visible = true; c.pane = key; p.slots.push(c);

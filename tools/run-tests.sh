@@ -24,11 +24,21 @@ for file in "$tests"/*.js "$tests"/*.test.mjs; do
   case "${file##*/}" in release-23.js|padtest.js|reactmeasure.js|reacttest.js|reportshot.js|splash.js|titlecams.js) continue;; esac
   if [[ ${file##*/} == first-crash-warm.js ]]; then
     # Keep the timeout per group. Every venue still starts with a cold page.
-    for i in {0..6}; do cases+=("$file#$i"); done
+    for i in {0..12}; do cases+=("$file#$i"); done
   else
     cases+=("$file")
   fi
 done
+# Partition the full list across CI machines. Local runs still include every case.
+if [[ -n $FF_TEST_SHARD ]]; then
+  count=13
+  [[ $FF_TEST_SHARD =~ ^([0-9]|1[0-2])$ ]] || exit 2
+  group=()
+  for ((i=FF_TEST_SHARD; i<${#cases[@]}; i+=count)); do
+    group+=("${cases[i]}")
+  done
+  cases=("${group[@]}")
+fi
 # Keep all slots busy when long video or course tests finish after their neighbours.
 runner_status=0
 printf '%s\0' "${cases[@]}" | xargs -0 -n 1 -P "$parallel" bash -c '
@@ -36,7 +46,7 @@ printf '%s\0' "${cases[@]}" | xargs -0 -n 1 -P "$parallel" bash -c '
   file=$3
   name=${file##*/}
   if [[ $name == first-crash-warm.js#* ]]; then
-    export FF_WARM_GROUP="${name##*#}/7"
+    export FF_WARM_GROUP="${name##*#}/13"
     file=${file%#*}
   fi
   args=()

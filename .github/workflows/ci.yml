@@ -19,13 +19,14 @@ jobs:
             tools/tests/package-lock.json
       - run: npm ci
       - run: npm run build
+      - run: sha256sum -c --quiet WEB-SHA256.txt
       - run: node --test tools/tests/*.test.mjs
       - run: npm ci --prefix tools/tests
       - run: npx --prefix tools/tests playwright install --with-deps chromium
       - name: Render both characters with OpenGL ES 3
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg libegl1 libgles2 libgl1-mesa-dri python3-numpy python3-pil
+          sudo apt-get install -y libegl1 libgles2 libgl1-mesa-dri python3-numpy python3-pil
           node tools/tests/rider-program.mjs | /usr/bin/python3 tools/tests/rider-render.py
       - name: Check refresh-rate parity
         run: node tools/tests/refresh-rate.js
@@ -35,33 +36,33 @@ jobs:
           path: |
             dist/
             index.html
-      - name: Browser regression suite with WebGL
-        run: FF_TEST_JOBS=2 bash tools/run-tests.sh
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: regression-logs
-          path: tools/test-results/
 
-  release-web:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/gpt/2.4.0'
+  browser:
     needs: smoke
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
       - uses: actions/download-artifact@v4
         with:
           name: fracture-fest-build
-          path: release
-      - name: Publish tested web files on the release branch
-        run: |
-          cp release/dist/game.js release/dist/index.html dist/
-          find dist -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > WEB-SHA256.txt
-          sha256sum -c WEB-SHA256.txt
-          git add dist/game.js dist/index.html WEB-SHA256.txt
-          if ! git diff --cached --quiet; then
-            git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Publish verified Fracture Fest 2.4.0 web build"
-            git push origin HEAD:refs/heads/gpt/2.4.0
-          fi
+      - run: npm ci && npm ci --prefix tools/tests
+      - run: npx --prefix tools/tests playwright install --with-deps chromium
+      - name: Install the clip inspector
+        run: command -v ffprobe || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - name: Browser regression suite with WebGL
+        env:
+          FF_TEST_SHARD: ${{ matrix.shard }}
+          FF_TEST_JOBS: 2
+        run: bash tools/run-tests.sh
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: regression-logs-${{ matrix.shard }}
+          path: tools/test-results/
