@@ -56,20 +56,25 @@ const { chromium } = require('playwright');
       return { cues, tricks: FF.run.tricks, orbit, manual, wide, again, rebounds: FF.run.style.rebounds };
     });
     console.log(result.cues, result.tricks, 'rebounds', result.rebounds);
-    assert.ok(result.tricks.length && result.cues.some(([id]) => id === 'stunt'));
+    assert.ok(result.tricks.length);
+    // When the flip peaks within 0.8s of impact, the director folds the
+    // named trick and points into the hit instead of cutting away twice.
+    const stuntId = result.cues.some(([id]) => id === 'stunt') ? 'stunt' : 'hit';
+    const cue = result.cues.find(([id]) => id === stuntId);
+    assert.ok(cue && cue[1].includes(result.tricks[0].name) && /pts/.test(cue[1]), 'trick credited on the reel');
     assert.notDeepEqual(result.orbit, result.wide);
     assert.deepEqual(result.manual, result.wide);
     assert.deepEqual(result.again, result.orbit);
     for (const [width,height] of [[1280,720],[320,568],[844,390]]) {
       await page.setViewportSize({width,height});
       await page.waitForFunction(() => FF.camera.aspect === innerWidth / innerHeight);
-      const display = await page.evaluate(() => {
+      const display = await page.evaluate(stuntId => {
         const get = id => document.getElementById(id), bug = get('replay-bug');
-        const stunt = document.querySelector('[data-moment="stunt"]');
+        const stunt = document.querySelector('[data-moment=' + stuntId + ']');
         stunt.click();
         const title = bug.getAttribute('aria-label'), pixels = bug.toDataURL();
         const r = bug.getBoundingClientRect();
-        get('replay-peak').click();
+        document.querySelector('[data-moment=release]').click();
         const changes = pixels !== bug.toDataURL();
         stunt.click();
         const rewinds = pixels === bug.toDataURL();
@@ -77,14 +82,14 @@ const { chromium } = require('playwright');
         return { off, changes, rewinds, title, on: !bug.hidden && r.width > 0 && r.x >= 0 && r.right <= innerWidth &&
           r.top >= document.querySelector('.replay-header').getBoundingClientRect().bottom &&
           r.bottom < document.querySelector('.replay-console').getBoundingClientRect().top };
-      });
+      }, stuntId);
       assert.ok(display.off && display.on && display.changes && display.rewinds, JSON.stringify(display));
       assert.match(display.title, /FLIP.*pts/i);
       if (process.env.FF_SHOTS) {
-        for (const id of ['stunt','hit']) {
+        for (const id of [stuntId,'release']) {
           await page.evaluate(id => { document.querySelector('[data-moment=' + id + ']').click(); FF.advance(0,60,true); }, id);
           await page.screenshot({path:path.join(process.env.FF_SHOTS,'reel-' + width + '-' + id + '.jpg'),quality:94,timeout:90000});
-          if (width === 1280 && id === 'stunt') {
+          if (width === 1280 && id === stuntId) {
             await page.evaluate(() => FF.key('KeyH'));
             await page.screenshot({path:path.join(process.env.FF_SHOTS,'reel-cinema.jpg'),quality:94,timeout:90000});
             await page.evaluate(() => FF.key('KeyH'));
@@ -92,10 +97,10 @@ const { chromium } = require('playwright');
         }
       }
     }
-    const full = await page.evaluate(() => {
+    const full = await page.evaluate(stuntId => {
       const click = id => document.getElementById(id).click();
       const visible = () => document.querySelector('.replay-console').offsetHeight > 0;
-      document.querySelector('[data-moment=stunt]').click();
+      document.querySelector('[data-moment=' + stuntId + ']').click();
       const before = FF.Replay.sim;
       FF.key('KeyH');
       const hidden = !visible() && !document.getElementById('replay-bug').hidden;
@@ -103,7 +108,7 @@ const { chromium } = require('playwright');
       const restored = visible() && FF.Replay.active && FF.Replay.sim === before;
       click('replay-cinema'); click('replay-play'); FF.Replay.update(FF.Replay.span[1] + 1);
       return { hidden, restored, finished: visible() && !FF.Replay.playing };
-    });
+    }, stuntId);
     assert.ok(full.hidden && full.restored && full.finished);
     const media = await page.evaluate(() => {
       const get = id => document.getElementById(id), click = id => get(id).click();

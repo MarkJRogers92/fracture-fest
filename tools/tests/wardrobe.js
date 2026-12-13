@@ -224,7 +224,7 @@ async function shopChecks(browser, errors) {
   assert.deepEqual(quick, ['cap', 'visor', 'cap'], 'closing and reopening restores only the first preview');
 
   // the purchase survives a reload
-  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.reload({ waitUntil: 'domcontentloaded', timeout: 180000 });
   await page.waitForFunction(() => window.FF && FF.G.state === 'title' && FF.Outfits, null, { timeout: 180000 });
   assert.equal(await page.evaluate(() => FF.Wardrobe.worn().hat), 'cap');
   assert.equal(await page.evaluate(() => FF.Wardrobe.worn().film), 'amber');

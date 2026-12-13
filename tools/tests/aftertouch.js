@@ -135,7 +135,7 @@ const { chromium } = require('playwright');
         const safety=FF.mode==='safety' && !enabled();
         quit(); choose('[data-mode="arcade"]'); choose('#dailybtn');
         const daily=!!FF.Daily.active && !enabled();
-        quit(); choose('#schoolbtn'); choose('#stunt-school [data-stunt="rebound"]'); choose('[data-practice]');
+        quit(); choose('#practice-open'); choose('#schoolbtn'); choose('#stunt-school [data-stunt="rebound"]'); choose('[data-practice]');
         const lesson=FF.StuntSchool.current==='rebound' && !enabled();
         quit(); choose('[data-course="bowling"]'); choose('[data-bowlers="2"]');
         const party=FF.G.state==='aim' && !enabled();

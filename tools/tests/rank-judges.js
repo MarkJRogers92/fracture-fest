@@ -61,7 +61,8 @@ const { chromium } = require('playwright');
         FF.advance(1 / 60, 60, false);
         const air = FF.G.state === 'ragdoll' && FF.Aerial.airborne();
         if (!pressed && air && FF.Aerial.landIn() < 0.2) { FF.key('Space'); pressed = true; }
-        if (!panel.hidden) {
+        // The report hides the entire HUD. Preserve the last visible scorecards.
+        if (!panel.hidden && getComputedStyle(panel).visibility === 'visible') {
           maxShown = Math.max(maxShown, Number(panel.dataset.shown));
           cards = [...panel.querySelectorAll('.jc')].map(c => c.innerText.replace(/\s+/g, ' ').trim());
           if (maxShown === 4) cards.push(panel.querySelector('p').innerText);

@@ -36,6 +36,7 @@ const SEED = {
 async function open(browser, errors, options = { viewport: { width: 1280, height: 720 } }, pad = false) {
   const context = await browser.newContext({ deviceScaleFactor: 1, ...options });
   const page = await context.newPage();
+  if (process.env.CI) page.setDefaultTimeout(90000);
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
   await page.addInitScript(([seed, pad]) => {

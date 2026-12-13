@@ -54,7 +54,7 @@ const { chromium } = require('playwright');
       }
       out.off = launch(0.75, false, false);
       out.on = launch(0.75);
-      out.cargo = launch(1);
+      out.full = launch(1);
       out.arrival = launch(0.75, true);
       const smashed = out.arrival.glass[0];
       if (smashed) {
@@ -91,12 +91,15 @@ const { chromium } = require('playwright');
     assert.equal(data.course,'airport');
     assert.equal(data.panes,5);
     assert.equal(data.circulating,22,'three circulating belts in the idle preview');
-    for (const r of [data.off,data.on,data.cargo,data.arrival,data.chair]) {
+    for (const r of [data.off,data.on,data.full,data.arrival,data.chair]) {
       assert.equal(r.state,'report');
       assert.ok(r.lip > 5 && r.lip < 20 && Number.isFinite(r.score));
     }
     assert.ok(data.on.lip > data.off.lip+1,'the feed accelerates the ride');
-    assert.ok(data.cargo.broken.includes('luggage'),'bag opens on hard contact');
+    // With a frozen belt phase the 75% straight launch opens a suitcase.
+    // At full speed the cart clears that row and breaks the gate instead.
+    assert.ok(data.on.broken.includes('luggage'),'bag opens on hard contact');
+    assert.ok(data.full.broken.includes('gate'),'full power reaches the security gate');
     assert.ok(data.arrival.broken.includes('gate'),'security gate breaks away');
     assert.ok(data.arrival.glass.length > 0 && data.end.spray > 0 && !data.end.pane,'smash at end of replay');
     assert.deepEqual(data.start,{ pane:true, spray:0 },'seeking to the start heals the glass');

@@ -31,16 +31,18 @@ const {pathToFileURL} = require('node:url');
     await page.keyboard.press('Escape');
     assert.equal(await page.evaluate(()=>document.activeElement.id),'venue-change');
     assert.equal(await page.evaluate(visible=>{
-      const first=FF.courseGroup;
+      const first=FF.courseGroup, startId=FF.course.id;
       const next=document.querySelector('#next-track');
       const visited=new Set();
       for (let i=0;i<visible;i++) {
         visited.add(FF.course.id);
         const previous=FF.courseGroup;
         next.click();
-        if(previous.parent || !FF.courseGroup.parent) return false;
+        if(previous.parent || !FF.courseGroup.parent || FF.cachedCourses.length>3) return false;
+        if(i===2 && FF.cachedCourses.includes(startId)) return false;
       }
-      return visited.size===visible&&FF.courseGroup===first;
+      return visited.size===visible && FF.course.id===startId && FF.courseGroup!==first &&
+        !first.parent && FF.courseGroup.children.length>0 && FF.cachedCourses.at(-1)===startId;
     },visible),true);
     await page.click('#more-modes'); await shot('modes');
     await page.click('#mode-drawer .drawer-back');

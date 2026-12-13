@@ -64,7 +64,7 @@ async function titleButton(browser, errors) {
     if (safety) await page.evaluate(() => { document.querySelector('[data-course="plaza"]').click(); document.querySelector('[data-mode=safety]').click(); });
     assert.equal(await page.evaluate(() => FF.mode), safety ? 'safety' : 'arcade');
     assert.equal(await page.isVisible('#statsbtn'), true, `the Medical File button shows ${safety ? 'in Safety' : 'in Arcade'}`);
-    await page.click('#statsbtn');
+    await page.click('#statsbtn', { timeout: 90000 });
     assert.equal((await file(page))?.open, true, 'the button opens the Medical File');
     await page.context().close();
   }

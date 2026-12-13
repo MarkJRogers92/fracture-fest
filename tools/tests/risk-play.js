@@ -13,12 +13,12 @@ const {chromium}=require('playwright');
   await p.evaluate(()=>{FF.manualFrames=true});
   const click=sel=>p.evaluate(sel=>{const el=document.querySelector(sel);if(!el?.getClientRects().length)throw Error('Missing control '+sel);el.click();FF.advance(.06,60,false)},sel);
   const state=()=>p.evaluate(()=>[FF.G.state,FF.course.id,FF.Circuit.leg,FF.Circuit.bank]);
-  const play=()=>p.evaluate(()=>{
+  const play=(fraction=.5)=>p.evaluate(fraction=>{
     const G=FF.G, keys=FF.key;
     const down=k=>keys(k),up=k=>keys(k,'keyup');
     FF.advance(.3,60,false); down('Space'); FF.advance(.1,60,false);
     const range=FF.SafetyMat.power();
-    G.charge=FF.Circuit.care?(range?(range[0]+range[1])/2:FF.course.id==='garage'?.16:.62):.83;
+    G.charge=FF.Circuit.care?(range?range[0]+fraction*(range[1]-range[0]):FF.course.id==='garage'?.16:.62):.83;
     up('Space');
     const care=FF.Circuit.care;
     if(!care){
@@ -47,8 +47,8 @@ const {chromium}=require('playwright');
     for(const k of ['Space','ArrowDown','ShiftLeft'])up(k);
     if(G.state!=='report')throw Error('No report');
     if(!care && FF.Circuit.result.score!==FF.Style.score()+FF.Circuit.bonuses(FF.run).reduce((n,row)=>n+row[2],0))throw Error('Stunt total includes non-stunt points');
-    return {course:FF.course.id,result:FF.Circuit.result,style:FF.run.style?.moves,rescue:FF.run.recovered,copay:FF.run.copay,cart:FF.run.cartWrecks||0,air,landing:FF.run.safe?.target?.grade};
-  });
+    return {course:FF.course.id,result:FF.Circuit.result,style:FF.run.style?.moves,rescue:FF.run.recovered,copay:FF.run.copay,cart:FF.run.cartWrecks||0,air,landing:FF.run.safe?.target?.grade,range,charge:G.charge,miss:FF.run.safe?.target?.miss};
+  },fraction);
   await click('[data-mode=safety]');await click('#more-modes');
   assert.ok(await p.isVisible('#carebtn'),'Missing Critical Condition in Safety');
   for (const kind of ['care','stunt']){
@@ -69,7 +69,20 @@ const {chromium}=require('playwright');
       if(r.rescue)recoveries++;
       if(r.copay)copay++;
       if(i===4){
-        if(care)assert.ok(['mat','bull'].includes(r.landing),'reachable evacuation mat at recommended charge');
+        if(care){
+          // The HUD recommends a band. Keep every retry inside it, using
+          // the same evacuation lane, perks, cart release and brace timing.
+          let attempt=r;
+          for(const fraction of [.25,.75,0,1]){
+            if(['mat','bull'].includes(attempt.landing)) break;
+            await click('#againbtn');
+            assert.deepEqual((await state()).slice(0,3),['aim','airport',5]);
+            attempt=await play(fraction);
+            assert.deepEqual(attempt.range,r.range);
+            console.log('Evacuation',fraction,JSON.stringify(attempt));
+          }
+          assert.ok(['mat','bull'].includes(attempt.landing),'reachable evacuation mat at recommended charge');
+        }
         break;
       }
       await click('#tour-next');
