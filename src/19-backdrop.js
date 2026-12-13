@@ -172,6 +172,14 @@ const Backdrop = (() => {
     for (const b of near) { x0 = Math.min(x0, b[0]); x1 = Math.max(x1, b[1]); z0 = Math.min(z0, b[2]); z1 = Math.max(z1, b[3]); }
     const cx = near.length ? (x0 + x1) / 2 : 0, cz = near.length ? (z0 + z1) / 2 : 0, baseY = (cfg.y ?? 0) - 0.06;
     const group = new THREE.Group(); group.name = 'backdrop';
+    if (course.id === 'cruise') {
+      const ocean = new THREE.Mesh(new THREE.PlaneGeometry(560, 560), std(0x176b91, .44, .08));
+      ocean.rotation.x = -Math.PI / 2;
+      ocean.position.set(cx, -.32, cz);
+      group.add(ocean); courseGroup.add(group);
+      courseGroup.userData.backdropCentre = new THREE.Vector3(cx, -.32, cz);
+      return;
+    }
     const t = terrain(cfg, pal, near, cx, cz, baseY); group.add(t.mesh);
     if (pal.trees) for (const im of trees(pal, t.H, t.rins, cx, cz, baseY, (currentQuality === 'performance' || currentQuality === 'stable') ? 260 : 520)) group.add(im);
     if (cfg.city) for (const m of city(cfg, t.H, cx, cz, baseY)) group.add(m);

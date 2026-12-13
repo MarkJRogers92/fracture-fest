@@ -79,7 +79,7 @@ const OverdriveUI=(()=>{
     </div>`;
   }
   function starter(){
-    return `<details class="od-builds"><summary>Choose a starting perk <span>Optional</span></summary>
+    return `<details class="od-builds"><summary>Guarantee a Stage 2 shop perk <span>Optional</span></summary>
       <p>Pick a route code to guarantee this perk in the first shop. Clear stage 1 to afford it.</p>
       <div>${Object.entries(Overdrive.presets).map(([code,id])=>{
         const [name,desc]=Overdrive.perk({rules:4},id);

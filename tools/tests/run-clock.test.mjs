@@ -2,6 +2,19 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createRunClock } from '../../src/modules/run-clock.mjs';
 
+test('interpolation reads the remainder without consuming a tick', () => {
+  const clock = createRunClock();
+  let steps = 0;
+  for (const alpha of [.5, 0, .5, 0]) {
+    clock.advance(1/120, () => { steps++; });
+    assert.equal(clock.alpha, alpha);
+  }
+  assert.equal(steps, 2);
+  clock.advance(1/144, () => {});
+  clock.reset();
+  assert.equal(clock.alpha, 0);
+});
+
 test('a minute of play takes the same steps at different refresh rates', () => {
   for (const hz of [24,30,50,59,60,75,90,120,144,165,240]) {
     const clock = createRunClock();

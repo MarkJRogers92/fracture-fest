@@ -9,6 +9,8 @@ const Roadshow=(()=>{
     cinema:['Roxy Cinema','Late showing','Tumble down the aisle into the concessions','Popcorn tub','amb_garage',0x251d3a,0xffbd4d,0xb32440,5.2,2.9,0],
     picnic:['Briar Lane BBQ','Fence jumper','Hit the trampoline or skim the pool','Lawn cooler','amb_plaza',0x547e41,0xf9c748,0x46cde0,4.1,1.4,.48]
   };
+  // Twin streams join in a single fast central channel, then fork.
+  const jets = [[-4.6,4],[4.6,4],[-2.6,7.5],[2.6,7.5],[0,10.5],[0,14],[-3.2,17],[3.2,17]];
   const arena = new Set(['royal','cinema']);
   const wall={name:'Boundary',hard:.92}, lip={name:'Launch ramp',hard:.85,jolt:6,chute:true};
   const paint=std(0xffffff,.65,.06,{vertexColors:true});
@@ -121,6 +123,7 @@ const Roadshow=(()=>{
       addProp(geo,V3(x,y,z),0,[{d:()=>RAPIER.ColliderDesc.cuboid(w/2,h/2,d/2),m:90,friction:.52,rest:.45}],{name:kind,hard:.81},kind);
     }
     if(id==='putt'){
+      courseGroup.userData.shotBlocks = [new THREE.Box3(V3(-5.2,6.5,2.8), V3(5.2,9.5,13.2))];
       for(const s of [-1,1]){
         box(s*3.25,2.9,8,2,5.8,3,ivory); staticBox(s*3.25,2.9,8,1,2.9,1.5,wall);
         for(let k=0;k<3;k++)box(s*3.25,1+1.9*k,6.45,.98,.83,.1,base);
@@ -128,6 +131,7 @@ const Roadshow=(()=>{
       }
       box(0,5.5,8,8.5,2.1,3,ivory);staticBox(0,5.5,8,4.25,1.05,1.5,wall);
       cyl(0,7.8,8,5.2,3.4,trim,.2);mover(0,4.6,6,.68,8.94,.35,'Windmill');
+      PROPS.at(-1).seeThrough=4.48;
       for(let j=-2;j<=2;j++)loose(j*2,11+Math.abs(j),j?accent:ivory,true);
       cyl(0,3,21,.065,6,ivory);box(-1.1,5.3,21,2.2,1.4,.08,trim);ring(0,.02,21,1.2,.12,base,true);
     }else if(id==='midway'){
@@ -204,13 +208,16 @@ const Roadshow=(()=>{
           for(let j=0;j<21;j++)box(s*6.67,.246,22-j*2,.14,.037,1.85,j%2?trim:accent);
           for(let j=0;j<14;j++)box(x,.252,21-j*3,.86,.047,.11,base);
         }
-        for(let j=0;j<4;j++){
-          const z=4+j*4;
-          for(const x of [-5,0,5]){
-            cyl(x,.035,z,1.22,.07,0x9afaff);ring(x,.1,z,1.24,.108,ivory,true);
-            for(let i=0;i<5;i++)cyl(x+Math.sin(i)*.7,.32,z+Math.cos(i)*.7,.08,.6,0x9efbfe,.025);
-          }
-          for(const s of [-1,1])loose(s*2,z+2,j%2?accent:trim,true);
+        for(const [x,z] of jets){
+          cyl(x,.035,z,1.22,.07,0x9afaff);ring(x,.1,z,1.24,.108,ivory,true);
+          for(let i=0;i<5;i++)cyl(x+Math.sin(i)*.7,.32,z+Math.cos(i)*.7,.08,.6,0x9efbfe,.025);
+        }
+        for(const s of [-1,1]){
+          const yaw=-s*.42;
+          for(const [y,h,c] of [[.36,.72,accent],[.75,.08,ivory]])
+            put(xf(new THREE.BoxGeometry(.32,h,9.2),s*4.4,y,7.5,0,yaw),c);
+          staticBox(s*4.4,.39,7.5,.16,.39,4.6,{name:'Flume',hard:.36},new THREE.Quaternion().setFromAxisAngle(V3(0,1,0),yaw));
+          for(let j=0;j<4;j++)loose(s*(j<2?1.35:2),6+j*4,j%2?accent:trim,true);
         }
       }
     }
@@ -232,11 +239,11 @@ const Roadshow=(()=>{
     }
     if(G.riderAttached)return;
     const id=activeCourse.id,p=RB.pelvis.translation();
-    const jet=id==='splash'&&Math.abs(p.x)<6.45&&p.y<1.4&&p.z>2&&p.z<18&&Math.hypot(p.x-Math.round(p.x/5)*5,p.z-Math.round(p.z/4)*4)<1.42;
+    const jet=id==='splash'&&Math.abs(p.x)<6.45&&p.y<1.4&&jets.find(([x,z])=>Math.hypot(p.x-x,p.z-z)<1.42);
     const pool=id==='picnic'&&p.y<1.59&&Math.hypot(p.x,p.z-18)<3.25;
     if((jet||pool)&&r.jet<2&&r.t-r.at>1.5){
       r.jet++;r.at=r.t;const bonus=jet?950:1400;r.score+=bonus;RUN.score+=bonus;
-      if(jet)for(const k of ORDER){const b=RB[k];b.applyImpulse({x:0,y:Math.max(0,5-b.linvel().y)*b.mass(),z:1.5*b.mass()},true);}
+      if(jet)for(const k of ORDER){const b=RB[k];b.applyImpulse({x:-jet[0]*.42*b.mass(),y:Math.max(0,5-b.linvel().y)*b.mass(),z:2.2*b.mass()},true);}
       else r.jet=2;
       spawnText(V3(p.x,p.y+.8,p.z),jet?'GEYSER!':'POOL PARTY','+'+bonus,'#8eeefa',true);
       if(!settings.motion)spawnDust(V3(p.x,p.y,p.z),12,4,0x8cecff);

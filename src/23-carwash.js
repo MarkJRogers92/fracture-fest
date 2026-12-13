@@ -106,7 +106,7 @@ const CarWash = (() => {
   const brushes = [];        // { key, axis: 'y' | 'x', speed }
   let honk = -Infinity, fizz = -Infinity, scrubT = -Infinity;
   const _q = new THREE.Quaternion(), _axis = new THREE.Vector3();
-  function register(key, axis, speed) { brushes.push({ key, axis, speed }); }
+  function register(key, axis, speed) { if (!brushes.some(b => b.key === key)) brushes.push({ key, axis, speed }); }
   // the finale: once the rider is on the tunnel floor a conveyor drags them toward the exit, and riding it out the
   // far end pays Full Service, more for every brush that scrubbed them on the way
   const CONVEYOR = 3.2, FINALE_BASE = 1200, FINALE_PER_SCRUB = 650, FINALE_MAX_SCRUBS = 6;
@@ -339,7 +339,7 @@ function buildCarWash() {
   const faded = fabric.clone();
   faded.transparent = true;
   faded.depthWrite = false;
-  Warm.keep(new THREE.Mesh(sideRoller, faded));
+  courseGroup.addEventListener('retire', Warm.keep(new THREE.Mesh(sideRoller, faded)));
   const brush = (key, x, y, z, axis, radius, height, speed) => {
     const shape = axis === 'x' ? washBrushGeometry(radius, height, true) : sideRoller;
     const m = propMesh(g => g.add(new THREE.Mesh(shape, fabric)));

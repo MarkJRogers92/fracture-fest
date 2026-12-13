@@ -51,7 +51,9 @@ const HUD = {
     this.chargeMarker.style.left = `calc(${percent} - 2px)`;
   },
   pop(big, small) {
-    const p = $('pop'); p.innerHTML = big + (small ? `<small>${small}</small>` : '');
+    const p = $('pop');
+    p.onanimationend = e => { if (e.target === p) p.classList.remove('show'); };
+    p.innerHTML = big + (small ? `<small>${small}</small>` : '');
     p.classList.remove('show', 'low'); void p.offsetWidth; p.classList.add('show');
     G.popPlace = 1;   // placed a frame later, once the impact camera has cut in (updateFX)
   },
@@ -107,7 +109,7 @@ const IDLE_ARMS = {
 };
 const _idleQ = new THREE.Quaternion(), _idleE = new THREE.Euler();
 function idlePose(t) {
-  for (const k in SEAT_POSE) IDLE_POSE[k].copy(IDLE_ARMS[k] || SEAT_POSE[k]);
+  for (const k in SEAT_POSE) IDLE_POSE[k].copy((Vehicles.current.id !== 'cart' && IDLE_ARMS[k]) || SEAT_POSE[k]);
   const breathe = Math.sin(t * 1.7);
   IDLE_POSE.chest.multiply(_idleQ.setFromEuler(_idleE.set(breathe * 0.035, Math.sin(t * 0.23) * 0.08, 0)));
   // the head drifts between looks, with a quick glance every few seconds
@@ -516,7 +518,7 @@ function startRun() {
   Replay.reset(); cancelInput(); quietBeds(); SFX.reset(); Trails.clear(); SafetyAir.reset();
   // a ride lent by a Career contract goes back once the run is not a Career run
   if (!Dispatch.active && !Hall.challenge && !Career.active && Vehicles.locked(Vehicles.current.id, Unlocks.stars(), isSafety())) chooseRide(Vehicles.current.id, false);
-  runClock.reset();
+  runClock.reset(); smoothReady = false;
   const runSeed = balanceSeed ?? [rulesSeed, activeCourse.id, Vehicles.current.id, Daily.active?.date ?? 'open'].join(':');
   runRandom = seededRandom(runSeed + ':run');
   G.simT = 0;
@@ -1064,7 +1066,7 @@ const otherCourse = o => o.parent === scene && Object.hasOwn(COURSES, o.name) &&
 Warm.look(on => { const cart = cartGroup.visible; setXray(on); cartGroup.visible = cart; });
 // what is new (a course, a model that finished loading) is warmed a little at a time on quiet screens, never mid-run
 function warmWhenQuiet() {
-  if (Warm.pending && !Replay.active && ['title', 'aim', 'report'].includes(G.state)) Warm.run(otherCourse, G.state === 'aim' ? Infinity : 10);
+  if (Warm.pending && !Replay.active && ['title', 'aim', 'report'].includes(G.state)) Warm.run(otherCourse, 8);
 }
 function setXray(on) {
   if (on === G.xrayOn) return; G.xrayOn = on;
@@ -1551,6 +1553,7 @@ const settings = {
   airSlow: savedSettings.airSlow !== false,
   ghost: savedSettings.ghost !== false,
   rumble: savedSettings.rumble !== false,
+  largeText: savedSettings.largeText === true,
   captions: savedSettings.captions !== false,
   motion: typeof savedSettings.motion === 'boolean' ? savedSettings.motion : matchMedia('(prefers-reduced-motion: reduce)').matches,
 };
@@ -1571,18 +1574,22 @@ function applySettings() {
   patient.textContent = patient.disabled ? 'The Patient (meet a Daily Drill target)' : 'The Patient';
   if (settings.rider === 'patient' && patient.disabled) settings.rider = 'meshy';
   $('rider-style').value = settings.rider;
+  $('ride-skin').innerHTML = $('rider-style').innerHTML;
+  $('ride-skin').value = settings.rider;
   MeshyRider.enable(settings.rider !== 'classic');
   const requestedSkin = settings.rider;
   if (requestedSkin !== 'classic') initialSkin = MeshyRider.use(requestedSkin).then(loaded => {
     if (settings.rider !== requestedSkin) return;
     const option = $('rider-style').querySelector(`[value=${settings.rider}]`);
-    if (!loaded && option) { option.disabled = true; $('rider-style').value = 'classic'; settings.rider = 'classic'; MeshyRider.enable(false); }
+    if (!loaded && option) { option.disabled = true; $('ride-skin').value = $('rider-style').value = 'classic'; $('ride-skin').querySelector('[value='+requestedSkin+']').disabled = true; settings.rider = 'classic'; MeshyRider.enable(false); }
     sceneDirty = true;
   });
   $('volume').value = settings.volume;
   $('banter').value = settings.banter;
   $('reactions').value=settings.reactions;
   SFX.banterChanged();
+  $('large-text').checked = settings.largeText;
+  document.documentElement.classList.toggle('large-text', settings.largeText);
   $('motion').checked = settings.motion;
   $('impact-detail').value = settings.impactDetail;
   $('landing-guide').checked = settings.landingGuide;
@@ -1595,6 +1602,10 @@ function applySettings() {
   Themes.sync();
   AU.setVolume(settings.volume / 100);
 }
+$('ride-skin').onchange = () => {
+  $('rider-style').value = $('ride-skin').value;
+  changeSettings();
+};
 function changeSettings() {
   settings.quality = $('quality').value;
   settings.tod = $('tod').value;
@@ -1602,6 +1613,7 @@ function changeSettings() {
   settings.volume = Number($('volume').value);
   settings.banter = $('banter').value;
   settings.reactions=$('reactions').value;
+  settings.largeText = $('large-text').checked;
   settings.motion = $('motion').checked;
   settings.impactDetail = $('impact-detail').value;
   settings.landingGuide = $('landing-guide').checked;
@@ -1612,7 +1624,7 @@ function changeSettings() {
   applySettings();
   try { localStorage.setItem(settingsKey, JSON.stringify(settings)); } catch {}
 }
-for (const name of ['quality', 'tod', 'rider-style', 'volume', 'banter', 'reactions', 'motion', 'landing-guide', 'air-slow', 'ghost', 'impact-detail', 'rumble', 'captions']) $(name).addEventListener('input', changeSettings);
+for (const name of ['quality', 'tod', 'rider-style', 'volume', 'banter', 'reactions', 'motion', 'landing-guide', 'air-slow', 'ghost', 'impact-detail', 'rumble', 'captions', 'large-text']) $(name).addEventListener('input', changeSettings);
 function cancelInput() {
   Aftertouch.cancel();
   if (RUN?.style) RUN.style.reboundTap = null;
@@ -2277,6 +2289,31 @@ canvas.addEventListener('wheel', e => { if (!Replay.active) G.cam.zoom = clamp(G
 
 // ---------- loop ----------
 const runClock = createRunClock();
+// Sample the last two simulation poses. Interpolation is strictly draw-only:
+// the next physics tick, replay recorder and camera solver see exact poses.
+const smoothNodes = [camera, cartGroup, ...ORDER.map(k => RV[k].g)].map(node => ({
+  node, from: V3(), to: V3(), q0: new THREE.Quaternion(), q1: new THREE.Quaternion()
+}));
+let smoothReady = false, fastFrames = 0;
+function renderRun(dt) {
+  const alpha = runClock.alpha;
+  for (const {node, from, to, q0, q1} of smoothNodes) {
+    to.copy(node.position); q1.copy(node.quaternion);
+    node.position.lerpVectors(from, to, alpha);
+    node.quaternion.slerpQuaternions(q0, q1, alpha);
+  }
+  try {
+    MeshyRider.sync();
+    composer.render(dt);
+    Guard.drawFeed();
+  } finally {
+    for (const {node, to, q1} of smoothNodes) {
+      node.position.copy(to); node.quaternion.copy(q1);
+    }
+    camera.updateMatrixWorld();
+    MeshyRider.sync();
+  }
+}
 const flightHint = $('hint');
 function measureFlightHint() {
   const bottom = parseFloat(getComputedStyle(flightHint).bottom) || 0;
@@ -2347,20 +2384,29 @@ function frame(now) {
   leaveFitting();
   if (pauseDialog.open || Gear.isOpen() || Stats.isOpen() || (G.state === 'report' && !DoubleTake.active && !Replay.playing && !sceneDirty && !medicTail)) return;
   if (medicTail) { if (Medic.busy) Medic.update(dt); Attendant.update(dt); if (Guard.busy) Guard.update(dt); }
+  // Avoid adding a tick of latency to normal 60 Hz displays.
+  fastFrames = clamp(fastFrames + (dt > 0 && dt < .014 ? 1 : -1), 0, 8);
   const advanced = update(dt);
-  if (advanced || sceneDirty) { composer.render(dt); Guard.drawFeed(); sceneDirty = false; }
+  if (fastFrames >= 3 && smoothReady && !settings.motion && !Replay.active && !DoubleTake.active) {
+    renderRun(dt); sceneDirty = false;
+  } else if (advanced || sceneDirty) { composer.render(dt); Guard.drawFeed(); sceneDirty = false; }
 }
 function bodySpeed(body) {
   const v = body.linvel();
   return Math.hypot(v.x, v.y, v.z);
 }
 function runTick(dt) {
+  const state = G.state;
+  for (const {node, from, q0} of smoothNodes) {
+    from.copy(node.position); q0.copy(node.quaternion);
+  }
   updateFrame(dt);
+  smoothReady = state === G.state && (state === 'rolling' || state === 'ragdoll' || state === 'settle');
   return G.state !== 'report' && G.state !== 'title' && !Replay.active && !DoubleTake.active;
 }
 function update(dt) {
   if (G.state === 'title' || G.state === 'report' || Replay.active || DoubleTake.active) {
-    runClock.reset();
+    runClock.reset(); smoothReady = false;
     updateFrame(dt);
     return true;
   }
@@ -2405,8 +2451,15 @@ function updateFrame(dt) {
       if (!aimPips.visible || st) updateAimPips();
       aimPips.visible = true;
     } else { aimArrow.visible = false; aimPips.visible = false; }
-    if (G.state === 'aim') HUD.charge(G.charge);
-    physicsStep(dt * G.timeScale); flushImpactRumble();
+    // Aiming is a preview. Neither Rapier contacts nor hazard timers may
+    // depend on how long somebody reads the instructions before launching.
+    if (G.state === 'aim') {
+      HUD.charge(G.charge);
+      poseRiderInCart();
+    } else {
+      physicsStep(dt * G.timeScale);
+      flushImpactRumble();
+    }
     if (G.state === 'rolling' && (G.releaseT += dt) > (activeCourse.rideRamps ? activeCourse.rollTime ?? 12 : 7)) releaseRider(false, 'timeout');
     if (G.state === 'rolling' && activeCourse.rideRamps) {
       // rolled to a stop on the lower level with the rider still aboard: the run ends there
@@ -2571,6 +2624,6 @@ window.__boot?.(1, 'Ready');
 const RIDE_CONTACT = { cart: 0.55, wheelchair: 0.45, wagon: 0.6, chair: 0.42, gurney: 0.8 };
 Look.contact.add(cartGroup, () => RIDE_CONTACT[Vehicles.current.id] ?? 0.55, 'ride');
 Look.contact.add(RV.pelvis.g, 0.34, 'rider', { rest: 0.12, when: () => !(Replay.active ? Replay.riderAttached : G.riderAttached) });
-window.FF = { THREE, Wreck, PressClub, AutoVideo, get Studio(){return Studio}, get Party(){return Party}, Hall, BadTV, Freestyle, Cascade, Dispatch, Themes, DoubleTake, Rescue, Bowling, Barn, CrashKit, Aftertouch, TrialSkills, StuntSchool, Banter, Style, Airport, Destruction, Circuit, Warm, courseChallenges, Look, Ambient, MAT, macroVar, antialiasPass, icon, RV, Wardrobe, Outfits, chooseRide, Stats, Toast, setXray, setRiderStyle: rider => { settings.rider = rider; applySettings(); }, Rank, SaveFile, Friends, refreshTitle: () => updateCoursePicker(), get courseGroup() { return courseGroup; }, get STATIC() { return STATIC; }, setFace, get face() { return currentFace; }, CalledShot, Dressing, SafetyMat, Medic, Guard, Attendant, Fans, Drill, Wind, Scars, get texts() { return FX.texts; }, Tutorial, UI, Career, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails, Mall, Glass, MALL: { TOP: MALL_TOP, LIP: MALL_LIP, LIP_Y: MALL_LIP_Y, HALF: MALL_HALF, FOUNTAIN: MALL_FOUNTAIN, FOOD: MALL_FOOD, WINDOW_Z: MALL_WINDOW_Z } };
+window.FF = { get cachedCourses(){ return [...courseCache.keys()]; }, THREE, Wreck, PressClub, AutoVideo, get Studio(){return Studio}, get Party(){return Party}, Hall, BadTV, Freestyle, Cascade, Dispatch, Themes, DoubleTake, Rescue, Bowling, Barn, CrashKit, Aftertouch, TrialSkills, StuntSchool, Banter, Style, Airport, Destruction, Circuit, Warm, courseChallenges, Look, Ambient, MAT, macroVar, antialiasPass, icon, RV, Wardrobe, Outfits, chooseRide, Stats, Toast, setXray, setRiderStyle: rider => { settings.rider = rider; applySettings(); }, Rank, SaveFile, Friends, refreshTitle: () => updateCoursePicker(), get courseGroup() { return courseGroup; }, get STATIC() { return STATIC; }, setFace, get face() { return currentFace; }, CalledShot, Dressing, SafetyMat, Medic, Guard, Attendant, Fans, Drill, Wind, Scars, get texts() { return FX.texts; }, Tutorial, UI, Career, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails, Mall, Glass, MALL: { TOP: MALL_TOP, LIP: MALL_LIP, LIP_Y: MALL_LIP_Y, HALF: MALL_HALF, FOUNTAIN: MALL_FOUNTAIN, FOOD: MALL_FOOD, WINDOW_Z: MALL_WINDOW_Z } };
 FF.advance = (sec, fps = 60, render = true) => { for (let i = 0; i < sec * fps; i++) { if (G.state === 'report' && !Replay.active) { if (Medic.busy) Medic.update(1 / fps); if (Attendant.busy) Attendant.update(1 / fps); if (Guard.busy) Guard.update(1 / fps); } update(1 / fps); } if (render) { composer.render(1 / fps); Guard.drawFeed(); } };
 FF.key = (code, type = 'keydown') => dispatchEvent(new KeyboardEvent(type, { code }));

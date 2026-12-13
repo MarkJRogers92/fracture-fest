@@ -41,6 +41,10 @@ function createGlass(wallLabel = 'shop window', wallKey = 'window') {
 
   // the shared chunk pool: a few shard shapes and sizes, parked out of sight until a pane needs them
   function chunkPool() {
+    courseGroup.addEventListener('retire', () => {
+      panes.clear(); pool.length = 0;
+      fissures = sprayMesh = null;
+    });
     materials();
     for (let i = 0; i < POOL; i++) {
       const s = 0.32 + (i % 5) * 0.09, shape = new THREE.Shape();

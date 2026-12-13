@@ -46,6 +46,7 @@ const Garage = (() => {
   let horn = -Infinity;
   function register(lights) {
     const car = { lights, until: -Infinity, index: cars.length };
+    if (!cars.length) courseGroup.addEventListener('retire', () => { cars.length = 0; });
     cars.push(car);
     return car;
   }

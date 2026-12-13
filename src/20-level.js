@@ -814,6 +814,33 @@ const COURSES = {
   },
 };
 const courseCache = new Map();
+// The Map's insertion order is the visit order. Protect materials, textures
+// and geometry shared by other sets, the rider, or a parked warm-up template.
+function retireCourse(id) {
+  const { group } = courseCache.get(id);
+  courseCache.delete(id);
+  Look.contact.clear(id);
+  Dressing.retire(id);
+  group.dispatchEvent({ type: 'retire' });
+  const unused = new Set();
+  function visit(root, add) {
+    root.traverse(o => {
+      if (o.geometry) add(o.geometry);
+      if (o.isInstancedMesh) add(o);
+      for (const m of [].concat(o.material || [])) {
+        add(m);
+        for (const value of Object.values(m)) if (value?.isTexture) add(value);
+      }
+    });
+  }
+  visit(group, obj => unused.add(obj));
+  const retain = obj => unused.delete(obj);
+  visit(scene, retain);
+  for (const entry of courseCache.values()) if (!entry.group.parent) visit(entry.group, retain);
+  Warm.forEachTemplate(t => visit(t, retain));
+  for (const obj of unused) obj.dispose();
+  group.clear();
+}
 function selectCourse(id) {
   if (!Object.hasOwn(COURSES, id) || activeCourse?.id === id) return;
   if (courseGroup) { courseGroup.visible = false; scene.remove(courseGroup); }
@@ -822,13 +849,15 @@ function selectCourse(id) {
   let cached = courseCache.get(id);
   if (!cached) {
     courseGroup = new THREE.Group(); courseGroup.name = id; scene.add(courseGroup);
-    STATIC = []; PROPS = []; FOOT = [];
+    STATIC = []; PROPS = []; FOOT = []; flowerSpots.length = 0;
     layoutRandom = seededRandom((balanceSeed ?? rulesSeed) + ':layout:' + id);
     Look.course = id; Look.contact.clear(id); activeCourse.build(); flushStatic();
     Backdrop.build(activeCourse, FOOT); FOOT = null;
     cached = { group: courseGroup, static: STATIC, props: PROPS };
-    courseCache.set(id, cached);
   }
+  courseCache.delete(id);
+  courseCache.set(id, cached);
+  if (courseCache.size > 3) retireCourse(courseCache.keys().next().value);
   courseGroup = cached.group;
   if (!courseGroup.parent) scene.add(courseGroup);
   STATIC = cached.static; PROPS = cached.props;

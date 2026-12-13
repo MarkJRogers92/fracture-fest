@@ -465,15 +465,16 @@ function setCartWheelPhase(phase) {
   setCartWheelPhase(0);
 }
 const CART_START = V3(-1.25, TOP_Y, -17);
-const RIDER_IN_CART = V3(0, 0.62, -0.17); // pelvis position in cart space
+const RIDER_IN_CART = V3(0, 0.65, -0.21); // pelvis position in cart space
 
-// seated "wheee!" pose (root-relative rotations)
+// Knees tucked above the basket floor, hands braced on the side rails (root-relative rotations)
 const qE = (x, y, z) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, 'XYZ'));
 const SEAT_POSE = {
-  pelvis: qE(-0.25, 0, 0), chest: qE(-0.32, 0, 0), head: qE(-0.15, 0, 0),
-  upperArmL: qE(-0.25, 0, 2.45), forearmL: qE(-0.25, 0, 2.45), upperArmR: qE(-0.25, 0, -2.45), forearmR: qE(-0.25, 0, -2.45),
-  thighL: qE(-2.27, 0, 0.12), shinL: qE(-1.05, 0, 0.05), footL: qE(-0.35, 0, 0),
-  thighR: qE(-2.27, 0, -0.12), shinR: qE(-1.05, 0, -0.05), footR: qE(-0.35, 0, 0),
+  pelvis: qE(-0.12, 0, 0), chest: qE(0.06, 0, 0), head: qE(0.08, 0, 0),
+  upperArmL: qE(-0.52, 0, 0.26), forearmL: qE(-1.99, 0, -0.035),
+  upperArmR: qE(-0.52, 0, -0.26), forearmR: qE(-1.99, 0, 0.035),
+  thighL: qE(-2.76, 0, 0.12), shinL: qE(-0.52, 0, 0.03), footL: qE(-0.06, 0, 0),
+  thighR: qE(-2.76, 0, -0.12), shinR: qE(-0.52, 0, -0.03), footR: qE(-0.06, 0, 0),
 };
 // forward kinematics: world transform of each part from a root transform and a pose
 const FK = {}; for (const k of ORDER) FK[k] = { p: V3(), q: new THREE.Quaternion() };

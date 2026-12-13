@@ -134,17 +134,27 @@ const CHASE_GAP = 0.3, CHASE_EVERY = 0.08;
 // needs more room than leaving for one, so the camera does not flick between them.
 const CHASE_CROWD = 0.5, CHASE_CROWD_BACK = 0.65;
 const _crowdLens = new THREE.Vector3(), _crowdSide = new THREE.Vector3(), _crowdTo = new THREE.Vector3();
+const protectedVenue = () => ['putt','funeral','bowling'].includes(activeCourse.id);
+const _crowdUp = new THREE.Vector3(), _crowdRay = new THREE.Ray(), _crowdHit = new THREE.Vector3();
 function chaseCrowded(chest, direction, distance, near) {
   _crowdLens.set(chest.x, chest.y, chest.z).addScaledVector(direction, distance);
   _crowdSide.set(direction.z, 0, -direction.x);
   if (_crowdSide.lengthSq() < 1e-6) return false;   // looking straight down: nothing stands beside the shot
   _crowdSide.normalize();
   const halfWidth = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect * distance;
-  for (const k of [0.33, 0.67]) for (const s of [1, -1]) {
-    _crowdTo.set(chest.x, chest.y, chest.z).addScaledVector(_crowdSide, s * k * halfWidth).sub(_crowdLens);
+  _crowdUp.crossVectors(direction, _crowdSide).normalize();
+  const overhead = protectedVenue();
+  for (const k of (overhead ? [.33,-.33,.67,-.67,0] : [.33,-.33,.67,-.67])) {
+    _crowdTo.copy(chest).addScaledVector(k ? _crowdSide : _crowdUp, k ? k * halfWidth : .65 * halfWidth / camera.aspect).sub(_crowdLens);
     const length = _crowdTo.length();
     if (length < 0.01) continue;
     _crowdTo.divideScalar(length);
+    // Draw-only signage and rooflines have no corresponding Rapier shape.
+    if (courseGroup.userData.shotBlocks) {
+      _crowdRay.set(_crowdLens, _crowdTo);
+      for (const box of courseGroup.userData.shotBlocks)
+        if (box.containsPoint(_crowdLens) || (_crowdRay.intersectBox(box, _crowdHit) && _crowdHit.distanceTo(_crowdLens) < length * near)) return true;
+    }
     const hit = world.castRayAndGetNormal(new RAPIER.Ray(_crowdLens, _crowdTo), length * near, true,
       undefined, undefined, undefined, undefined,
       collider => !riderByHandle.has(collider.handle) && collider.parent()?.handle !== cartBody.handle && !surfByHandle.get(collider.handle)?.cameraPass);
@@ -167,7 +177,8 @@ function chooseChaseView(chest, direction, length) {
   // is in the way (the parkade's shuttle bus), so a clear shoulder is preferred sooner than in the air
   const onGround = G.state === 'ragdoll' && !Aerial.airborne();
   const grounded = onGround ? length * (G.chaseSide ? 0.65 : 0.55) : 0;
-  const roomy = !onGround || !chaseCrowded(chest, direction, Math.min(direct, length), G.chaseSide ? CHASE_CROWD_BACK : CHASE_CROWD);
+  const checkEdges = onGround || (protectedVenue() && G.state === 'ragdoll');
+  const roomy = !checkEdges || !chaseCrowded(chest, direction, Math.min(direct, length), G.chaseSide ? CHASE_CROWD_BACK : CHASE_CROWD);
   G.chaseStuck = false;
   if ((direct >= Math.max(G.chaseSide ? 2.8 : 2.0, grounded) && roomy) || sideReach < 2) {
     G.chaseSide = false;
@@ -176,7 +187,7 @@ function chooseChaseView(chest, direction, length) {
   function roomAlong(side) {
     const room = Math.min(sideReach, chaseReach(chest, side, sideReach + CHASE_GAP) - CHASE_GAP);
     if (room < 2 || chest.y + side.y * room < groundAt(chest.x + side.x * room, chest.z + side.z * room) + 0.45) return 0;
-    if (onGround && chaseCrowded(chest, side, room, CHASE_CROWD)) return 0;
+    if (checkEdges && chaseCrowded(chest, side, room, CHASE_CROWD)) return 0;
     return room;
   }
   if (G.chaseSide) {
@@ -462,7 +473,7 @@ function updateCamera(dt) {
   }
   // Oversized foreground props can cross the approach or a cinematic cut.
   // Check the actual eye against their rendered geometry, including on desktop.
-  const obstructedSet = activeCourse.id === 'putt' || activeCourse.id === 'funeral' || activeCourse.id === 'bowling';
+  const obstructedSet = protectedVenue();
   const protectShot = obstructedSet && (G.state === 'rolling' || G.state === 'ragdoll' || G.state === 'settle' || (G.state === 'aim' && !Dressing.view()));
   if (protectShot || ((manual || portraitApproach || G.state === 'ragdoll') && !cut)) {
     const chest = RB.chest.translation();
@@ -473,7 +484,7 @@ function updateCamera(dt) {
       G.chaseT = (G.chaseT ?? 0) - dt;
       // on the ground the lens can slide into a parked car between checks, so its own spot is tested every frame (four
       // short rays) and a crowded one is looked at again at once, unless the last look found nowhere better
-      if (G.chaseT > 0 && !G.chaseSide && !G.chaseStuck && G.state === 'ragdoll' && !Aerial.airborne()
+      if (G.chaseT > 0 && !G.chaseSide && !G.chaseStuck && G.state === 'ragdoll' && (protectShot || !Aerial.airborne())
         && chaseCrowded(chest, chaseDirection, Math.min(length, G.chaseDist ?? length), CHASE_CROWD)) G.chaseT = 0;
       if (G.chaseT <= 0) {
         G.chaseT = CHASE_EVERY;

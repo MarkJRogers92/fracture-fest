@@ -442,7 +442,7 @@ const Replay = (() => {
       #ff-replay .replay-header,#ff-replay .replay-console{background:linear-gradient(150deg,#132037f5,#09121ef5);border:1px solid #42536b;border-radius:12px;box-shadow:0 8px 30px #0007}
       #ff-replay .replay-header{position:absolute;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(800px,calc(100% - 24px));padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px}
       #ff-replay b{font-family:Bungee,system-ui,sans-serif;font-weight:900;color:var(--yel);font-size:clamp(14px,4vw,19px);display:block}
-      #replay-mode{font-weight:700;color:#dce7f1}
+      #replay-mode{font-weight:700;color:#fff;background:#172438;border-radius:4px;padding:2px 5px}#replay-mode:empty{display:none}
       #ff-replay .replay-console{position:absolute;bottom:max(14px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(800px,calc(100% - 24px));max-height:calc(100dvh - 88px);overflow:auto;padding:10px 12px;pointer-events:auto}
       body:has(#ff-replay:not([hidden])) :is(#hud,#cctv,.ach-toast){visibility:hidden}
       #ff-replay .replay-seek,#ff-replay .replay-transport,#replay-moments,#replay-bail-jumps,#ff-replay .replay-presets,#ff-replay .replay-export{display:flex;align-items:center;gap:6px}
@@ -945,7 +945,11 @@ const Replay = (() => {
     else if (!caption && injury) caption = `${xray ? 'X-RAY · ' : ''}${injury.label} · ${injury.detail}`;
     setHudText($('replay-impact'), caption);
     $('replay-time').value = time;
-    setHudText($('replay-clock'), `${(time - low).toFixed(playing ? 1 : 2)} / ${(high - low).toFixed(1)} s · ${run.safety ? a.score + '% condition' : fmt(a.score) + ' pts'}`);
+    const digits = playing ? 1 : 2;
+    const final = run.original && time >= high - 1e-6;
+    const score = final ? (run.safety ? run.original.frames.at(-1).score : run.original.total) : a.score;
+    const label = run.safety ? score + '% condition' : fmt(score) + ' pts';
+    setHudText($('replay-clock'), `${clamp(time - low, 0, high - low).toFixed(digits)} / ${(high - low).toFixed(digits)} s · ${final ? 'Final ' : ''}${label}`);
     setHudText($('replay-play'), playing ? 'Pause' : time >= high ? 'Replay' : 'Play');
     sceneDirty = true;
   }

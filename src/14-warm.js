@@ -26,7 +26,7 @@ const Warm = (() => {
 
   // skip(object): a subtree to leave out (another course's cached set). budget: milliseconds to spend in this call;
   // what is left waits for the next call. Returns true once nothing is left.
-  function run(skip = () => false, budget = Infinity) {
+  function run(skip = () => false, budget = 8) {
     const start = performance.now();
     const now = lighting(scene);
     if (now !== signature) { done = new WeakSet(); signature = now; }
@@ -53,11 +53,10 @@ const Warm = (() => {
             if (drawable(o) && fresh(o) && (hidden || swapped.has(o) || (o.isInstancedMesh && o.count === 0))) draw.push(o);
             for (const c of o.children) walk(c, hidden);
           })(world, false);
-          // Draw crash pools before hidden scenery. A larger final batch on aim
-          // avoids repeatedly walking the scene for a dozen objects at a time.
-          const priority = o => o.name === 'wreckage' ? 0 : o.isInstancedMesh ? 1 : 2;
+          // Prioritize first-impact effects. Yield between small batches.
+          const priority = o => o.name === 'wreckage' ? 0 : swapped.has(o) ? 1 : o.isInstancedMesh ? 2 : 3;
           draw.sort((a, b) => priority(a) - priority(b));
-          const batchSize = budget === Infinity ? 96 : 12;
+          const batchSize = 12;
           const lit = [];
           if (draw.length) world.traverse(o => { if (o.isLight) lit.push(o); });
           for (let i = 0; i < draw.length && !left; i += batchSize) {
@@ -100,7 +99,8 @@ const Warm = (() => {
     // something new has arrived (a model, a course): warm it at the next quiet moment
     soon() { pending = true; },
     get pending() { return pending; },
-    keep(template) { templates.add(template); pending = true; },
+    forEachTemplate(fn) { templates.forEach(fn); },
+    keep(template) { templates.add(template); pending = true; return () => templates.delete(template); },
     look(toggle) { looks.push(toggle); },
   };
 })();

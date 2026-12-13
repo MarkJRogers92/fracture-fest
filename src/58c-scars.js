@@ -72,7 +72,7 @@ const Scars = (() => {
       undefined, undefined, undefined, undefined, fixedOnly);
     if (!hit) return null;
     // a decal on a thin rail is mostly hidden round the back of the tube, so rails keep no mark
-    const thin = s => /rail/i.test(s?.name ?? '');
+    const thin = s => /rail|pool|fountain water|water jet|waterpark/i.test(s?.name ?? '');
     if (thin(surface) || thin(surfByHandle.get(hit.collider?.handle))) return null;
     const toi = hit.timeOfImpact ?? hit.toi;
     _n.set(hit.normal.x, hit.normal.y, hit.normal.z).normalize();

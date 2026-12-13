@@ -202,7 +202,7 @@ const Career = (() => {
     const idx = CONTRACTS.indexOf(c), next = CONTRACTS.slice(idx + 1).find(open);
     const html = `<section class="career-result"><header><span>Career contract</span><b>${c.name}</b>${starRow(Math.max(before, got))}</header>
       <p>This run: ${thisRun}/3 · Best: ${got}/3</p>
-      <ol>${c.goals.map((g, i) => `<li class="${met[i] ? 'met' : ''}" style="--d:${0.9 + i * 0.25}s"><i>${met[i] ? '★' : '☆'}</i>${g.label}${!met[i] ? progressNote(g, ctx) : ''}</li>`).join('')}</ol>
+      <ol>${c.goals.map((g, i) => `<li class="${met[i] ? 'met' : ''}" style="--d:${i * 0.055}s"><i>${met[i] ? '★' : '☆'}</i>${g.label}${!met[i] ? progressNote(g, ctx) : ''}</li>`).join('')}</ol>
       <p>${gained ? `<strong>+${gained} ★</strong> · ` : ''}${credits ? `+${credits} Gear credits · ` : ''}Career ★ ${totalAfter} / ${CONTRACTS.length * 3}${news.length ? ` · <strong>Unlocked</strong> ${news.join(' · ')}` : ''}</p>
       <div class="career-actions">${next ? `<button type="button" class="btn" id="career-next">Next: ${next.name}</button>` : ''}<button type="button" class="quiet" id="career-back">Career board</button></div></section>`;
     return { html, gained, thisRun, next, best: got, stamp: got === 3 ? 'gold' : got ? null : 'fail' };

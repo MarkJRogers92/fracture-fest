@@ -4,6 +4,7 @@ export function createRunClock() {
   const tick = 1 / 60;
   let fraction = 0;
   return {
+    get alpha() { return fraction; },
     reset() { fraction = 0; },
     advance(dt, step) {
       if (!Number.isFinite(dt) || dt <= 0) return 0;

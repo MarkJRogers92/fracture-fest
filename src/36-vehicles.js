@@ -57,9 +57,11 @@ const Vehicles = (() => {
     }
   }
 
-  // Seated upright, feet on the footrests, arms still up for the "wheee".
+  // Keep the original wheelchair celebration pose independent of the cart.
   const chairSeat = {
     ...cartSeat,
+    upperArmL: qE(-.25,0,2.45), forearmL: qE(-.25,0,2.45),
+    upperArmR: qE(-.25,0,-2.45), forearmR: qE(-.25,0,-2.45),
     pelvis: qE(-0.05, 0, 0), chest: qE(-0.12, 0, 0), head: qE(-0.05, 0, 0),
     thighL: qE(-1.5, 0, 0.06), shinL: qE(-0.22, 0, 0.02), footL: qE(0.05, 0, 0),
     thighR: qE(-1.5, 0, -0.06), shinR: qE(-0.22, 0, -0.02), footR: qE(0.05, 0, 0),

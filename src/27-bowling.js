@@ -426,7 +426,11 @@ const Bowling = (() => {
       for(const dx of [-1.5,1.5]) box(s*9.46+dx,9.75,6,.11,5.46,.14,chrome,metal);
     }
   }
-  function build() { hall(); launch(); deck(); booths(); }
+  function build() {
+    hall(); launch(); deck(); booths();
+    courseGroup.userData.shotBlocks = [-9.46, 9.46].map(x => new THREE.Box3(
+      V3(x-2.6,4.3,5.7), V3(x+2.6,7,6.3)));
+  }
   return { build, step, reset, groundAt, display, update:()=>display(),
     get mask() { return down; }, get shown() { return lastMask; } };
 })();

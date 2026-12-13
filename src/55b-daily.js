@@ -5,7 +5,7 @@
 const Daily = (() => {
   const STORE_KEY = 'ff-daily-v1';
   // Rough course medians with no mutators, from the balance harness (charge 0.9, perfect bail).
-  const BASE_TARGET = { plaza: 26000, 'loading-dock': 26000, skatepark: 22000, garage: 38000, carwash: 17000, mall: 45000 };
+  const BASE_TARGET = { plaza: 26000, 'loading-dock': 26000, skatepark: 22000, garage: 38000, carwash: 17000, mall: 45000, airport: 55000 };
   const JOINED = { mall: '2026-12-12' };
   const MUT_FACTOR = { moon: 1.35, rocket: 1.1, bouncy: 1.2, glass: 1.25 };
   const SHIFT_NAMES = ['Graveyard Shift', 'Double Shift', 'Swing Shift', 'Early Bird', 'Overtime', 'Holiday Cover', 'Short-Staffed', 'Full Moon Rota'];
@@ -25,7 +25,9 @@ const Daily = (() => {
     while (mutators.length < count) mutators.push(pool.splice(Math.floor(r() * pool.length), 1)[0]);
     mutators.sort((a, b) => Mutators.ORDER.indexOf(a) - Mutators.ORDER.indexOf(b));
     const factor = mutators.reduce((f, id) => f * (MUT_FACTOR[id] ?? 1), 1);
-    const target = Math.round(((BASE_TARGET[course] ?? 25000) * factor * (0.95 + r() * 0.2)) / 500) * 500;
+    // Keep completed weeks comparable when the airport target changes.
+    const base = course === 'airport' && date < '2026-12-14' ? 25000 : BASE_TARGET[course];
+    const target = Math.round(((base ?? 25000) * factor * (0.95 + r() * 0.2)) / 500) * 500;
     return { date, course, mutators, target, name: SHIFT_NAMES[Math.floor(r() * SHIFT_NAMES.length)] };
   }
 
@@ -103,8 +105,8 @@ const Daily = (() => {
     const p = plan(), b = best(), met = b >= p.target, s = streak(), set = Dressing.describe(p.date, p.course);
     return `<section class="daily-shift daily-compact${met ? ' met' : ''}" aria-label="Daily shift">
       <div class="daily-row">
-        <span class="daily-main"><span class="daily-kicker">${icon('calendar')} Daily · ${p.name}</span>
-        <strong>${COURSES[p.course].name} · ${mutatorNames(p)}</strong>${set ? `<small class="daily-set">Today's set · ${set}</small>` : ''}</span>
+        <span class="daily-main"><span class="daily-kicker">${icon('calendar')} Daily Shift · Target ${fmt(p.target)}</span>
+        <strong>${COURSES[p.course].name} · ${mutatorNames(p)}</strong><small class="daily-rules">${p.mutators.map(id => Mutators.LIST[id].detail).join(' ')}</small>${set ? `<small class="daily-set">Today's set · ${set}</small>` : ''}</span>
         ${dotsHTML()}
         <button class="quiet daily-toggle" type="button" aria-expanded="${moreOpen}" aria-controls="daily-more">${icon('info')}<span class="vh">Daily shift details</span></button>
         <button class="quiet" type="button" id="dailybtn" aria-label="${met ? 'Play the daily shift again' : 'Start the daily shift'}">${met ? 'Again' : 'Start'}</button>
