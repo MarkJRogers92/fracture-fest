@@ -823,7 +823,7 @@ function selectCourse(id) {
   if (!cached) {
     courseGroup = new THREE.Group(); courseGroup.name = id; scene.add(courseGroup);
     STATIC = []; PROPS = []; FOOT = [];
-    if (balanceSeed !== null) layoutRandom = seededRandom(balanceSeed + ':layout:' + id);
+    layoutRandom = seededRandom((balanceSeed ?? rulesSeed) + ':layout:' + id);
     Look.course = id; Look.contact.clear(id); activeCourse.build(); flushStatic();
     Backdrop.build(activeCourse, FOOT); FOOT = null;
     cached = { group: courseGroup, static: STATIC, props: PROPS };

@@ -53,13 +53,18 @@ const Warm = (() => {
             if (drawable(o) && fresh(o) && (hidden || swapped.has(o) || (o.isInstancedMesh && o.count === 0))) draw.push(o);
             for (const c of o.children) walk(c, hidden);
           })(world, false);
+          // Draw crash pools before hidden scenery. A larger final batch on aim
+          // avoids repeatedly walking the scene for a dozen objects at a time.
+          const priority = o => o.name === 'wreckage' ? 0 : o.isInstancedMesh ? 1 : 2;
+          draw.sort((a, b) => priority(a) - priority(b));
+          const batchSize = budget === Infinity ? 96 : 12;
           const lit = [];
           if (draw.length) world.traverse(o => { if (o.isLight) lit.push(o); });
-          for (let i = 0; i < draw.length && !left; i += 12) {
+          for (let i = 0; i < draw.length && !left; i += batchSize) {
             // Gathering hidden objects can consume the whole slice on slow devices.
             // Always complete one batch so a busy scene cannot starve the queue.
             if (drew && performance.now() - start > budget) { left = true; break; }
-            const batch = draw.slice(i, i + 12), mark = undo.length;
+            const batch = draw.slice(i, i + batchSize), mark = undo.length;
             for (const l of lit) set(l.layers, 'mask', l.layers.mask | 1 << LAYER);
             for (const o of batch) {
               for (let q = o; q && q !== world; q = q.parent) set(q, 'visible', true);

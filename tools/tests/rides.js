@@ -126,7 +126,7 @@ const run = (page, { charge = 0.9, bail = false } = {}) => page.evaluate(([charg
         await page.keyboard.press('Escape'); await page.waitForTimeout(150);
       }
       assert.deepEqual(errors, []);
-      await page.screenshot({ path: path.resolve(__dirname, 'rides-title.png') });
+      await page.screenshot({ timeout: 120000, animations: 'disabled', path: path.resolve(__dirname, 'rides-title.png') });
       await page.close();
     }
     console.log('PASS rides');

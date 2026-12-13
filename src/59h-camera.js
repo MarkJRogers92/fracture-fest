@@ -460,7 +460,11 @@ function updateCamera(dt) {
   if (portraitApproach) {
     chaseLook.lerp(RB.chest.translation(), activeCourse.id === 'plaza' ? 0.78 : 0.38);
   }
-  if ((manual || portraitApproach || G.state === 'ragdoll') && !cut) {
+  // Oversized foreground props can cross the approach or a cinematic cut.
+  // Check the actual eye against their rendered geometry, including on desktop.
+  const obstructedSet = activeCourse.id === 'putt' || activeCourse.id === 'funeral' || activeCourse.id === 'bowling';
+  const protectShot = obstructedSet && (G.state === 'rolling' || G.state === 'ragdoll' || G.state === 'settle' || (G.state === 'aim' && !Dressing.view()));
+  if (protectShot || ((manual || portraitApproach || G.state === 'ragdoll') && !cut)) {
     const chest = RB.chest.translation();
     chaseDirection.copy(camera.position).sub(chest);
     const length = chaseDirection.length();

@@ -74,6 +74,7 @@ const want = process.argv.slice(2).length ? process.argv.slice(2) : ALL;
     await section('course', async () => {
       const r = await page.evaluate(() => {
         T.toTitle();
+        if (document.getElementById('venue-drawer').hidden) document.getElementById('venue-change').click();
         const button = document.querySelector('[data-course="mall"]');
         if (!button) return { button: false };
         const out = { button: !button.hidden && button.getBoundingClientRect().width > 0 };

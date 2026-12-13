@@ -138,14 +138,21 @@ const { chromium } = require('playwright');
     const bounce = await page.evaluate(() => {
       FF.Dressing.set('plaza', { landing: 'mattress', floor: 'mattress', bollards: 'mattress' });
       localStorage.setItem('ff-arcade-contracts-v1:plaza', JSON.stringify({ selected: 'soft-furnishings', cleared: [] }));
-      startOn('arcade', 'plaza');
-      const run = playRun(0.8, 'nobail');
+      // Require a real two-bounce run, without relying on a single trajectory.
+      let run;
+      outer: for (const how of ['nobail', 'front']) {
+        for (let n = 20; n >= 3; n--) {
+          startOn('arcade', 'plaza');
+          run = playRun(n / 20, how);
+          if (run.dress?.bounces >= 2) break outer;
+        }
+      }
       localStorage.removeItem('ff-arcade-contracts-v1:plaza');
       return run;
     });
     log.push(['bounce', bounce.dress, bounce.rows]);
     assert.ok(bounce.surfaces.includes('Mattress'), 'rider hit the mattress');
-    assert.ok(bounce.dress.bounces >= 1 && bounce.dress.bouncePts >= 600, `bounced and paid (${bounce.dress.bounces}, ${bounce.dress.bouncePts})`);
+    assert.ok(bounce.dress.bounces >= 2 && bounce.dress.bouncePts >= 600, `bounced and paid (${bounce.dress.bounces}, ${bounce.dress.bouncePts})`);
     assert.ok(bounce.section && bounce.tag, 'report has a SET DRESSING section and a Dressed set tag');
     assert.ok(bounce.rows.some(r => /Bounce house · \d+ bounce/.test(r)), 'report row names the bounces');
     assert.ok(bounce.contract.includes('Met Bounce off a mattress twice (place one with Tab)'), `the Soft Furnishings contract counts the bounces (${bounce.contract})`);

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fracture Fest</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2315233a'/%3E%3Cpath fill='%23ffca32' d='M15 3h11l-9 11h8L7 30l5-12H5z'/%3E%3C/svg%3E">
-<meta name="application-version" content="2.3.1">
+<meta name="application-version" content="2.4.0">
 <meta name="claude:search" content="Fracture Fest is a 3D ragdoll physics crash game: launch a shopping cart or a hospital wheelchair down stairs, ramps, a parking garage and a car wash, bail at the edge and score points for every bruise and broken bone. It has a Crash Arcade with combos, air tricks, mutators and a daily challenge, and Safety Trials where you brake and brace to land softly. Cartoon city courses with an X-ray hit camera and an ER report card. Similar to stair-dismount and ragdoll stunt games.">
 <script>
   let reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1320,6 +1320,22 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
   .case-file .case-head h2{display:none}
   .case-file .case-stamp{min-height:31px}
   #report .case-stamp small{display:none}
+}
+/* Keep long venue names intact even with a narrow menu. */
+#title #venue-drawer #course-picker {
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,154px),1fr)) !important;
+}
+#title #venue-drawer #course-picker .course strong, #title #track-name {
+  overflow-wrap:normal !important; word-break:normal; hyphens:none; text-wrap:balance;
+}
+@media(max-width:620px) {
+  #title #venue-drawer #course-picker {grid-template-columns:repeat(auto-fit,minmax(min(100%,118px),1fr)) !important}
+}
+/* The flight instructions can wrap with larger text or a narrower phone. */
+@media(pointer:coarse),(max-width:620px) {
+  #hud:has(#hint:not(.fade-out):not(:empty)) #air-panel {
+    bottom:max(126px,calc(var(--flight-hint-top,180px) + 14px));
+  }
 }
 </style>
 </head>

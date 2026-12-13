@@ -1,3 +1,4 @@
+import { createRunClock } from './modules/run-clock.mjs';
 import * as THREE from 'three';
 import { seededRandom } from './modules/seeded-random.mjs';
 import RAPIER from '@dimforge/rapier3d-compat';
@@ -13,7 +14,8 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 
 await RAPIER.init();
 
-// Test runs can fix physics-affecting choices without touching visual or audio randomness.
+// Each course gets a stable physical layout independent of visit order.
+const rulesSeed = 'fracture-fest:2.4';
 const balanceSeed = new URLSearchParams(location.search).get('balanceSeed');
 let layoutRandom = Math.random;
 let runRandom = Math.random;

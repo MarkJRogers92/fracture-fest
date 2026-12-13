@@ -22,7 +22,12 @@ fi
 cases=()
 for file in "$tests"/*.js "$tests"/*.test.mjs; do
   case "${file##*/}" in release-23.js|padtest.js|reactmeasure.js|reacttest.js|reportshot.js|splash.js|titlecams.js) continue;; esac
-  cases+=("$file")
+  if [[ ${file##*/} == first-crash-warm.js ]]; then
+    # Keep the timeout per group. Every venue still starts with a cold page.
+    for i in {0..6}; do cases+=("$file#$i"); done
+  else
+    cases+=("$file")
+  fi
 done
 # Keep all slots busy when long video or course tests finish after their neighbours.
 runner_status=0
@@ -30,6 +35,10 @@ printf '%s\0' "${cases[@]}" | xargs -0 -n 1 -P "$parallel" bash -c '
   cd "$1" || exit 1
   file=$3
   name=${file##*/}
+  if [[ $name == first-crash-warm.js#* ]]; then
+    export FF_WARM_GROUP="${name##*#}/7"
+    file=${file%#*}
+  fi
   args=()
   if [[ "$name" == *.test.mjs ]]; then args+=(--test); fi
   if [[ -n "$2" ]]; then limit=("$2" 1500); else limit=(); fi

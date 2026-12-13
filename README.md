@@ -1,6 +1,6 @@
 # Fracture Fest
 
-[Play Fracture Fest](https://fracture-fest.markjrogers92.chatgpt.site) · [2.3.1 release notes](HANDOFF-2.3.1.md)
+[Play Fracture Fest](https://fracture-fest.markjrogers92.chatgpt.site) · [2.4.0 release notes](HANDOFF-2.4.0.md)
 
 To play online, use the link above. For an offline copy from GitHub, run `npm ci` and `npm run build` in the project folder. This creates **index.html** at the root. The ready-to-host build is in **dist/**.
 

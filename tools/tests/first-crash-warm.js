@@ -20,10 +20,16 @@ const ALL = [...COURSES,...EXPANSION];
   const errors = [], report = [];
   try {
     const selected = process.argv.slice(2);
+    const group = process.env.FF_WARM_GROUP;
+    if (group) {
+      const [index, count] = group.split('/').map(Number);
+      assert.ok(Number.isInteger(index) && Number.isInteger(count) && index >= 0 && index < count && count <= ALL.length);
+      selected.push(...ALL.filter((_, i) => i % count === index));
+    }
     for (const course of selected.length ? selected : ALL) {
       assert.ok(ALL.includes(course), 'Unknown course '+course);
       console.log('Checking '+course);
-      const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
+      const page = await browser.newPage({ viewport: { width: 540, height: 304 } });
       page.on('pageerror', e => errors.push(`${course}: ${e.message}`));
       page.on('console', msg => { if (msg.type() === 'error') errors.push(course + ': ' + msg.text()); });
       await page.addInitScript(() => {

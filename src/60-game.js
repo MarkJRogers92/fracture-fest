@@ -512,17 +512,17 @@ function startRun() {
   Rebound.hide(); Aftertouch.hide();
   LaneParty.advance();
   Circuit.onStart();
-  if (balanceSeed !== null) {
-    runRandom = seededRandom(balanceSeed + ':run');
-    G.simT = 0;
-  }
   if (Iron.active && isSafety()) { Iron.onStart(); if (activeCourse.id !== Iron.course()) chooseCourse(Iron.course(), true); }
   Replay.reset(); cancelInput(); quietBeds(); SFX.reset(); Trails.clear(); SafetyAir.reset();
   // a ride lent by a Career contract goes back once the run is not a Career run
   if (!Dispatch.active && !Hall.challenge && !Career.active && Vehicles.locked(Vehicles.current.id, Unlocks.stars(), isSafety())) chooseRide(Vehicles.current.id, false);
+  runClock.reset();
+  const runSeed = balanceSeed ?? [rulesSeed, activeCourse.id, Vehicles.current.id, Daily.active?.date ?? 'open'].join(':');
+  runRandom = seededRandom(runSeed + ':run');
+  G.simT = 0;
   newRun(); G.airSlowCue = false;
   Tutorial.onStart();
-  CalledShot.start(balanceSeed !== null ? seededRandom(balanceSeed + ':called') : Math.random);
+  CalledShot.start(seededRandom(runSeed + ':called'));
   Dressing.start();
   const dayNote = Lighting.nextRun();
   Style.reset(); Aftertouch.reset(); Freestyle.reset();
@@ -564,6 +564,8 @@ function startRun() {
 }
 
 function launch() {
+  // A very short tap can release before the first aiming frame.
+  warmWhenQuiet();
   Hall.launched(); PressClub.hide();
   if (Dispatch.active) Dispatch.push();
   const speed = (4.5 + G.charge * 9) * (Vehicles.current.speed ?? 1) * Mutators.launch() * (RUN.odKit ? DriveKit.speed(RUN.odKit) : 1);
@@ -1062,7 +1064,7 @@ const otherCourse = o => o.parent === scene && Object.hasOwn(COURSES, o.name) &&
 Warm.look(on => { const cart = cartGroup.visible; setXray(on); cartGroup.visible = cart; });
 // what is new (a course, a model that finished loading) is warmed a little at a time on quiet screens, never mid-run
 function warmWhenQuiet() {
-  if (Warm.pending && !Replay.active && ['title', 'aim', 'report'].includes(G.state)) Warm.run(otherCourse, 10);
+  if (Warm.pending && !Replay.active && ['title', 'aim', 'report'].includes(G.state)) Warm.run(otherCourse, G.state === 'aim' ? Infinity : 10);
 }
 function setXray(on) {
   if (on === G.xrayOn) return; G.xrayOn = on;
@@ -1570,7 +1572,9 @@ function applySettings() {
   if (settings.rider === 'patient' && patient.disabled) settings.rider = 'meshy';
   $('rider-style').value = settings.rider;
   MeshyRider.enable(settings.rider !== 'classic');
-  if (settings.rider !== 'classic') MeshyRider.use(settings.rider).then(loaded => {
+  const requestedSkin = settings.rider;
+  if (requestedSkin !== 'classic') initialSkin = MeshyRider.use(requestedSkin).then(loaded => {
+    if (settings.rider !== requestedSkin) return;
     const option = $('rider-style').querySelector(`[value=${settings.rider}]`);
     if (!loaded && option) { option.disabled = true; $('rider-style').value = 'classic'; settings.rider = 'classic'; MeshyRider.enable(false); }
     sceneDirty = true;
@@ -2272,6 +2276,15 @@ for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas
 canvas.addEventListener('wheel', e => { if (!Replay.active) G.cam.zoom = clamp(G.cam.zoom * (1 + e.deltaY * 0.001), 0.45, 2.2); }, { passive: true });
 
 // ---------- loop ----------
+const runClock = createRunClock();
+const flightHint = $('hint');
+function measureFlightHint() {
+  const bottom = parseFloat(getComputedStyle(flightHint).bottom) || 0;
+  $('hud').style.setProperty('--flight-hint-top', (bottom + flightHint.offsetHeight) + 'px');
+}
+new ResizeObserver(measureFlightHint).observe(flightHint);
+addEventListener('resize', measureFlightHint);
+let initialSkin;
 applySettings();
 openCoursePicker();
 updateTouchControls();
@@ -2334,13 +2347,27 @@ function frame(now) {
   leaveFitting();
   if (pauseDialog.open || Gear.isOpen() || Stats.isOpen() || (G.state === 'report' && !DoubleTake.active && !Replay.playing && !sceneDirty && !medicTail)) return;
   if (medicTail) { if (Medic.busy) Medic.update(dt); Attendant.update(dt); if (Guard.busy) Guard.update(dt); }
-  update(dt); composer.render(dt); Guard.drawFeed(); sceneDirty = false;
+  const advanced = update(dt);
+  if (advanced || sceneDirty) { composer.render(dt); Guard.drawFeed(); sceneDirty = false; }
 }
 function bodySpeed(body) {
   const v = body.linvel();
   return Math.hypot(v.x, v.y, v.z);
 }
+function runTick(dt) {
+  updateFrame(dt);
+  return G.state !== 'report' && G.state !== 'title' && !Replay.active && !DoubleTake.active;
+}
 function update(dt) {
+  if (G.state === 'title' || G.state === 'report' || Replay.active || DoubleTake.active) {
+    runClock.reset();
+    updateFrame(dt);
+    return true;
+  }
+  if (pauseDialog.open || Gear.isOpen() || Stats.isOpen()) return false;
+  return runClock.advance(dt, runTick) > 0;
+}
+function updateFrame(dt) {
   if (DoubleTake.active) { DoubleTake.update(dt); return; }
   if (pauseDialog.open || Gear.isOpen() || Stats.isOpen()) return;
   warmWhenQuiet();
@@ -2480,6 +2507,10 @@ function update(dt) {
 requestAnimationFrame(frame);
 // ---------- splash: warm up shaders, then wait for a key so the title arrives with sound ----------
 await __bootStep(0.92, 'Warming up the shaders…');
+if (initialSkin) {
+  // Give the selected rider a chance to arrive under the splash, even on a cold cache.
+  await Promise.race([initialSkin, new Promise(resolve => setTimeout(resolve, 2500))]);
+}
 try { renderer.compile(scene, camera); composer.render(1 / 60); Warm.soon(); } catch (error) { console.warn('Shader warm-up skipped', error); }
 window.__boot?.(1, 'Ready');
 {
