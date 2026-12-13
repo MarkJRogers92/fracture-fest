@@ -18,11 +18,12 @@ const ODDS_TEXT = {
   plaza: { hands: LONG, tailbone: LONG, knees: LONG },
   'loading-dock': { feet: /×1\.25 · SAFE BET/, knees: LONG },
 };
+// Fixed input lines measured after 2.5 froze the aim clock and tucked the rider's knees.
 const CASES = [
-  { course: 'plaza', want: 'hands', move: 'backflip', charge: 0.83, hit: true },
-  { course: 'plaza', want: 'tailbone', move: 'backflip', hit: true },
+  { course: 'plaza', want: 'hands', move: 'diagonal', charge: 0.8, hit: true },
+  { course: 'plaza', want: 'tailbone', move: 'backflip', charge: 0.6, hit: true },
   { course: 'loading-dock', want: 'feet', move: 'frontflip', hit: true },
-  { course: 'loading-dock', want: 'knees', move: 'diagonal', charge: 1, hit: true },
+  { course: 'loading-dock', want: 'knees', move: 'frontflip', charge: 0.7, hit: true },
   { course: 'plaza', want: 'knees', move: 'none', hit: false },
 ];
 

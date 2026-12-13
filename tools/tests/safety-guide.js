@@ -126,7 +126,7 @@ const { chromium } = require('playwright');
       // Control both the surface and the gold push range across attempts.
       FF.SafetyMat.place(0,'controlled-tip');
       document.getElementById('startbtn').click(); FF.advance(0.5, 60, false);
-      FF.key('Space'); FF.advance(1 / 60, 60, false); FF.G.charge = 0.5; FF.key('Space', 'keyup');
+      FF.key('Space'); FF.advance(1 / 60, 60, false); FF.G.charge = 0.3; FF.key('Space', 'keyup');
       for (let t = 0; t < 20 * 60 && FF.G.state === 'rolling'; t++) FF.advance(1 / 60, 60, false);
       for (let t = 0; t < 120 && !FF.Aerial.airborne(); t++) FF.advance(1 / 60, 60, false);
       const yaw = FF.G.aimYaw, fx = Math.sin(yaw), fz = Math.cos(yaw);

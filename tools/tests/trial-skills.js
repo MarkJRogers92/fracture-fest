@@ -44,13 +44,17 @@ const { chromium } = require('playwright');
       }
       FF.advance(0.12, 60, false);
       if (G.state !== 'aim') throw new Error('No aim screen on ' + id);
-      let power = id === 'garage' ? 0.18 : id === 'skatepark' ? 0.64 : 0.6;
+      let power = id === 'garage' ? 0.18 : id === 'skatepark' ? 0.72 : 0.6;
+      if (id === 'skatepark') {
+        const [lo, hi] = FF.Safety.stage(id).power;
+        if (Math.abs((lo + hi) / 2 - power) > 1e-8) throw Error('Bowl test must aim for the recommended midpoint');
+      }
       if (id === 'garage') G.aimYaw = -0.42;
       if (FF.SafetyMat.current) {
         const m = FF.SafetyMat.place(id === 'mall' ? 1 : 0, 'badge-' + id), s = FF.course.start;
         G.aimYaw = Math.atan2(m.x - s.x, m.z - s.z);
         const [lo, hi] = FF.SafetyMat.power();
-        power = (lo + hi) / 2;
+        power = (lo + hi) / 2 + (id === 'carwash' ? 0.02 : 0);
       }
       key('Space'); FF.advance(1 / 60, 60, false); G.charge = power; key('Space', 'keyup');
       let held = false, braced = false, tip = false;

@@ -9,7 +9,7 @@
 // - Props not in the layout have no physics body and are hidden; props in it have a live body and are visible.
 // - The layout survives a retry and a reload, and a dressed layout gets its own record key ("+dressed").
 // - Playing: a mattress on the halfway landing bounces a rider who doesn't bail and pays at least one bounce;
-//   cart rows hit by a full-charge front flip pay RE-STOCKED. Both show in the report under SET DRESSING.
+//   cart rows hit by an 80% straight run pay RE-STOCKED. Both show in the report under SET DRESSING.
 // - An empty layout never touches a mattress, and Safety on the same course has no props.
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -140,7 +140,7 @@ const { chromium } = require('playwright');
       localStorage.setItem('ff-arcade-contracts-v1:plaza', JSON.stringify({ selected: 'soft-furnishings', cleared: [] }));
       // Verified no-bail lines on the dress seed with fixed 60 Hz simulation.
       startOn('arcade', 'plaza');
-      const run = playRun(0.9, 'nobail');
+      const run = playRun(0.8, 'nobail');
       localStorage.removeItem('ff-arcade-contracts-v1:plaza');
       return run;
     });
@@ -156,7 +156,7 @@ const { chromium } = require('playwright');
     assert.ok(carts.dress.restocked >= 2500, `RE-STOCKED paid (${carts.dress.restocked})`);
     assert.ok(carts.rows.some(r => /Re-stocked/.test(r)));
 
-    const wet = await page.evaluate(() => { FF.Dressing.set('plaza', { landing: 'wet', floor: 'wet', bollards: 'wet' }); startOn('arcade', 'plaza'); return playRun(0.8, 'nobail'); });
+    const wet = await page.evaluate(() => { FF.Dressing.set('plaza', { landing: 'wet', floor: 'wet', bollards: 'wet' }); startOn('arcade', 'plaza'); return playRun(0.85, 'nobail'); });
     log.push(['wet', wet.dress, wet.rows]);
     assert.ok(wet.surfaces.includes('Wet floor'), 'rider hit the wet floor');
     assert.ok(wet.dress.slide >= 0.6 && wet.dress.slidePts >= 540, `slid and paid (${wet.dress.slide.toFixed(2)} m, ${wet.dress.slidePts})`);
@@ -165,7 +165,7 @@ const { chromium } = require('playwright');
     const combo = await page.evaluate(() => {
       FF.Dressing.set('plaza', { landing: 'mattress', floor: 'wet', bollards: 'carts' });
       startOn('arcade', 'plaza');
-      return playRun(0.9, 'nobail');
+      return playRun(0.95, 'nobail');
     });
     log.push(['combo', combo.dress.paid, combo.dress.double, combo.rows]);
     assert.ok(combo.dress.paid.length >= 2 && combo.dress.double >= 1500, `two props paid DOUBLE BOOKING (${combo.dress.paid}, ${combo.dress.double})`);
