@@ -1,0 +1,50 @@
+{
+ "id": "01a272f3-7bfd-7528-af65-36e9da29fd7f",
+ "type": "text-to-3d-preview",
+ "mode": "preview",
+ "name": "",
+ "model_type": "standard",
+ "seed": 4004308863,
+ "prompt": "Stylized cartoon video game prop, chunky toy-like proportions, clean simple shapes, bright saturated colors, single object. A plywood skate launch ramp kicker with a curved riding surface, wooden support frame and yellow and black hazard stripes on the lip.",
+ "texture_prompt": "",
+ "texture_image_url": "",
+ "status": "SUCCEEDED",
+ "created_at": 1797224891256,
+ "progress": 100,
+ "started_at": 1797224891262,
+ "finished_at": 1797224927673,
+ "model_urls": {
+  "glb": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-7bfd-7528-af65-36e9da29fd7f/output/model.glb?Expires=1797484127&Signature=ajFDYqEZE8bg3hAIP8r7fU2L1h2IYnGMczzi4IP1Exj9yhWmnaZ9xuaORYwY5F5flAwGZHZwDIWR-2~PWF8hNygLdhLnWOQ~e2hxu5jAuMw4VVsnWieiXVTbpzZVAM~wrwg4DJcgGT9OwX4O30eVkm4uYY0G3z6Ys33LWxeJMlwhXfbFEoiuCkLWks-P9ySomKrT5SBAC-BEfjPQqdHsHaaeRLMg4Ov4ZUcgd6JSWu5tGoceR7kh58DPxIB5tOFRqwpq4s9rmJQBbaAgoGsrk8wB-vqKfKfljroJJ6~OOdBoDDlEy~H~bAgdgYQAXDxxLoo5EC4mXYQVhLFzglq2Mg__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "fbx": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-7bfd-7528-af65-36e9da29fd7f/output/model.fbx?Expires=1797484127&Signature=OQDfWk3jfVorQuA53PH8VeV2lD5z9wLMMuVR-hGhLbjTg-wdJVw-epA8bEjseaIMbvSYVCiNwRcWQEiRpbJ8jwvRuGscCUrsQ1gxJvPtKw6GBizNxC24N5S3nUHJUthb2pAD8Y8y7VgF5-k1FPZ6SA~4hoU-X7ZPEgUU1IXYmqG7tKXvpC4~zMvB71pvQbiHlY35C~~F~FqrE-yNTBQ4lMwhyaFbXKsiVtbvEO9aWeRpV19iDdfKF4uFgymKzd1oGo4gMJq8~y9K8mU7QlQ7rNLsjQF4YJiOXt0VecfdlEqbiKvklhXVYRzn20F1YRmGJYHLF2Nh8U-xFyOsFO-dRA__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "usdz": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-7bfd-7528-af65-36e9da29fd7f/output/model.usdz?Expires=1797484127&Signature=goh7X-1Ca4cLB63hn6E~nFUvPmJrXAzGvOLKU0Aq78mqRRUtAC87dBVZUl9NCHUuA~kfhEGBUhzEXKJDHNUjWqzWmS3C-S8jdc5-0HiUfXRR9XtiS~2Alr-4j2Ge70ojZfBDqFEqb-Zf-ccxEhUdMCOF7c4SeWly1ljZfqyRhkdF5WG8jtFDzTnkNOQv5OqvtGVJoE~Pa3JkfzOx9EfXisgu5RQGpqRhqSPAkPHtwTQqb7v2C857enPyGqytzTCFziwPwnius22eaWESwkNpzQ-CKNC2InqQz0DWagHhjKg79BmI~5pk5dVGjbX8KGXCy3iV-d7ym0m3cs51fT84rQ__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "obj": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-7bfd-7528-af65-36e9da29fd7f/output/model.obj?Expires=1797484127&Signature=Vu~tjKHgTfCwwJ9fho~FGcHsJ0nNw2LgmIGVI~m8BLO8qU7UOUylVCXjY1wDiVK1ogALw1sPNINMPHGbnog7EGmEYWMsIpYiB~Vuq0UiG7UKD4q40joXWw92rdzJKr-TygSK0gRZAdqY1I3njrc4pkJPRJxluy3sr5XleXMy5WxMc9O7YfK-Qbhx6cqqEL3BWqxe8qY7c9PuXN5uH5eOkezP7Yz3U2k1vUMpKQaNkOkAabby-y~qMQxS-6~eL~Xq7~L93J9mcnn-mKnZSpFpwLi6JFUhJVe~d5zhdE5xmGh-tVhqneXLsioszvM4XCnN1eZcoOY5FpounivEk9kwRw__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "stl": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-7bfd-7528-af65-36e9da29fd7f/output/model.stl?Expires=1797484127&Signature=CsnFaXr2qgpK2Qkg25Ax~S1q4WP91k4OHNq-f-~FIcbB~xUjwHlDzJax-kMN9dqrRnpHpBwLv35dZanWboK-ItjsRfKNRoz1JNjvpwBtnPPOVh7ZY6DEa~4ue~2oyPgeRD5DCxpt8zzAxUYQqtcjO8h4lj-UUULOyAJw2hrPVmo2KFJjbgLXqut8D8SWoLm2x~ZvSPyrJqxOWvXTzfauaKAkFzhF8UKGYyr2zibRuV6cjeWX84HvEqgP8GvvtPPBz6VtweqnIpw6D1gaECYLcTcUkVCL58eD~KmY0x4y9RiSMdS2uSK~cEaYHzWgZOavcAqpcaC1p3XsaihEKz1ldg__&Key-Pair-Id=K1VGYTHIYLM9UM"
+ },
+ "thumbnail_url": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-7bfd-7528-af65-36e9da29fd7f/output/preview.png?Expires=1797484127&Signature=EcJv8X7iOwUYCxqs7P3ZLa6Np6Ybc4vhCnTDHTtlo0piNg-gGDCWYXVQiKIzFLjOiiPrGcxeMMhj6hwCZyNgmUD6FIV5dNBzzVNjWLSSHyswWXosij4Pf7QRrFZFvLUGtjRcJ-gad9vevAFbuPxH4LOVbgZc8W1~T02D~uZlW96r~X0YaW2hdCpfyYcamUIGC8TWCJQK2dJNwkEaQjlYSiAb1AQMYuaxkfjpl9uCzATowmCCEdvLmKUu3DyPX8DvGsmDFZyHAO0q4wgNwrr62v6pG5S21ZlUAkPSXC~l-Apch~L8TYU6rrd1bgZne~j~dNdDYFg1Xu9RJPxHVwEoLA__&Key-Pair-Id=K1VGYTHIYLM9UM",
+ "texture_urls": [],
+ "consumed_credits": 20,
+ "task_error": null,
+ "expires_at": 1797484127673,
+ "input": {
+  "ai_model": "latest",
+  "mode": "preview",
+  "prompt": "Stylized cartoon video game prop, chunky toy-like proportions, clean simple shapes, bright saturated colors, single object. A plywood skate launch ramp kicker with a curved riding surface, wooden support frame and yellow and black hazard stripes on the lip.",
+  "should_remesh": true,
+  "target_polycount": 10000,
+  "topology": "triangle"
+ },
+ "output": {
+  "seed": 4004308863,
+  "model_urls": {
+   "fbx": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-7bfd-7528-af65-36e9da29fd7f/output/model.fbx?Expires=1797484127&Signature=OQDfWk3jfVorQuA53PH8VeV2lD5z9wLMMuVR-hGhLbjTg-wdJVw-epA8bEjseaIMbvSYVCiNwRcWQEiRpbJ8jwvRuGscCUrsQ1gxJvPtKw6GBizNxC24N5S3nUHJUthb2pAD8Y8y7VgF5-k1FPZ6SA~4hoU-X7ZPEgUU1IXYmqG7tKXvpC4~zMvB71pvQbiHlY35C~~F~FqrE-yNTBQ4lMwhyaFbXKsiVtbvEO9aWeRpV19iDdfKF4uFgymKzd1oGo4gMJq8~y9K8mU7QlQ7rNLsjQF4YJiOXt0VecfdlEqbiKvklhXVYRzn20F1YRmGJYHLF2Nh8U-xFyOsFO-dRA__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "glb": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-7bfd-7528-af65-36e9da29fd7f/output/model.glb?Expires=1797484127&Signature=ajFDYqEZE8bg3hAIP8r7fU2L1h2IYnGMczzi4IP1Exj9yhWmnaZ9xuaORYwY5F5flAwGZHZwDIWR-2~PWF8hNygLdhLnWOQ~e2hxu5jAuMw4VVsnWieiXVTbpzZVAM~wrwg4DJcgGT9OwX4O30eVkm4uYY0G3z6Ys33LWxeJMlwhXfbFEoiuCkLWks-P9ySomKrT5SBAC-BEfjPQqdHsHaaeRLMg4Ov4ZUcgd6JSWu5tGoceR7kh58DPxIB5tOFRqwpq4s9rmJQBbaAgoGsrk8wB-vqKfKfljroJJ6~OOdBoDDlEy~H~bAgdgYQAXDxxLoo5EC4mXYQVhLFzglq2Mg__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "obj": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-7bfd-7528-af65-36e9da29fd7f/output/model.obj?Expires=1797484127&Signature=Vu~tjKHgTfCwwJ9fho~FGcHsJ0nNw2LgmIGVI~m8BLO8qU7UOUylVCXjY1wDiVK1ogALw1sPNINMPHGbnog7EGmEYWMsIpYiB~Vuq0UiG7UKD4q40joXWw92rdzJKr-TygSK0gRZAdqY1I3njrc4pkJPRJxluy3sr5XleXMy5WxMc9O7YfK-Qbhx6cqqEL3BWqxe8qY7c9PuXN5uH5eOkezP7Yz3U2k1vUMpKQaNkOkAabby-y~qMQxS-6~eL~Xq7~L93J9mcnn-mKnZSpFpwLi6JFUhJVe~d5zhdE5xmGh-tVhqneXLsioszvM4XCnN1eZcoOY5FpounivEk9kwRw__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "stl": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-7bfd-7528-af65-36e9da29fd7f/output/model.stl?Expires=1797484127&Signature=CsnFaXr2qgpK2Qkg25Ax~S1q4WP91k4OHNq-f-~FIcbB~xUjwHlDzJax-kMN9dqrRnpHpBwLv35dZanWboK-ItjsRfKNRoz1JNjvpwBtnPPOVh7ZY6DEa~4ue~2oyPgeRD5DCxpt8zzAxUYQqtcjO8h4lj-UUULOyAJw2hrPVmo2KFJjbgLXqut8D8SWoLm2x~ZvSPyrJqxOWvXTzfauaKAkFzhF8UKGYyr2zibRuV6cjeWX84HvEqgP8GvvtPPBz6VtweqnIpw6D1gaECYLcTcUkVCL58eD~KmY0x4y9RiSMdS2uSK~cEaYHzWgZOavcAqpcaC1p3XsaihEKz1ldg__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "usdz": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-7bfd-7528-af65-36e9da29fd7f/output/model.usdz?Expires=1797484127&Signature=goh7X-1Ca4cLB63hn6E~nFUvPmJrXAzGvOLKU0Aq78mqRRUtAC87dBVZUl9NCHUuA~kfhEGBUhzEXKJDHNUjWqzWmS3C-S8jdc5-0HiUfXRR9XtiS~2Alr-4j2Ge70ojZfBDqFEqb-Zf-ccxEhUdMCOF7c4SeWly1ljZfqyRhkdF5WG8jtFDzTnkNOQv5OqvtGVJoE~Pa3JkfzOx9EfXisgu5RQGpqRhqSPAkPHtwTQqb7v2C857enPyGqytzTCFziwPwnius22eaWESwkNpzQ-CKNC2InqQz0DWagHhjKg79BmI~5pk5dVGjbX8KGXCy3iV-d7ym0m3cs51fT84rQ__&Key-Pair-Id=K1VGYTHIYLM9UM"
+  },
+  "thumbnail_url": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-7bfd-7528-af65-36e9da29fd7f/output/preview.png?Expires=1797484127&Signature=EcJv8X7iOwUYCxqs7P3ZLa6Np6Ybc4vhCnTDHTtlo0piNg-gGDCWYXVQiKIzFLjOiiPrGcxeMMhj6hwCZyNgmUD6FIV5dNBzzVNjWLSSHyswWXosij4Pf7QRrFZFvLUGtjRcJ-gad9vevAFbuPxH4LOVbgZc8W1~T02D~uZlW96r~X0YaW2hdCpfyYcamUIGC8TWCJQK2dJNwkEaQjlYSiAb1AQMYuaxkfjpl9uCzATowmCCEdvLmKUu3DyPX8DvGsmDFZyHAO0q4wgNwrr62v6pG5S21ZlUAkPSXC~l-Apch~L8TYU6rrd1bgZne~j~dNdDYFg1Xu9RJPxHVwEoLA__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "alpha_thumbnail_url": null,
+  "texture_urls": [],
+  "face_count": 10000
+ }
+}
