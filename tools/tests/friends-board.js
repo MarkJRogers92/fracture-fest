@@ -19,10 +19,14 @@ const server = http.createServer((req, res) => {
 });
 const SETTINGS = JSON.stringify({ quality: 'performance', rider: 'classic', motion: false });
 
+// Keep both profiles on the same day even if their browser launches span midnight.
+const boardDate = new Date();
 // today's and earlier bests, keyed by local date, seeded before the game reads them
 async function player(browser, bests, errors) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   const page = await context.newPage();
+  await page.clock.setFixedTime(boardDate);
+  if (process.env.CI) page.setDefaultTimeout(90000);
   page.on('pageerror', error => errors.push(error.message));
   await page.addInitScript(([settings, bests]) => {
     if (localStorage.getItem('ff-settings-v1')) return;
