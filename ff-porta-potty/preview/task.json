@@ -1,0 +1,50 @@
+{
+ "id": "01a272f3-8479-771d-aa1f-183206595c4a",
+ "type": "text-to-3d-preview",
+ "mode": "preview",
+ "name": "",
+ "model_type": "standard",
+ "seed": 2017401535,
+ "prompt": "Stylized cartoon video game prop, chunky toy-like proportions, clean simple shapes, bright saturated colors, single object. A blue portable toilet booth with a roof vent stack and a door with a crescent moon window.",
+ "texture_prompt": "",
+ "texture_image_url": "",
+ "status": "SUCCEEDED",
+ "created_at": 1797224894276,
+ "progress": 100,
+ "started_at": 1797224894282,
+ "finished_at": 1797224926330,
+ "model_urls": {
+  "glb": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-8479-771d-aa1f-183206595c4a/output/model.glb?Expires=1797484126&Signature=mSH1gMMdyzBJyStsxXZ2j39OrBdbk4tnPOqJaq7JHI5EQdrikcNjZbdJjQNdBO9G5DuMFBLRiq2uaVrZZerJIWUGl18Vd~5~eVDzn0yvupILq9TtIlUlXF9nGX-lB~qeB5ecx1Ya4lwCULQbGItQZmG4YGaZxRkohEwn07le~FZp~HwgB2Yf4XFZUk3wHQ4alSf31-~-4pkS-YolssVRaAlxfH3HPd54ApllCafRlLOckrgkdA~q5n8ONlbMmU4n11cY2Wal1CnHJvs~z1S6Tn-l3w9aWfMwNNWKXUoln1EtLuvny1S2aNMveSyxvcv7zRnL1EAxfoPeAxHAPK6NzA__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "fbx": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-8479-771d-aa1f-183206595c4a/output/model.fbx?Expires=1797484126&Signature=LcheZMpkOW5ld12QUSQ01VcOJkTklHg5ANikH1RX9I4P1h0-tA4LB8F~gEAig0lauKVL3DzXb7Xv9H8le21OdOwD419jLHdWUSLDIjUI6b2MF22NAh3j-CPOGBWAOBEjhhml1WORWQbaNn56R1BJVqUjGW~Modtk2qrGUKk~PyVSytK5XcMqY9UgTMuuYoF4shjlMd1Sfnv4aR4cA4Xb9aoHLLV5zCpf4FiN5Ni-DndE~6C4weZiFzXBtikAZSk0zcGjvEtGYuxeAROadx416RYPZJtFfBec42UMMe4sff64gUynnUokumatEcdzYEcTYHO8VCkYMRjXikiiSrsoFg__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "usdz": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-8479-771d-aa1f-183206595c4a/output/model.usdz?Expires=1797484126&Signature=IumBVRGdOfhfTQfo9PpwgqwPy-B-8sv98DVpQ80FiOBf3OTlbB8XPevmb6TiT6YKpC~LOyfpOjXAR7eNHF8e2tMQkJQQfHcAe0O7OBDXC51Asd2Jyy~pnyxd38gulOqjl3lZ1x2-po7cl57nBMM3YyibuL9vwX1j5YDhGmoU11QA4vAF8TUecf2IpiGkSsN5M0c3sQmHrHftQEqEJkLWF48jYwLtHz98Lx8pRCamY6iLjNQUoUe0Kbyw637vGOmUE6L6unZ5OjhzYuLMdA~1Ta4ED0EDfqoulBE89qLuFFzfBiQiPc11K13aUhdn3BNG4ulo91GHuljgrU21hJlX0A__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "obj": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-8479-771d-aa1f-183206595c4a/output/model.obj?Expires=1797484126&Signature=DyRyuIt35rnIhoBeozQlqp2qBnQFOuUywVPDx5HV2E6FFFv7M3P76fda3oNDusupU7s7KMIjRDalXJG9MvGFOM7Na27QIlClWjqqyZlbC-5j7OMQsZvNhGj1RTXaJBmjoKD-IhoR27jE5wESPGLXXwoB4XIrNKl6skL2Ex2dTxis1FGkucHAFNhey6~B0ujL8DcG20~POKk8um48OKy0S47qYZS5RQopRj3yoG5-zZ~to2x-CaX7OGCDYlDqDVK5c63ELn~ISOwdOl-mr3NjFsR5DxhgOWxEGPOUiyXrJ-ScbatB-X9yybsE--C86aTgq4jrwTEYOi2lig6DJ8tn7Q__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "stl": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-8479-771d-aa1f-183206595c4a/output/model.stl?Expires=1797484126&Signature=FX3HsiiNey1Pa70ghS6R11sNgpiRNDui182ZhjLTNKpL~GBhSopvf5KFPcR5Fvj3DzFeARnSfrDbgIpqgJ4H7fGKvnAR6d6DN3muwWyy5LrsFhmDn6EWMELkGfy2wez1Poxc~TK-svFoo-weG81Z9TjPbEEjhrLKNvbI4BTb51pW~wXPud8So3R16x-XaDSHUkv6o5FB3hyxg9FVj~fwqxh6wgdkLMmIWtTL~y~rUjaxFY9ujg-nusHnT2ka4zog3yD~9hX00aNXC2FLbguy6PYCURsh3sv~tDKejKIZsYhvUyeiObcuKrdLm4kFZ32YDXgatvhJL-tR~vSFDeacmQ__&Key-Pair-Id=K1VGYTHIYLM9UM"
+ },
+ "thumbnail_url": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-8479-771d-aa1f-183206595c4a/output/preview.png?Expires=1797484126&Signature=JLjAxB-kGGBY8pqoTd~E0N7O7FkZLr2TD8luB~huk7ws26PdYNptiSrYpIvZgamYyS0lswEtypVM0Rk1TGsYYA5nfvBxypV10cvbzflHm9x2NWNvNEhN~jeEDbcUuu-6O8PujbZzx9SVzSmx0HBN2ee~vMs0ff4lsMJk01jrcX0t4c45gSjSSptl8sX9s19LeUT~2ckPEG7L2-KvZMY6taiF61KBO74KYANcUAWC9XflUYJMDmK2zBid8XGJsdjXV9Vp~eRNVmSu35kHl-S6TqWMmKA9yL29aJsOaf99suugOlv~Hwik88A4kgLOSOczLJpcGwReOifz7MMi7yztHw__&Key-Pair-Id=K1VGYTHIYLM9UM",
+ "texture_urls": [],
+ "consumed_credits": 20,
+ "task_error": null,
+ "expires_at": 1797484126330,
+ "input": {
+  "ai_model": "latest",
+  "mode": "preview",
+  "prompt": "Stylized cartoon video game prop, chunky toy-like proportions, clean simple shapes, bright saturated colors, single object. A blue portable toilet booth with a roof vent stack and a door with a crescent moon window.",
+  "should_remesh": true,
+  "target_polycount": 10000,
+  "topology": "triangle"
+ },
+ "output": {
+  "seed": 2017401535,
+  "model_urls": {
+   "fbx": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-8479-771d-aa1f-183206595c4a/output/model.fbx?Expires=1797484126&Signature=LcheZMpkOW5ld12QUSQ01VcOJkTklHg5ANikH1RX9I4P1h0-tA4LB8F~gEAig0lauKVL3DzXb7Xv9H8le21OdOwD419jLHdWUSLDIjUI6b2MF22NAh3j-CPOGBWAOBEjhhml1WORWQbaNn56R1BJVqUjGW~Modtk2qrGUKk~PyVSytK5XcMqY9UgTMuuYoF4shjlMd1Sfnv4aR4cA4Xb9aoHLLV5zCpf4FiN5Ni-DndE~6C4weZiFzXBtikAZSk0zcGjvEtGYuxeAROadx416RYPZJtFfBec42UMMe4sff64gUynnUokumatEcdzYEcTYHO8VCkYMRjXikiiSrsoFg__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "glb": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-8479-771d-aa1f-183206595c4a/output/model.glb?Expires=1797484126&Signature=mSH1gMMdyzBJyStsxXZ2j39OrBdbk4tnPOqJaq7JHI5EQdrikcNjZbdJjQNdBO9G5DuMFBLRiq2uaVrZZerJIWUGl18Vd~5~eVDzn0yvupILq9TtIlUlXF9nGX-lB~qeB5ecx1Ya4lwCULQbGItQZmG4YGaZxRkohEwn07le~FZp~HwgB2Yf4XFZUk3wHQ4alSf31-~-4pkS-YolssVRaAlxfH3HPd54ApllCafRlLOckrgkdA~q5n8ONlbMmU4n11cY2Wal1CnHJvs~z1S6Tn-l3w9aWfMwNNWKXUoln1EtLuvny1S2aNMveSyxvcv7zRnL1EAxfoPeAxHAPK6NzA__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "obj": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-8479-771d-aa1f-183206595c4a/output/model.obj?Expires=1797484126&Signature=DyRyuIt35rnIhoBeozQlqp2qBnQFOuUywVPDx5HV2E6FFFv7M3P76fda3oNDusupU7s7KMIjRDalXJG9MvGFOM7Na27QIlClWjqqyZlbC-5j7OMQsZvNhGj1RTXaJBmjoKD-IhoR27jE5wESPGLXXwoB4XIrNKl6skL2Ex2dTxis1FGkucHAFNhey6~B0ujL8DcG20~POKk8um48OKy0S47qYZS5RQopRj3yoG5-zZ~to2x-CaX7OGCDYlDqDVK5c63ELn~ISOwdOl-mr3NjFsR5DxhgOWxEGPOUiyXrJ-ScbatB-X9yybsE--C86aTgq4jrwTEYOi2lig6DJ8tn7Q__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "stl": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-8479-771d-aa1f-183206595c4a/output/model.stl?Expires=1797484126&Signature=FX3HsiiNey1Pa70ghS6R11sNgpiRNDui182ZhjLTNKpL~GBhSopvf5KFPcR5Fvj3DzFeARnSfrDbgIpqgJ4H7fGKvnAR6d6DN3muwWyy5LrsFhmDn6EWMELkGfy2wez1Poxc~TK-svFoo-weG81Z9TjPbEEjhrLKNvbI4BTb51pW~wXPud8So3R16x-XaDSHUkv6o5FB3hyxg9FVj~fwqxh6wgdkLMmIWtTL~y~rUjaxFY9ujg-nusHnT2ka4zog3yD~9hX00aNXC2FLbguy6PYCURsh3sv~tDKejKIZsYhvUyeiObcuKrdLm4kFZ32YDXgatvhJL-tR~vSFDeacmQ__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "usdz": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-8479-771d-aa1f-183206595c4a/output/model.usdz?Expires=1797484126&Signature=IumBVRGdOfhfTQfo9PpwgqwPy-B-8sv98DVpQ80FiOBf3OTlbB8XPevmb6TiT6YKpC~LOyfpOjXAR7eNHF8e2tMQkJQQfHcAe0O7OBDXC51Asd2Jyy~pnyxd38gulOqjl3lZ1x2-po7cl57nBMM3YyibuL9vwX1j5YDhGmoU11QA4vAF8TUecf2IpiGkSsN5M0c3sQmHrHftQEqEJkLWF48jYwLtHz98Lx8pRCamY6iLjNQUoUe0Kbyw637vGOmUE6L6unZ5OjhzYuLMdA~1Ta4ED0EDfqoulBE89qLuFFzfBiQiPc11K13aUhdn3BNG4ulo91GHuljgrU21hJlX0A__&Key-Pair-Id=K1VGYTHIYLM9UM"
+  },
+  "thumbnail_url": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-8479-771d-aa1f-183206595c4a/output/preview.png?Expires=1797484126&Signature=JLjAxB-kGGBY8pqoTd~E0N7O7FkZLr2TD8luB~huk7ws26PdYNptiSrYpIvZgamYyS0lswEtypVM0Rk1TGsYYA5nfvBxypV10cvbzflHm9x2NWNvNEhN~jeEDbcUuu-6O8PujbZzx9SVzSmx0HBN2ee~vMs0ff4lsMJk01jrcX0t4c45gSjSSptl8sX9s19LeUT~2ckPEG7L2-KvZMY6taiF61KBO74KYANcUAWC9XflUYJMDmK2zBid8XGJsdjXV9Vp~eRNVmSu35kHl-S6TqWMmKA9yL29aJsOaf99suugOlv~Hwik88A4kgLOSOczLJpcGwReOifz7MMi7yztHw__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "alpha_thumbnail_url": null,
+  "texture_urls": [],
+  "face_count": 10000
+ }
+}
