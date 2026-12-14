@@ -1,0 +1,51 @@
+{
+ "id": "01a272f1-6471-720a-b2bb-1f6d0924a252",
+ "type": "text-to-3d-preview",
+ "mode": "preview",
+ "name": "",
+ "model_type": "standard",
+ "seed": 3772348464,
+ "prompt": "Stylized cartoon video game character, full body, standing in a T-pose with arms straight out and empty open hands, chunky friendly proportions, clean simple shapes, bright colors. A reckless young stunt daredevil in a red and white leather jacket, an open-face motorcycle helmet with goggles, elbow pads, knee pads, ripped jeans and high-top sneakers.",
+ "texture_prompt": "",
+ "texture_image_url": "",
+ "status": "SUCCEEDED",
+ "created_at": 1797224754603,
+ "progress": 100,
+ "started_at": 1797224754608,
+ "finished_at": 1797224809006,
+ "model_urls": {
+  "glb": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-6471-720a-b2bb-1f6d0924a252/output/model.glb?Expires=1797484009&Signature=Cg-FYV1-yexLafUjrd7-X6D-gdTwU87E45l000IQchL6IByo-oDG9hI9689DPu3ll7UogiYvzbSFh5mDZWFgJeEzliiewgUsKYY4~o~8Gspv2Km7cPLlI7MLccdEPAtix8QvvibPu-yuHDWquAc5SN2ey2KrlkFWRjItZyUsOFlnn6CFUHd0BsFxLQ71WuEap9rcPJdK8ye1z2a3XieNBCdAbmxjeXThHBLJYmUlhl2PxoIvMRNRZePMaOSLZwCUA7sSqQ8Ve29UwTlUXTapOCDc09z5~PCzWsvASEgdfDRQzmlxoP6aQ6x0pgo0WymhxDGZdf~LuR~R7QdIkpDvzQ__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "fbx": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-6471-720a-b2bb-1f6d0924a252/output/model.fbx?Expires=1797484009&Signature=E0xwzQ2DJUoJCQUPTzCf4EN13sYl8WjIsasFBZmmGBUj7Dopc34WFlcA4zkCZWdCoSErbh5jsn1OOwj3EYUPEWKzH5lGt66i~l~f8SVQkTKP38sGbOVRnzIwAV~W4QW9ROkC0xS68gocxfIbqW2q~sDk97fPeI0HvQMBxczMINh92DVOPLWIMOtmcNxhg9E3D2vm9eLsyr-GOeaE0bNyA6ox2agN5AxSDvL2M9XKLHQpinA9aoyTpYqgbZX1BoL~B4DCDKjAmewhtyWdwH4vPeZaqP2YE4RtRSlyNBaqzwtxwd7DddWkY3ByF7ZXP~uetEXvmQDuxJAABdQsk9pvKw__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "usdz": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-6471-720a-b2bb-1f6d0924a252/output/model.usdz?Expires=1797484009&Signature=NkolQVRvLAC3xIHUoMfnYL3ptdfRG3N85bEJYeGRhGWIimDq55rMADHVaP1Cq8Yv4NV-ZD8lwgKJj05WkEKqZ2vAmfte9mP6vKWu4nqtmlr8JVYhMZ9b9UrD6-2dYZ87CIN1yL~qTioyhgSzASvYIrhguEnkIcX3Xoain8xWy-w-n0SvHNdZSjhdwTAWVlW7TJ9iyFW5faunYlaNYi8229iT3SJSjs6sL2RXXOCZXLZ2m8tHVxajCYbe9WOdzLv4noZjBtu~54Xa2FluqmZ2hfc96wY49G0Gm1-NWzg8q-DmixlvMRT09mqEY5GXbjPqOeAJeaqriWt8B4MdetueTg__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "obj": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-6471-720a-b2bb-1f6d0924a252/output/model.obj?Expires=1797484009&Signature=cVyv3eNXllOlSx2Q-VJVSkMBALS2fInVuY02PDLAvUMXv2k7j0PFEJDVDoHTjswK6GZnOheS3K228uufhmUQWr6VBMPqpYpEUXb-s~XJx2LsnZNBkxAdtwyScc-SxjCZtcNdeJayyzf29BrZ0FVoLKiUbFzAZPAyOt1L1BVBAaMqfctiLQjFtRgJeCLY9J12nkgmXnHmPZ2O1Y8sywJdwGa9XBl7-Lqx1Nfm9Wvnq7PHIlfFmYRc--k5jmz9S0URYTu9xNfVPZhbApzIAgFN9ZzNliT8paKLAnD4OBNNKNYaZi3b50308jBJQZm0QLtqQfhuEkmmgkneQ7K8KQvDdA__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "stl": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-6471-720a-b2bb-1f6d0924a252/output/model.stl?Expires=1797484009&Signature=R6SGAFFHDiI4WlHePQYu4WG6l8PDKtnDkyko116BCvLIbm89~ebWzMZJX5OYBUUjnk04APcLJ4La-9Zo86k19zqnRaGgtiUqzWYDZbVoElhbb2Lsdef1tQ4~4D6Cl9BgXneNQGZFGhx48s4~O0n0UHtufgAoQNhI8Vl-sWVsw6m8DHGSjKFLcPpVuTFOXgG5xH5MkR4cBwB~5VIbOAiFwcUmdaFRdXoz49Qn6m6F3RcQIwINU~ghtWgutMwDKTDkfo2DfAYsjxO0oSzRgZvcwcP6XsiuDXsCQonBD-FX4Kp8Jw6i9umKESW3l4RSSsawwYqVIXqxb5-9Em8qwKekgA__&Key-Pair-Id=K1VGYTHIYLM9UM"
+ },
+ "thumbnail_url": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-6471-720a-b2bb-1f6d0924a252/output/preview.png?Expires=1797484009&Signature=WcsSXGXSxXHocjqd~3V8kGCJWaTT74U3KgKQyCd~PsEXtyT2EGsw8EGPfdolQsh5d7iiBPfrIIZi6SuQ9E17F9Z8-~rxImG-CqOrQU5W-I5ZnFdlH~jxmvKwYTMUmJmzaEVAwmloJVhbuCzd6zKFjuERbsW9Xfum6NkQiE9taBXauJR2ICqLv~agrhqe8CVqdxI9aZJOq~0SI2NY6AiPFxuHQWAX8sQjcRA9U~2RLOrAqwhnE47QOJti-R0RauBece3D0x~Cfjd09I5UoPIqJTw5p20b4msazzyuY6yt4KbZG~-lplf5h~V-OZ1cc5yX4tD02Ook6kUykU868Q7Rvg__&Key-Pair-Id=K1VGYTHIYLM9UM",
+ "texture_urls": [],
+ "consumed_credits": 20,
+ "task_error": null,
+ "expires_at": 1797484009006,
+ "input": {
+  "ai_model": "latest",
+  "mode": "preview",
+  "pose_mode": "t-pose",
+  "prompt": "Stylized cartoon video game character, full body, standing in a T-pose with arms straight out and empty open hands, chunky friendly proportions, clean simple shapes, bright colors. A reckless young stunt daredevil in a red and white leather jacket, an open-face motorcycle helmet with goggles, elbow pads, knee pads, ripped jeans and high-top sneakers.",
+  "should_remesh": true,
+  "target_polycount": 15000,
+  "topology": "triangle"
+ },
+ "output": {
+  "seed": 3772348464,
+  "model_urls": {
+   "fbx": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-6471-720a-b2bb-1f6d0924a252/output/model.fbx?Expires=1797484009&Signature=E0xwzQ2DJUoJCQUPTzCf4EN13sYl8WjIsasFBZmmGBUj7Dopc34WFlcA4zkCZWdCoSErbh5jsn1OOwj3EYUPEWKzH5lGt66i~l~f8SVQkTKP38sGbOVRnzIwAV~W4QW9ROkC0xS68gocxfIbqW2q~sDk97fPeI0HvQMBxczMINh92DVOPLWIMOtmcNxhg9E3D2vm9eLsyr-GOeaE0bNyA6ox2agN5AxSDvL2M9XKLHQpinA9aoyTpYqgbZX1BoL~B4DCDKjAmewhtyWdwH4vPeZaqP2YE4RtRSlyNBaqzwtxwd7DddWkY3ByF7ZXP~uetEXvmQDuxJAABdQsk9pvKw__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "glb": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-6471-720a-b2bb-1f6d0924a252/output/model.glb?Expires=1797484009&Signature=Cg-FYV1-yexLafUjrd7-X6D-gdTwU87E45l000IQchL6IByo-oDG9hI9689DPu3ll7UogiYvzbSFh5mDZWFgJeEzliiewgUsKYY4~o~8Gspv2Km7cPLlI7MLccdEPAtix8QvvibPu-yuHDWquAc5SN2ey2KrlkFWRjItZyUsOFlnn6CFUHd0BsFxLQ71WuEap9rcPJdK8ye1z2a3XieNBCdAbmxjeXThHBLJYmUlhl2PxoIvMRNRZePMaOSLZwCUA7sSqQ8Ve29UwTlUXTapOCDc09z5~PCzWsvASEgdfDRQzmlxoP6aQ6x0pgo0WymhxDGZdf~LuR~R7QdIkpDvzQ__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "obj": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-6471-720a-b2bb-1f6d0924a252/output/model.obj?Expires=1797484009&Signature=cVyv3eNXllOlSx2Q-VJVSkMBALS2fInVuY02PDLAvUMXv2k7j0PFEJDVDoHTjswK6GZnOheS3K228uufhmUQWr6VBMPqpYpEUXb-s~XJx2LsnZNBkxAdtwyScc-SxjCZtcNdeJayyzf29BrZ0FVoLKiUbFzAZPAyOt1L1BVBAaMqfctiLQjFtRgJeCLY9J12nkgmXnHmPZ2O1Y8sywJdwGa9XBl7-Lqx1Nfm9Wvnq7PHIlfFmYRc--k5jmz9S0URYTu9xNfVPZhbApzIAgFN9ZzNliT8paKLAnD4OBNNKNYaZi3b50308jBJQZm0QLtqQfhuEkmmgkneQ7K8KQvDdA__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "stl": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-6471-720a-b2bb-1f6d0924a252/output/model.stl?Expires=1797484009&Signature=R6SGAFFHDiI4WlHePQYu4WG6l8PDKtnDkyko116BCvLIbm89~ebWzMZJX5OYBUUjnk04APcLJ4La-9Zo86k19zqnRaGgtiUqzWYDZbVoElhbb2Lsdef1tQ4~4D6Cl9BgXneNQGZFGhx48s4~O0n0UHtufgAoQNhI8Vl-sWVsw6m8DHGSjKFLcPpVuTFOXgG5xH5MkR4cBwB~5VIbOAiFwcUmdaFRdXoz49Qn6m6F3RcQIwINU~ghtWgutMwDKTDkfo2DfAYsjxO0oSzRgZvcwcP6XsiuDXsCQonBD-FX4Kp8Jw6i9umKESW3l4RSSsawwYqVIXqxb5-9Em8qwKekgA__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "usdz": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-6471-720a-b2bb-1f6d0924a252/output/model.usdz?Expires=1797484009&Signature=NkolQVRvLAC3xIHUoMfnYL3ptdfRG3N85bEJYeGRhGWIimDq55rMADHVaP1Cq8Yv4NV-ZD8lwgKJj05WkEKqZ2vAmfte9mP6vKWu4nqtmlr8JVYhMZ9b9UrD6-2dYZ87CIN1yL~qTioyhgSzASvYIrhguEnkIcX3Xoain8xWy-w-n0SvHNdZSjhdwTAWVlW7TJ9iyFW5faunYlaNYi8229iT3SJSjs6sL2RXXOCZXLZ2m8tHVxajCYbe9WOdzLv4noZjBtu~54Xa2FluqmZ2hfc96wY49G0Gm1-NWzg8q-DmixlvMRT09mqEY5GXbjPqOeAJeaqriWt8B4MdetueTg__&Key-Pair-Id=K1VGYTHIYLM9UM"
+  },
+  "thumbnail_url": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-6471-720a-b2bb-1f6d0924a252/output/preview.png?Expires=1797484009&Signature=WcsSXGXSxXHocjqd~3V8kGCJWaTT74U3KgKQyCd~PsEXtyT2EGsw8EGPfdolQsh5d7iiBPfrIIZi6SuQ9E17F9Z8-~rxImG-CqOrQU5W-I5ZnFdlH~jxmvKwYTMUmJmzaEVAwmloJVhbuCzd6zKFjuERbsW9Xfum6NkQiE9taBXauJR2ICqLv~agrhqe8CVqdxI9aZJOq~0SI2NY6AiPFxuHQWAX8sQjcRA9U~2RLOrAqwhnE47QOJti-R0RauBece3D0x~Cfjd09I5UoPIqJTw5p20b4msazzyuY6yt4KbZG~-lplf5h~V-OZ1cc5yX4tD02Ook6kUykU868Q7Rvg__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "alpha_thumbnail_url": null,
+  "texture_urls": [],
+  "face_count": 15000
+ }
+}
