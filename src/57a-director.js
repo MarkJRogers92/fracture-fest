@@ -262,6 +262,22 @@ function crashLens(poses, shot, course) {
   courseGroup.updateMatrixWorld(true);
   const clearance = new RAPIER.Ball(.30), upright = new THREE.Quaternion();
   const walls = groups(0xffff, GRP.WORLD);
+  // A thin rail can sweep across the rider between two samples. Check
+  // every recorded pose against the fixed scenery before doing the more
+  // expensive mesh tests for the moving cart and props.
+  const line = V3(), margin = new RAPIER.Ball(.055);
+  const focus = ['head','chest'].map(part => 7 * (2 + ORDER.indexOf(part)));
+  function clearsPath(eye) {
+    for (const pose of poses) for (const start of focus) {
+      line.fromArray(pose.transforms, start).sub(eye);
+      const distance = line.length();
+      if (distance < 1.7 || world.castShape(eye, upright, line, margin, 0, 1 - .20 / distance, true, undefined, walls)) return false;
+    }
+    return true;
+  }
+  const checks = new Set([frame, poses[0], poses.at(-1)]);
+  for (let i = 1; i < 8; i++) checks.add(poses[Math.floor(i * poses.length / 8)]);
+  const samples = [...checks];
   const turns = framing === 'side' ? [1.53, -1.53, 1.85, -1.85, 1.2, -1.2] :
     framing === 'track' ? [.64, -.64, .88, -.88, 1.2, -1.2] :
     framing === 'wide' ? [2.75, -2.75, 2.15, -2.15, 1.54, -1.54] : [1.21, -1.21, 1.93, -1.93, 2.45, -2.45];
@@ -280,7 +296,8 @@ function crashLens(poses, shot, course) {
     if (world.intersectionWithShape(eye, upright, clearance, undefined, walls)) continue;
     const dir = eye.clone().sub(center), len = dir.length();
     if (world.castRay(new RAPIER.Ray(center, dir.divideScalar(len)), len + .15, true, undefined, walls)) continue;
-    if ([frame, poses[0], poses.at(-1), poses[poses.length >> 2], poses[(3 * poses.length) >> 2]].every(f => {
+    if (!debris && !clearsPath(eye)) continue;
+    if (samples.every(f => {
       restoreProp(cartGroup, f, 1);
       propBodies.forEach(({ mesh }, i) => {
         restoreProp(mesh, f, 2 + ORDER.length + i);

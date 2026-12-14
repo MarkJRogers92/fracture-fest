@@ -11,11 +11,11 @@ async function checkSightlines() {
   const THREE = await import('three'), RAPIER = require('@dimforge/rapier3d-compat');
   await RAPIER.init();
   const V3 = (...args) => new THREE.Vector3(...args);
-  const world = new RAPIER.World(V3()), courseGroup = new THREE.Group();
+  const world = new RAPIER.World(V3()), courseGroup = new THREE.Group(), propBodies = [];
   const source = require('node:fs').readFileSync(path.join(__dirname, '../../src/57a-director.js'), 'utf8');
   const lens = require('node:vm').runInNewContext(source + '\ncrashLens', {
     THREE, RAPIER, V3, world, courseGroup, camera:new THREE.PerspectiveCamera(),
-    cartGroup:new THREE.Group(), propBodies:[], ORDER:['chest','head'],
+    cartGroup:new THREE.Group(), propBodies, ORDER:['chest','head'],
     GRP:{WORLD:1}, groups:(a,b)=>(a<<16)|b, solidHit:()=>true, groundAt:()=>0
   });
   const poses = [-1,0,1].map(z=>({time:z, transforms:[
@@ -29,6 +29,33 @@ async function checkSightlines() {
     courseGroup.add(sign);
     assert.ok(pick().distanceTo(open)>1, 'keep the head clear at the end of the shot');
     courseGroup.remove(sign);
+    // A pole can cross the rider between the quarter marks even when
+    // the start, end and exact impact have clear lines of sight.
+    const pass=Array.from({length:9},(_,i)=>{
+      const z=i/4-1, transforms=poses[1].transforms.slice();
+      transforms[16]=transforms[23]=z;
+      return {time:z,transforms};
+    });
+    const point=open.clone().lerp(V3(0,1.5,.25),.6);
+    const pole=world.createCollider(RAPIER.ColliderDesc.ball(.055).setTranslation(point.x,point.y,point.z));
+    world.step();
+    const clear=lens(pass,{id:'after',at:0});
+    assert.ok(clear && clear.distanceTo(open)>1,'check the full rider path past a thin rail');
+    world.removeCollider(pole,true);
+    world.step();
+    // A moving cart can also cross at an eighth mark, then be out of
+    // frame by the end of the run. Its current transform is irrelevant.
+    const cart=new THREE.Mesh(new THREE.BoxGeometry(.12,.12,.12));
+    courseGroup.add(cart);
+    propBodies.push({pr:{},mesh:cart});
+    for(const frame of pass) {
+      const pos=frame.time===.25 ? point : V3(12,12,12);
+      frame.transforms.push(pos.x,pos.y,pos.z,0,0,0,1);
+      frame.visibleProps=[true];
+    }
+    const other=lens(pass,{id:'after',at:0});
+    assert.ok(other && other.distanceTo(open)>1,'avoid recorded trolley crossing between quarter marks');
+    courseGroup.remove(cart); propBodies.length=0;
     world.createCollider(RAPIER.ColliderDesc.cuboid(20,10,.03).setTranslation(0,0,open.z+.18));
     world.step();
     assert.ok(pick().z < open.z-.14, 'keep the tripod back from the window frame');
