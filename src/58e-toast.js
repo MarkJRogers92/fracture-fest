@@ -6,7 +6,7 @@
 // popover, so it sits above whatever dialog was open when it appeared.
 const Toast = (() => {
   const SHOW_MS = 4500, OUT_MS = 260;
-  let el = null, nameEl, lineEl, wearBtn, current = null, waiting = [], shownFor = 0, last = 0, timer = 0, startTimer = 0, dialogs = 0, shows = 0, leaving = null;
+  let el = null, nameEl, lineEl, wearBtn, current = null, waiting = [], shownFor = 0, last = 0, timer = 0, startTimer = 0, dialogs = 0, leaving = null;
   const popover = typeof HTMLElement !== 'undefined' && 'showPopover' in HTMLElement.prototype;
   const still = () => (typeof settings !== 'undefined' && settings.motion) || matchMedia('(prefers-reduced-motion: reduce)').matches;
   const openDialogs = () => document.querySelectorAll('dialog[open]').length;
@@ -21,8 +21,10 @@ const Toast = (() => {
     [nameEl, lineEl, wearBtn] = ['.toast-name', '.toast-line', '.toast-wear'].map(sel => el.querySelector(sel));
     wearBtn.addEventListener('click', () => {
       const id = current?.unlocks;
-      next();
-      if (id && typeof wearUnlock === 'function') wearUnlock(id);
+      if (!id) return;
+      current = null;
+      hide();
+      if (typeof wearUnlock === 'function') wearUnlock(id);
     });
     const style = document.createElement('style');
     style.textContent = `
@@ -41,9 +43,17 @@ const Toast = (() => {
       @media (max-width: 560px) { .ach-toast { top: calc(max(14px, env(safe-area-inset-top)) + 52px); } }   /* below Settings */`;
     document.head.append(style);
     document.body.append(el);
-    // hold the card while someone is reading it or reaching for its button
-    for (const kind of ['pointerenter', 'focusin']) el.addEventListener(kind, () => { el.dataset.held = '1'; });
-    for (const kind of ['pointerleave', 'focusout']) el.addEventListener(kind, () => { delete el.dataset.held; });
+    // Track the pointer separately: leaving with one input must not release the other.
+    el.addEventListener('pointerenter', () => { el.dataset.held = '1'; hold(); });
+    el.addEventListener('pointerleave', () => { delete el.dataset.held; });
+    el.addEventListener('focusin', hold);
+  }
+  function hold() {
+    // A visible reward is still actionable during its automatic fade.
+    if (!current || !leaving) return;
+    leaving.cancel(); leaving = null;
+    shownFor = 0; last = performance.now();
+    timer = setInterval(tick, 100);
   }
   function raise() {
     // a dialog opened after the card: show the card again so it sits above that dialog, with no second entrance
@@ -51,8 +61,7 @@ const Toast = (() => {
   }
   function show(a) {
     if (!el) build();
-    leaving?.cancel(); leaving = null;   // a slow frame can leave the last card's exit running: it must not hide this one
-    current = a; shows++; shownFor = 0; last = performance.now(); delete el.dataset.held;
+    current = a; shownFor = 0; last = performance.now(); delete el.dataset.held;
     const thing = item(a.unlocks), free = thing && thing.price === null;
     nameEl.textContent = a.name;
     lineEl.textContent = thing ? (free ? `${thing.name} is yours in the Wardrobe.` : `The ${thing.name} is now in the Wardrobe.`) : a.blurb || '';
@@ -69,27 +78,34 @@ const Toast = (() => {
   function tick() {
     const now = performance.now();
     // a long stall (a busy first frame, a background tab) counts as at most a quarter second, so the card is seen
-    if (!el.dataset.held && !document.hidden) shownFor += Math.min(now - last, 250);
+    if (!el.dataset.held && !el.contains(document.activeElement) && !document.hidden) shownFor += Math.min(now - last, 250);
     last = now;
     const n = openDialogs();
     if (n > dialogs) { wearBtn.hidden = true; raise(); }
     dialogs = n;
-    if (shownFor >= SHOW_MS) next();
+    if (shownFor >= SHOW_MS) hide();
   }
   function hide() {
     clearInterval(timer); timer = 0;
-    if (!el) return;
-    const mine = shows;
-    const done = () => { if (mine !== shows) return; if (popover) { if (el.matches(':popover-open')) el.hidePopover(); } else el.classList.remove('shown'); };
+    if (leaving) return;
+    const done = () => {
+      current = null;
+      if (popover) { if (el.matches(':popover-open')) el.hidePopover(); } else el.classList.remove('shown');
+      schedule(still() ? 0 : 40);
+    };
     if (still()) { done(); return; }
     const out = leaving = el.animate([{ opacity: 1 }, { opacity: 0, transform: 'translateY(-10px)' }], { duration: OUT_MS, easing: 'ease-in', fill: 'forwards' });
-    out.onfinish = () => { done(); out.cancel(); if (leaving === out) leaving = null; };
+    out.onfinish = () => {
+      if (leaving !== out) return;
+      leaving = null;
+      done();
+      out.cancel();
+    };
   }
-  function next() {
-    hide();
-    current = null;
-    const a = waiting.shift();
-    if (a) setTimeout(() => { if (!current) show(a); }, still() ? 0 : OUT_MS + 40);
+  function schedule(delay) {
+    // Keep the next award in the queue until it appears so clear() can cancel it.
+    if (current || leaving || startTimer || !waiting.length) return;
+    startTimer = setTimeout(() => { startTimer = 0; if (waiting.length) show(waiting.shift()); }, delay);
   }
   // earned: what Stats.record or Stats.sync returned; delay lets a screen arrive before the first card
   function achievements(earned, delay = 0) {
@@ -97,8 +113,7 @@ const Toast = (() => {
     if (!list.length) return;
     const blurbs = typeof Stats !== 'undefined' ? Object.fromEntries(Stats.ACHIEVEMENTS.map(a => [a.id, a.blurb])) : {};
     waiting.push(...list.map(a => ({ ...a, blurb: a.blurb ?? blurbs[a.id] })));
-    if (current || startTimer) return;
-    startTimer = setTimeout(() => { startTimer = 0; if (!current && waiting.length) show(waiting.shift()); }, delay);
+    schedule(delay);
   }
   function clear() { waiting = []; clearTimeout(startTimer); startTimer = 0; if (current) { current = null; hide(); } }
 

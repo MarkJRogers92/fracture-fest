@@ -140,8 +140,42 @@ async function titleWear(browser, errors) {
   await worn.click('.ach-toast .toast-wear');
   assert.equal(await worn.evaluate(() => FF.Wardrobe.saved().hat), 'halo');
   assert.equal(await worn.evaluate(() => document.querySelector('dialog.gear-shop')?.open ?? false), true);
+  await mixedInput(worn);
   await worn.context().close();
   console.log('PASS a title grant pops up with Wear it, which wears the item and opens the Wardrobe');
+}
+
+async function mixedInput(page) {
+  // Hold the same card through two full lifetimes, changing one input at a time.
+  await page.mouse.move(0, 0);
+  await page.evaluate(() => {
+    FF.manualFrames = true;
+    document.querySelector('dialog.gear-shop').close();
+  });
+  await page.waitForFunction(() => !document.querySelector('.ach-toast').matches(':popover-open'));
+  await page.evaluate(() => FF.Toast.achievements([{ name: 'Iron Patient', unlocks: 'halo' }, { name: 'Next award' }]));
+  await waitCard(page, /Iron Patient/);
+  await page.hover('.ach-toast');
+  await page.focus('.toast-wear');
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(5100);
+  assert.equal(await page.evaluate(() => document.activeElement.matches('.toast-wear')), true, 'moving off a focused reward keeps it available');
+  await page.hover('.ach-toast');
+  await page.keyboard.press('Tab');
+  assert.equal(await page.evaluate(() => document.activeElement.matches('.toast-wear')), false);
+  await page.waitForTimeout(5100);
+  assert.equal((await card(page))?.wear, 'Wear it', 'tabbing away while hovered keeps the same reward available');
+  await page.mouse.move(0, 0);
+  // Clear at the start of the exit, as when starting a run while another award is waiting.
+  await page.waitForFunction(() => {
+    const toast = document.querySelector('.ach-toast');
+    if (!toast.getAnimations().some(a => a.effect.getKeyframes().at(-1).opacity === '0')) return false;
+    FF.Toast.clear();
+    return true;
+  });
+  await page.waitForTimeout(650);
+  assert.equal(await card(page), null, 'a cleared queue cannot surface over a new run');
+  console.log('PASS focus and hover hold independently, and clearing during exit cancels the next card');
 }
 
 async function queued(browser, errors) {
