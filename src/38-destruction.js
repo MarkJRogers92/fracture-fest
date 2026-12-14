@@ -141,14 +141,15 @@ const Destruction = (() => {
   const kicked = new Set();
   const chainMode = () => RUN?.style && !Circuit.stunt && !LaneParty.active;
   function scatter(at, impulse, velocity) {
-    let budget = Math.min(18, impulse * .4);
+    const scatterScale = RUN.bossFx?.mod.scatter ?? 1;
+    let budget = Math.min(18, impulse * .4) * scatterScale;
     for (const {b, pr} of propBodies) {
       if (!pr.fragile || kicked.has(b) || !b.isDynamic() || !b.isEnabled()) continue;
       const p = b.translation(), dx = p.x-at.x, dy = p.y-at.y, dz = p.z-at.z;
       const d = Math.hypot(dx,dy,dz);
       if (d < .02 || d > 1.65) continue;
       point.set(dx/d + velocity.x*.05, .5 + Math.max(0,dy/d), dz/d + velocity.z*.08).normalize();
-      const push = Math.min(budget,b.mass()*2.6*(1-d/2));
+      const push = Math.min(budget,b.mass()*2.6*(1-d/2)*scatterScale);
       b.applyImpulse(point.multiplyScalar(push), true);
       kicked.add(b);
       RUN.scattered++;
@@ -308,7 +309,7 @@ const Destruction = (() => {
       const { x, y, z } = b.translation();
       return { kind: spec.kind, x, y, z, visible: mesh.visible, solid: b.isEnabled() };
     });
-    return { targets, count: blocks.count + clothes.count, limit: LIMIT + CLOTH, damage: shown?.amount || 0 };
+    return { targets, count: blocks.count + clothes.count + sheets.count, limit: LIMIT + CLOTH + SHEETS, damage: shown?.amount || 0 };
   }
   return { reset, hit, flush, update, link, info, get events() { return events; } };
 })();

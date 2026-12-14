@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fracture Fest</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2315233a'/%3E%3Cpath fill='%23ffca32' d='M15 3h11l-9 11h8L7 30l5-12H5z'/%3E%3C/svg%3E">
-<meta name="application-version" content="2.6.0-rc1">
+<meta name="application-version" content="2.6.0">
 <meta name="claude:search" content="Fracture Fest is a 3D ragdoll physics crash game: launch a shopping cart or a hospital wheelchair down stairs, ramps, a parking garage and a car wash, bail at the edge and score points for every bruise and broken bone. It has a Crash Arcade with combos, air tricks, mutators and a daily challenge, and Safety Trials where you brake and brace to land softly. Cartoon city courses with an X-ray hit camera and an ER report card. Similar to stair-dismount and ragdoll stunt games.">
 <script>
   let reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -62,6 +62,7 @@ canvas#c:active{cursor:grabbing}
 #dress-panel .dp-share{display:flex;gap:5px;margin-top:6px}
 #dress-panel .dp-share button{flex:1;padding:4px 6px;border-radius:6px;border:1px solid #5c708e;background:#16253b;color:#dce7f5;font:700 10px/1.2 Inter,sans-serif;cursor:pointer}
 #dress-panel .dp-share button:hover{border-color:#ffd23f;color:#fff}
+#dress-panel .dp-status:not(:empty){font:700 12px/1.3 Inter,sans-serif;color:#ffda70;margin-top:5px}
 @media (max-width:620px){#dress-panel{top:auto;bottom:178px;right:8px;width:200px;padding:7px 8px 8px}#dress-panel .dp-slot{padding:6px 7px;font-size:11px}#dress-panel .dp-h{font-size:11px;letter-spacing:.1em}#dress-panel .dp-h small{font-size:9px}}
 #called-chip[data-odds=long]{border-color:#ffd23f}
 #called-chip[data-odds=long] em{color:#ffd23f}
@@ -1432,7 +1433,7 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
       'Medical bills are not covered. <b>Neither is the cart.</b>',
       'Gear from the shop protects the parts you hit most.',
       'The ER sometimes asks for a body part. Land on it <b>first</b> for a Called Shot bonus. A <b>long shot</b> pays double.',
-      'Civic Center Steps, Freight Yard or Skyline Parkade in Arcade: press <b>Tab</b> while aiming to dress the set with a mattress, a row of carts or a wet floor.',
+      'Press <b>Tab</b> while aiming in Arcade to dress the set. Try a springboard or stunt barrel, then share your setup.',
       'With <b>Bullet Time</b> on, a flip held all the way through the air goes round <b>twice</b>.',
       'Two different props paying in one run is a <b>Double Booking</b>. All three is a <b>Full House</b>.',
       'In the replay, press <b>C</b> to save the moment on screen as a <b>postcard</b>.',

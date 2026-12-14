@@ -300,6 +300,7 @@ const Studio=(()=>{
    game.done=true;
    save();Replay.finish(score);
    const {hit,value,gross,extra,streak,medical,net}=outcome;
+   const appearance = hit ? Premiere.appearance('studio', 2) : '';
    const performer=R.talent[actor],client=R.sponsors[job.client];
    const result=job.id==='air'?value+' s':job.id==='points'?fmt(score)+' pts':job.id==='smash'?value+' broken':hit?'Complete':'Missed';
    const feeLines=[['Contract',dollars(gross)],['Production','−'+dollars(job.cost)],['Medical copay',dollars(-medical)]];
@@ -308,7 +309,7 @@ const Studio=(()=>{
    $('report').innerHTML=`<div class="board sc-board"><div class="paper sc-paper" tabindex="-1">
      <span class="sc-k">Stunt Company · Shoot ${day}/${R.DAYS} · ${client[0]}</span>
      <h2>${hit?'Sold!':'Cut! No sale'}</h2>
-     <p>${job.label} · ${result}${hit?' · +'+job.rep+' rep':''}</p>
+     <p>${job.label} · ${result}${hit?' · +'+job.rep+' rep · '+appearance:''}</p>
      ${ledger([['Net',dollars(net)],['Cash',dollars(t.cash)],['Reputation',t.rep+' / '+R.TARGET]])}
      <div class="sc-cast">${portrait(actor)}<div><b>${performer[0]} · ${condition(t.cast[actor])}</b><small class="sc-faint">${fmt(score)} pts · ${RUN.injuries.length} ${RUN.injuries.length===1?'diagnosis':'diagnoses'} · Wear ${t.cast[actor].wear}/4</small></div></div>
      <div class="sc-book">${feeLines.map(([k,v])=>`<div class="sc-row"><span>${k}</span><b>${v}</b></div>`).join('')}</div>

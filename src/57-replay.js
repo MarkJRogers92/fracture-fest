@@ -2,8 +2,8 @@ import * as ReplayAngles from './modules/camera-path.mjs';
 // ================= INSTANT REPLAY =================
 const Replay = (() => {
   const sampleInterval = 1 / 30;
-  const gradeKeys = ['uTime', 'uXray', 'uFlash', 'uAber', 'uRadial', 'uSat', 'uSlow'];
-  const motionKeys = new Set(['uFlash', 'uAber', 'uRadial']);
+  const gradeKeys = ['uTime', 'uXray', 'uFlash', 'uAber', 'uRadial', 'uSat', 'uSlow', 'uSpeedLines'];
+  const motionKeys = new Set(['uFlash', 'uAber', 'uRadial', 'uSpeedLines']);
   const bestRuns = new Map();
   const nextRotation = new THREE.Quaternion();
   const scratchTarget = V3(), nextTarget = V3(), clipRider = V3();
@@ -35,7 +35,7 @@ const Replay = (() => {
     const air = typeof Aerial === 'undefined' ? null : Aerial.read();
     return {
       time, sim: G.simT, transforms, marks, face: currentFace, fov: camera.fov, wheelPhase: cartGroup.userData.wheelPhase,
-      target: G.cam.tgt.toArray(), grade: gradeKeys.map(key => grade.uniforms[key].value),
+      target: G.cam.tgt.toArray(), grade: gradeKeys.map(key => grade.uniforms[key].value), impactUV: grade.uniforms.uImpactUV.value.toArray(),
       score: isSafety() ? safetyCondition() : LaneParty.active ? LaneParty.points() : Circuit.stunt ? Style.score() : RUN.score, diagnoses: RUN.injuries.length,
       pinMask: activeCourse.id === 'bowling' ? Bowling.mask : undefined,
       barnMask: activeCourse.id === 'barn' ? Barn.mask : undefined,
@@ -256,6 +256,7 @@ const Replay = (() => {
     gradeKeys.forEach((key, index) => {
       grade.uniforms[key].value = settings.motion && motionKeys.has(key) ? 0 : mix(a.grade[index], b.grade[index]);
     });
+    grade.uniforms.uImpactUV.value.set(mix(a.impactUV[0], b.impactUV[0]), mix(a.impactUV[1], b.impactUV[1]));
     const xray = grade.uniforms.uXray.value;
     setXray(xray > 0.35);
     MeshyRider.sync();

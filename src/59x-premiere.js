@@ -22,24 +22,37 @@ const Premiere=(()=>{
     return el;
   }
   const SPOTLIGHTS = [
-    ['studio', 'Stunt Company', 'Run the studio · +50% credits', () => Studio.open()],
-    ['barn-wreck', 'Bulk Barn 3-Take', 'Chain reaction · +50% credits', () => { chooseCourse('barn', true); Wreck.start('barn'); }],
-    ['save', 'Crash & Rescue', 'Save your rider · +50% credits', () => DoubleTake.open()],
-    ['party', 'Party Play', '2–8 players · +50% credits', () => Party.open()],
+    ['studio', 'Stunt Company', 'Sell a shoot', () => Studio.open()],
+    ['barn-wreck', 'Bulk Barn 3-Take', 'Finish three takes', () => Circuit.shoot('barn')],
+    ['save', 'Crash & Rescue', 'Reduce damage', () => DoubleTake.open()],
+    ['party', 'Party Play', 'Finish a local match', () => Party.open()],
   ];
-  let featured = false;
   function todaySpotlight() {
-    const k = Daily.dateKey();
-    const h = [...k].reduce((a, c) => (a * 33 + c.charCodeAt(0)) >>> 0, 5381);
+    const h = [...Daily.dateKey()].reduce((a, c) => (a * 33 + c.charCodeAt(0)) >>> 0, 5381);
     return SPOTLIGHTS[h % SPOTLIGHTS.length];
   }
-  const [spotId, spotName, spotDesc, spotGo] = todaySpotlight();
+  // Eligibility follows the mode played, even when launched through All modes.
+  // Lock the date at the start of a take, so retries on a rescue keep one reward cap.
+  const bonus = (mode, credits) => RUN.spotlight === mode ? Math.round(credits / 2) : 0;
+  function appearance(mode, credits) {
+    const extra = bonus(mode, credits);
+    const paid = Gear.grant(credits + extra);
+    return '+' + paid + ' Gear credits' + (extra ? ' · Tonight on FF TV (+50%)' : '');
+  }
   const tonight = document.createElement('button');
   tonight.type = 'button'; tonight.id = 'tonight-pill';
-  tonight.innerHTML = `<em>TONIGHT ON FF TV</em><b>${spotName}</b><small>${spotDesc}</small>`;
-  tonight.onclick = () => { Home.close(true); if (Career.viewing) chooseMode('arcade'); featured = true; spotGo(); };
+  function refreshSpotlight() {
+    const [id, name, task, open] = todaySpotlight();
+    if (tonight.dataset.show === id) return;
+    tonight.dataset.show = id;
+    tonight.innerHTML = `<em>TONIGHT ON FF TV</em><b>${name}</b><small>${task} · +50% Gear credits</small>`;
+    tonight.onclick = () => { Home.close(true); open(); };
+  }
+  refreshSpotlight();
+  document.addEventListener('visibilitychange', refreshSpotlight);
+  setInterval(refreshSpotlight, 60000);
   $('overdrivebtn').after(tile('company-feature','studio',true),tile('save-feature','save',true));
-  document.querySelector('#title .tv-head')?.after(tonight);
+  document.querySelector('#title .tv-head').after(tonight);
   const drawer=$('mode-drawer'), back=drawer.querySelector('.drawer-back');
   const details=document.createElement('dialog');
   details.id='mode-brief';details.setAttribute('aria-labelledby','brief-title');
@@ -54,6 +67,7 @@ const Premiere=(()=>{
     Home.route(mode);start();
   }
   function previews(){
+    refreshSpotlight();
     $('special-play').innerHTML=Daily.previewHTML()+Drill.previewHTML()+Iron.cardHTML();
   }
   function brief(key,button){
@@ -233,6 +247,7 @@ const Premiere=(()=>{
   #title #venue-drawer #course-picker{gap:6px}
   #title #venue-drawer .course{min-height:68px}
   #tonight-pill{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;margin:2px 0 5px;padding:5px 10px;border-radius:8px;border:1px solid #ffd23f88;background:linear-gradient(95deg,#2a1f3d,#182845);color:#fff;text-align:left;cursor:pointer;font-family:Inter,sans-serif}
+  #title:not([data-screen=arcade]) #tonight-pill,#title[data-drawer] #tonight-pill{display:none}
   #tonight-pill:hover{border-color:#ffd23f;background:linear-gradient(95deg,#35274d,#20345a)}
   #tonight-pill em{font-style:normal;font-size:10px;font-weight:900;letter-spacing:.1em;color:#ffd23f;white-space:nowrap}
   #tonight-pill b{font:400 13px/1.1 Bungee,sans-serif;color:#fff;white-space:nowrap}
@@ -297,5 +312,5 @@ const Premiere=(()=>{
     const first=$('course-picker').querySelector('[data-course="superstore"]:enabled:not([hidden])');
     if(first){first.focus({preventScroll:true});first.scrollIntoView({block:'start'})}
   };
-  return {enter,refocus,previews,play,pad,get visible(){return details.open},get featuredActive(){return featured;},clearFeatured(){featured=false;}};
+  return {enter,refocus,previews,play,pad,get visible(){return details.open},get spotlight(){return todaySpotlight()[0]},bonus,appearance};
 })();

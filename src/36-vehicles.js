@@ -245,7 +245,7 @@ const Vehicles = (() => {
   const RIDES = {
     cart: { id: 'cart', name: 'Shopping cart', label: 'Cart', noun: 'cart', tagline: 'Shopping cart. Questionable judgment.', speed: 1, steer: 1, yaw: 0, angularDamping: 0.2, rider: cartRider, seat: cartSeat, show: cartParts },
     // huckSpin: forward somersault (rad/s) added on a perfect bail; without it the seated rider floats down and lands softly
-    wheelchair: { id: 'wheelchair', name: 'Wheelchair', label: 'Wheelchair', noun: 'chair', tagline: 'Hospital wheelchair. Discharged early.', speed: 1, steer: 1.0, yaw: 2.0, grip: 7, angularDamping: 0.08, huckSpin: 3, rider: V3(0, 0.62, 0.0), seat: chairSeat, show: [chair], colliders: chairColliders,
+    wheelchair: { id: 'wheelchair', name: 'Wheelchair', label: 'Wheelchair', noun: 'chair', tagline: 'Hospital wheelchair. Discharged early.', speed: 1, steer: 1.0, yaw: 2.0, grip: 7, angularDamping: 0.08, huckSpin: 3, huckClearTime: 0.85, rider: V3(0, 0.62, 0.0), seat: chairSeat, show: [chair], colliders: chairColliders,
       wheels: [...spinning.map(obj => ({ obj, r: REAR_R })), ...casters.map(c => ({ obj: c.children[0], r: CASTER_R }))] },
     // Arcade-only rides, unlocked by Arcade stars (Unlocks.stars). huckYaw: flat spin (rad/s) added on a perfect
     // bail. huckLiftScale: multiplies the lift a bail adds, so a heavy ride throws its rider further.
@@ -344,54 +344,67 @@ const Vehicles = (() => {
     const parts = []; ride.traverse(o => { if (o.isMesh && !o.isInstancedMesh && chunky.includes(o.material)) parts.push(o); });
     for (const o of parts) { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); if (o.geometry.boundingSphere.radius >= 0.05) Look.outline(o, { width: 0.006 }); }
   }
-  // Signature ride moves (triggered only when Shift/Load is held, so non-Load tests are untouched).
-  let sigUsed = false, sigSpin = 0;
-  function signatureReset() { sigUsed = false; sigSpin = 0; }
+  // Use the same Load control as Style, except in the scored Stunt challenges.
+  const moves = {
+    cart: ['CART TORPEDO', 'empty cart launched', '#ffda53', 750],
+    wheelchair: ['WHEELIE TURBO', 'extra ramp lift', '#85ffce', 750],
+    chair: ['SWIVEL HELICOPTER', '360° launch spin', '#ffab90', 850],
+    wagon: ['TILLER WHIP', 'slingshot drift', '#ffd23f', 800],
+    gurney: ['CRASH RAIL RAM', 'armored charge', '#9fe7ff', 800],
+  };
+  const canLoad = () => RUN.style && !RUN.rideMove && !Circuit.stunt && !Dispatch.active;
+  function signatureHint() {
+    if (!canLoad()) return 'to load a trick';
+    const action = current.id === 'gurney' ? 'to ram' : current.id === 'wagon' ? '+ side bail' : '+ bail';
+    return action + ' · ' + moves[current.id][0];
+  }
+  function creditMove() {
+    const [title, sub, color, pts] = moves[current.id];
+    RUN.rideMove = { title, pts };
+    RUN.score += pts;
+    HUD.card(title, sub, color, pts, 1);
+  }
   function signatureStep(h) {
-    if (sigUsed || G.state !== 'rolling' || !G.riderAttached || isSafety()) return;
-    if (!brakeInput?.()) { sigSpin = Math.max(0, sigSpin - h * 2); return; }
-    const id = current.id;
-    if (id === 'chair') {
-      sigSpin = Math.min(1, sigSpin + h * 2.5);
+    if (G.state !== 'rolling' || !G.riderAttached || G.bailQueued || !canLoad() || !brakeInput()) return;
+    if (current.id === 'chair') {
       cartBody.applyTorqueImpulse({ x: 0, y: 18 * h, z: 0 }, true);
-    } else if (id === 'gurney') {
+    } else if (current.id === 'gurney') {
       const v = cartBody.linvel();
-      if (Math.hypot(v.x, v.z) > 3.5) {
-        sigUsed = true;
-        const f = cartBody.mass() * 2.4;
-        cartBody.applyImpulse({ x: Math.sin(G.aimYaw) * f, y: 0, z: Math.cos(G.aimYaw) * f }, true);
-        if (RUN) { RUN.score += 800; HUD.card('CRASH RAIL RAM', 'armored charge', '#9fe7ff', 800, 1); }
-        if (AU.ctx) AU.tone('sawtooth', 140, 220, 0.14, 0.22);
-      }
+      if (Math.hypot(v.x, v.z) < 3.5) return;
+      const f = cartBody.mass() * 2.4;
+      cartBody.applyImpulse({ x: Math.sin(G.aimYaw) * f, y: 0, z: Math.cos(G.aimYaw) * f }, true);
+      creditMove();
+      if (AU.ctx) AU.tone('sawtooth', 140, 220, 0.14, 0.22);
     }
   }
-  function signatureBail(huck, side) {
-    if (sigUsed || isSafety() || !brakeInput?.()) return;
-    const id = current.id;
-    if (id === 'cart') {
-      sigUsed = true;
-      const f = cartBody.mass() * 5.5;
-      cartBody.applyImpulse({ x: Math.sin(G.aimYaw) * f, y: 0.4 * cartBody.mass(), z: Math.cos(G.aimYaw) * f }, true);
-      if (RUN) { RUN.score += 750; HUD.card('CART TORPEDO', 'empty cart launched', '#ffda53', 750, 1); }
-      if (AU.ctx) AU.whoosh();
-    } else if (id === 'wheelchair') {
-      sigUsed = true;
-      for (const k of ORDER) RB[k].applyImpulse({ x: 0, y: 1.85 * RB[k].mass(), z: 0 }, true);
-      if (RUN) { RUN.score += 750; HUD.card('WHEELIE TURBO', 'extra ramp lift', '#85ffce', 750, 1); }
-      if (AU.ctx) AU.tone('triangle', 320, 680, 0.14, 0.2);
-    } else if (id === 'chair' && sigSpin > 0.2) {
-      sigUsed = true;
-      for (const k of ORDER) RB[k].applyTorqueImpulse({ x: 0, y: 4.5 * RB[k].mass(), z: 0 }, true);
-      if (RUN) { RUN.score += 850; HUD.card('SWIVEL HELICOPTER', '360° launch spin', '#ffab90', 850, 1); }
-      if (AU.ctx) AU.tone('triangle', 420, 880, 0.14, 0.24);
-    } else if (id === 'wagon' && Math.abs(side) > 0.2) {
-      sigUsed = true;
-      const f = side * 3.8;
-      for (const k of ORDER) RB[k].applyImpulse({ x: Math.cos(G.aimYaw) * f * RB[k].mass(), y: 0.5 * RB[k].mass(), z: -Math.sin(G.aimYaw) * f * RB[k].mass() }, true);
-      if (RUN) { RUN.score += 800; HUD.card('TILLER WHIP', 'slingshot drift', '#ffd23f', 800, 1); }
-      if (AU.ctx) AU.tone('sine', 280, 560, 0.14, 0.22);
+  // Share the normal release calculation so the whole body spins about the
+  // pelvis and a wagon whip adds to the chosen side kick.
+  function signatureBail(loaded, side) {
+    if (!loaded || !canLoad()) return;
+    switch (current.id) {
+      case 'cart': {
+        const f = cartBody.mass() * 5.5;
+        cartBody.applyImpulse({ x: Math.sin(G.aimYaw) * f, y: 0.4 * cartBody.mass(), z: Math.cos(G.aimYaw) * f }, true);
+        creditMove();
+        if (AU.ctx) AU.whoosh();
+        break;
+      }
+      case 'wheelchair':
+        creditMove();
+        if (AU.ctx) AU.tone('triangle', 320, 680, 0.14, 0.2);
+        return { lift: 1.85 };
+      case 'chair':
+        if (RUN.style.load < 0.08) return;
+        creditMove();
+        if (AU.ctx) AU.tone('triangle', 420, 880, 0.14, 0.24);
+        return { yaw: 4.5 };
+      case 'wagon':
+        if (Math.abs(side) <= 0.2) return;
+        creditMove();
+        if (AU.ctx) AU.tone('sine', 280, 560, 0.14, 0.22);
+        return { kick: side * 3.8, lift: 0.5 };
     }
   }
 
-  return { set, colliders, step, locked, signatureReset, signatureStep, signatureBail, get current() { return current; }, list: () => Object.values(RIDES) };
+  return { set, colliders, step, locked, signatureHint, signatureStep, signatureBail, get current() { return current; }, list: () => Object.values(RIDES) };
 })();

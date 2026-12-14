@@ -122,10 +122,31 @@ async function featured(){
     assert.equal((await saved()).actions.at(-1),null);
     assert.ok(await page.locator('#od-event').isDisabled());
     await click('#tour-back');await click('#tour-back');
+    // Rental is a loan even for a player without any ride unlocks. It must
+    // survive leaving the pit and must not replace the player's normal ride.
+    const originalRide=await page.evaluate(()=>FF.Vehicles.current.id);
+    await restore(checkpoint(2,'SWAP'));await fit();
+    await click('#od-rent');
+    assert.equal((await saved()).actions.at(-1),'@rent');
+    assert.ok(await page.locator('#od-rent').isDisabled());
+    await click('#tour-back');await click('#tour-back');
+    await click('#overdrivebtn');await click('#od-resume');
+    assert.ok(await page.locator('#od-rent').isDisabled());
+    await click('[data-od-route="0"]');
+    const loan=await page.evaluate(()=>[FF.Circuit.rentalRide,FF.Vehicles.current.id,FF.run.bossFx]);
+    assert.ok(await page.evaluate(()=>FF.Vehicles.locked(FF.Vehicles.current.id,FF.Unlocks.stars(),false)==='stars'));
+    assert.ok(loan[0]&&loan[0]!=='cart');assert.equal(loan[1],loan[0]);assert.equal(loan[2],null);
+    await quit();
+    assert.equal(await page.evaluate(()=>FF.Vehicles.current.id),originalRide);
     await restore(checkpoint(4));await fit();
     assert.equal(await page.locator('[data-od-route]').count(),1);
     await click('[data-od-route]');
-    assert.deepEqual(await state(),['aim',5,'bowling',3,true,true]);await quit();
+    assert.deepEqual(await state(),['aim',5,'bowling',3,true,true]);
+    const boss=await page.evaluate(()=>FF.run.bossFx);
+    assert.ok(boss?.mod&&boss.name);
+    await click('#settingsbtn');
+    assert.ok((await page.locator('#pause-main').innerText()).toLowerCase().includes(boss.name.toLowerCase()));
+    await click('#exit-run');
     await restore(checkpoint(5,'BOSS',true));
     assert.deepEqual(await state(),['aim',5,'bowling',2,true,true]);await quit();
     await restore(checkpoint(9));await fit();

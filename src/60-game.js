@@ -267,11 +267,12 @@ function huckSpan() {
   if (G.huckFrom != null) return { from: G.huckFrom, end };
   // ramps speed the cart up on the approach, so size the window for the speed it will have by then
   const vz = cartBody ? Math.max(cartBody.linvel().z, 0) : 0;
-  const ahead = course.rideRamps && cartBody ? windowSpeed(course, end) : vz + Math.max(G.approachAccel || 0, 0) * (HUCK_READY_S + HUCK_WINDOW_S / 2);
+  const windowS = HUCK_WINDOW_S * (RUN?.bossFx?.mod.window ?? 1);
+  const ahead = course.rideRamps && cartBody ? windowSpeed(course, end) : vz + Math.max(G.approachAccel || 0, 0) * (HUCK_READY_S + windowS / 2);
   // A cart can pitch up on the kicker before its centre reaches the edge.
   // Reserve room for the front axle, without moving the late cutoff.
   const axle = course.launchChute ? .72 : 0;
-  const from = Math.max(Math.min(course.lip - course.huckBack, end - axle - ahead * HUCK_WINDOW_S), course.start.z + 1);
+  const from = Math.max(Math.min(course.lip - course.huckBack, end - axle - ahead * windowS), course.start.z + 1);
   return { from, end };
 }
 // The speed the cart will carry at z: what it has now plus the drop still ahead of it. Unlike a measured
@@ -315,7 +316,7 @@ function bailPress() {
   const queue = timing.phase === 'open' || (timing.phase === 'approach' && timing.lead <= HUCK_READY_S);
   if (!queue) { releaseRider(true); return; }
   const perfect = timing.phase === 'open';
-  G.bailQueued = { perfect, t: G.simT, side: steerInput() };   // a side bail is chosen as you press
+  G.bailQueued = { perfect, t: G.simT, side: steerInput(), loaded: !!brakeInput() };   // lock both controls on press
   if (!perfect) {
     RUN.bailTiming = { early: true, s: timing.lead };
     HUD.pop('TOO EARLY', `early by ${timing.lead.toFixed(2)} s · bailing at the ${activeCourse.lipName}`);
@@ -479,6 +480,9 @@ function aimQuat(yaw) { return new THREE.Quaternion().setFromAxisAngle(V3(0, 1, 
 const pending = new Map();
 
 function resetVisuals() {
+  grade.uniforms.uImpactUV.value.set(0.5, 0.5);
+  grade.uniforms.uSpeedLines.value = 0;
+  Lighting.clearFlash();
   setXray(false);
   Feedback.reset();
   Aerial.reset();
@@ -518,26 +522,28 @@ function startRun() {
   if (Iron.active && isSafety()) { Iron.onStart(); if (activeCourse.id !== Iron.course()) chooseCourse(Iron.course(), true); }
   Replay.reset(); cancelInput(); quietBeds(); SFX.reset(); Trails.clear(); SafetyAir.reset();
   // a ride lent by a Career contract goes back once the run is not a Career run
-  if (!Dispatch.active && !Hall.challenge && !Career.active && Vehicles.locked(Vehicles.current.id, Unlocks.stars(), isSafety())) chooseRide(Vehicles.current.id, false);
+  if (!Dispatch.active && !Hall.challenge && !Career.active && !Circuit.rentalRide && Vehicles.locked(Vehicles.current.id, Unlocks.stars(), isSafety())) chooseRide(Vehicles.current.id, false);
   runClock.reset(); smoothReady = false;
   const runSeed = balanceSeed ?? [rulesSeed, activeCourse.id, Vehicles.current.id, Daily.active?.date ?? 'open'].join(':');
   runRandom = seededRandom(runSeed + ':run');
   G.simT = 0;
   newRun(); G.airSlowCue = false;
+  RUN.spotlight = Premiere.spotlight;
   Tutorial.onStart();
   CalledShot.start(seededRandom(runSeed + ':called'));
   Dressing.start();
   const dayNote = Lighting.nextRun();
-  Style.reset(); Aftertouch.reset(); Freestyle.reset(); Vehicles.signatureReset(); Gimmicks.reset();
+  Style.reset(); Aftertouch.reset(); Freestyle.reset();
   if (Circuit.overdrive) {
     RUN.overdrive=true;
     RUN.odKit=Circuit.overdriveKit;
+    RUN.bossFx=Circuit.bossFx;
   }
   Wreck.arm(); Cascade.reset();
   $('style-line').hidden=true;
   RUN.contractId = (typeof Studio!=='undefined'&&Studio.active)||(typeof Party!=='undefined'&&Party.active)||isSafety() || LaneParty.active || Circuit.active ? '' : Contracts.selected(activeCourse.id);
   placeCheckpointMarker(); SafetyMat.next(); TrialSkills.start();   // before the world is built: the Car Wash's foam cubes clear out of the mat
-  if (!(Circuit.overdrive || Wreck.active)) CrashKit.clearCarry();
+  if (!(Circuit.overdrive || Wreck.active) || Circuit.leg === 1) CrashKit.clearCarry();
   buildPhysics(); resetVisuals(); positionIdleRider(); Ghost.reset(); activeCourse.reset?.(); updateHudCourse();
   RV.head.g.scale.setScalar(Mutators.headScale());
   G.cut = null; G.fovKick = 0; G.react = null;
@@ -572,14 +578,13 @@ function launch() {
   warmWhenQuiet();
   Hall.launched(); PressClub.hide();
   if (Dispatch.active) Dispatch.push();
-  const bossMod = RUN.overdrive ? Overdrive.bossFx(Circuit.overdriveRoute)?.mod : null;
-  const speed = (4.5 + G.charge * 9) * (Vehicles.current.speed ?? 1) * Mutators.launch() * (RUN.odKit ? DriveKit.speed(RUN.odKit) : 1) * (bossMod?.speed ?? 1);
+  const speed = (4.5 + G.charge * 9) * (Vehicles.current.speed ?? 1) * Mutators.launch() * (RUN.odKit ? DriveKit.speed(RUN.odKit) : 1) * (RUN.bossFx?.mod.speed ?? 1);
   cartBody.setLinvel({ x: Math.sin(G.aimYaw) * speed, y: 0, z: Math.cos(G.aimYaw) * speed }, true);
   G.state = 'rolling'; G.releaseT = 0; G.huckFrom = null; G.bailQueued = null; G.bailTicks = 0; G.bailOpenCue = false; G.approachAccel = 0; G.approachT = null; AU.whoosh(); setFace('happy'); aimArrow.visible = false; aimPips.visible = false;
   SFX.takeoff(G.charge);
   if (Dispatch.active) { Dispatch.fall(); Dispatch.guide(); }
   else if (isSafety()) { Rescue.launch(); updateSafetyRide(); }
-  else HUD.hint(`Lean the ${Vehicles.current.noun} · Bail when the ${activeCourse.lipName} turns orange<div id="bail-meter" aria-hidden="true"><i></i></div><small class="key-hint">${safetyKey('Space','A','Tap Bail')} to bail · ${RUN.style ? 'Hold ' + safetyKey('Shift','LT','Load') + ' to load a trick' : 'Steer to kick sideways'}</small>`);
+  else HUD.hint(`Lean the ${Vehicles.current.noun} · Bail when the ${activeCourse.lipName} turns orange<div id="bail-meter" aria-hidden="true"><i></i></div><small class="key-hint">${safetyKey('Space','A','Tap Bail')} to bail · ${RUN.style ? 'Hold ' + safetyKey('Shift','LT','Load') + ' ' + Vehicles.signatureHint() : 'Steer to kick sideways'}</small>`);
   updateTouchControls();
   Replay.record(0);
 }
@@ -602,7 +607,8 @@ function releaseRider(bail, cause = bail ? 'bail' : 'unknown') {
     if (s < 0.6) HUD.pop(early ? 'TOO EARLY' : 'TOO LATE', `${early ? 'early' : 'late'} by ${s.toFixed(2)} s`);
   }
   const sideBail = queued ? queued.side : bail ? steerInput() : 0;
-  const kick = sideBail * (huck ? 3.7 : 2.8) * (RUN.odKit ? DriveKit.side(RUN.odKit) : 1);
+  const move = bail && Vehicles.signatureBail(queued ? queued.loaded : brakeInput(), sideBail);
+  const kick = sideBail * (huck ? 3.7 : 2.8) * (RUN.odKit ? DriveKit.side(RUN.odKit) : 1) + (move?.kick || 0);
   if (Math.abs(sideBail) > 0.2) RUN.sideBail = true;
   const dockSpill = !bail && activeCourse.id === "loading-dock";
   // the Car Wash kicker tips the rider out at the lip; in Safety they pop clear of the cart and keep clear of it,
@@ -627,7 +633,7 @@ function releaseRider(bail, cause = bail ? 'bail' : 'unknown') {
   // some rides add a forward somersault to the huck so the rider doesn't just float down still seated
   const style=bail&&Style.launch();
   const spin = (huck ? (Vehicles.current.huckSpin ?? 0) : 0)+(style?.pitch||0);
-  const yawSpin = (huck ? (Vehicles.current.huckYaw ?? 0) : 0)+(style?.yaw||0);
+  const yawSpin = (huck ? (Vehicles.current.huckYaw ?? 0) : 0)+(style?.yaw||0)+(move?.yaw||0);
   const sx = Math.cos(G.aimYaw) * spin, sz = -Math.sin(G.aimYaw) * spin, pc = RB.pelvis.translation();
   for (const k of ORDER) {
     const b = RB[k], p = b.translation();
@@ -637,6 +643,7 @@ function releaseRider(bail, cause = bail ? 'bail' : 'unknown') {
     v.z += Math.sin(G.aimYaw) * kick;
     if (huck) { v.y += huckLift[0]; v.z += huckLift[1]; } else if (bail) { v.y += bailLift[0]; v.z += bailLift[1]; } else if (dockSpill) { v.y += 0.6; v.z += 1.9; } else if (kickerPop) { v.y += 1.6; v.z += 0.8; } else if (edgeThrow) { v.y += EDGE_LIFT; v.x *= edgeSqueeze; v.z *= edgeSqueeze; }
     if(style){v.y+=style.lift;v.z+=style.forward}
+    if (move?.lift) v.y += move.lift;
     const w = { x: cw.x * 0.5, y: cw.y * 0.5, z: cw.z * 0.5 };
     if (spin) {
       const qx = p.x - pc.x, qy = p.y - pc.y, qz = p.z - pc.z;
@@ -663,15 +670,17 @@ function releaseRider(bail, cause = bail ? 'bail' : 'unknown') {
   if (Dispatch.active) $('pop').classList.remove('show');
   if (bail || RUN?.thrownClear) Outfits.bail();
   if (RUN?.thrownClear) { const hv = RB.head.linvel(); Outfits.knock(V3(hv.x, hv.y, hv.z)); }   // flung clear: the hat goes its own way
+  // A somersault over the Wheelchair needs time for both feet to clear its frame.
+  const clearTime = huck ? Vehicles.current.huckClearTime ?? 0.45 : 0.45;
   setRiderGroups(RIDER_NOCART); G.cartIgnoreT = RUN.sent ? 2.5 :
-    (Circuit.care && Safety.stage(activeCourse.id)?.clearCart) || (kickerPop || edgeThrow ? 1.6 : dockSpill ? 0.92 : 0.45);
+    (Circuit.care && Safety.stage(activeCourse.id)?.clearCart) || (kickerPop || edgeThrow ? 1.6 : dockSpill ? 0.92 : clearTime);
   G.state = 'ragdoll'; G.releaseT = 0; G.braking = false; RUN.lastContact = G.simT;
   // the throw: how far the pelvis travels over the ground before the first touchdown (the Code Blue contract)
   { const p = RB.pelvis.translation(); RUN.throwFrom = { x: p.x, z: p.z }; RUN.throwDist = 0; RUN.throwDone = false; }
   // the press that bails (or one already held when the rider flies off) carries straight into the flip/flail hold
   if (G.actionHeld && !isSafety()) G.wantsFlail = true;
   Aerial.begin(G.aimYaw);
-  if (bail) { Freestyle.bail(huck,sideBail); Vehicles.signatureBail(huck, sideBail); }
+  if (bail) Freestyle.bail(huck,sideBail);
   if (bail && RUN.odKit) DriveKit.bail(RUN.odKit,huck);
   // In Safety a throw starts a forward tumble, more of a turn for a harder launch: tip back (↓) to get your feet under you
   if (isSafety() && (edgeThrow || kickerPop || dockSpill)) Aerial.tumble(TUMBLE_TURN + TUMBLE_PER_CHARGE * G.charge);
@@ -894,11 +903,7 @@ function onImpact(part, dv, surf) {
   const protectedSpeed = isSafety() ? v * SafetyAir.braceFactor(v, cpt, part) * Gear.mitigation(part) * Rescue.guard(v,cpt) * (Circuit.care?Risk.mitigation(part,v):1) : v;
   const tier = injure(part, protectedSpeed, side);
   CrashKit.impact(part, v, surf, cpt, dir, tier);
-  if (tier >= 3) {
-    if (RUN.overdrive) {
-      const bossFrac = Overdrive.bossFx(Circuit.overdriveRoute)?.mod?.frac;
-      if (bossFrac) RUN.score += Math.round(v * 25 * (bossFrac - 1));
-    } const hv = RB.head.linvel(); Outfits.knock(V3(hv.x, hv.y, hv.z)); }   // a broken bone knocks the hat clean off
+  if (tier >= 3) { const hv = RB.head.linvel(); Outfits.knock(V3(hv.x, hv.y, hv.z)); }   // a broken bone knocks the hat clean off
   if (isSafety() && RUN.hitLog && RUN.hitLog.length < 40) RUN.hitLog.push([+G.simT.toFixed(2), part, +v.toFixed(1), +protectedSpeed.toFixed(1), tier]);
   if (partType(part) === 'head' && protectedSpeed >= 5) concuss(protectedSpeed);
   const impactTier = Math.max(tier, part === 'head' && protectedSpeed >= 5 && RUN.concussion ? RUN.concussion + 2 : 0);
@@ -916,7 +921,7 @@ function onImpact(part, dv, surf) {
       slowmo(0.18, 0.75, true, part); G.xrayCool = 1.7;
       if (v > (RUN.cutV || 0) * 1.30) { RUN.cutV = v; crashCut(part, 0.75); }
     } else { G.hitStop = Math.max(G.hitStop, 0.055); G.flash = 0.12; G.fovKick = 4; }
-      queueImpactRumble(1, 0.9, xray ? 220 : 130);
+    queueImpactRumble(1, 0.9, xray ? 220 : 130);
     AU.crack(v); AU.comboChime(RUN.chain); if (tier >= 5) AU.compoundDrop(v); SFX.fracture(part, v, true, xray); Crowd.hype(xray ? 0.12 : 0.07);
     spawnText(cpt, pick(['CRACK!', 'SNAP!', 'KRAK!', 'CRUNCH!']), last ? last.label : '', '#ff5a5a', xray, xray ? part : null);
     // the x-ray close-up sits right on the contact, so its ring stays small and warm rather than a pale disc over the film
@@ -1011,8 +1016,8 @@ function physicsStep(simDt) {
       if (!Aerial.airborne() && G.releaseT > 0.15) RUN.throwDone = true;
     }
     Iron.applyWind(h); Drill.applyWind(h);
-    if (RUN.overdrive && !G.riderAttached) {
-      const bf = Overdrive.bossFx(Circuit.overdriveRoute)?.mod;
+    if (RUN.bossFx && !G.riderAttached && G.state === 'ragdoll') {
+      const bf = RUN.bossFx.mod;
       if (bf?.wind) for (const k of ORDER) RB[k].applyImpulse({ x: bf.wind * RB[k].mass() * h, y: 0, z: 0 }, true);
       if (bf?.grav) for (const k of ORDER) RB[k].applyImpulse({ x: 0, y: -9.81 * (bf.grav - 1) * RB[k].mass() * h, z: 0 }, true);
     }
@@ -1328,8 +1333,7 @@ function updateGhostLine() {
   ghostLineText = text; el.textContent = text; el.className = cls; el.hidden = !text;
 }
 function showReport() {
-  if (Circuit.overdrive || Wreck.active) CrashKit.carry();
-  else CrashKit.clearCarry();
+  if (Circuit.overdrive) CrashKit.carry();
   if (Dispatch.active) return Dispatch.report();
   if (LaneParty.active) { LaneParty.report(); return; }
   if (isSafety()) { showSafetyReport(); return; }
@@ -1355,8 +1359,6 @@ function showReport() {
   const rank = Rank.award([...Rank.arcadeParts(baseTotal, newBest), ...Rank.careerParts(career)]);
   const achieved = recordRun(baseTotal, RUN.bill + 2300 + 1850);
   const unlockedNow = Unlocks.newlyUnlocked(starsBefore);
-  const featBonus = typeof Premiere !== 'undefined' && Premiere.featuredActive && baseTotal > 0 ? Gear.grant(Math.max(5, Math.round((contract.bonus ? 12 : 8) * 0.5))) : 0;
-  const featHTML = featBonus ? `<p class="trial-tip unlock-note"><strong>Tonight on FF TV</strong> · +${featBonus} bonus Gear credits (+50%)</p>` : '';
   const unlockHTML = unlockedNow.length ? `<p class="trial-tip unlock-note"><strong>Unlocked</strong> · ${unlockedNow.join(' · ')} <span>★ ${Unlocks.stars()}</span></p>` : '';
   const ghostNote = ghostBest == null ? '' : baseTotal > ghostBest ? `Beat your ghost by ${fmt(baseTotal - ghostBest)}` : `${fmt(ghostBest - baseTotal)} short of your ghost`;
   const bill = RUN.bill + 2300 + 1850;
@@ -1379,6 +1381,7 @@ function showReport() {
   // The score, next action and one piece of coaching stay on the first sheet.
   // The original point sources remain separate to avoid double-counting bonuses.
   const resultLines = Wreck.ledger()+Parks.report() + Roadshow.report()
+    + [RUN.rideMove, RUN.gimmick].filter(Boolean).map(m => `<p class="lane-score"><b>${m.title}</b> · +${fmt(m.pts)} pts</p>`).join('')
     + (RUN.smashChain?.points ? `<p class="lane-score"><b>Domino · ${RUN.smashChain.best} breaks linked</b> · +${fmt(RUN.smashChain.points)} pts</p>` : '')
     + (RUN.pinCount != null ? `<p class="lane-score"><b>${RUN.strike ? 'STRIKE! · ' : ''}${RUN.pinCount}/10 pins</b> · +${fmt(RUN.pinBonus)} pts</p>` : '')
     + (RUN.barnShelves != null ? `<p class="lane-score"><b>Bulk Barn · ${RUN.barnShelves}/3 shelves · ${RUN.barnGoods} items${RUN.barnVend ? ' · Soda!' : ''}</b> · +${fmt(RUN.barnBonus)} pts</p>` : '')
@@ -1419,7 +1422,7 @@ function showReport() {
       <p class="trial-tip report-note">${(bailNote || Rebound.tip() || runTip).replace(/\.$/, '')}${Replay.bailLink()}</p>
     </div>
     ${circuitHTML}${career?.html ?? ''}${dailyHTML}${contract.html}
-    <div class="case-progress">${withAchievements(rank.html, achieved)}${featHTML}${unlockHTML}${objectivesHTML}</div>
+    <div class="case-progress">${withAchievements(rank.html, achieved)}${unlockHTML}${objectivesHTML}</div>
     <details class="case-fold" id="case-score"><summary>Score breakdown<span class="case-glance"></span></summary>
       <div class="case-ledger">${resultLines}</div>
       <div class="inj">${bon.length ? `<h4>Style bonuses</h4>${bonRows}` : ''}${trickRows ? `<h4>Air tricks (${RUN.tricks.length})</h4>${trickRows}` : ''}${calledRow ? `<h4>Called shot</h4>${calledRow}` : ''}${dressRows ? `<h4>Set dressing</h4>${dressRows}` : ''}${citeRow ? `<h4>Security</h4>${citeRow}` : ''}</div>
@@ -1657,6 +1660,7 @@ function cancelInput() {
   touchPresses.clear();
 }
 function quietBeds() {
+  Music.stop();
   if (AU.ctx) { AU.wind.g.gain.value = 0; AU.rattle.g.gain.value = 0; SFX.rideRoll(Vehicles.current.id, 0); }
 }
 // The pause menu has three panes: the main list (in a run), settings and controls. From the title the dialog
@@ -1972,14 +1976,13 @@ $('course-picker').addEventListener('keydown', event => {
 function openCoursePicker(focus = false) {
   if(typeof Studio!=='undefined') Studio.leave();
   if(typeof Party!=='undefined') Party.leave();
-  if(typeof Premiere!=='undefined') Premiere.clearFeatured();
   DoubleTake.leave?.();
   Hall.leave(); PressClub.hide();
   Cascade.hide();
   Dispatch.leave();
   DoubleTake.reset();
   Rescue.abandon(); TrialSkills.leave(); StuntSchool.leave(); Rebound.hide(); Aftertouch.hide(); LaneParty.leave(); SFX.endLines();
-  Circuit.leave();
+  Circuit.leave(); CrashKit.clearCarry();
   G.reportPending = false;
   Daily.end(); Iron.end(); Drill.end(); Iron.hud(); Career.leave();
   const previous = Tutorial.leave();
@@ -2139,7 +2142,7 @@ addEventListener('blur', () => {
   cancelInput();
   if (!pauseDialog.open && !Gear.isOpen() && !Stats.isOpen() && ['rolling', 'ragdoll', 'settle'].includes(G.state)) openSettings();
 });
-document.addEventListener('visibilitychange', () => { if (document.hidden) cancelInput(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { cancelInput(); Music.stop(); } });
 const touchPresses = new Map();
 for (const button of document.querySelectorAll('[data-drive]')) {
   const code = button.dataset.drive;
@@ -2319,7 +2322,7 @@ const runClock = createRunClock();
 const smoothNodes = [camera, cartGroup, ...ORDER.map(k => RV[k].g)].map(node => ({
   node, from: V3(), to: V3(), q0: new THREE.Quaternion(), q1: new THREE.Quaternion()
 }));
-let smoothReady = false, fastFrames = 0;
+let smoothReady = false, fastFrames = 0, poseTick = 0;
 function renderRun(dt) {
   const alpha = runClock.alpha;
   for (const {node, from, to, q0, q1} of smoothNodes) {
@@ -2329,15 +2332,13 @@ function renderRun(dt) {
   }
   const movedProps = [];
   for (const p of propBodies) {
-    const m = p.mesh, u = m?.userData;
-    if (!m || !m.visible || !u?._hasFrom) continue;
-    const toPos = u._toPos ??= V3(), toQuat = u._toQuat ??= new THREE.Quaternion();
-    toPos.copy(m.position); toQuat.copy(m.quaternion);
-    if (u._fromPos.distanceToSquared(toPos) > 1e-8 || 1 - Math.abs(u._fromQuat.dot(toQuat)) > 1e-7) {
-      m.position.lerpVectors(u._fromPos, toPos, alpha);
-      m.quaternion.slerpQuaternions(u._fromQuat, toQuat, alpha);
-      movedProps.push(m);
-    }
+    const m = p.mesh, pose = p.smooth;
+    if (!m?.visible || pose?.tick !== poseTick) continue;
+    if (pose.from.distanceToSquared(m.position) < 1e-8 && 1 - Math.abs(pose.q0.dot(m.quaternion)) < 1e-7) continue;
+    pose.to.copy(m.position); pose.q1.copy(m.quaternion);
+    m.position.lerpVectors(pose.from, pose.to, alpha);
+    m.quaternion.slerpQuaternions(pose.q0, pose.q1, alpha);
+    movedProps.push(p);
   }
   try {
     MeshyRider.sync();
@@ -2348,9 +2349,9 @@ function renderRun(dt) {
     for (const {node, to, q1} of smoothNodes) {
       node.position.copy(to); node.quaternion.copy(q1);
     }
-    for (const m of movedProps) {
-      m.position.copy(m.userData._toPos);
-      m.quaternion.copy(m.userData._toQuat);
+    for (const { mesh, smooth } of movedProps) {
+      mesh.position.copy(smooth.to);
+      mesh.quaternion.copy(smooth.q1);
     }
     camera.updateMatrixWorld();
     MeshyRider.sync();
@@ -2370,6 +2371,7 @@ updateTouchControls();
 let last = performance.now();
 let simClock = 0;
 let sceneDirty = true;
+Dressing.openShared();
 addEventListener('resize', () => sceneDirty = true);
 
 // the Wardrobe's fitting room: while its tab is open on the title, the camera circles the seated rider (and holds
@@ -2442,13 +2444,14 @@ function runTick(dt) {
   for (const {node, from, q0} of smoothNodes) {
     from.copy(node.position); q0.copy(node.quaternion);
   }
-  for (const p of propBodies) {
-    const m = p.mesh;
-    if (!m || !m.visible) continue;
-    const u = m.userData;
-    (u._fromPos ??= V3()).copy(m.position);
-    (u._fromQuat ??= new THREE.Quaternion()).copy(m.quaternion);
-    u._hasFrom = true;
+  // Capture only moving-capable props on high-refresh displays. Scope the
+  // sample to this physics world and tick so a re-shown mesh cannot streak.
+  poseTick++;
+  if (fastFrames >= 3 && !settings.motion && state !== 'aim') for (const p of propBodies) {
+    if (!p.mesh?.visible || p.pr?.fixed) continue;
+    const pose = p.smooth ??= { from: V3(), to: V3(), q0: new THREE.Quaternion(), q1: new THREE.Quaternion() };
+    pose.from.copy(p.mesh.position); pose.q0.copy(p.mesh.quaternion);
+    pose.tick = poseTick;
   }
   updateFrame(dt);
   smoothReady = state === G.state && (state === 'rolling' || state === 'ragdoll' || state === 'settle');
@@ -2603,7 +2606,6 @@ function updateFrame(dt) {
   U.uRadial.value = settings.motion ? 0 : damp(U.uRadial.value, clamp((rs - 8) / 10, 0, 1) * 0.35 + (G.timeScale < 0.5 ? 0.2 : 0), 4, dt) * (1 - G.xray);
   U.uSpeedLines.value = settings.motion ? 0 : damp(U.uSpeedLines.value, G.state === 'ragdoll' ? clamp((rs - 9.5) / 8, 0, 1) : 0, 7, dt) * (1 - G.xray * 0.7);
   if (G.xray < 0.05) { U.uImpactUV.value.lerp(_v.set(0.5, 0.5, 0), 1 - Math.exp(-6 * dt)); }
-  Lighting.updateAccents?.(dt);
   U.uSat.value = 1.06 - (1 - G.timeScale) * 0.1; U.uSlow.value = 1 - G.timeScale;
   bloom.strength = 0.32 + G.xray * 0.15; bloom.threshold = 0.95 + G.xray * 3.0;
   syncBodies(); animateExpression(G.simT); updateCamera(dt); Trails.update(dt); Crowd.update(dt); Backdrop.update(dt); Look.update(dt); Ambient.update(dt); updateFX(dt, dt * G.timeScale, t);

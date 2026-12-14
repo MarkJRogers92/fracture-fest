@@ -261,7 +261,8 @@ function injure(part, v, contactSide) {
   RUN.bones[key] = Math.max(RUN.bones[key] || 0, tier);
   if (tier >= 3) { RUN.fractures++; markBone(key, tier); }
   const insured = tier >= 3 && Circuit.has('fraud');
-  const factor=(insured ? 2 : 1)*(tier>=3 && RUN.fractures===1 && RUN.odKit ? DriveKit.rebate(RUN.odKit,1) : 1);
+  const boss = tier >= 3 ? RUN.bossFx?.mod.frac ?? 1 : 1;
+  const factor=boss*(insured ? 2 : 1)*(tier>=3 && RUN.fractures===1 && RUN.odKit ? DriveKit.rebate(RUN.odKit,1) : 1);
   award(part, key, name, factor>1 ? detail + ' · '+factor+'×' : detail, tier, base*factor);
   // physical consequences
   if (tier >= 4 && bone.long) {

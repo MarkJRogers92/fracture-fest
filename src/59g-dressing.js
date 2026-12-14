@@ -1,6 +1,6 @@
 // ================= SET DRESSING (Arcade and Daily Shift) =================
 // While aiming you can dress the set: three marked slots on Civic Center Steps, the Freight Yard, the Skyline
-// Parkade and the Final Sale Mall each take a mattress, a nested row of shopping carts, a wet floor, or nothing. Tab (LB/RB on a
+// Parkade and the Final Sale Mall each take a mattress, carts, a wet floor, a springboard, a barrel, or nothing. Tab (LB/RB on a
 // controller) picks a slot, ↑/↓ (the d-pad) picks the prop, and on a touch screen you tap the slot in the panel.
 // The layout stays put between retries, so only the launch changes. Each prop scores its own interaction:
 //   - Mattress: every bounce off it pops the rider back up and pays BOING ×n (600 × n, up to ×4; six bounces at most).
@@ -14,7 +14,7 @@
 const Dressing = (() => {
   const STORE = 'ff-dressing-v1';
   const DAILY_PROPS = ['none', 'mattress', 'carts', 'wet'];
-  const PROPS_ORDER = ['none', 'mattress', 'carts', 'wet', 'spring', 'barrel'];
+  const PROPS_ORDER = [...DAILY_PROPS, 'spring', 'barrel'];
   const NAMES = { none: 'Empty', mattress: 'Mattress', carts: 'Cart row', wet: 'Wet floor', spring: 'Springboard', barrel: 'Stunt barrel' };
   // Slots come from where riders actually land (pelvis at first touchdown over 63 launches on this course):
   // no-bail and early bails come down on the halfway landing; hucks at 0.55–0.8 charge first touch down around
@@ -65,7 +65,7 @@ const Dressing = (() => {
   let layouts = {};
   try { layouts = JSON.parse(localStorage.getItem(STORE)) || {}; } catch { layouts = {}; }
   const save = () => { try { localStorage.setItem(STORE, JSON.stringify(layouts)); } catch {} };
-  const slotsFor = id => SLOTS[id] || null;
+  const slotsFor = id => Object.hasOwn(SLOTS, id) ? SLOTS[id] : null;
   // Daily Shift: the shift's course comes with a fixed set, picked from the date like the rest of the shift (its own
   // random stream, so the course, mutators and target of every past shift stay the same)
   const daily = new Map();
@@ -339,7 +339,7 @@ const Dressing = (() => {
     l[slot.id] = PROPS_ORDER[(i + step + PROPS_ORDER.length) % PROPS_ORDER.length];
     save(); apply(); focusUntil = performance.now() + FOCUS_MS;
     if (AU.ctx) l[slot.id] === 'none' ? AU.tone('sine', 300, 200, 0.05, 0.1) : AU.tone('triangle', 440, 880, 0.07, 0.12);
-    updateHudCourse(); Ghost.reset();
+    start(); updateHudCourse(); Ghost.reset();
     draw(true);
   }
   // where the aim camera should look while the player is dressing: the selected slot, or null
@@ -364,6 +364,7 @@ const Dressing = (() => {
   }
   panel.addEventListener('click', e => {
     const button = e.target.closest('[data-slot]'); if (!button || !(G.state === 'aim' && available())) return;
+    if (G.charging) return;
     if (Daily.active || fixed) { selected = Number(button.dataset.slot); focusUntil = performance.now() + FOCUS_MS; draw(true); return; }
     const index = Number(button.dataset.slot);
     if (index !== selected) { selected = index; focusUntil = performance.now() + FOCUS_MS; draw(true); } else pickProp(1);
@@ -376,7 +377,7 @@ const Dressing = (() => {
     const slots = slotsFor(activeCourse.id), show = G.state === 'aim' && available() && slots;
     const l = show ? layout() : null;
     const hint = fixed ? 'challenge set' : Daily.active ? 'fixed for the shift' : G.padSeen ? 'LB / RB · d-pad' : coarsePointer.matches ? 'tap to change' : 'Tab · ↑ ↓';
-    const share = (!Daily.active && !fixed) ? `<div class="dp-share"><button type="button" data-share="copy">Copy setup</button><button type="button" data-share="load">Load setup</button></div>` : '';
+    const share = (!Daily.active && !fixed) ? `<div class="dp-share"><button type="button" data-share="copy">Copy setup</button><button type="button" data-share="load">Load setup</button></div><div class="dp-status" role="status"></div>` : '';
     const html = !show ? '' : `<div class="dp-h">${Daily.active ? "TODAY'S SET" : 'SET DRESSING'}<small>${hint}</small></div>` + slots.map((s, i) =>
       `<button type="button" class="dp-slot" data-slot="${i}" aria-pressed="${i === selected}" data-prop="${l[s.id]}"><span>${i + 1} · ${s.name}</span><b>${NAMES[l[s.id]]}</b></button>`).join('') + share;
     if (html === shown && !force) return;
@@ -423,7 +424,7 @@ const Dressing = (() => {
     } else if (d.paid.length === 3) {
       d.full = pay(FULL_HOUSE, 'FULL HOUSE!', 'every prop in one run', '#ff8ad8', at);
       // the prop's own pop has just gone up this frame: the HUD has one pop line, so let it read first
-      const pts = d.full; setTimeout(() => { if (RUN?.dress === d) HUD.pop(`FULL HOUSE · +${fmt(pts)}`, 'mattress, carts and wet floor in one run'); }, 900);
+      const pts = d.full; setTimeout(() => { if (RUN?.dress === d) HUD.pop(`FULL HOUSE · +${fmt(pts)}`, 'three different props in one run'); }, 900);
       if (AU.ctx) { AU.tone('triangle', 520, 1040, 0.08, 0.3); AU.tone('triangle', 660, 1320, 0.06, 0.3, 0.08); }
       Crowd.hype(0.12);
     }
@@ -436,7 +437,7 @@ const Dressing = (() => {
   function hit(surf, v, point) {
     const d = RUN?.dress;
     if (!d) return;
-    if (surf === SURF_SPRING && G.simT - d.lastSpring > 0.45) {
+    if (surf === SURF_SPRING && G.simT - d.lastSpring > 0.45 && G.state === 'ragdoll') {
       d.lastSpring = G.simT;
       d.springPts += pay(900, 'SPRING LOADED!', 'catapulted off springboard', '#ffda46', point.clone().setY(point.y + 0.45));
       for (const k of ORDER) { const b = RB[k], lv = b.linvel(); b.setLinvel({ x: lv.x * 1.15, y: Math.max(lv.y, 9.2), z: lv.z + 2.2 }, true); }
@@ -446,7 +447,7 @@ const Dressing = (() => {
       paidBy('spring', point);
       return;
     }
-    if (surf === SURF_BARREL && !d.barrelPts && v > 3.2) {
+    if (surf === SURF_BARREL && !d.barrelPts && v > 3.2 && G.state === 'ragdoll') {
       d.barrelPts = pay(1100, 'BOOM!', 'stunt barrel blast', '#ff6a33', point.clone().setY(point.y + 0.55));
       for (const k of ORDER) {
         const b = RB[k], p = b.translation(), dx = p.x - point.x, dz = p.z - point.z, dist = Math.max(0.2, Math.hypot(dx, dz));
@@ -553,7 +554,7 @@ const Dressing = (() => {
     if (d.springPts) html += row('Spring loaded', 'catapulted off springboard', d.springPts, '#ffda46');
     if (d.barrelPts) html += row('Stunt barrel', 'blast wave launch', d.barrelPts, '#ff6a33');
     if (d.double) html += row('Double booking', 'two different props paid in one run', d.double, '#c9a8ff');
-    if (d.full) html += row('Full house', 'mattress, cart row and wet floor all paid', d.full, '#ff8ad8');
+    if (d.full) html += row('Full house', 'three different props paid', d.full, '#ff8ad8');
     else if (new Set(Object.values(d.layout).filter(p => p !== 'none')).size >= 2 && !d.double) html += row('Set piece missed', `two different props paying in one run add ${fmt(DOUBLE)}; all three add ${fmt(FULL_HOUSE)} more`, 0, '#c9a8ff');
     return html;
   }
@@ -583,29 +584,45 @@ const Dressing = (() => {
     slots.forEach((s, i) => { out[s.id] = props[i]; });
     return { ok: true, course, layout: out };
   }
+  function feedback(message) {
+    const status = panel.querySelector('.dp-status');
+    if (status) status.textContent = message;
+  }
+  function loadSetup(code, fromLink = false) {
+    const res = decode(code);
+    if (!res.ok) { feedback(res.reason); return; }
+    layouts[res.course] = res.layout;
+    if (!fromLink) save();
+    selected = 0;
+    if (res.course !== activeCourse.id) {
+      chooseCourse(res.course, true, false);
+      // Re-seed the run and rebuild venue-specific goals, spawns and replay data.
+      if (G.state === 'aim') startRun();
+    } else {
+      apply(true);
+      if (G.state === 'aim') start();
+      updateHudCourse(); Ghost.reset();
+    }
+    draw(true);
+    feedback('Setup loaded');
+  }
   panel.addEventListener('click', async e => {
     const shareBtn = e.target.closest?.('[data-share]');
-    if (!shareBtn) return;
+    if (!shareBtn || !canChoose()) return;
     if (shareBtn.dataset.share === 'copy') {
       const code = encode();
-      try { await navigator.clipboard.writeText(code); Toast?.show?.('Copied setup code: ' + code); }
-      catch { prompt('Copy Set Dressing code:', code); }
-    } else if (shareBtn.dataset.share === 'load') {
-      const code = prompt('Paste a Set Dressing code (FFSET1:…):');
-      if (!code) return;
-      const res = decode(code);
-      if (!res.ok) { Toast?.show?.(res.reason); return; }
-      if (res.course !== activeCourse.id && typeof chooseCourse === 'function') chooseCourse(res.course, true);
-      Object.assign(layouts[res.course] ||= {}, res.layout); save(); apply(true); draw(true);
+      try { await navigator.clipboard.writeText(code); feedback('Setup code copied'); }
+      catch { prompt('Copy Set Dressing code', code); }
+    } else {
+      const code = prompt('Paste a Set Dressing code (FFSET1:…)');
+      if (code && canChoose()) loadSetup(code);
     }
+    canvas.focus({ preventScroll: true });
   });
-  try {
-    const q = new URLSearchParams(location.search).get('setup');
-    if (q) {
-      const res = decode(q);
-      if (res.ok) { Object.assign(layouts[res.course] ||= {}, res.layout); save(); }
-    }
-  } catch {}
+  function openShared() {
+    const code = new URLSearchParams(location.search).get('setup');
+    if (code && !location.hash && !isSafety() && !Career.viewing) loadSetup(code, true);
+  }
 
   install('plaza');
   return {
@@ -613,7 +630,7 @@ const Dressing = (() => {
       markerSets.delete(id);
       for (let i = entries.length - 1; i >= 0; i--) if (entries[i].course === id) entries.splice(i, 1);
     },
-    DAILY_PROPS, encode, decode,
+    DAILY_PROPS, encode, decode, openShared, name: prop => NAMES[prop],
     describe, dailyLayout,fixSet(value){fixed=value;},
     SLOTS, PROPS: PROPS_ORDER, available, dressed, suffix, layout, view, wants, attach, apply, start, hit, update, key, pad, draw, reportRows,
     pickSlot, pickProp, get selected() { return selected; }, entries, get markers() { return markersFor(activeCourse.id); }, ensure,

@@ -49,7 +49,16 @@ test('Ghost v2 compresses >=50% vs v1 and decodes both v1 and v2 payloads', () =
   assert.ok(d1 && d2);
   assert.equal(d1.rate, 20);
   assert.equal(d2.rate, 12);
-  for (let i = 0; i < 10; i++) assert.ok(Math.abs(d2.data[i] - d1.data[i]) < 0.02);
+  assert.deepEqual(d2.data, d1.data);
+  const entry = { v: 2, bodies: ORDER.length + 1, rate: 12, n: frames.length, frames: v2Same };
+  const bytes = Buffer.from(v2Same, 'base64');
+  const truncated = bytes.subarray(0, bytes.length - 1);
+  for (const bad of [
+    { rate: 20 }, { n: 266 }, { frames: truncated.toString('base64') },
+    { frames: Buffer.concat([bytes, Buffer.from([0])]).toString('base64') },
+    { frames: Buffer.concat([truncated, Buffer.from([128])]).toString('base64') },
+  ]) assert.equal(Ghost.decode({ ...entry, ...bad }), null);
+  assert.equal(Ghost.decode({ v: 1, bodies: ORDER.length+1, rate: 20, n: frames.length, frames: Buffer.concat([Buffer.from(v1,'base64'), Buffer.from([0])]).toString('base64') }), null);
 });
 
 test('Set Dressing 2.0 keeps DAILY_PROPS isolated and round-trips setup codes', () => {
@@ -88,6 +97,7 @@ test('Set Dressing 2.0 keeps DAILY_PROPS isolated and round-trips setup codes', 
   assert.equal(parsed.ok, true);
   assert.deepEqual({ ...parsed.layout }, { landing: 'spring', floor: 'barrel', bollards: 'wet' });
   assert.equal(Dressing.decode('FFSET1:unknown:spring,barrel,wet').ok, false);
+  assert.equal(Dressing.decode('FFSET1:constructor:spring,barrel,wet').ok, false);
   assert.equal(Dressing.decode('FFSET1:plaza:spring,nope,wet').ok, false);
 });
 
@@ -101,16 +111,24 @@ test('Daily Shift calibrates new BASE_TARGETs from 2026-12-15 while preserving o
     COURSES: {
       plaza: { name: 'Plaza' }, 'loading-dock': { name: 'Dock' }, skatepark: { name: 'Park' },
       garage: { name: 'Garage' }, carwash: { name: 'Wash' }, mall: { name: 'Mall' },
-      airport: { name: 'Airport' }, royal: { name: 'Casino' }, funeral: { name: 'Funeral' },
+      airport: { name: 'Airport' }, royal: { name: 'Casino', trip: true }, funeral: { name: 'Funeral', trip: true },
+      ramp: { name: 'Ramp', ride: 'wheelchair' }, bowling: { name: 'Bowling' },
     },
     Mutators: { ORDER: ['moon', 'glass'], LIST: { moon: { name: 'Moon', detail: 'Low g' }, glass: { name: 'Glass', detail: 'Hard hits' } } },
     Dressing: { describe: () => '' },
     Friends: { cardHTML: () => '', reportHTML: () => '' },
   };
   const Daily = runInNewContext(src + '\n;Daily', env);
-  const oldDay = Daily.plan('2026-12-10');
-  const newDay = Daily.plan('2026-12-20');
-  assert.ok(oldDay.target > 0 && newDay.target > 0);
+  // Real roadshow courses have trip:true. The same seeds must keep the old pool
+  // through Dec 14, then both new venues (and their own targets) must be reachable.
+  for (const [date,course,target] of [
+    ['2026-12-10','skatepark',26500], ['2026-12-14','garage',49500],
+    ['2026-12-15','mall',69500], ['2026-12-16','funeral',17500], ['2026-12-19','royal',46000],
+  ]) {
+    const day = Daily.plan(date);
+    assert.equal(day.course,course,date);
+    assert.equal(day.target,target,date);
+  }
 });
 
 test('Overdrive bossFx is deterministic without altering perk or legendary counts', () => {
@@ -129,4 +147,38 @@ test('Overdrive bossFx is deterministic without altering perk or legendary count
   const fx5b = Overdrive.bossFx({ seed: 'TESTSEED' }, 5);
   assert.deepEqual(fx5a, fx5b);
   assert.equal(Overdrive.bossFx({ seed: 'TESTSEED' }, 4), null);
+});
+
+test('Music starts on the first active frame and skips missed beats after a long pause', () => {
+  const timers = new Set();
+  let starts = 0, gain;
+  const param = () => ({ value: 0, setTargetAtTime(v) { this.value = v; },
+    setValueAtTime() {}, exponentialRampToValueAtTime() {}, linearRampToValueAtTime() {} });
+  const ctx = {
+    currentTime: 0,
+    createGain() { const node = { gain: param(), connect() {} }; gain ??= node.gain; return node; },
+    createOscillator() { return { frequency: param(), connect() {}, start() { starts++; }, stop() {} }; },
+    createBiquadFilter() { return { frequency: param(), Q: param(), connect() {} }; },
+  };
+  const env = { AU: { ctx, out: {} }, document: { hidden: false }, settings: { music: true },
+    setTimeout(fn) { timers.add(fn); return fn; }, clearTimeout(fn) { timers.delete(fn); } };
+  const Music = runInNewContext(read('src/50d-music.js') + '\n;Music', env);
+  Music.update('aim');
+  assert.ok(gain.value > 0 && starts > 0);
+  assert.equal(timers.size, 1);
+  Music.update('rolling');
+  ctx.currentTime = 3600;
+  const before = starts;
+  const [next] = timers;
+  timers.delete(next); next();
+  assert.ok(starts - before < 16, 'long sleeps must not queue an hour of notes');
+  env.settings.music = false;
+  Music.update('rolling');
+  assert.equal(gain.value, 0);
+  assert.equal(timers.size, 0);
+  env.settings.music = true;
+  Music.update('ragdoll');
+  assert.equal(timers.size, 1);
+  Music.stop();
+  assert.equal(timers.size, 0);
 });

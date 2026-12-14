@@ -7,7 +7,7 @@ const Music = (() => {
   const BASS = [55, 0, 55, 0, 65.41, 0, 73.42, 0, 55, 0, 82.41, 0, 73.42, 65.41, 61.74, 0];
   const STAB = [220, 0, 0, 261.63, 0, 0, 293.66, 0, 220, 0, 0, 329.63, 0, 293.66, 0, 0];
   let bus = null, timer = 0, nextNote = 0, step = 0, active = false, level = 0;
-  let curState = 'title', curCharge = 0, curHype = 0;
+  let curCharge = 0, curHype = 0, volume = 0;
 
   function ensureBus() {
     if (!AU.ctx || !AU.out) return null;
@@ -81,6 +81,12 @@ const Music = (() => {
   function schedule() {
     if (!active || !AU.ctx) return;
     const now = AU.ctx.currentTime;
+    // Skip missed beats after sleep or a long shader compile instead of playing a burst.
+    if (nextNote < now) {
+      const missed = Math.ceil((now - nextNote) / STEP_S);
+      nextNote += missed * STEP_S;
+      step += missed;
+    }
     while (nextNote < now + 0.14) {
       const s = step % 16;
       if (level > 0.05) {
@@ -99,21 +105,27 @@ const Music = (() => {
   }
 
   function update(state, charge = 0, hype = 0) {
-    curState = state; curCharge = charge; curHype = hype;
-    const on = typeof settings === 'undefined' ? true : settings.music !== false;
-    const want = on && AU.ctx && ['aim', 'rolling', 'ragdoll'].includes(state);
-    if (bus && AU.ctx) {
-      const target = !want ? 0 : state === 'aim' ? 0.38 : state === 'rolling' ? 0.68 : 0.88;
-      level = state === 'aim' ? 0.32 + charge * 0.25 : state === 'rolling' ? 0.65 : state === 'ragdoll' ? 0.95 : 0;
-      bus.gain.setTargetAtTime(target, AU.ctx.currentTime, 0.08);
+    const want = settings.music && !document.hidden && ['aim', 'rolling', 'ragdoll'].includes(state);
+    if (!want && !active) return;
+    if (!ensureBus()) return;
+    curCharge = charge;
+    curHype = hype;
+    const target = !want ? 0 : state === 'aim' ? 0.38 : state === 'rolling' ? 0.68 : 0.88;
+    if (target !== volume) {
+      volume = target;
+      bus.gain.setTargetAtTime(volume, AU.ctx.currentTime, 0.08);
     }
-    if (want && !active && AU.ctx) {
-      active = true;
-      nextNote = AU.ctx.currentTime + 0.03;
-      schedule();
-    } else if (!want && active) {
+    if (!want) {
       active = false;
       clearTimeout(timer);
+      return;
+    }
+    level = state === 'aim' ? 0.32 + charge * 0.25 : state === 'rolling' ? 0.65 : 0.95;
+    if (!active) {
+      active = true;
+      step = 0;
+      nextNote = AU.ctx.currentTime + 0.03;
+      schedule();
     }
   }
 

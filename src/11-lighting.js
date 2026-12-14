@@ -147,7 +147,7 @@ vec3 ffFogTint( vec3 fogC ) {
   }
   function updateAccents(dt) {
     if (!accentA || !accentB) return;
-    if (!shadeOn) { accentA.intensity = accentB.intensity = 0; return; }
+    if (!shadeOn) { flashT = accentA.intensity = accentB.intensity = 0; return; }
     if (flashT > 0) flashT = Math.max(0, flashT - dt);
     const preset = ACCENTS[courseId];
     if (preset) {
@@ -171,6 +171,7 @@ vec3 ffFogTint( vec3 fogC ) {
         accentA.intensity = 2.2;
       }
     }
+    if (motionOff) flashT = 0;
     if (flashT > 0) {
       const k = flashT / flashDur;
       accentB.color.setHex(flashColor);
@@ -306,7 +307,7 @@ vec3 ffFogTint( vec3 fogC ) {
     course(id) { if (id === courseId && current) return; courseId = id; refresh(); },
     setQuality(q) { shadeOn = q !== 'performance' && q !== 'stable'; syncCloud(); syncAccentsAttached(); },
     setClock(t) { mode = 'auto'; setClock(clamp(t, 0, DUSK_HOLD), true); save(); },
-    tick, nextRun, flash, updateAccents,
+    tick, nextRun, flash, clearFlash() { flashT = 0; },
   };
 })();
 Lighting.course('plaza');

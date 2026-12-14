@@ -188,7 +188,9 @@ const OverdriveUI=(()=>{
       <div>${t.lives} ♥ left · $${t.cash} cash · ${t.stars} ★ · Route code ${t.seed}</div></section>`;
   }
   function manifest(t){
-    return `<strong>Overdrive · Stage ${t.stops.length} · ${t.lives} ♥ · $${t.cash}</strong><div>${goal(t)} · Miss costs 1 life</div>`+Overdrive.manifest(t);
+    const boss = Overdrive.bossFx(t);
+    return `<strong>Overdrive · Stage ${t.stops.length} · ${t.lives} ♥ · $${t.cash}</strong><div>${goal(t)} · Miss costs 1 life</div>` +
+      (boss ? `<div class="od-boss-fx">${boss.name} · ${boss.desc}</div>` : '') + Overdrive.manifest(t);
   }
   let line;
   function hud(t,r){
@@ -231,10 +233,11 @@ const OverdriveUI=(()=>{
   .od-builds p{margin:0 0 10px;color:#c5cbeb;font-size:13px}
   .od-builds>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-bottom:12px}
   .od-builds button{font:600 13px/1.3 Inter,system-ui;text-align:left;background:#232744;color:#d9e5fc;border:1px solid #525675;padding:11px;border-radius:7px;display:flex;flex-direction:column}
-  .od-builds button strong{font-size:14px;color:#fff;margin-bottom:4px}
+  .od-builds button strong{font-size:14px;color:#fff;margin-bottom:4px;overflow-wrap:anywhere}
   .od-builds button span{font-size:12px;font-weight:800;color:#d6fe58;letter-spacing:.08em;margin-top:auto;padding-top:9px}
   .od-badges span{align-self:center;color:#d0d7ee;font-size:12px}
   @media(max-width:600px){.od-builds>div{grid-template-columns:repeat(2,minmax(0,1fr))}.od-builds button{padding:8px;font-size:12px}}
+  @media(max-width:360px){.od-builds>div{grid-template-columns:1fr}}
   .od-seed{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:10px;font-weight:800}
   #circuit .od-view .od-seed small{color:#c5cbeb;font-size:11px;text-transform:none;letter-spacing:0;font-weight:600;margin:1px 0}
   #od-seed{border:1px solid #615d8b;background:#0b1126;color:white;border-radius:8px;text-transform:uppercase;padding:8px 10px;width:10.7em;font:800 16px/1 Inter,system-ui}

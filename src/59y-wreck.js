@@ -19,6 +19,8 @@ const Wreck=(()=>{
   const venue=()=>activeCourse.id;
   const start=id=>{booked={id,stage:0}};
   const accept=r=>{
+    if (!r.last) CrashKit.carry();
+    if (r.last) delete booked.receipt;
     booked.stage=r.last?0:r.next;
     booked.panels=r.last?null:r.panels;
   };
@@ -321,10 +323,13 @@ const Wreck=(()=>{
     const line=res.last?(res.sum>old?(res.saved?'New event best':'Best this session'):'Best '+fmt(old)):
       res.hit?['Shortcut open · Next up, tip the shelf','Shelf down · Next up, jump the ramp'][stage()]:
       'Retry to change this take, or keep the current layout.';
+    if (id === 'barn' && res.last && !booked.receipt && res.sum > 0) {
+      booked.receipt = Premiere.appearance('barn-wreck', 4);
+    }
     const splits=[...done,res];
     const html=`<section class="tour-score take-report"><div><span>Three Takes, One Wreck · ${res.last?'Final score':'Take '+splits.length+' / 3'}</span><b>${fmt(res.sum)} pts</b></div>
       <div class="tour-splits">${takeGoals.map((_,i)=>`<div class="tour-split ${i===done.length?'now':''}">Take ${i+1}<b>${splits[i]?(splits[i].hit?'★ ':'')+fmt(splits[i].score+splits[i].bonus):'—'}</b></div>`).join('')}</div>
-      <div>${res.hit?'+'+fmt(res.bonus)+(res.perfect?' incl. 10,000 sweep':'')+' · ':''}${line}</div></section>`;
+      <div>${res.hit?'+'+fmt(res.bonus)+(res.perfect?' incl. 10,000 sweep':'')+' · ':''}${line}</div>${booked.receipt?'<div>'+booked.receipt+'</div>':''}</section>`;
     return {res,html};
   }
   const tally=m=>(m&1)+((m>>1)&1)+((m>>2)&1);

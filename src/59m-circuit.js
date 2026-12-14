@@ -337,7 +337,8 @@ const Circuit = (() => {
   function launch() {
     result = null;
     Mutators.force(trip.mods);
-    chooseRide((overdrive() && route().rentalRide) || route().ride, false);
+    const rental = overdrive() && route().rentalRide;
+    chooseRide(rental || route().ride, false, !!rental);
     chooseCourse(stop(index()).id, true, false);
     showLayer('title', false);
     startRun();
@@ -564,6 +565,8 @@ const Circuit = (() => {
       driveLaunch(result.trip);
       return {ok:true};
     },
+    get rentalRide(){return overdrive() && route().rentalRide},
+    get bossFx(){return overdrive() ? Overdrive.bossFx(route()) : null},
     get overdriveKit(){return overdrive()?Overdrive.stats(route()):null},
     overdriveMenu,get overdrive(){return overdrive()},get lives(){return route().lives},
     get nextLabel(){return result?.lost?'New run':result?.retry?(result.rewind?'Rewind stage':'Retry boss'):result?.won?'Go endless':'Pit stop'},
@@ -587,7 +590,7 @@ const Circuit = (() => {
     has, impact: Terminal.impact, bonuses: run=>engine().bonuses(trip.flight,run),
     get wreck(){return !!trip?.wreck},get active(){return !!trip;}, get open(){return modal.open;}, get leg(){return trip ? index()+1 : 0;},
     get result(){return result;}, get bank(){return bank();},
-    goalText,
+    goalText, shoot,
     onStart(){result=null;}, leave, finish, bind,
     pad(pad,pressed,just) {
       if (just(1)) back();

@@ -47,33 +47,40 @@ const Ghost = (() => {
   }
   function decodeV2(bytes, n) {
     const total = n * STRIDE;
+    if (bytes.length < total || bytes.length > total * 3) return null;
     const ints = new Int16Array(total);
     let idx = 0, p = 0;
     while (idx < total && p < bytes.length) {
       let zz = 0, shift = 0, b = 0;
-      do { b = bytes[p++]; zz |= (b & 0x7f) << shift; shift += 7; } while ((b & 0x80) && p < bytes.length);
+      do {
+        if (p >= bytes.length || shift >= 21) return null;
+        b = bytes[p++]; zz |= (b & 0x7f) << shift; shift += 7;
+      } while (b & 0x80);
+      if (shift > 7 && b === 0) return null;
       const d = (zz >>> 1) ^ -(zz & 1);
       const prev = idx >= STRIDE ? ints[idx - STRIDE] : 0;
+      if (Math.abs(prev + d) > 32767) return null;
       ints[idx++] = prev + d;
     }
-    if (idx !== total) return null;
+    if (idx !== total || p !== bytes.length) return null;
     const data = new Float32Array(total);
     for (let i = 0; i < total; i++) data[i] = (i % STRIDE) % 7 < 3 ? ints[i] / POS_SCALE : ints[i] / 32767;
     return data;
   }
   function decode(entry) {
     if (!entry || (entry.v !== FORMAT && entry.v !== FORMAT_V2) || entry.bodies !== BODIES) return null;
-    const rate = entry.rate || (entry.v === FORMAT_V2 ? RATE_V2 : RATE);
-    if (rate !== RATE && rate !== RATE_V2) return null;
+    const rate = entry.v === FORMAT_V2 ? RATE_V2 : RATE;
+    if (entry.rate !== rate || !Number.isInteger(entry.n) || entry.n < 2 || entry.n > rate * MAX_TIME + 1) return null;
+    if (typeof entry.frames !== 'string' || entry.frames.length > entry.n * STRIDE * 4) return null;
+    if (entry.peak != null && (!Array.isArray(entry.peak) || entry.peak.length !== 3 || !entry.peak.every(Number.isFinite))) return null;
     try {
       const bytes = fromB64(entry.frames);
       if (entry.v === FORMAT_V2) {
-        if (!Number.isInteger(entry.n) || entry.n < 2) return null;
         const data = decodeV2(bytes, entry.n);
         return data ? { ...entry, rate, data } : null;
       }
-      const raw = new Int16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength >> 1);
-      if (raw.length !== entry.n * STRIDE || entry.n < 2) return null;
+      if (bytes.byteLength !== entry.n * STRIDE * 2) return null;
+      const raw = new Int16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 2);
       const data = new Float32Array(raw.length);
       for (let i = 0; i < raw.length; i++) data[i] = (i % STRIDE) % 7 < 3 ? raw[i] / POS_SCALE : raw[i] / 32767;
       return { ...entry, rate, data };
@@ -204,7 +211,7 @@ const Ghost = (() => {
     const run = rec; rec = null;
     if (!run || run.frames.length < 2 || !(score > 0) || savedThisRun) return false;
     const k = key(), old = store[k];
-    if (old && (old.v === FORMAT || old.v === FORMAT_V2) && old.score >= score) return false;
+    if (old && old.score >= score && active) return false;
     const entry = { v: FORMAT_V2, build: '2.6', course: activeCourse.id, mode: isSafety() ? 'safety' : 'arcade', rate: RATE_V2, bodies: BODIES,
       n: run.frames.length, score, peak: run.peak, scores: isSafety() ? undefined : run.scores, savedAt: Date.now(), frames: encodeV2(run.frames) };
     const previous = store[k]; store[k] = entry;
