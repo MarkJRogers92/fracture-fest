@@ -62,6 +62,10 @@ const Mall = (() => {
   let bursts = [], dropMesh, lastTreadTime, flow = 0;
   const up = V3(0,1,0);
   const DROPS = 140, clock = { value: 0 }, ripple = { value: new THREE.Vector3(0, 0, -10) };
+  // Keep the recorded splash time available when scrubbing. Reduced
+  // motion holds the pool shader still and omits the flying droplets.
+  const stillPool = new THREE.Vector3(0, 0, -10);
+  const poolHit = { get value() { return settings.motion ? stillPool : ripple.value; } };
   function initDrops(group) {
     dropMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0),
       new THREE.MeshBasicMaterial({ color: 0xcafaff, transparent: true, opacity: 0.84, depthWrite: false }), DROPS);
@@ -141,8 +145,9 @@ const Mall = (() => {
     ripple.value.z = -10;
     for (const b of events) {
       const age = t - b.t;
-      if (settings.motion || age < 0 || age > 2.5) continue;
+      if (age < 0 || age > 2.5) continue;
       ripple.value.set(b.x, b.z, age);
+      if (settings.motion) continue;
       const a = b.particles;
       for (let i = 0; i < a.length && count < DROPS; i += 4) {
         const h = 0.05 + age * (a[i + 1] - 4.9 * age);
@@ -169,7 +174,7 @@ const Mall = (() => {
   function reset() { splashT = -Infinity; bursts = []; animate(0); Glass.reset(); }
   return {
     step, update, hit, reset, splash, enter,
-    setTreads(down, up) { treads = down; upTreads = up; }, initDrops, clock, ripple, animate, get bursts() { return bursts; },
+    setTreads(down, up) { treads = down; upTreads = up; }, initDrops, clock, ripple, poolHit, animate, get bursts() { return bursts; },
     get belt() { return belt; }, set belt(on) { belt = !!on; }, treadSpeed: TREAD_SPEED,
     get splashes() { return splashes; }, set splashes(n) { splashes = n; },
   };

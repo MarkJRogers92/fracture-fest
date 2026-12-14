@@ -13,8 +13,17 @@ async function checkSightlines() {
   const V3 = (...args) => new THREE.Vector3(...args);
   const world = new RAPIER.World(V3()), courseGroup = new THREE.Group(), propBodies = [];
   const source = require('node:fs').readFileSync(path.join(__dirname, '../../src/57a-director.js'), 'utf8');
+  // Breakaway fixtures are instanced outside courseGroup. They follow
+  // simulation time, which can differ from the edit and replay clocks.
+  const panel = new THREE.InstancedMesh(new THREE.BoxGeometry(.24,.24,.24), new THREE.MeshBasicMaterial(), 1);
+  const Cascade = { occluders:[panel], play(record, sim) {
+    const p = sim === record.crossing ? record.point : V3(12,12,12);
+    panel.setMatrixAt(0,new THREE.Matrix4().makeTranslation(p));
+    panel.boundingSphere=null;
+  }};
   const lens = require('node:vm').runInNewContext(source + '\ncrashLens', {
-    THREE, RAPIER, V3, world, courseGroup, camera:new THREE.PerspectiveCamera(),
+    THREE, RAPIER, V3, world, courseGroup, Cascade, camera:new THREE.PerspectiveCamera(),
+    Destruction:{occluders:[panel], update:(sim, events)=>Cascade.play(events[0],sim)},
     cartGroup:new THREE.Group(), propBodies, ORDER:['chest','head'],
     GRP:{WORLD:1}, groups:(a,b)=>(a<<16)|b, solidHit:()=>true, groundAt:()=>0
   });
@@ -56,6 +65,14 @@ async function checkSightlines() {
     const other=lens(pass,{id:'after',at:0});
     assert.ok(other && other.distanceTo(open)>1,'avoid recorded trolley crossing between quarter marks');
     courseGroup.remove(cart); propBodies.length=0;
+    for(const frame of pass) frame.sim=frame.time+5;
+    const record={crossing:5.25,point};
+    const fixture=lens(pass,{id:'after',at:0},{cascade:record});
+    assert.ok(fixture && fixture.distanceTo(open)>1,'keep a breakaway panel out of the shot at its recorded pose');
+    const wreckage=[{...record,pieces:[{}]}];
+    const broken=lens(pass,{id:'after',at:0},{wreckage});
+    assert.ok(broken && broken.distanceTo(open)>1,'avoid the tabletop after it breaks away from its collider');
+    assert.ok(pick().distanceTo(open)<.001,'do not carry breakaways over to other venues');
     world.createCollider(RAPIER.ColliderDesc.cuboid(20,10,.03).setTranslation(0,0,open.z+.18));
     world.step();
     assert.ok(pick().z < open.z-.14, 'keep the tripod back from the window frame');

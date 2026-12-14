@@ -4,7 +4,7 @@ function mallWater() {
   const water = std(0x149fba, 0.26, 0.1, { transparent: true, opacity: 0.77, depthWrite: false, envMapIntensity: 0.9 });
   water.onBeforeCompile = sh => {
     sh.uniforms.poolTime = Mall.clock;
-    sh.uniforms.poolHit = Mall.ripple;
+    sh.uniforms.poolHit = Mall.poolHit;
     sh.uniforms.poolCenter = { value: new THREE.Vector2(MALL_FOUNTAIN.x, MALL_FOUNTAIN.z) };
     sh.fragmentShader = 'uniform float poolTime; uniform vec3 poolHit; uniform vec2 poolCenter;\n' + sh.fragmentShader
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>

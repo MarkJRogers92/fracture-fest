@@ -175,10 +175,10 @@ function makeCrashReel(source) {
           const runUp = poses.slice(0, split);
           shot.leadUntil = poses[split].time;
           shot.lead = { ...shot, at: runUp[runUp.length >> 1].time, framing: 'track' };
-          shot.lead.eye = crashLens(runUp, shot.lead, source.course);
+          shot.lead.eye = crashLens(runUp, shot.lead, source);
         }
       }
-      shot.eye = crashLens(shot.lead ? poses.filter(f => f.time >= shot.leadUntil) : poses, shot, source.course);
+      shot.eye = crashLens(shot.lead ? poses.filter(f => f.time >= shot.leadUntil) : poses, shot, source);
     }
     // One display frame on the outgoing shot at the cut. Never interpolate
     // across a skip or trigger the sounds in the skipped stretch.
@@ -224,7 +224,7 @@ function makeCrashReel(source) {
 // Plan each tripod once, on entry into the reel. Props and the cart are tested
 // at their recorded transforms, not their resting positions in the physics world.
 // showFrame installs the actual first pose immediately after making the edit.
-function crashLens(poses, shot, course) {
+function crashLens(poses, shot, { course, cascade, wreckage } = {}) {
   const chest = (frame, part = 'chest') => V3().fromArray(frame.transforms, 7 * (2 + ORDER.indexOf(part)));
   const frame = poses.find(f => f.time >= shot.at) || poses.at(-1);
   const center = chest(frame), travel = center.clone().sub(chest(poses[0]));
@@ -234,7 +234,20 @@ function crashLens(poses, shot, course) {
   if (debris) center.lerp(debris, .73);
   const stunt = shot.id === 'stunt' || shot.id === 'rebound';
   const air = shot.id === 'apex' || stunt, bounce = shot.id === 'after' || shot.id === 'roll';
-  const ray = new THREE.Raycaster(), roots = [courseGroup, cartGroup];
+  const ray = new THREE.Raycaster(), roots = [cartGroup], hits = [];
+  // Breakaway fixtures are batched directly under the scene. Follow their
+  // recorded movement through the shot, including any toppled panels.
+  if (cascade) roots.push(...Cascade.occluders);
+  const hasPieces = wreckage?.some(event => event.pieces?.length);
+  // In a breakaway insert the debris itself is the subject.
+  if (hasPieces && !debris) roots.push(...Destruction.occluders);
+  // As with the live camera, ignore the terrain beyond the course. Test
+  // the moving obstructions first, before the large merged scenery meshes.
+  for (const node of courseGroup.children) {
+    if (node.name === 'backdrop') continue;
+    if (node.userData.static && !node.geometry.boundingBox) node.geometry.computeBoundingBox();
+    roots.push(node);
+  }
   ray.camera = camera;
   // The live camera can fade brushes or look through a pane. The edit has
   // other angles to choose from, so keep those out of the foreground too.
@@ -255,7 +268,12 @@ function crashLens(poses, shot, course) {
     const line = target.clone().sub(eye), distance = line.length();
     if (distance < 1.7) return false;
     ray.set(eye, line.divideScalar(distance)); ray.far = distance - .16;
-    return !ray.intersectObjects(roots, true).some(foreground.size ? obscures : solidHit);
+    for (const root of roots) {
+      if (!root.visible) continue;
+      hits.length = 0;
+      if (ray.intersectObject(root, true, hits).some(foreground.size ? obscures : solidHit)) return false;
+    }
+    return true;
   };
   // Try shoulders in pairs, then get above a crowded landing. If nothing
   // works, keep the original chase angle for the whole shot. No flickering.
@@ -283,14 +301,18 @@ function crashLens(poses, shot, course) {
     framing === 'wide' ? [2.75, -2.75, 2.15, -2.15, 1.54, -1.54] : [1.21, -1.21, 1.93, -1.93, 2.45, -2.45];
   const radius = framing === 'wide' ? 6.4 : framing === 'track' ? 3.45 : framing === 'side' ? 4.35 :
     shot.finale && shot.id !== 'hit' ? 4.05 : stunt ? 3.05 : air ? 3.7 : 3.15;
-  for (const turn of turns) {
+  // One final higher pair can see over a row of kiosks or a tumbling
+  // tabletop when both shoulders and the reverse angles are obstructed.
+  for (const [index, turn] of turns.concat(1.42, -1.42).entries()) {
+    const elevated = index >= turns.length;
+    const reach = elevated ? radius * .9 : radius;
     const yaw = direction + (air || bounce ? -turn : turn);
-    const eye = center.clone().add(V3(Math.sin(yaw) * radius, 0, Math.cos(yaw) * radius));
+    const eye = center.clone().add(V3(Math.sin(yaw) * reach, 0, Math.cos(yaw) * reach));
     if (course && COURSES[course]?.trip) eye.z = Math.min(eye.z, 26.6);
     if (course === 'bowling') eye.z = Math.min(eye.z, 15.8);
     if (course === 'barn' || course === 'trampoline' || course === 'furniture') eye.z = Math.min(eye.z, 22.8);
     const high = framing === 'wide' || framing === 'wreck' || shot.id === 'finale' || bounce || Math.abs(turn) > 2;
-    eye.y = Math.max(groundAt(eye.x, eye.z) + .42, center.y + (high ? 2.1 : air ? -1.45 : -.96));
+    eye.y = Math.max(groundAt(eye.x, eye.z) + .42, center.y + (elevated ? 3.5 : high ? 2.1 : air ? -1.45 : -.96));
     // A clear centre ray can still put the edge of the picture inside
     // the airport's window frame. Leave room around the lens as well.
     if (world.intersectionWithShape(eye, upright, clearance, undefined, walls)) continue;
@@ -298,11 +320,14 @@ function crashLens(poses, shot, course) {
     if (world.castRay(new RAPIER.Ray(center, dir.divideScalar(len)), len + .15, true, undefined, walls)) continue;
     if (!debris && !clearsPath(eye)) continue;
     if (samples.every(f => {
+      if (cascade) Cascade.play(cascade, f.sim);
       restoreProp(cartGroup, f, 1);
       propBodies.forEach(({ mesh }, i) => {
         restoreProp(mesh, f, 2 + ORDER.length + i);
         mesh.visible = f.visibleProps[i];
       });
+      // Loose pieces can land on a moving surface, so restore the deck first.
+      if (hasPieces) Destruction.update(f.sim, wreckage);
       return debris ? clear(eye, debris) : clear(eye, chest(f)) && clear(eye, chest(f, 'head'));
     })) return eye;
   }

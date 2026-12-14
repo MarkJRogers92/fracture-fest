@@ -508,6 +508,9 @@ const Cascade = (() => {
       }
     }
     for(const m of pools){
+      // InstancedMesh caches its raycast bounds across setMatrixAt calls.
+      // Recompute lazily on the next replay camera query.
+      m.boundingSphere=null;
       m.visible=m.count>0;
       m.instanceMatrix.needsUpdate=true;
       m.instanceColor.needsUpdate=true;
@@ -531,5 +534,5 @@ const Cascade = (() => {
     }
     return `<details class="ff-claim"><summary>Property damage <b>$${fmt(ticket.total)}</b></summary><div class="bill-list">${room}${ticket.best>1?'<b>Best chain · '+ticket.best+' linked</b>':''}${Array.from(rows,([name,r])=>`<div><span>${name} × ${r.count}</span><b>$${fmt(r.cost)}</b></div>`).join('')}<small>Separate from your hospital bill and score. Hit the yellow lightning signs to chain more damage.</small></div></details>`;
   }
-  return { reset, step, impact, hide, snapshot, play, update, report, bindCabins, sideDoor };
+  return { reset, step, impact, hide, snapshot, play, update, report, bindCabins, sideDoor, occluders:pools };
 })();

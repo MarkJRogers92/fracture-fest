@@ -440,6 +440,8 @@ const Destruction = (() => {
     }
     deform(current);
     for (const mesh of pools) {
+      // The same pool can move into a replay camera's view on a seek.
+      mesh.boundingSphere = null;
       mesh.visible = mesh.count > 0;
       if (mesh.visible) mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true;
     }
@@ -452,5 +454,5 @@ const Destruction = (() => {
     });
     return { targets, count: blocks.count + clothes.count + sheets.count + rounds.count, limit: LIMIT + CLOTH + SHEETS + ROUNDS, damage: shown?.amount || 0 };
   }
-  return { reset, beforeStep, hit, flush, update, link, info, get events() { return events; } };
+  return { reset, beforeStep, hit, flush, update, link, info, occluders: pools, get events() { return events; } };
 })();

@@ -26,6 +26,12 @@ const html = process.env.FF_TEST_HTML || path.resolve(__dirname, '../../index.ht
     // how far the water's clock moves over one second of frames
     const flow = page => page.evaluate(() => { const a = FF.Mall.clock.value; FF.advance(1, 30, false); return FF.Mall.clock.value - a; });
 
+    const splash = page => page.evaluate(() => {
+      FF.Mall.splash({x:1,z:11},6);
+      FF.Mall.animate(FF.G.simT + .2);
+      return { age:FF.Mall.ripple.value.z, shader:FF.Mall.poolHit.value.z };
+    });
+
     const page = await open(false);
     assert.equal(await page.evaluate(() => FF.course.id), 'mall');
     const title = await flow(page);
@@ -40,6 +46,8 @@ const html = process.env.FF_TEST_HTML || path.resolve(__dirname, '../../index.ht
     assert.equal(await page.evaluate(() => FF.G.state), 'aim');
     const aim = await flow(page);
     assert.ok(aim > 0.9 && aim < 1.1, `and while aiming (${aim})`);
+    const hit = await splash(page);
+    assert.ok(hit.age > 0 && hit.shader === hit.age, 'the pool follows the recorded splash');
     await page.close();
 
     const still = await open(true);
@@ -47,6 +55,8 @@ const html = process.env.FF_TEST_HTML || path.resolve(__dirname, '../../index.ht
     await still.click('#practice-open');
     await still.click('#scout-open');
     assert.equal(await flow(still), 0, 'and in Course Scout');
+    const reduced = await splash(still);
+    assert.ok(reduced.age > 0 && reduced.shader < 0, 'reduced motion preserves the hit without animating the pool');
     await still.close();
 
     assert.deepEqual(errors, []);
