@@ -1,0 +1,50 @@
+{
+ "id": "01a272f1-b1b8-7309-a53a-8c3aab846a86",
+ "type": "text-to-3d-preview",
+ "mode": "preview",
+ "name": "",
+ "model_type": "standard",
+ "seed": 3527435103,
+ "prompt": "Stylized cartoon video game prop, chunky toy-like proportions, clean simple shapes, bright saturated colors, single object. A hospital gurney stretcher with a thin white mattress, chrome frame, folding side rails, four caster wheels and an IV pole with a hanging fluid bag.",
+ "texture_prompt": "",
+ "texture_image_url": "",
+ "status": "SUCCEEDED",
+ "created_at": 1797224774310,
+ "progress": 100,
+ "started_at": 1797224774316,
+ "finished_at": 1797224809986,
+ "model_urls": {
+  "glb": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-b1b8-7309-a53a-8c3aab846a86/output/model.glb?Expires=1797484009&Signature=PCykW-R-bKVw64kgPaSYOI3uhbDgb~tnoY2lyJ59COviED6Xi22O8-TimOMQ6L7idurHcsS-c5E9VPiXSwWRXBxRVMCvVc5r2YoyCSIueIZDiK9eGMoGhBMKq0xdIVymkW5-DBVMl8ZUusTBWZwurvt~jofVUrdKgzvcsZLBkd4dXSmX5dDxXswiGGtcWeRXTxVgoQpZEHx7RiVZLhS9ZttX5uTBlRNG7y7yx1EIYi5Wc9zeKspX4aCiw3vhAxN9YJQaOAri8eRocP57bghno7S2HX~glkmsRGvVxNFFfNBhdy-32y5MK3~Kcc5uwM8wpwDjEoCLHqAdwbmnNJNpwQ__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "fbx": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-b1b8-7309-a53a-8c3aab846a86/output/model.fbx?Expires=1797484009&Signature=UZD4n0OqFivSC8GSaKx3t8go6Qiwa~QYB5mVs1EFBALwMA0UCo3KDsHg5ZhFsAucF4cYS0c5uPsIX3Z9-jgeowA-iWb2pyu2xeXuyXBcX-LQRK7cXwornPiF11SdVucoek0dqirzzy-P6F0Bjk-9F3pxz9ktlX9sctir3ju50SffOmDInovDe3j5dA5VvJ9Ym0AK0yqQ7zrFeFyt2fpzYBUmkvlWJwT8TJrFwrLfX891UuWPSm1tAqZloIExxQGHDBpYf7rBlPqgpn2octUPGCuSoCxv-6KWyN0~w2hD5MGGRoCtbnZ9Dn2~wjc2ljquzVDNMnyv~WG6mhtjWBHldw__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "usdz": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-b1b8-7309-a53a-8c3aab846a86/output/model.usdz?Expires=1797484009&Signature=kMTUWJS~JPcHlRoEV0LOYlM--ocg63C4tEhUbLr6F67HMWdzUi3y0s20SsZ0aSRuaL8iRbTa9b-J6IOVhtPIv5Pmwlxf32hgbOTBu6M1BYzlUOUFBPrqaKjE-vbBdDaimXGMEv0dGnSXNvEohsMrR3mp-pBES5UCosVA7n0czXxMVFDw8AYU3jDs~-VCnHeG7TbTs2WuhI7xPmNDkDhddjSvcdjpu25yIGtE7NtVovJl7p2jNOT475umCuTLZFDFOjoZpJsERqBG7Fohv5afXk~4mYEtPXlXI7JntMzZkxL-dSMs2oQzr52khy-Cl0Y-YMLYnFRlJEUG3VHgORyL6g__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "obj": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-b1b8-7309-a53a-8c3aab846a86/output/model.obj?Expires=1797484009&Signature=C7Sn~xI8xvA4qn05EWUSu70Vp1RwqvW0shRpalmWPmAUCgZxzaGLGRBdj0JQGd5p71DiI1s8LSr1MTdt3869DUrK28crvVXWW4S~BkmSSOoESg4JauSX93qDl-TyJcYnLKBplKxLsh3IL815wtdt5wmxb5wjjJcGTl-N~EtXhR0BxQ-All92OqZCSmwyaMvQC6rNNHVz~Ji2CHJbPxGRI6kVrDn2Bi~9gVZZsU8ZX-XAph94xIx7~oF84YqOnf-PBZ8eQbFl39~zom0KQ-E7J1fh5Zml-3MPIs6zP9mHgOEVCtz7FxUViFbsfWuHq07wPt6FX-AnlXJor~jO~JRyyQ__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "stl": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-b1b8-7309-a53a-8c3aab846a86/output/model.stl?Expires=1797484009&Signature=aHXHMgQa-57cSBDZOoI3q3tDuYXPeInZlFSOZUMeNoJ6-cQrykZkBm1d50AZl~N9xdmW9f1GZRU4gdu8iRT5zA8UxwumgaIhxLXc1BUvipL72mlqSny1xFQHUyJ55xfaDvJDDJZ9rRS2xuqgO2i2JRe~GxzESqxVu~Lq7zfmT2jKtC9JidK9LN2~llXcqxZdeQUf9nyLwW5nYIpu51lLLNMeuZF9Up5OowLCs-iH7rrCR-996Khh-dpSj5wbjwcjEFMGjA5Mq1mjvW68Zo20s0oOXllEe7NXIimTlB~i94TW3XFNGj6d09miBhBhw~6lzmeIADctj0iY4inuVcR9Ug__&Key-Pair-Id=K1VGYTHIYLM9UM"
+ },
+ "thumbnail_url": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-b1b8-7309-a53a-8c3aab846a86/output/preview.png?Expires=1797484009&Signature=K3w0rFw8~cDaYtBDsdIzG8l-lTXIYGFQJMgAX9GyK5KU0apWZ5bP0yIXZSCfhBYcSAgsxi0umGfcZp7~bH1n4HBRnRocv0GMknm0MLiF83EaLSBXwZSS82dxlIECAhJ5kxoI9vBtutPCkN9ShEQHZ3yNxltq7awpLUK5UyFQBzGdjjxnMOn70MM5oEgIuZ04Yp9OhM9pYBwXxQD~KimJQcfmrv4RWag-6SEPHjJoSikL2p0Azrn5ae7i1xRxo7biOrckcQyJJlw4w7YrL~RwSDlVBvI7wIfauZjvTQNr5rWdh58nPVHb1ifXiU~c0hpVsA53VEJZ6tLWm6m5ZrvfeA__&Key-Pair-Id=K1VGYTHIYLM9UM",
+ "texture_urls": [],
+ "consumed_credits": 20,
+ "task_error": null,
+ "expires_at": 1797484009986,
+ "input": {
+  "ai_model": "latest",
+  "mode": "preview",
+  "prompt": "Stylized cartoon video game prop, chunky toy-like proportions, clean simple shapes, bright saturated colors, single object. A hospital gurney stretcher with a thin white mattress, chrome frame, folding side rails, four caster wheels and an IV pole with a hanging fluid bag.",
+  "should_remesh": true,
+  "target_polycount": 10000,
+  "topology": "triangle"
+ },
+ "output": {
+  "seed": 3527435103,
+  "model_urls": {
+   "fbx": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-b1b8-7309-a53a-8c3aab846a86/output/model.fbx?Expires=1797484009&Signature=UZD4n0OqFivSC8GSaKx3t8go6Qiwa~QYB5mVs1EFBALwMA0UCo3KDsHg5ZhFsAucF4cYS0c5uPsIX3Z9-jgeowA-iWb2pyu2xeXuyXBcX-LQRK7cXwornPiF11SdVucoek0dqirzzy-P6F0Bjk-9F3pxz9ktlX9sctir3ju50SffOmDInovDe3j5dA5VvJ9Ym0AK0yqQ7zrFeFyt2fpzYBUmkvlWJwT8TJrFwrLfX891UuWPSm1tAqZloIExxQGHDBpYf7rBlPqgpn2octUPGCuSoCxv-6KWyN0~w2hD5MGGRoCtbnZ9Dn2~wjc2ljquzVDNMnyv~WG6mhtjWBHldw__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "glb": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-b1b8-7309-a53a-8c3aab846a86/output/model.glb?Expires=1797484009&Signature=PCykW-R-bKVw64kgPaSYOI3uhbDgb~tnoY2lyJ59COviED6Xi22O8-TimOMQ6L7idurHcsS-c5E9VPiXSwWRXBxRVMCvVc5r2YoyCSIueIZDiK9eGMoGhBMKq0xdIVymkW5-DBVMl8ZUusTBWZwurvt~jofVUrdKgzvcsZLBkd4dXSmX5dDxXswiGGtcWeRXTxVgoQpZEHx7RiVZLhS9ZttX5uTBlRNG7y7yx1EIYi5Wc9zeKspX4aCiw3vhAxN9YJQaOAri8eRocP57bghno7S2HX~glkmsRGvVxNFFfNBhdy-32y5MK3~Kcc5uwM8wpwDjEoCLHqAdwbmnNJNpwQ__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "obj": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-b1b8-7309-a53a-8c3aab846a86/output/model.obj?Expires=1797484009&Signature=C7Sn~xI8xvA4qn05EWUSu70Vp1RwqvW0shRpalmWPmAUCgZxzaGLGRBdj0JQGd5p71DiI1s8LSr1MTdt3869DUrK28crvVXWW4S~BkmSSOoESg4JauSX93qDl-TyJcYnLKBplKxLsh3IL815wtdt5wmxb5wjjJcGTl-N~EtXhR0BxQ-All92OqZCSmwyaMvQC6rNNHVz~Ji2CHJbPxGRI6kVrDn2Bi~9gVZZsU8ZX-XAph94xIx7~oF84YqOnf-PBZ8eQbFl39~zom0KQ-E7J1fh5Zml-3MPIs6zP9mHgOEVCtz7FxUViFbsfWuHq07wPt6FX-AnlXJor~jO~JRyyQ__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "stl": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-b1b8-7309-a53a-8c3aab846a86/output/model.stl?Expires=1797484009&Signature=aHXHMgQa-57cSBDZOoI3q3tDuYXPeInZlFSOZUMeNoJ6-cQrykZkBm1d50AZl~N9xdmW9f1GZRU4gdu8iRT5zA8UxwumgaIhxLXc1BUvipL72mlqSny1xFQHUyJ55xfaDvJDDJZ9rRS2xuqgO2i2JRe~GxzESqxVu~Lq7zfmT2jKtC9JidK9LN2~llXcqxZdeQUf9nyLwW5nYIpu51lLLNMeuZF9Up5OowLCs-iH7rrCR-996Khh-dpSj5wbjwcjEFMGjA5Mq1mjvW68Zo20s0oOXllEe7NXIimTlB~i94TW3XFNGj6d09miBhBhw~6lzmeIADctj0iY4inuVcR9Ug__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "usdz": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-b1b8-7309-a53a-8c3aab846a86/output/model.usdz?Expires=1797484009&Signature=kMTUWJS~JPcHlRoEV0LOYlM--ocg63C4tEhUbLr6F67HMWdzUi3y0s20SsZ0aSRuaL8iRbTa9b-J6IOVhtPIv5Pmwlxf32hgbOTBu6M1BYzlUOUFBPrqaKjE-vbBdDaimXGMEv0dGnSXNvEohsMrR3mp-pBES5UCosVA7n0czXxMVFDw8AYU3jDs~-VCnHeG7TbTs2WuhI7xPmNDkDhddjSvcdjpu25yIGtE7NtVovJl7p2jNOT475umCuTLZFDFOjoZpJsERqBG7Fohv5afXk~4mYEtPXlXI7JntMzZkxL-dSMs2oQzr52khy-Cl0Y-YMLYnFRlJEUG3VHgORyL6g__&Key-Pair-Id=K1VGYTHIYLM9UM"
+  },
+  "thumbnail_url": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-b1b8-7309-a53a-8c3aab846a86/output/preview.png?Expires=1797484009&Signature=K3w0rFw8~cDaYtBDsdIzG8l-lTXIYGFQJMgAX9GyK5KU0apWZ5bP0yIXZSCfhBYcSAgsxi0umGfcZp7~bH1n4HBRnRocv0GMknm0MLiF83EaLSBXwZSS82dxlIECAhJ5kxoI9vBtutPCkN9ShEQHZ3yNxltq7awpLUK5UyFQBzGdjjxnMOn70MM5oEgIuZ04Yp9OhM9pYBwXxQD~KimJQcfmrv4RWag-6SEPHjJoSikL2p0Azrn5ae7i1xRxo7biOrckcQyJJlw4w7YrL~RwSDlVBvI7wIfauZjvTQNr5rWdh58nPVHb1ifXiU~c0hpVsA53VEJZ6tLWm6m5ZrvfeA__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "alpha_thumbnail_url": null,
+  "texture_urls": [],
+  "face_count": 10000
+ }
+}
