@@ -4,7 +4,8 @@
 // newer-version codes are refused and leave B's friends list as it was.
 // 1.57: two live WebGL titles in the same headless browser can starve the
 // second player's shader compilation. Give each player a separate browser,
-// like two devices. Both scenes run, with the same timeouts and checks.
+// like two devices. Pause the 3D title loops after boot so the two software
+// renderers cannot starve the board's DOM events on a CI runner.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const http = require('node:http');
@@ -37,6 +38,7 @@ async function player(browser, bests, errors) {
   }, [SETTINGS, bests]);
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 180000 });
   await page.waitForFunction(() => window.FF && FF.G.state === 'title', null, { timeout: 180000 });
+  await page.evaluate(() => { FF.manualFrames = true; });
   await page.click('#more-modes');
   await page.click('#pick-day');
   const more = page.locator('.daily-shift [aria-controls="daily-more"]');
