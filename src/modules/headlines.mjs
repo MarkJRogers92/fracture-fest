@@ -41,7 +41,7 @@ export function edition(r,score){
  ].filter(Boolean);
  return bits[r.finales.length?0:Math.abs(score)%bits.length];
 }
-export function parseDare(code,chairs,courses,modIds,slotCount){
+export function parseDare(code,chairs,courses,modIds,slotCount,propCount=4){
   if(typeof code!=='string'||code.length>780||!/^#ff190=[a-zA-Z0-9_-]+$/.test(code))return null;
   try{
     const p=JSON.parse(atob(code.slice(7).replace(/-/g,'+').replace(/_/g,'/')));
@@ -54,7 +54,7 @@ export function parseDare(code,chairs,courses,modIds,slotCount){
     }
     if(!['score','bill'].includes(kind)||!courses.includes(c)||!chairs.includes(ride)||(c==='ramp'&&ride!=='wheelchair')||![1,0].includes(theme))return null;
     if(!Array.isArray(mods)||mods.length>modIds.length||mods.some(m=>!modIds.includes(m))||new Set(mods).size!==mods.length)return null;
-    if(!Array.isArray(dress)||dress.length!==slotCount(c)||dress.some(n=>!Number.isInteger(n)||n<0||n>3))return null;
+    if(!Array.isArray(dress)||dress.length!==slotCount(c)||dress.some(n=>!Number.isInteger(n)||n<0||n>=propCount))return null;
     return {kind,c,ride,mods,dress,theme,goal};
   }catch{return null}
 }

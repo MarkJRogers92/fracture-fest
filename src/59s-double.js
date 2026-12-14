@@ -417,7 +417,9 @@ const DoubleTake = (() => {
     const delta=saved.damage-b.damage;
     const percent=Math.round(100*delta/saved.damage);
     const fraction=delta/saved.damage;
-    const credits=fraction>=.75?10:fraction>=.4?6:fraction>0?3:0;
+    const base=fraction>=.75?10:fraction>=.4?6:fraction>0?3:0;
+    const extra=dedicated?Premiere.bonus('save',base):0;
+    const credits=base+extra;
     RescueKit.result(b,saved);
     const paid=Gear.grant(Math.max(0,credits-saved.paid));
     saved.paid=Math.max(saved.paid,credits);
@@ -426,7 +428,7 @@ const DoubleTake = (() => {
     $('dt-percent').textContent=percent===0?'Same damage':Math.abs(percent)+'% '+(percent>0?'less':'more')+' damage';
     $('dt-was').textContent='Original · '+saved.damage;
     $('dt-now').textContent='Rescue · '+b.damage;
-    $('dt-pay').textContent=(b.grade||'No hard contact')+' · '+(paid?'+'+paid+' gear credits':saved.paid?'Best reward kept · '+saved.paid+' credits':'Reduce damage for gear credits');
+    $('dt-pay').textContent=(b.grade||'No hard contact')+' · '+(paid?'+'+paid+' gear credits':saved.paid?'Best reward kept · '+saved.paid+' credits':'Reduce damage for gear credits')+(extra&&paid?' · Tonight on FF TV (+50%)':'');
     $('dt-live').hidden=true;$('dt-end').hidden=false;
     $('dt-play').textContent=b.compare?'Pause replay':'Replay both';
     $('dt-retry').focus({preventScroll:true});

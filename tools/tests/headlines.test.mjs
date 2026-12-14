@@ -21,3 +21,9 @@ test('Finisher thresholds and Gazette headlines use the completed run',()=>{
  run.property.total++;run.injuries.push({});run.finales=matches();
  assert.deepEqual(run.finales,['The 401(k)','All Sales Final']);assert.match(edition(run,1300),/401/);
 });
+
+test('Challenge links accept only the props offered by the game, including springboards and barrels',()=>{
+  const share=dress=>parseDare(encodeDare(['score','plaza','cart',[],dress,0,1500]),['cart'],['plaza'],[],()=>3,6);
+  assert.deepEqual(share([4,5,0]).dress,[4,5,0]);
+  assert.equal(share([4,6,0]),null);
+});

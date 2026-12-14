@@ -242,7 +242,7 @@ const Bowling = (() => {
     });
   }
   function launch() {
-    const wood = ramp => std(0xffffff,.4,.04,{map:maple(ramp),envMapIntensity:.53});
+    const wood = ramp => std(0xffffff,.62,.04,{map:maple(ramp), roughnessMap: PBR.woodGrain, bumpMap: PBR.woodGrain, bumpScale: 0.01, envMapIntensity:.72});
     parkSurface(-HALF,HALF,-30,LIP,2,81,(x,z)=>rampY(z),wood(true),surf.approach,true);
     // Flat lanes share a single collider. Keep the adjacent carpet surface outside them.
     staticBox(0,-.25,-6.5,22,.25,23.5,surf.lane);

@@ -48,7 +48,14 @@ const Destruction = (() => {
     }
   }
 
-  const LIMIT = 128, CLOTH = 24, mat = std(0xffffff, 0.76);
+  const LIMIT = 128, CLOTH = 24, SHEETS = 32;
+  const wreckTex = typeof makeTex === 'function' ? makeTex(128, 128, (g, w, h) => {
+    g.fillStyle = '#eceef2'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = 'rgba(28,36,48,0.22)'; g.lineWidth = 4; g.strokeRect(2, 2, w - 4, h - 4);
+    for (let y = 16; y < h; y += 22) { g.fillStyle = 'rgba(20,28,38,0.08)'; g.fillRect(6, y, w - 12, 3); }
+    for (let i = 0; i < 160; i++) { g.fillStyle = i % 2 ? 'rgba(255,255,255,0.16)' : 'rgba(20,24,30,0.1)'; g.fillRect((i * 37) % w, (i * 53) % h, 2, 2); }
+  }) : null;
+  const mat = std(0xffffff, 0.72, 0.04, wreckTex ? { map: wreckTex } : {});
   function pool(geometry, max) {
     const mesh = new THREE.InstancedMesh(geometry, mat, max);
     mesh.name = 'wreckage';
@@ -64,6 +71,8 @@ const Destruction = (() => {
   for (const [x, y] of [[0, 0.4], [0.18, 0.5], [0.5, 0.31], [0.39, 0.12], [0.25, 0.2], [0.28, -0.5],
     [-0.28, -0.5], [-0.25, 0.2], [-0.39, 0.12], [-0.5, 0.31], [-0.18, 0.5]]) shirt.lineTo(x, y);
   const clothes = pool(new THREE.ExtrudeGeometry(shirt, { depth: 1, bevelEnabled: false }).translate(0, 0, -0.5).rotateX(-Math.PI / 2), CLOTH);
+  const sheetGeo = new THREE.BoxGeometry(1, 1, 1);
+  const sheets = pool(sheetGeo, SHEETS);
 
   // Bake a flight, a short rebound and a level resting pose for each piece.
   // The private stream never advances the course layout or the injury dice.
@@ -73,11 +82,11 @@ const Destruction = (() => {
     const { kind, w, h, d, color } = spec, force = perk ? 1.45 : 1;
     const yaw = new THREE.Euler().setFromQuaternion(q, 'YXZ').y;
     const palette = [0xf34c50, 0xf6c336, 0x179b99, 0x4284d9, 0xfff7dd, 0x793bad];
-    function add(x, y, z, width, height, depth, tint, cloth = false) {
+    function add(x, y, z, width, height, depth, tint, cloth = false, sheet = false) {
       const from = V3(x, y, z).applyQuaternion(q).add(at);
       const vx = force * range(-2.55, 2.55) + velocity.x * 0.23;
       const vz = force * range(-2.2, 2.2) + velocity.z * 0.23;
-      const vy = force * range(1.1, cloth ? 5.2 : 3.25);
+      const vy = force * range(1.1, cloth || sheet ? 5.0 : 3.25);
       // The horizontal speed decays in flight and on the bounce.
       const travel = t => t * (1 - 0.26 * t);
       let land = 0.6, floor = 0;
@@ -88,7 +97,7 @@ const Destruction = (() => {
         floor += height / 2 + 0.008 + pieces.length * 0.0009;
         land = (vy + Math.sqrt(vy * vy + 19.62 * Math.max(0, from.y - floor))) / 9.81;
       }
-      pieces.push({ from, vx, vy, vz, land, floor, cloth, turn: range(-11, 11),
+      pieces.push({ from, vx, vy, vz, land, floor, cloth, sheet, turn: range(-11, 11),
         yaw, tilt: range(-9, 9), size: V3(width, height, depth), color: new THREE.Color(tint) });
     }
     if (kind === 'bench') {
@@ -109,6 +118,7 @@ const Destruction = (() => {
         add(0, y, 0, w, 0.055, d, 0xffefcc);
         for (let j = 0; j < 3; j++) add((j - 1) * 0.37, y + 0.14, 0, 0.33, 0.22, 0.38, [0x168083, 0xda234d, 0xd4a64b][(i + j) % 3]);
       }
+      for (let i = 0; i < 5; i++) add(0, 0.2, 0, 0.24, 0.008, 0.32, palette[i % palette.length], false, true);
       for (const side of [-1, 1]) add(side * w / 2, 0, 0, h, 0.045, d, color);
       add(0, 0, d / 2, w, 0.06, h, color);
     } else if (kind === 'luggage') {
@@ -131,14 +141,15 @@ const Destruction = (() => {
   const kicked = new Set();
   const chainMode = () => RUN?.style && !Circuit.stunt && !LaneParty.active;
   function scatter(at, impulse, velocity) {
-    let budget = Math.min(18, impulse * .4);
+    const scatterScale = RUN.bossFx?.mod.scatter ?? 1;
+    let budget = Math.min(18, impulse * .4) * scatterScale;
     for (const {b, pr} of propBodies) {
       if (!pr.fragile || kicked.has(b) || !b.isDynamic() || !b.isEnabled()) continue;
       const p = b.translation(), dx = p.x-at.x, dy = p.y-at.y, dz = p.z-at.z;
       const d = Math.hypot(dx,dy,dz);
       if (d < .02 || d > 1.65) continue;
       point.set(dx/d + velocity.x*.05, .5 + Math.max(0,dy/d), dz/d + velocity.z*.08).normalize();
-      const push = Math.min(budget,b.mass()*2.6*(1-d/2));
+      const push = Math.min(budget,b.mass()*2.6*(1-d/2)*scatterScale);
       b.applyImpulse(point.multiplyScalar(push), true);
       kicked.add(b);
       RUN.scattered++;
@@ -265,20 +276,21 @@ const Destruction = (() => {
       for (const { fragile: f } of STATIC) if (f) f.mesh.visible = true;
       visibleLog = log;
     }
-    if (!log.length && !shown && !blocks.count && !clothes.count) return;
+    if (!log.length && !shown && !blocks.count && !clothes.count && !sheets.count) return;
     let current = null;
-    blocks.count = clothes.count = 0;
+    blocks.count = clothes.count = sheets.count = 0;
     for (const event of log) {
       const age = t - event.t;
       if (event.mesh) event.mesh.visible = age < 0;
       if (age < 0) continue;
       if (!event.mesh) { current = event; continue; }
       for (const p of event.pieces) {
-        const mesh = p.cloth ? clothes : blocks;
+        const mesh = p.cloth ? clothes : p.sheet ? sheets : blocks;
         if (mesh.count === mesh.instanceMatrix.count) continue;
         const u = Math.min(age, p.land), travel = u * (1 - 0.26 * u);
         const bounce = clamp((age - p.land) / 0.24, 0, 1);
-        const y = u < p.land ? p.from.y + u * (p.vy - 4.905 * u) : p.floor + bounce * (1 - bounce) * 0.28;
+        const flutter = p.sheet && u < p.land ? Math.sin(u * 14 + p.yaw) * 0.14 : 0;
+        const y = u < p.land ? p.from.y + u * (p.vy - 4.905 * u) + flutter : p.floor + bounce * (1 - bounce) * 0.28;
         point.set(p.from.x + p.vx * travel, y, p.from.z + p.vz * travel);
         const roll = Math.sin(Math.PI * u / p.land);
         rot.setFromEuler(spin.set(p.tilt * 0.38 * roll, p.yaw + p.turn * (u + bounce * 0.08), p.turn * 0.2 * roll));
@@ -286,7 +298,7 @@ const Destruction = (() => {
       }
     }
     deform(current);
-    for (const mesh of [blocks, clothes]) {
+    for (const mesh of [blocks, clothes, sheets]) {
       mesh.visible = mesh.count > 0;
       if (mesh.visible) mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true;
     }
@@ -297,7 +309,7 @@ const Destruction = (() => {
       const { x, y, z } = b.translation();
       return { kind: spec.kind, x, y, z, visible: mesh.visible, solid: b.isEnabled() };
     });
-    return { targets, count: blocks.count + clothes.count, limit: LIMIT + CLOTH, damage: shown?.amount || 0 };
+    return { targets, count: blocks.count + clothes.count + sheets.count, limit: LIMIT + CLOTH + SHEETS, damage: shown?.amount || 0 };
   }
   return { reset, hit, flush, update, link, info, get events() { return events; } };
 })();

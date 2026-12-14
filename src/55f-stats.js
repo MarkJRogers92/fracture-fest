@@ -17,7 +17,7 @@ const Stats = (() => {
     { id: 'hang-time', name: 'Hang Time', blurb: 'Stay in the air for 2 seconds in one run.' },
     { id: 'chain-reaction', name: 'Chain Reaction', blurb: 'Reach the top combo multiplier, ×8.' },
     { id: 'called-it', name: 'Called It', blurb: 'Land a Called Shot long shot.' },
-    { id: 'full-house', name: 'Full House', blurb: 'Hit the mattress, the carts and the wet floor in one run.' },
+    { id: 'full-house', name: 'Full House', blurb: 'Score with three different set props in one run.' },
     { id: 'every-course', name: 'Every Course', blurb: 'Finish a run on every course.' },
     { id: 'every-ride', name: 'Every Ride', blurb: 'Finish a run on every ride.', unlocks: 'cape' },
     { id: 'gold-circuit', name: 'Gold Circuit', blurb: 'Win gold on the whole Safety circuit.' },

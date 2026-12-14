@@ -189,7 +189,7 @@ function buildMall() {
   })();
   // tile: a standard material (a faint clearcoat cost a second specular pass over the whole floor, which fills most of
   // a phone screen, for a sheen the base lobe already gives)
-  const tile = new THREE.MeshStandardMaterial({ color: 0xffffff, map: tileTex, roughness: 0.68, metalness: 0, envMapIntensity: 0.8 });
+  const tile = new THREE.MeshStandardMaterial({ color: 0xffffff, map: tileTex, roughnessMap: PBR.polishedTile, bumpMap: PBR.polishedTile, bumpScale: 0.015, roughness: 0.72, metalness: 0, envMapIntensity: 0.95 });
   const plaster = std(0xe9e2d6, 0.9), plasterWarm = std(0xd8c7ad, 0.9), trim = std(0x3b3f47, 0.5, 0.4);
   const steel = std(0xc8ced6, 0.35, 0.9), darkSteel = std(0x2b2f36, 0.45, 0.6), treadMat = std(0x30343a, 0.6, 0.5);
   const stone = std(0xf6e4cc, 0.55), water = mallWater();

@@ -443,7 +443,7 @@ const Airport = (() => {
         g.fillStyle='#fff3db'; g.fillRect(i+2,0,1,512); g.fillRect(0,i+2,512,1);
       }
     });
-    const polished = std(0xffffff,0.46,0.04,{ map:tile,envMapIntensity:1.15 });
+    const polished = std(0xffffff,0.62,0.04,{ map:tile, roughnessMap: PBR.polishedTile, bumpMap: PBR.polishedTile, bumpScale: 0.012, envMapIntensity:1.2 });
     addStatic(xf(new THREE.BoxGeometry(32,0.3,68),0,-0.15,0),polished,{ cast:false,uv:0.16 });
     staticBox(0,-0.15,0,16,0.15,34,surf.floor);
     addStatic(xf(new THREE.BoxGeometry(32,0.4,12),0,TOP-0.2,-28),polished,{ cast:false,uv:0.16 });

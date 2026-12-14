@@ -296,3 +296,52 @@ test('Bad Debt changes both routes but spares bosses, even with a Double Coupon 
   assert.ok(!t.coupon);
   assert.ok(!t.perks.includes('coupon'));
 });
+
+test('A paid rental survives the pit stop, covers one stage and consumes no shop or route rolls',()=>{
+  const {od,values}=game(),t=od.begin('RENTAL');
+  assert.equal(od.rentRide(t),false);
+  od.finish(t,clear,1000);
+  assert.equal(od.rentalOffer(t),null);
+  od.choose(t,0);
+  od.finish(t,clear,2000);
+  const before=snapshot(od.deal(t)), cash=t.cash;
+  const offer=od.rentalOffer(t);
+  assert.equal(od.rentRide(t),offer.ride);
+  assert.equal(od.rentRide(t),false);
+  assert.equal(t.cash,cash-offer.price);
+  const restored=od.resume();
+  assert.equal(restored.rentalRide,offer.ride);
+  assert.equal(restored.cash,t.cash);
+  assert.deepEqual(snapshot(od.deal(restored).dest),before.dest);
+  assert.deepEqual(snapshot(od.deal(restored).shop.map(c=>c.id)),before.shop.map(c=>c.id));
+  assert.ok(od.choose(restored,0));
+  assert.equal(restored.rentalRide,offer.ride);
+  assert.equal(od.rentRide(restored),false);
+  od.finish(restored,clear,3000);
+  assert.ok(!restored.rentalRide);
+  assert.ok(!od.resume().rentalRide);
+  const key='ff-overdrive-stop-v1',record=JSON.parse(values.get(key));
+  record.actions.splice(0,0,'@rent');
+  values.set(key,JSON.stringify(record));
+  assert.equal(od.resume(),null);
+});
+
+test('Boss retries keep their modifier and paid ride through save and resume',()=>{
+  const {od}=game(),t=od.begin('BOSS');
+  advance(od,t,4);
+  od.finish(t,clear,1000);
+  const expected=od.bossFx(t,5);
+  const ride=od.rentRide(t);
+  assert.ok(ride);
+  od.choose(t,0);
+  assert.deepEqual(od.bossFx(t),expected);
+  assert.ok(od.finish(t,{},0).retry);
+  const replay=od.resume();
+  assert.equal(od.rentalOffer(replay),null);
+  assert.equal(od.rentRide(replay),false);
+  assert.ok(od.choose(replay,0));
+  assert.equal(replay.rentalRide,ride);
+  assert.deepEqual(od.bossFx(replay),expected);
+  od.finish(replay,clear,1000);
+  assert.ok(!replay.rentalRide);
+});

@@ -4,10 +4,20 @@
 // mutator records, since it is an ordinary Arcade run with mutators forced on.
 const Daily = (() => {
   const STORE_KEY = 'ff-daily-v1';
-  // Rough course medians with no mutators, from the balance harness (charge 0.9, perfect bail).
-  const BASE_TARGET = { plaza: 26000, 'loading-dock': 26000, skatepark: 22000, garage: 38000, carwash: 17000, mall: 45000, airport: 55000 };
+  // Roadshow targets use seven cart charge levels across three dated shifts
+  // per venue. Leave room to beat the target by learning the bail window.
+  const BASE_TARGET = {
+    plaza: 26000, 'loading-dock': 26000, skatepark: 22000, garage: 38000, carwash: 17000, mall: 45000, airport: 55000,
+    putt: 15000, midway: 15000, royal: 34000, cinema: 22000, picnic: 8000, splash: 23000,
+    site: 25000, studio: 24000, village: 18000, funeral: 22000, wedding: 11000,
+    superstore: 18000, court: 26000, cruise: 12000,
+  };
+  const NEW_TARGETS_FROM = '2026-12-15';
   const JOINED = { mall: '2026-12-12' };
   const MUT_FACTOR = { moon: 1.35, rocket: 1.1, bouncy: 1.2, glass: 1.25 };
+  // In shallow roadshow venues low gravity tends to carry the rider past
+  // the scoring props. Keep the original multiplier on the classic courses.
+  const TRIP_FACTOR = { ...MUT_FACTOR, moon: 0.8 };
   const SHIFT_NAMES = ['Graveyard Shift', 'Double Shift', 'Swing Shift', 'Early Bird', 'Overtime', 'Holiday Cover', 'Short-Staffed', 'Full Moon Rota'];
 
   const dateKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -17,15 +27,17 @@ const Daily = (() => {
     const r = seededRandom('fracture-fest:' + date);
     // ride-only courses never come up, so every shift works on either ride; a course joins the rotation from its
     // first day, so the shifts already played (and the weekly board's targets for them) never change
-    const courses = Object.keys(COURSES).filter(id => !COURSES[id].trip && id !== 'bowling' && id !== 'barn' && id !== 'trampoline' && id !== 'furniture' && !COURSES[id].ride && !(JOINED[id] > date));
+    const courses = Object.keys(COURSES).filter(id => Object.hasOwn(BASE_TARGET, id) && !COURSES[id].ride &&
+      !(JOINED[id] > date) && (!COURSES[id].trip || date >= NEW_TARGETS_FROM));
     const course = courses[Math.floor(r() * courses.length)];
     const pool = Mutators.ORDER.filter(id => !Mutators.LIST[id].unlock);   // unlockables never appear, so every player can play every shift
     const count = r() < 0.55 ? 1 : 2;
     const mutators = [];
     while (mutators.length < count) mutators.push(pool.splice(Math.floor(r() * pool.length), 1)[0]);
     mutators.sort((a, b) => Mutators.ORDER.indexOf(a) - Mutators.ORDER.indexOf(b));
-    const factor = mutators.reduce((f, id) => f * (MUT_FACTOR[id] ?? 1), 1);
-    // Keep completed weeks comparable when the airport target changes.
+    const factors = COURSES[course].trip ? TRIP_FACTOR : MUT_FACTOR;
+    const factor = mutators.reduce((f, id) => f * (factors[id] ?? 1), 1);
+    // Keep completed weeks comparable when course targets are calibrated.
     const base = course === 'airport' && date < '2026-12-14' ? 25000 : BASE_TARGET[course];
     const target = Math.round(((base ?? 25000) * factor * (0.95 + r() * 0.2)) / 500) * 500;
     return { date, course, mutators, target, name: SHIFT_NAMES[Math.floor(r() * SHIFT_NAMES.length)] };

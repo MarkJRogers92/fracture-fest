@@ -1,12 +1,20 @@
 # Fracture Fest
 
-[Play Fracture Fest](https://fracture-fest.markjrogers92.chatgpt.site) · [2.4.0 release notes](HANDOFF-2.4.0.md)
+[Play Fracture Fest](https://fracture-fest.markjrogers92.chatgpt.site) · [2.6.0 release notes](HANDOFF-2.6.0.md)
 
 To play online, use the link above. For an offline copy from GitHub, run `npm ci` and `npm run build` in the project folder. This creates **index.html** at the root. The ready-to-host build is in **dist/**.
 
 Open **index.html** in a current desktop Chrome browser. After the splash screen, press any key (or tap, or press a controller button) to start. Choose **Crash Arcade**, **Safety Trials** or **Career**, select a course or contract and start your run. The built game runs offline with no installation or local server.
 
 Use the arrows to browse courses or select the course picture to see the whole lineup. Your ride button opens vehicles and the collection. **Stunt Book** is beside **Scout** in Crash Arcade. **All modes** opens the same menu from all three tabs. Choose a game under Stunts & tours, Rescue, Multiplayer or Challenges. Hall of Shame and FF TV are at the bottom. Back returns to the setup you left. Escape or the controller back button closes an open panel.
+
+## New in 2.6.0
+
+In Crash Arcade, hold **Shift** (controller **LT**, touch **Load**) as you bail to send the empty cart flying, lift off in the Wheelchair or spin from the Office Chair. Hold left or right too for the Wagon whip. The Gurney rams as soon as you load it at speed.
+
+Try a springboard and a stunt barrel on Civic Center Steps. While aiming, use **Copy setup** to share your layout and **Load setup** to paste a friend's code. [Play a sample setup](https://fracture-fest.markjrogers92.chatgpt.site/?setup=FFSET1%3Aplaza%3Abarrel%2Cspring%2Cwet).
+
+**Tonight on FF TV** highlights a different event each day for 50% extra Gear credits. In **Overdrive**, rent a ride from Stage 3 and check the boss modifier before you launch. Turn the procedural soundtrack on or off under **Settings → Music**.
 
 ## Chain Reactions
 

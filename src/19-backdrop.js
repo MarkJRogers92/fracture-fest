@@ -173,7 +173,22 @@ const Backdrop = (() => {
     const cx = near.length ? (x0 + x1) / 2 : 0, cz = near.length ? (z0 + z1) / 2 : 0, baseY = (cfg.y ?? 0) - 0.06;
     const group = new THREE.Group(); group.name = 'backdrop';
     if (course.id === 'cruise') {
-      const ocean = new THREE.Mesh(new THREE.PlaneGeometry(560, 560), std(0x176b91, .44, .08));
+      const oceanMat = std(0x176b91, .34, .12);
+      const prev = oceanMat.onBeforeCompile, key = oceanMat.customProgramCacheKey.call(oceanMat);
+      oceanMat.customProgramCacheKey = () => key + '|ocean';
+      oceanMat.onBeforeCompile = function (sh, r) {
+        prev.call(this, sh, r);
+        sh.uniforms.uTime = skyUniforms.uTime;
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOceanW;')
+          .replace('#include <project_vertex>', '#include <project_vertex>\nvOceanW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTime;\nvarying vec3 vOceanW;')
+          .replace('#include <map_fragment>', `#include <map_fragment>
+          { float w1 = sin(vOceanW.x * 0.28 + uTime * 1.15) * cos(vOceanW.z * 0.22 - uTime * 0.9);
+            float w2 = sin((vOceanW.x + vOceanW.z) * 0.55 - uTime * 1.6);
+            float crest = smoothstep(0.68, 0.96, w1 * 0.6 + w2 * 0.4);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.58, 0.88, 0.98), crest * 0.22); }`);
+      };
+      const ocean = new THREE.Mesh(new THREE.PlaneGeometry(560, 560), oceanMat);
       ocean.rotation.x = -Math.PI / 2;
       ocean.position.set(cx, -.32, cz);
       group.add(ocean); courseGroup.add(group);

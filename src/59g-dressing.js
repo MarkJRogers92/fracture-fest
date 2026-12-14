@@ -1,6 +1,6 @@
 // ================= SET DRESSING (Arcade and Daily Shift) =================
 // While aiming you can dress the set: three marked slots on Civic Center Steps, the Freight Yard, the Skyline
-// Parkade and the Final Sale Mall each take a mattress, a nested row of shopping carts, a wet floor, or nothing. Tab (LB/RB on a
+// Parkade and the Final Sale Mall each take a mattress, carts, a wet floor, a springboard, a barrel, or nothing. Tab (LB/RB on a
 // controller) picks a slot, ↑/↓ (the d-pad) picks the prop, and on a touch screen you tap the slot in the panel.
 // The layout stays put between retries, so only the launch changes. Each prop scores its own interaction:
 //   - Mattress: every bounce off it pops the rider back up and pays BOING ×n (600 × n, up to ×4; six bounces at most).
@@ -13,8 +13,9 @@
 // from the date. Off in Safety, Career, Iron Patient and the tutorial.
 const Dressing = (() => {
   const STORE = 'ff-dressing-v1';
-  const PROPS_ORDER = ['none', 'mattress', 'carts', 'wet'];
-  const NAMES = { none: 'Empty', mattress: 'Mattress', carts: 'Cart row', wet: 'Wet floor' };
+  const DAILY_PROPS = ['none', 'mattress', 'carts', 'wet'];
+  const PROPS_ORDER = [...DAILY_PROPS, 'spring', 'barrel'];
+  const NAMES = { none: 'Empty', mattress: 'Mattress', carts: 'Cart row', wet: 'Wet floor', spring: 'Springboard', barrel: 'Stunt barrel' };
   // Slots come from where riders actually land (pelvis at first touchdown over 63 launches on this course):
   // no-bail and early bails come down on the halfway landing; hucks at 0.55–0.8 charge first touch down around
   // z 10–13 on the plaza floor; full-charge flips reach z 17–19 by the bollards.
@@ -51,6 +52,8 @@ const Dressing = (() => {
   const SURF_CARTS = { name: 'Cart row', hard: 0.75, metal: true, dress: 'carts' };
   const SURF_WET = { name: 'Wet floor', hard: 0.95, dress: 'wet' };
   const SURF_SIGN = { name: 'Caution sign', hard: 0.5, dress: 'wet' };
+  const SURF_SPRING = { name: 'Springboard', hard: 0.28, dress: 'spring' };
+  const SURF_BARREL = { name: 'Stunt barrel', hard: 0.65, metal: true, dress: 'barrel' };
   const BOUNCE = 600, BOUNCE_MAX = 4, BOUNCE_PAID = 6, RESTOCK = 2500, CLEANUP = 1500;
   // wet floor: a slick spill that runs downhill from the slot (along +z, the fall line), with a caution sign
   // It reaches up to WET_BACK uphill and WET_AHEAD downhill of the slot, but only over flat ground.
@@ -62,7 +65,7 @@ const Dressing = (() => {
   let layouts = {};
   try { layouts = JSON.parse(localStorage.getItem(STORE)) || {}; } catch { layouts = {}; }
   const save = () => { try { localStorage.setItem(STORE, JSON.stringify(layouts)); } catch {} };
-  const slotsFor = id => SLOTS[id] || null;
+  const slotsFor = id => Object.hasOwn(SLOTS, id) ? SLOTS[id] : null;
   // Daily Shift: the shift's course comes with a fixed set, picked from the date like the rest of the shift (its own
   // random stream, so the course, mutators and target of every past shift stay the same)
   const daily = new Map();
@@ -71,10 +74,10 @@ const Dressing = (() => {
     if (!daily.has(key)) {
       const r = seededRandom('fracture-fest:dress:' + key), l = {};
       const slots = slotsFor(id);
-      for (const s of slots) l[s.id] = PROPS_ORDER[Math.floor(r() * PROPS_ORDER.length)];
+      for (const s of slots) l[s.id] = DAILY_PROPS[Math.floor(r() * DAILY_PROPS.length)];
       if (Object.values(l).filter(p => p !== 'none').length < 2) {
         // at least two props, so every set is worth playing
-        for (const s of slots) if (l[s.id] === 'none') { l[s.id] = PROPS_ORDER[1 + Math.floor(r() * (PROPS_ORDER.length - 1))]; if (Object.values(l).filter(p => p !== 'none').length >= 2) break; }
+        for (const s of slots) if (l[s.id] === 'none') { l[s.id] = DAILY_PROPS[1 + Math.floor(r() * (DAILY_PROPS.length - 1))]; if (Object.values(l).filter(p => p !== 'none').length >= 2) break; }
       }
       daily.set(key, Object.freeze(l));
     }
@@ -214,7 +217,30 @@ const Dressing = (() => {
       colliders: [{ d: () => RAPIER.ColliderDesc.cuboid(0.21, 0.31, 0.15).setTranslation(0, 0.31, 0), m: 1.4, friction: 0.6 }] });
     return out;
   }
-  const BUILDERS = [['mattress', buildMattress], ['carts', buildCarts], ['wet', buildWet]];
+  const springMat = std(0xffc933, 0.42, 0.15), springBase = std(0x273549, 0.5, 0.7);
+  function buildSpring(group, slot, ground) {
+    const mesh = new THREE.Group();
+    const base = new THREE.Mesh(new RoundedBoxGeometry(1.4, 0.12, 1.1, 2, 0.03), springBase); base.position.y = 0.06;
+    const pad = new THREE.Mesh(new RoundedBoxGeometry(1.25, 0.09, 0.95, 2, 0.02), springMat); pad.position.y = 0.22; pad.rotation.x = -0.14;
+    const coil = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.14, 12), springBase); coil.position.y = 0.14;
+    mesh.add(base, coil, pad);
+    mesh.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    mesh.visible = false; group.add(mesh);
+    return [{ mesh, pos: V3(slot.x, ground, slot.z), rotY: 0, fixed: true, surf: SURF_SPRING, kinematic: null,
+      colliders: [{ d: () => RAPIER.ColliderDesc.cuboid(0.65, 0.14, 0.5).setTranslation(0, 0.14, 0), m: 1, friction: 0.4, rest: 0.5 }] }];
+  }
+  const barrelMat = std(0xe5482e, 0.38, 0.35), barrelBand = std(0xffda46, 0.45, 0.1);
+  function buildBarrel(group, slot, ground) {
+    const mesh = new THREE.Group();
+    const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.96, 16), barrelMat); drum.position.y = 0.48;
+    const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.368, 0.368, 0.22, 16), barrelBand); stripe.position.y = 0.5;
+    mesh.add(drum, stripe);
+    mesh.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    mesh.visible = false; group.add(mesh);
+    return [{ mesh, pos: V3(slot.x, ground + 0.01, slot.z), rotY: 0, surf: SURF_BARREL, kinematic: null,
+      colliders: [{ d: () => RAPIER.ColliderDesc.cylinder(0.48, 0.36).setTranslation(0, 0.48, 0), m: 18, friction: 0.55, rest: 0.3 }] }];
+  }
+  const BUILDERS = [['mattress', buildMattress], ['carts', buildCarts], ['wet', buildWet], ['spring', buildSpring], ['barrel', buildBarrel]];
   function install(id) {
     const slots = slotsFor(id), cached = courseCache.get(id);
     if (!slots || !cached || cached.dressing) return;
@@ -313,7 +339,7 @@ const Dressing = (() => {
     l[slot.id] = PROPS_ORDER[(i + step + PROPS_ORDER.length) % PROPS_ORDER.length];
     save(); apply(); focusUntil = performance.now() + FOCUS_MS;
     if (AU.ctx) l[slot.id] === 'none' ? AU.tone('sine', 300, 200, 0.05, 0.1) : AU.tone('triangle', 440, 880, 0.07, 0.12);
-    updateHudCourse(); Ghost.reset();
+    start(); updateHudCourse(); Ghost.reset();
     draw(true);
   }
   // where the aim camera should look while the player is dressing: the selected slot, or null
@@ -338,6 +364,7 @@ const Dressing = (() => {
   }
   panel.addEventListener('click', e => {
     const button = e.target.closest('[data-slot]'); if (!button || !(G.state === 'aim' && available())) return;
+    if (G.charging) return;
     if (Daily.active || fixed) { selected = Number(button.dataset.slot); focusUntil = performance.now() + FOCUS_MS; draw(true); return; }
     const index = Number(button.dataset.slot);
     if (index !== selected) { selected = index; focusUntil = performance.now() + FOCUS_MS; draw(true); } else pickProp(1);
@@ -350,8 +377,9 @@ const Dressing = (() => {
     const slots = slotsFor(activeCourse.id), show = G.state === 'aim' && available() && slots;
     const l = show ? layout() : null;
     const hint = fixed ? 'challenge set' : Daily.active ? 'fixed for the shift' : G.padSeen ? 'LB / RB · d-pad' : coarsePointer.matches ? 'tap to change' : 'Tab · ↑ ↓';
+    const share = (!Daily.active && !fixed) ? `<div class="dp-share"><button type="button" data-share="copy">Copy setup</button><button type="button" data-share="load">Load setup</button></div><div class="dp-status" role="status"></div>` : '';
     const html = !show ? '' : `<div class="dp-h">${Daily.active ? "TODAY'S SET" : 'SET DRESSING'}<small>${hint}</small></div>` + slots.map((s, i) =>
-      `<button type="button" class="dp-slot" data-slot="${i}" aria-pressed="${i === selected}" data-prop="${l[s.id]}"><span>${i + 1} · ${s.name}</span><b>${NAMES[l[s.id]]}</b></button>`).join('');
+      `<button type="button" class="dp-slot" data-slot="${i}" aria-pressed="${i === selected}" data-prop="${l[s.id]}"><span>${i + 1} · ${s.name}</span><b>${NAMES[l[s.id]]}</b></button>`).join('') + share;
     if (html === shown && !force) return;
     shown = html; panel.innerHTML = html; controls.hidden = panel.hidden = !html;
     if (!html) toggle.setAttribute('aria-expanded', 'false');
@@ -396,19 +424,44 @@ const Dressing = (() => {
     } else if (d.paid.length === 3) {
       d.full = pay(FULL_HOUSE, 'FULL HOUSE!', 'every prop in one run', '#ff8ad8', at);
       // the prop's own pop has just gone up this frame: the HUD has one pop line, so let it read first
-      const pts = d.full; setTimeout(() => { if (RUN?.dress === d) HUD.pop(`FULL HOUSE · +${fmt(pts)}`, 'mattress, carts and wet floor in one run'); }, 900);
+      const pts = d.full; setTimeout(() => { if (RUN?.dress === d) HUD.pop(`FULL HOUSE · +${fmt(pts)}`, 'three different props in one run'); }, 900);
       if (AU.ctx) { AU.tone('triangle', 520, 1040, 0.08, 0.3); AU.tone('triangle', 660, 1320, 0.06, 0.3, 0.08); }
       Crowd.hype(0.12);
     }
   }
   function start() {
     if (!RUN) return;
-    RUN.dress = dressed() ? { layout: { ...layout() }, bounces: 0, bouncePts: 0, restocked: 0, cleanup: 0, lastBounce: -1, slide: 0, slidePts: 0, sliding: false, last: null, sign: 0, paid: [], double: 0, full: 0 } : null;
+    RUN.dress = dressed() ? { layout: { ...layout() }, bounces: 0, bouncePts: 0, restocked: 0, cleanup: 0, lastBounce: -1, slide: 0, slidePts: 0, sliding: false, last: null, sign: 0, springPts: 0, lastSpring: -1, barrelPts: 0, paid: [], double: 0, full: 0 } : null;
   }
   // called for every rider impact: a mattress contact pops the rider back up and pays the next bounce
   function hit(surf, v, point) {
     const d = RUN?.dress;
-    if (!d || surf !== SURF_MATTRESS || G.simT - d.lastBounce < 0.35) return;
+    if (!d) return;
+    if (surf === SURF_SPRING && G.simT - d.lastSpring > 0.45 && G.state === 'ragdoll') {
+      d.lastSpring = G.simT;
+      d.springPts += pay(900, 'SPRING LOADED!', 'catapulted off springboard', '#ffda46', point.clone().setY(point.y + 0.45));
+      for (const k of ORDER) { const b = RB[k], lv = b.linvel(); b.setLinvel({ x: lv.x * 1.15, y: Math.max(lv.y, 9.2), z: lv.z + 2.2 }, true); }
+      if (AU.ctx) AU.tone('triangle', 220, 880, 0.16, 0.28);
+      Crowd.hype(0.08);
+      HUD.pop('SPRING LOADED', 'catapulted off the springboard');
+      paidBy('spring', point);
+      return;
+    }
+    if (surf === SURF_BARREL && !d.barrelPts && v > 3.2 && G.state === 'ragdoll') {
+      d.barrelPts = pay(1100, 'BOOM!', 'stunt barrel blast', '#ff6a33', point.clone().setY(point.y + 0.55));
+      for (const k of ORDER) {
+        const b = RB[k], p = b.translation(), dx = p.x - point.x, dz = p.z - point.z, dist = Math.max(0.2, Math.hypot(dx, dz));
+        b.applyImpulse({ x: (dx / dist) * 5.2 * b.mass(), y: 6.5 * b.mass(), z: (dz / dist) * 5.2 * b.mass() }, true);
+      }
+      if (!settings.motion) spawnDust(point, 18, 6, 0xff7733);
+      Lighting.flash?.(point, 0xff5a22, 3.2, 0.3);
+      if (AU.ctx) AU.compoundDrop(11);
+      Crowd.hype(0.11);
+      HUD.pop('STUNT BARREL!', 'blast wave launch');
+      paidBy('barrel', point);
+      return;
+    }
+    if (surf !== SURF_MATTRESS || G.simT - d.lastBounce < 0.35) return;
     // each pop is lower than the fall that caused it, so a bounce chain dies out (about four from a big drop)
     const dv = v / surf.hard;
     if (dv < 3.5 || d.bounces >= BOUNCE_PAID) return;
@@ -498,8 +551,10 @@ const Dressing = (() => {
     if (d.cleanup) html += row('Clean-up, aisle 4', 'all four carts on their sides', d.cleanup, '#ffd23f');
     if (Object.values(d.layout).includes('wet')) html += row(d.slidePts ? `Slip 'n' slide · ${Math.min(d.slide, SLIDE_MAX).toFixed(1)} m` : 'Wet floor dry', d.slidePts ? `${SLIDE_PER_M} a metre slid on the spill, up to ${SLIDE_MAX} m` : `slide ${SLIDE_MIN} m or more across the spill for ${SLIDE_PER_M} a metre`, d.slidePts, '#8fd0ff');
     if (d.sign) html += row('Ignored the sign', 'caution sign knocked over', d.sign, '#ffd21f');
+    if (d.springPts) html += row('Spring loaded', 'catapulted off springboard', d.springPts, '#ffda46');
+    if (d.barrelPts) html += row('Stunt barrel', 'blast wave launch', d.barrelPts, '#ff6a33');
     if (d.double) html += row('Double booking', 'two different props paid in one run', d.double, '#c9a8ff');
-    if (d.full) html += row('Full house', 'mattress, cart row and wet floor all paid', d.full, '#ff8ad8');
+    if (d.full) html += row('Full house', 'three different props paid', d.full, '#ff8ad8');
     else if (new Set(Object.values(d.layout).filter(p => p !== 'none')).size >= 2 && !d.double) html += row('Set piece missed', `two different props paying in one run add ${fmt(DOUBLE)}; all three add ${fmt(FULL_HOUSE)} more`, 0, '#c9a8ff');
     return html;
   }
@@ -511,12 +566,71 @@ const Dressing = (() => {
     return slots.map((s, i) => l[s.id] !== 'none' ? `${i + 1} ${NAMES[l[s.id]].toLowerCase()}` : '').filter(Boolean).join(' · ');
   }
 
+  function encode(id = activeCourse.id) {
+    const slots = slotsFor(id); if (!slots) return '';
+    const l = layout(id);
+    return `FFSET1:${id}:${slots.map(s => l[s.id] || 'none').join(',')}`;
+  }
+  function decode(code) {
+    const raw = String(code ?? '').trim();
+    const parts = raw.split(':');
+    if (parts.length !== 3 || parts[0] !== 'FFSET1') return { ok: false, reason: 'Invalid setup code format.' };
+    const [, course, list] = parts;
+    const slots = slotsFor(course);
+    if (!slots) return { ok: false, reason: 'Unknown course in setup code.' };
+    const props = list.split(',');
+    if (props.length !== slots.length || props.some(p => !PROPS_ORDER.includes(p))) return { ok: false, reason: 'Invalid prop in setup code.' };
+    const out = {};
+    slots.forEach((s, i) => { out[s.id] = props[i]; });
+    return { ok: true, course, layout: out };
+  }
+  function feedback(message) {
+    const status = panel.querySelector('.dp-status');
+    if (status) status.textContent = message;
+  }
+  function loadSetup(code, fromLink = false) {
+    const res = decode(code);
+    if (!res.ok) { feedback(res.reason); return; }
+    layouts[res.course] = res.layout;
+    if (!fromLink) save();
+    selected = 0;
+    if (res.course !== activeCourse.id) {
+      chooseCourse(res.course, true, false);
+      // Re-seed the run and rebuild venue-specific goals, spawns and replay data.
+      if (G.state === 'aim') startRun();
+    } else {
+      apply(true);
+      if (G.state === 'aim') start();
+      updateHudCourse(); Ghost.reset();
+    }
+    draw(true);
+    feedback('Setup loaded');
+  }
+  panel.addEventListener('click', async e => {
+    const shareBtn = e.target.closest?.('[data-share]');
+    if (!shareBtn || !canChoose()) return;
+    if (shareBtn.dataset.share === 'copy') {
+      const code = encode();
+      try { await navigator.clipboard.writeText(code); feedback('Setup code copied'); }
+      catch { prompt('Copy Set Dressing code', code); }
+    } else {
+      const code = prompt('Paste a Set Dressing code (FFSET1:…)');
+      if (code && canChoose()) loadSetup(code);
+    }
+    canvas.focus({ preventScroll: true });
+  });
+  function openShared() {
+    const code = new URLSearchParams(location.search).get('setup');
+    if (code && !location.hash && !isSafety() && !Career.viewing) loadSetup(code, true);
+  }
+
   install('plaza');
   return {
     retire(id) {
       markerSets.delete(id);
       for (let i = entries.length - 1; i >= 0; i--) if (entries[i].course === id) entries.splice(i, 1);
     },
+    DAILY_PROPS, encode, decode, openShared, name: prop => NAMES[prop],
     describe, dailyLayout,fixSet(value){fixed=value;},
     SLOTS, PROPS: PROPS_ORDER, available, dressed, suffix, layout, view, wants, attach, apply, start, hit, update, key, pad, draw, reportRows,
     pickSlot, pickProp, get selected() { return selected; }, entries, get markers() { return markersFor(activeCourse.id); }, ensure,

@@ -206,20 +206,22 @@ const GradeShader = {
   uniforms: {
     tDiffuse: { value: null }, uRes: { value: new THREE.Vector2(innerWidth, innerHeight) }, uTime: { value: 0 },
     uXray: { value: 0 }, uAber: { value: 0 }, uRadial: { value: 0 }, uFlash: { value: 0 }, uVig: { value: 0.32 }, uSat: { value: 1.06 }, uSlow: { value: 0 },
+    uImpactUV: { value: new THREE.Vector2(0.5, 0.5) }, uSpeedLines: { value: 0 },
     uSunUV: { value: new THREE.Vector2(0.5, 0.5) }, uFlare: { value: 0 }, uFlareTint: { value: new THREE.Color(1, 0.8, 0.6) },
     // the x-ray film: Classic Navy unless the Wardrobe picks another (59i-outfits.js)
     uXrayTint: { value: new THREE.Color(0.26, 0.5, 1.0) }, uXrayGlow: { value: new THREE.Color(0.8, 0.92, 1.0) }, uXrayFloor: { value: new THREE.Color(0.006, 0.016, 0.05) },
   },
   vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-  fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uRes; uniform float uTime,uXray,uAber,uRadial,uFlash,uVig,uSat,uSlow,uFlare; uniform vec2 uSunUV; uniform vec3 uFlareTint, uXrayTint, uXrayGlow, uXrayFloor; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uRes; uniform float uTime,uXray,uAber,uRadial,uFlash,uVig,uSat,uSlow,uFlare,uSpeedLines; uniform vec2 uSunUV,uImpactUV; uniform vec3 uFlareTint, uXrayTint, uXrayGlow, uXrayFloor; varying vec2 vUv;
   float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }
   void main(){
     vec2 c = vUv-0.5; float r = length(c);
+    vec2 ic = vUv - uImpactUV; float ir = length(ic);
     vec3 col;
     if (uRadial > 0.001) {
       col = vec3(0.);
       float jit = hash(gl_FragCoord.xy);
-      for(int i=0;i<6;i++){ float t=(float(i)+jit)/6.; col += texture2D(tDiffuse, 0.5 + c*(1.-uRadial*t*0.045)).rgb; }
+      for(int i=0;i<6;i++){ float t=(float(i)+jit)/6.; col += texture2D(tDiffuse, uImpactUV + ic*(1.-uRadial*t*0.048)).rgb; }
       col /= 6.;
     } else {
       col = texture2D(tDiffuse, vUv).rgb;
@@ -280,8 +282,14 @@ const GradeShader = {
       col += fc*fl;
       col = mix(col, col*0.95 + uFlareTint*0.05, fl*0.3);                                      // veiling glare
     }
-    float vig = 1.0 - smoothstep(0.22, 0.95, r);
+    float vig = 1.0 - smoothstep(0.22, 0.95, mix(r, ir, uXray));
     col *= mix(1., vig, uVig + uXray*0.35 + uSlow*0.25);
+    if (uSpeedLines > 0.01) {
+      float ang = atan(c.y, c.x);
+      float streak = pow(abs(sin(ang * 34. + floor(uTime * 18.) * 2.1)), 12.);
+      float edgeMask = smoothstep(0.32, 0.72, r);
+      col += vec3(0.95, 0.97, 1.0) * streak * edgeMask * uSpeedLines * 0.24;
+    }
     col += uFlash*vec3(0.8,0.9,1.0);
     gl_FragColor = vec4(col,1.);
   }`,
@@ -357,6 +365,42 @@ function makeTex(w, h, draw, srgb = true) {
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
+function makeRoughBump(w, h, draw) {
+  const t = makeTex(w, h, draw, false);
+  t.userData.shared = true;
+  return t;
+}
+const PBR = (() => {
+  const rng = seededRandom('ff-pbr-shared');
+  const woodGrain = makeRoughBump(256, 512, (g, w, h) => {
+    g.fillStyle = '#484848'; g.fillRect(0, 0, w, h);
+    for (let x = 0; x < w; x += 16) {
+      g.fillStyle = x < 24 || x > w - 24 ? '#c0c0c0' : `rgb(${64 + Math.floor(rng() * 34)},${64 + Math.floor(rng() * 34)},${64 + Math.floor(rng() * 34)})`;
+      g.fillRect(x, 0, 15, h);
+      g.fillStyle = '#2a2a2a'; g.fillRect(x + 15, 0, 1, h);
+    }
+  });
+  const polishedTile = makeRoughBump(256, 256, (g, w, h) => {
+    g.fillStyle = '#444444'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 650; i++) {
+      const v = 52 + Math.floor(rng() * 36);
+      g.fillStyle = `rgb(${v},${v},${v})`;
+      g.fillRect(rng() * w, rng() * h, 2 + rng() * 6, 2 + rng() * 6);
+    }
+    g.fillStyle = '#cfcfcf';
+    for (let i = 0; i < w; i += 64) { g.fillRect(i, 0, 2, h); g.fillRect(0, i, w, 2); }
+  });
+  const wetSheen = makeRoughBump(256, 256, (g, w, h) => {
+    g.fillStyle = '#888888'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 28; i++) {
+      const x = rng() * w, y = rng() * h, r = 14 + rng() * 34;
+      const gr = g.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, '#181818'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r);
+    }
+  });
+  return { woodGrain, polishedTile, wetSheen };
+})();
 function speckle(g, w, h, n, cols, smin = 1, smax = 2) {
   for (let i = 0; i < n; i++) { g.fillStyle = cols[i % cols.length]; const s = rand(smin, smax); g.fillRect(Math.random() * w, Math.random() * h, s, s); }
 }

@@ -207,7 +207,7 @@ const Party=(()=>{
       const slots=Dressing.SLOTS[r.course],rival=r.order[(r.turn+r.order.length-1)%r.order.length];
       screen(header(),name(rival)+' sets the traps',
         `<p>${COURSES[r.course].name} · Pick two obstacles for ${name(who())}.</p>
-        ${slots.map((s,i)=>`<label class="pn-slot">${s.name}<select id="pn-trap-${i}">${Dressing.PROPS.map((p,k)=>`<option value="${p}" ${i===k?'selected':''}>${['Clear','Mattress','Cart row','Wet floor'][k]}</option>`).join('')}</select></label>`).join('')}
+        ${slots.map((s,i)=>`<label class="pn-slot">${s.name}<select id="pn-trap-${i}">${Dressing.PROPS.map((p,k)=>`<option value="${p}" ${i===k?'selected':''}>${p==='none'?'Clear':Dressing.name(p)}</option>`).join('')}</select></label>`).join('')}
         <span id="pn-error" class="pn-status" role="status"></span>${btn('set','Lock traps','pn-play')}`,abort);
       $('pn-back').textContent='Quit';
       action('set',()=>{
@@ -287,6 +287,7 @@ const Party=(()=>{
       r.rows.forEach((row,i)=>{row.payout=payout[i];m.players[row.id].points+=row.payout});
       m.done=isCup()?m.roundNo===3:isHorse()?m.roundNo>=10||m.players.filter(p=>p.letters<5).length===1:true;
     }
+    if (m.done && r.type !== 'ghost') news += ' · ' + Premiere.appearance('party', 4);
     Replay.finish(score);
     result(row,news);
   }

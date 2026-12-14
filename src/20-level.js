@@ -838,7 +838,7 @@ function retireCourse(id) {
   visit(scene, retain);
   for (const entry of courseCache.values()) if (!entry.group.parent) visit(entry.group, retain);
   Warm.forEachTemplate(t => visit(t, retain));
-  for (const obj of unused) obj.dispose();
+  for (const obj of unused) if (!obj?.userData?.shared) obj.dispose();
   group.clear();
 }
 function selectCourse(id) {

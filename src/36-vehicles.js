@@ -57,11 +57,11 @@ const Vehicles = (() => {
     }
   }
 
-  // Keep the original wheelchair celebration pose independent of the cart.
+  // Seated upright, feet on the footrests, hands near the armrests/push rims.
   const chairSeat = {
     ...cartSeat,
-    upperArmL: qE(-.25,0,2.45), forearmL: qE(-.25,0,2.45),
-    upperArmR: qE(-.25,0,-2.45), forearmR: qE(-.25,0,-2.45),
+    upperArmL: qE(-0.32, 0, 0.24), forearmL: qE(-1.28, 0, -0.06),
+    upperArmR: qE(-0.32, 0, -0.24), forearmR: qE(-1.28, 0, 0.06),
     pelvis: qE(-0.05, 0, 0), chest: qE(-0.12, 0, 0), head: qE(-0.05, 0, 0),
     thighL: qE(-1.5, 0, 0.06), shinL: qE(-0.22, 0, 0.02), footL: qE(0.05, 0, 0),
     thighR: qE(-1.5, 0, -0.06), shinR: qE(-0.22, 0, -0.02), footR: qE(0.05, 0, 0),
@@ -172,7 +172,7 @@ const Vehicles = (() => {
     office.add(officeSeat);
   }
   const officeRider = V3(0, 0.6, -0.02);
-  const officeSeatPose = { ...chairSeat, thighL: qE(-1.45, 0, 0.12), shinL: qE(-0.35, 0, 0.04), thighR: qE(-1.45, 0, -0.12), shinR: qE(-0.35, 0, -0.04) };
+  const officeSeatPose = { ...chairSeat, upperArmL: qE(-.25, 0, 2.45), forearmL: qE(-.25, 0, 2.45), upperArmR: qE(-.25, 0, -2.45), forearmR: qE(-.25, 0, -2.45), thighL: qE(-1.45, 0, 0.12), shinL: qE(-0.35, 0, 0.04), thighR: qE(-1.45, 0, -0.12), shinR: qE(-0.35, 0, -0.04) };
   function officeColliders() {
     const cols = [];
     for (let i = 0; i < 5; i++) {
@@ -245,7 +245,7 @@ const Vehicles = (() => {
   const RIDES = {
     cart: { id: 'cart', name: 'Shopping cart', label: 'Cart', noun: 'cart', tagline: 'Shopping cart. Questionable judgment.', speed: 1, steer: 1, yaw: 0, angularDamping: 0.2, rider: cartRider, seat: cartSeat, show: cartParts },
     // huckSpin: forward somersault (rad/s) added on a perfect bail; without it the seated rider floats down and lands softly
-    wheelchair: { id: 'wheelchair', name: 'Wheelchair', label: 'Wheelchair', noun: 'chair', tagline: 'Hospital wheelchair. Discharged early.', speed: 1, steer: 1.0, yaw: 2.0, grip: 7, angularDamping: 0.08, huckSpin: 3, rider: V3(0, 0.62, 0.0), seat: chairSeat, show: [chair], colliders: chairColliders,
+    wheelchair: { id: 'wheelchair', name: 'Wheelchair', label: 'Wheelchair', noun: 'chair', tagline: 'Hospital wheelchair. Discharged early.', speed: 1, steer: 1.0, yaw: 2.0, grip: 7, angularDamping: 0.08, huckSpin: 3, huckClearTime: 0.85, rider: V3(0, 0.62, 0.0), seat: chairSeat, show: [chair], colliders: chairColliders,
       wheels: [...spinning.map(obj => ({ obj, r: REAR_R })), ...casters.map(c => ({ obj: c.children[0], r: CASTER_R }))] },
     // Arcade-only rides, unlocked by Arcade stars (Unlocks.stars). huckYaw: flat spin (rad/s) added on a perfect
     // bail. huckLiftScale: multiplies the lift a bail adds, so a heavy ride throws its rider further.
@@ -344,5 +344,67 @@ const Vehicles = (() => {
     const parts = []; ride.traverse(o => { if (o.isMesh && !o.isInstancedMesh && chunky.includes(o.material)) parts.push(o); });
     for (const o of parts) { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); if (o.geometry.boundingSphere.radius >= 0.05) Look.outline(o, { width: 0.006 }); }
   }
-  return { set, colliders, step, locked, get current() { return current; }, list: () => Object.values(RIDES) };
+  // Use the same Load control as Style, except in the scored Stunt challenges.
+  const moves = {
+    cart: ['CART TORPEDO', 'empty cart launched', '#ffda53', 750],
+    wheelchair: ['WHEELIE TURBO', 'extra ramp lift', '#85ffce', 750],
+    chair: ['SWIVEL HELICOPTER', '360° launch spin', '#ffab90', 850],
+    wagon: ['TILLER WHIP', 'slingshot drift', '#ffd23f', 800],
+    gurney: ['CRASH RAIL RAM', 'armored charge', '#9fe7ff', 800],
+  };
+  const canLoad = () => RUN.style && !RUN.rideMove && !Circuit.stunt && !Dispatch.active;
+  function signatureHint() {
+    if (!canLoad()) return 'to load a trick';
+    const action = current.id === 'gurney' ? 'to ram' : current.id === 'wagon' ? '+ side bail' : '+ bail';
+    return action + ' · ' + moves[current.id][0];
+  }
+  function creditMove() {
+    const [title, sub, color, pts] = moves[current.id];
+    RUN.rideMove = { title, pts };
+    RUN.score += pts;
+    HUD.card(title, sub, color, pts, 1);
+  }
+  function signatureStep(h) {
+    if (G.state !== 'rolling' || !G.riderAttached || G.bailQueued || !canLoad() || !brakeInput()) return;
+    if (current.id === 'chair') {
+      cartBody.applyTorqueImpulse({ x: 0, y: 18 * h, z: 0 }, true);
+    } else if (current.id === 'gurney') {
+      const v = cartBody.linvel();
+      if (Math.hypot(v.x, v.z) < 3.5) return;
+      const f = cartBody.mass() * 2.4;
+      cartBody.applyImpulse({ x: Math.sin(G.aimYaw) * f, y: 0, z: Math.cos(G.aimYaw) * f }, true);
+      creditMove();
+      if (AU.ctx) AU.tone('sawtooth', 140, 220, 0.14, 0.22);
+    }
+  }
+  // Share the normal release calculation so the whole body spins about the
+  // pelvis and a wagon whip adds to the chosen side kick.
+  function signatureBail(loaded, side) {
+    if (!loaded || !canLoad()) return;
+    switch (current.id) {
+      case 'cart': {
+        const f = cartBody.mass() * 5.5;
+        cartBody.applyImpulse({ x: Math.sin(G.aimYaw) * f, y: 0.4 * cartBody.mass(), z: Math.cos(G.aimYaw) * f }, true);
+        creditMove();
+        if (AU.ctx) AU.whoosh();
+        break;
+      }
+      case 'wheelchair':
+        creditMove();
+        if (AU.ctx) AU.tone('triangle', 320, 680, 0.14, 0.2);
+        return { lift: 1.85 };
+      case 'chair':
+        if (RUN.style.load < 0.08) return;
+        creditMove();
+        if (AU.ctx) AU.tone('triangle', 420, 880, 0.14, 0.24);
+        return { yaw: 4.5 };
+      case 'wagon':
+        if (Math.abs(side) <= 0.2) return;
+        creditMove();
+        if (AU.ctx) AU.tone('sine', 280, 560, 0.14, 0.22);
+        return { kick: side * 3.8, lift: 0.5 };
+    }
+  }
+
+  return { set, colliders, step, locked, signatureHint, signatureStep, signatureBail, get current() { return current; }, list: () => Object.values(RIDES) };
 })();

@@ -4,8 +4,8 @@
 // launch, so slow motion and hit-stop in either run don't knock the two out of step.
 const Ghost = (() => {
   const STORE_KEY = 'ff-ghost-v1';
-  const FORMAT = 1;                      // bump when the frame layout changes; old ghosts are then ignored
-  const RATE = 20, MAX_TIME = 22;        // samples per sim second, longest recording kept
+  const FORMAT = 1, FORMAT_V2 = 2;             // v1: raw Int16 @ 20 Hz; v2: delta-zigzag varint @ 12 Hz
+  const RATE = 20, RATE_V2 = 12, MAX_TIME = 22; // samples per sim second, longest recording kept
   const BODIES = ORDER.length + 1;       // cart + 13 ragdoll parts
   const STRIDE = BODIES * 7;             // position xyz + quaternion xyzw per body
   const POS_SCALE = 100;                 // centimetre precision, ±327 m range in an Int16
@@ -27,15 +27,63 @@ const Ghost = (() => {
     });
     return toB64(new Uint8Array(out.buffer));
   }
+  function encodeV2(frames) {
+    const ints = new Int16Array(frames.length * STRIDE);
+    frames.forEach((f, i) => {
+      for (let j = 0; j < STRIDE; j++) {
+        const v = j % 7 < 3 ? f[j] * POS_SCALE : f[j] * 32767;
+        ints[i * STRIDE + j] = clamp(Math.round(v), -32767, 32767);
+      }
+    });
+    const out = [];
+    for (let i = 0; i < ints.length; i++) {
+      const prev = i >= STRIDE ? ints[i - STRIDE] : 0;
+      const d = ints[i] - prev;
+      let zz = (d << 1) ^ (d >> 31);
+      while (zz >= 0x80) { out.push((zz & 0x7f) | 0x80); zz >>>= 7; }
+      out.push(zz);
+    }
+    return toB64(new Uint8Array(out));
+  }
+  function decodeV2(bytes, n) {
+    const total = n * STRIDE;
+    if (bytes.length < total || bytes.length > total * 3) return null;
+    const ints = new Int16Array(total);
+    let idx = 0, p = 0;
+    while (idx < total && p < bytes.length) {
+      let zz = 0, shift = 0, b = 0;
+      do {
+        if (p >= bytes.length || shift >= 21) return null;
+        b = bytes[p++]; zz |= (b & 0x7f) << shift; shift += 7;
+      } while (b & 0x80);
+      if (shift > 7 && b === 0) return null;
+      const d = (zz >>> 1) ^ -(zz & 1);
+      const prev = idx >= STRIDE ? ints[idx - STRIDE] : 0;
+      if (Math.abs(prev + d) > 32767) return null;
+      ints[idx++] = prev + d;
+    }
+    if (idx !== total || p !== bytes.length) return null;
+    const data = new Float32Array(total);
+    for (let i = 0; i < total; i++) data[i] = (i % STRIDE) % 7 < 3 ? ints[i] / POS_SCALE : ints[i] / 32767;
+    return data;
+  }
   function decode(entry) {
-    if (!entry || entry.v !== FORMAT || entry.bodies !== BODIES || entry.rate !== RATE) return null;
+    if (!entry || (entry.v !== FORMAT && entry.v !== FORMAT_V2) || entry.bodies !== BODIES) return null;
+    const rate = entry.v === FORMAT_V2 ? RATE_V2 : RATE;
+    if (entry.rate !== rate || !Number.isInteger(entry.n) || entry.n < 2 || entry.n > rate * MAX_TIME + 1) return null;
+    if (typeof entry.frames !== 'string' || entry.frames.length > entry.n * STRIDE * 4) return null;
+    if (entry.peak != null && (!Array.isArray(entry.peak) || entry.peak.length !== 3 || !entry.peak.every(Number.isFinite))) return null;
     try {
       const bytes = fromB64(entry.frames);
-      const raw = new Int16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength >> 1);
-      if (raw.length !== entry.n * STRIDE || entry.n < 2) return null;
+      if (entry.v === FORMAT_V2) {
+        const data = decodeV2(bytes, entry.n);
+        return data ? { ...entry, rate, data } : null;
+      }
+      if (bytes.byteLength !== entry.n * STRIDE * 2) return null;
+      const raw = new Int16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 2);
       const data = new Float32Array(raw.length);
       for (let i = 0; i < raw.length; i++) data[i] = (i % STRIDE) % 7 < 3 ? raw[i] / POS_SCALE : raw[i] / 32767;
-      return { ...entry, data };
+      return { ...entry, rate, data };
     } catch { return null; }
   }
 
@@ -129,8 +177,8 @@ const Ghost = (() => {
 
   const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
   function pose(time) {
-    const d = active.data, last = active.n - 1;
-    const fi = clamp(time * RATE, 0, last), i = Math.floor(fi), j = Math.min(i + 1, last), b = fi - i;
+    const d = active.data, last = active.n - 1, rate = active.rate || RATE;
+    const fi = clamp(time * rate, 0, last), i = Math.floor(fi), j = Math.min(i + 1, last), b = fi - i;
     const apply = (obj, body) => {
       const a = i * STRIDE + body * 7, c = j * STRIDE + body * 7;
       obj.position.set(lerp(d[a], d[c], b), lerp(d[a + 1], d[c + 1], b), lerp(d[a + 2], d[c + 2], b));
@@ -139,7 +187,7 @@ const Ghost = (() => {
     apply(cartGhost, 0);
     partMeshes.forEach((m, k) => apply(m, k + 1));
     // fade out over the last second of the recording so it doesn't freeze in place forever
-    const remaining = last / RATE - time;
+    const remaining = last / rate - time;
     ghostMat.uniforms.uAlpha.value = 0.75 * clamp(remaining + 1, 0, 1);
     cartGhost.material.opacity = 0.55 * clamp(remaining + 1, 0, 1);
   }
@@ -149,7 +197,7 @@ const Ghost = (() => {
     if (running && !Circuit.terminal && !Wreck.active && !LaneParty.active) {
       if (!rec) startRecording();
       const t = G.simT - launchT;
-      if (t <= MAX_TIME && t >= rec.frames.length / RATE) { rec.frames.push(sample()); rec.scores.push(RUN?.score ?? 0); }
+      if (t <= MAX_TIME && t >= rec.frames.length / RATE_V2) { rec.frames.push(sample()); rec.scores.push(RUN?.score ?? 0); }
     }
     setVisible(G.state === 'aim' || running);
     root.visible = running && enabled() && Boolean(active);
@@ -163,9 +211,9 @@ const Ghost = (() => {
     const run = rec; rec = null;
     if (!run || run.frames.length < 2 || !(score > 0) || savedThisRun) return false;
     const k = key(), old = store[k];
-    if (old && old.v === FORMAT && old.score >= score) return false;
-    const entry = { v: FORMAT, build: '1.4', course: activeCourse.id, mode: isSafety() ? 'safety' : 'arcade', rate: RATE, bodies: BODIES,
-      n: run.frames.length, score, peak: run.peak, scores: isSafety() ? undefined : run.scores, savedAt: Date.now(), frames: encode(run.frames) };
+    if (old && old.score >= score && active) return false;
+    const entry = { v: FORMAT_V2, build: '2.6', course: activeCourse.id, mode: isSafety() ? 'safety' : 'arcade', rate: RATE_V2, bodies: BODIES,
+      n: run.frames.length, score, peak: run.peak, scores: isSafety() ? undefined : run.scores, savedAt: Date.now(), frames: encodeV2(run.frames) };
     const previous = store[k]; store[k] = entry;
     if (!save()) { if (previous) store[k] = previous; else delete store[k]; return false; }
     savedThisRun = true; active = decode(entry); buildTrail(); setVisible(false);
@@ -175,13 +223,13 @@ const Ghost = (() => {
   // Racing readout: the ghost's running score at the current moment of this run, and its final total.
   function pace() {
     if (!active || !enabled() || !rec) return null;
-    const t = G.simT - launchT, s = active.scores;
-    const now = Array.isArray(s) && s.length ? s[clamp(Math.floor(t * RATE), 0, s.length - 1)] : null;
+    const t = G.simT - launchT, s = active.scores, rate = active.rate || RATE;
+    const now = Array.isArray(s) && s.length ? s[clamp(Math.floor(t * rate), 0, s.length - 1)] : null;
     return { now, final: active.score, t };
   }
 
   function clear() { store = {}; save(); active = null; buildTrail(); setVisible(false); }
 
-  return { reset, update, impact, finish, clear, pace, hide: () => setVisible(false),
-    get best() { return active ? { score: active.score, frames: active.n, seconds: (active.n - 1) / RATE, peak: active.peak } : null; } };
+  return { reset, update, impact, finish, clear, pace, encode, encodeV2, decode, hide: () => setVisible(false),
+    get best() { return active ? { score: active.score, frames: active.n, seconds: (active.n - 1) / (active.rate || RATE), peak: active.peak } : null; } };
 })();

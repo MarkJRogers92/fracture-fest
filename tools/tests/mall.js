@@ -89,7 +89,7 @@ const want = process.argv.slice(2).length ? process.argv.slice(2) : ALL;
           if (out.fountain) break;
           T.start(); FF.Mall.splashes = 0;
           const r = T.run({ charge, bail });
-          if (r.surfaces.includes('Fountain')) out.fountain = { charge, bail, splashes: FF.Mall.splashes };
+          if (r.surfaces.includes('Fountain')) out.fountain = { charge, bail, splashes: FF.Mall.splashes, gimmick: FF.run.gimmick };
         }
         return out;
       });
@@ -102,6 +102,7 @@ const want = process.argv.slice(2).length ? process.argv.slice(2) : ALL;
       assert.equal(r.on.state, 'report');
       assert.ok(r.fountain, 'some launch lands in the fountain');
       assert.ok(r.fountain.splashes > 0, 'fountain splashes');
+      assert.deepEqual(r.fountain.gimmick, { title: 'FOUNTAIN GEYSER', pts: 1500 });
     });
 
     await section('rides', async () => {

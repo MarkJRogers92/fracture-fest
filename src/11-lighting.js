@@ -119,6 +119,67 @@ vec3 ffFogTint( vec3 fogC ) {
   if (!CH.lights_fragment_begin.includes(hook)) console.warn('cloud shadows: light chunk changed');
   CH.lights_fragment_begin = CH.lights_fragment_begin.replace(hook, hook + '\n\t\tdirectLight.color *= ffCloudShade();');
 
+  const ACCENTS = {
+    bowling:    [0xff2f9e, [-6, 4.2, 6], 1.7, 0x35e8ff, [6, 4.2, 12], 1.7],
+    trampoline: [0x3beeff, [-6, 5.2, 6], 1.6, 0xbb5cff, [6, 5.2, 12], 1.6],
+    funeral:    [0xffb55c, [0, 4.8, 3], 1.4, 0x9b6eff, [5, 4.4, 12], 1.3],
+    royal:      [0xffcb57, [-5, 4.5, 6], 1.6, 0xff4568, [5, 4.5, 13], 1.5],
+    cinema:     [0xffbd4d, [0, 5.0, 2], 1.4, 0xd83258, [0, 4.8, 15], 1.3],
+    mall:       [0xfff0d4, [-6, 6.5, 6], 1.2, 0x99d9ff, [6, 6.5, 16], 1.2],
+    airport:    [0xffe6ba, [-6, 6.0, 8], 1.1, 0x8be2ff, [6, 6.0, 18], 1.1],
+    barn:       [0xfff4d6, [-5, 6.5, 6], 1.1, 0xd4ebff, [5, 6.5, 16], 1.1],
+  };
+  const accentA = typeof THREE !== 'undefined' && THREE.PointLight ? new THREE.PointLight(0xffffff, 0, 26, 1.6) : null;
+  const accentB = typeof THREE !== 'undefined' && THREE.PointLight ? new THREE.PointLight(0xffffff, 0, 26, 1.6) : null;
+  let accentsAttached = false;
+  if (accentA && accentB) accentA.castShadow = accentB.castShadow = false;
+  function syncAccentsAttached() {
+    if (!accentA || !accentB || typeof scene === 'undefined' || !scene.add) return;
+    if (shadeOn && !accentsAttached) { scene.add(accentA, accentB); accentsAttached = true; }
+    else if (!shadeOn && accentsAttached) { accentA.intensity = accentB.intensity = 0; scene.remove(accentA, accentB); accentsAttached = false; }
+  }
+  let flashT = 0, flashDur = 0.25, flashColor = 0xffffff, flashInt = 0;
+  const flashPos = typeof THREE !== 'undefined' ? new THREE.Vector3() : null;
+  function flash(pos, color = 0xff7a40, intensity = 2.6, dur = 0.24) {
+    if (!accentA || !accentB || !flashPos || (typeof settings !== 'undefined' && settings.motion) || !shadeOn) return;
+    flashPos.copy(pos); flashPos.y += 0.35;
+    flashColor = color; flashInt = intensity; flashDur = dur; flashT = dur;
+  }
+  function updateAccents(dt) {
+    if (!accentA || !accentB) return;
+    if (!shadeOn) { flashT = accentA.intensity = accentB.intensity = 0; return; }
+    if (flashT > 0) flashT = Math.max(0, flashT - dt);
+    const preset = ACCENTS[courseId];
+    if (preset) {
+      const [c1, p1, i1, c2, p2, i2] = preset;
+      accentA.color.setHex(c1); accentA.position.set(...p1); accentA.intensity = i1;
+      accentB.color.setHex(c2); accentB.position.set(...p2); accentB.intensity = i2;
+    } else {
+      accentA.intensity = accentB.intensity = 0;
+    }
+    const motionOff = typeof settings !== 'undefined' && settings.motion;
+    const gState = typeof G !== 'undefined' ? G.state : '';
+    const guardBusy = typeof Guard !== 'undefined' && Guard.busy;
+    const medicBusy = typeof Medic !== 'undefined' && Medic.busy;
+    const emergency = (gState === 'settle' || gState === 'report') && !motionOff && (guardBusy || medicBusy);
+    if (emergency) {
+      const pulse = Math.sin(performance.now() * 0.016);
+      const pos = (guardBusy ? Guard.root : Medic.root)?.position;
+      if (pos) {
+        accentA.color.setHex(pulse > 0 ? 0xff2b3a : 0x2678ff);
+        accentA.position.set(pos.x, pos.y + 1.8, pos.z);
+        accentA.intensity = 2.2;
+      }
+    }
+    if (motionOff) flashT = 0;
+    if (flashT > 0) {
+      const k = flashT / flashDur;
+      accentB.color.setHex(flashColor);
+      accentB.position.copy(flashPos);
+      accentB.intensity = Math.max(accentB.intensity, flashInt * k);
+    }
+  }
+
   const facades = new Set();
   const CLOCK_KEY = 'ff-clock-v1';
   const RATE = 1 / 300, PER_RUN = 0.035, DUSK_HOLD = 3.4;   // one mood step per 5 minutes of play, plus a nudge per run
@@ -187,6 +248,7 @@ vec3 ffFogTint( vec3 fogC ) {
 
   // called every frame with real seconds; `playing` is false in menus and pauses
   function tick(dt, playing) {
+    updateAccents(dt);
     if (hasVenue()) return;
     if (tween) {
       tween.k = Math.min(1, tween.k + dt / tween.dur);
@@ -243,9 +305,9 @@ vec3 ffFogTint( vec3 fogC ) {
     registered: m => facades.has(m),
     setMode(m) { const next = PRESETS[m] ? m : 'auto'; if (next === mode && current) return; mode = next; refresh(); },
     course(id) { if (id === courseId && current) return; courseId = id; refresh(); },
-    setQuality(q) { shadeOn = q !== 'performance' && q !== 'stable'; syncCloud(); },
+    setQuality(q) { shadeOn = q !== 'performance' && q !== 'stable'; syncCloud(); syncAccentsAttached(); },
     setClock(t) { mode = 'auto'; setClock(clamp(t, 0, DUSK_HOLD), true); save(); },
-    tick, nextRun,
+    tick, nextRun, flash, clearFlash() { flashT = 0; },
   };
 })();
 Lighting.course('plaza');
