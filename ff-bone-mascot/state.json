@@ -1,0 +1,17 @@
+{
+ "spec": {
+  "slug": "ff-bone-mascot",
+  "prompt": "Stylized cartoon video game character, full body, standing in a T-pose with arms straight out and empty open hands, chunky friendly proportions, clean simple shapes, bright colors. A sports mascot wearing a giant cartoon femur bone costume with a big goofy friendly face on the bone, white gloves and red sneakers.",
+  "pose": "t-pose",
+  "polycount": 15000,
+  "rig_height": 1.9,
+  "texture_prompt": "bright cartoon colors, clean hand-painted stylized texture"
+ },
+ "preview_id": "01a272f1-8a79-7589-9a33-698770f69c4e",
+ "preview_status": "SUCCEEDED",
+ "refine_id": "01a272f2-6209-7757-8c49-380fddf3acfd",
+ "refine_status": "SUCCEEDED",
+ "rig_id": "01a272f3-2374-7504-ae1a-ff17ad082d3e",
+ "rig_status": "SUCCEEDED",
+ "done": true
+}

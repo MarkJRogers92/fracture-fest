@@ -1,0 +1,51 @@
+{
+ "id": "01a272f1-8a79-7589-9a33-698770f69c4e",
+ "type": "text-to-3d-preview",
+ "mode": "preview",
+ "name": "",
+ "model_type": "standard",
+ "seed": 2557602005,
+ "prompt": "Stylized cartoon video game character, full body, standing in a T-pose with arms straight out and empty open hands, chunky friendly proportions, clean simple shapes, bright colors. A sports mascot wearing a giant cartoon femur bone costume with a big goofy friendly face on the bone, white gloves and red sneakers.",
+ "texture_prompt": "",
+ "texture_image_url": "",
+ "status": "SUCCEEDED",
+ "created_at": 1797224765628,
+ "progress": 100,
+ "started_at": 1797224765634,
+ "finished_at": 1797224805104,
+ "model_urls": {
+  "glb": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-8a79-7589-9a33-698770f69c4e/output/model.glb?Expires=1797484005&Signature=PrAr6Q8DvYE98JBwFwpaUEnkDE~gsSUM8fBTuriCF371TtU~KMdhwPd3lZAzIhBb~Yvv0u6Y~shlClGZBaT5WOc7COlqr6joCXzq6m5OMlPP4X~pp25UhNCttNUXDBI23DE1b3i6t12YXuivWc7MyJ0-6TubQhSwUR9ljFvVHE1F2C~F2aLMxqg8lTy4qo~xbEgqGtPYD1TQTHVbAx09RY6Pv-jGrEb7jswz8BOnSx68DAnmy30OYkSdpH7I92nM04PS0OBSLMdpKs5p~q7g9usjRvu03-Ceg9mAr3AccZht5BOBaZgX2NuzcKJUPCDadloMD6jgO7YHVza1rkoZfQ__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "fbx": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-8a79-7589-9a33-698770f69c4e/output/model.fbx?Expires=1797484005&Signature=S24L~cCpc2C3hr4okAlwHTdFZ1lcRaF46tY2ORhLLaI5e0T5eAVFFejfcTZ6x4QXIOXVlZczz1q9kT91JoFtTmMjlADr9NLRrpT3V3B8dMVJGUvqYZNoN-4X8b2fDGXzsHz9-TEUIX~35lsnCOQWJ8o7nYAVxHQ5kUAuTgZzYlWkLhp5KUX9qkiU1C33ujfqUnsSiTdPyfLo4AFOur~s5PYYRwdt0D-W-DDQ6EFP2LWGZJ5oOA087ML90M71ykfL5Zo9fpFD2Co~2vLJzksEIT~4aMl~BM8KhWLkOj75IVw9NBduL5okIWiIDOja3qvF6J3zfUnLVP6Ptpdn3GiMSw__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "usdz": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-8a79-7589-9a33-698770f69c4e/output/model.usdz?Expires=1797484005&Signature=R5HwO-eFz5IePO8QImlLXV6OyJuBIUCrjpbD5gmfdY1KysWYsOU0ie6ieq0hBjG1T5z0zu7TRTZ-CGNJUQrsduKsi2sYXV7cmRraebWIMpfBDEUbQ1R5bWlR49ZlAcIhSmzQk8f7UpJm775KouEgcMOPjIzL~dshGT9Wnh1O64ZnfbbNIACEzFrPmZbpLczFBTvwGbMw8O9MD2KeBxPCk6P9OQJZCBnFlZYTncEXX9~SXH-M8cfu6DFSvXAkx3eePyh3eTYbat64vscRrfFaoqOQ01yttGKleo5tfcITT4kE-O2vc9Vq2DkycIB2oigWJ6d0MNuo9gLCk3R7f2pijQ__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "obj": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-8a79-7589-9a33-698770f69c4e/output/model.obj?Expires=1797484005&Signature=NVPqGLDFnAKerbaF~FR01fLr6MVegefGQgvfg399WBbEWxxqW2BlaeWyB0bV-MzLnNBQUQ~VC81mDEgFwn2Kox55YI60NuWd~2f9~82R9o3kJl79w8cwxMPhvo4bwduCcfuBCIoUCf1hN2MHnjoJWhH3npQ5lt6RMr0poJC2fkpFrKiyMdd8VSZmXxNZgl2lfBfhIDXBLyJq3gGOie9YmpVpmE6Pq3kpBfckx64LC~0AyWw8PkP5YetRu1ay9GnbYkqFEbAn3zPKa7flnIrhL4zJcfBmzlAcd8aGAQG8GI4XOTZSRKj3miusnsb9LEjVkgt-TL1kEd1CQRbQWGaQUA__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "stl": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-8a79-7589-9a33-698770f69c4e/output/model.stl?Expires=1797484005&Signature=LqhcG7yLj5oMBwUphd3jZjZlyi-C~OziWQ3gUDP2NIrVlYO6J0MRSsTMIkcG9kQC29yrU-y~BsraY7FHnyCblhZ4pqec7ZzGBguG976cd-hRqWVoq~0Yu7H0eMz3LXc8Ap8zGu24MfVq7kM0q-ycrgpn5yBeIDkxjvjQl64ovA3vJ~0tphfs8yJh-jyHBZzB79C3yOdgTdnBp0WXPzlu1ooL76o7~Xz4koOmtBiovc1EBLmxWuCJaiOrXyxSWRiaUoHeXh8JAmS5HVcdKu8szzmmnHduVD59ZpU9yEF9jDB5h9PPggMEuTdhbk701C7hw1NJltNcDpo~8E4HdCm2Tg__&Key-Pair-Id=K1VGYTHIYLM9UM"
+ },
+ "thumbnail_url": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-8a79-7589-9a33-698770f69c4e/output/preview.png?Expires=1797484005&Signature=C8HhhAQUub0hzWi0EaROg73YnRsRa2LEl7V4hIQApfaUiPSMVbHus4kBZrR00aSwW2~w93F867KoXpuhRS0g3iKu9ZeSGeEBLnmEurNRGRSxE8C6h7eqFOI8uLpfPlQ3fN-hP8xzHFJld1AZZ-FMQe00jP20m6YWPaNZYt1tmxAKh1sUmzn1WTbeSM5yQ1G0KNhguYylfB0sImmBXo59NZp9hqb0SoGYOPIDV9ciYlvOcvLK2PcS55lyJn4EJEuMc-c1sL8HZOmgATX6Kl5NlEXTuQWvwk-5-w~cjs7CEw5oXpVN2ZOW~xObSL38eFrY5AIzSS9KRS73aLiI8gVoTw__&Key-Pair-Id=K1VGYTHIYLM9UM",
+ "texture_urls": [],
+ "consumed_credits": 20,
+ "task_error": null,
+ "expires_at": 1797484005104,
+ "input": {
+  "ai_model": "latest",
+  "mode": "preview",
+  "pose_mode": "t-pose",
+  "prompt": "Stylized cartoon video game character, full body, standing in a T-pose with arms straight out and empty open hands, chunky friendly proportions, clean simple shapes, bright colors. A sports mascot wearing a giant cartoon femur bone costume with a big goofy friendly face on the bone, white gloves and red sneakers.",
+  "should_remesh": true,
+  "target_polycount": 15000,
+  "topology": "triangle"
+ },
+ "output": {
+  "seed": 2557602005,
+  "model_urls": {
+   "fbx": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-8a79-7589-9a33-698770f69c4e/output/model.fbx?Expires=1797484005&Signature=S24L~cCpc2C3hr4okAlwHTdFZ1lcRaF46tY2ORhLLaI5e0T5eAVFFejfcTZ6x4QXIOXVlZczz1q9kT91JoFtTmMjlADr9NLRrpT3V3B8dMVJGUvqYZNoN-4X8b2fDGXzsHz9-TEUIX~35lsnCOQWJ8o7nYAVxHQ5kUAuTgZzYlWkLhp5KUX9qkiU1C33ujfqUnsSiTdPyfLo4AFOur~s5PYYRwdt0D-W-DDQ6EFP2LWGZJ5oOA087ML90M71ykfL5Zo9fpFD2Co~2vLJzksEIT~4aMl~BM8KhWLkOj75IVw9NBduL5okIWiIDOja3qvF6J3zfUnLVP6Ptpdn3GiMSw__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "glb": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-8a79-7589-9a33-698770f69c4e/output/model.glb?Expires=1797484005&Signature=PrAr6Q8DvYE98JBwFwpaUEnkDE~gsSUM8fBTuriCF371TtU~KMdhwPd3lZAzIhBb~Yvv0u6Y~shlClGZBaT5WOc7COlqr6joCXzq6m5OMlPP4X~pp25UhNCttNUXDBI23DE1b3i6t12YXuivWc7MyJ0-6TubQhSwUR9ljFvVHE1F2C~F2aLMxqg8lTy4qo~xbEgqGtPYD1TQTHVbAx09RY6Pv-jGrEb7jswz8BOnSx68DAnmy30OYkSdpH7I92nM04PS0OBSLMdpKs5p~q7g9usjRvu03-Ceg9mAr3AccZht5BOBaZgX2NuzcKJUPCDadloMD6jgO7YHVza1rkoZfQ__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "obj": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-8a79-7589-9a33-698770f69c4e/output/model.obj?Expires=1797484005&Signature=NVPqGLDFnAKerbaF~FR01fLr6MVegefGQgvfg399WBbEWxxqW2BlaeWyB0bV-MzLnNBQUQ~VC81mDEgFwn2Kox55YI60NuWd~2f9~82R9o3kJl79w8cwxMPhvo4bwduCcfuBCIoUCf1hN2MHnjoJWhH3npQ5lt6RMr0poJC2fkpFrKiyMdd8VSZmXxNZgl2lfBfhIDXBLyJq3gGOie9YmpVpmE6Pq3kpBfckx64LC~0AyWw8PkP5YetRu1ay9GnbYkqFEbAn3zPKa7flnIrhL4zJcfBmzlAcd8aGAQG8GI4XOTZSRKj3miusnsb9LEjVkgt-TL1kEd1CQRbQWGaQUA__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "stl": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-8a79-7589-9a33-698770f69c4e/output/model.stl?Expires=1797484005&Signature=LqhcG7yLj5oMBwUphd3jZjZlyi-C~OziWQ3gUDP2NIrVlYO6J0MRSsTMIkcG9kQC29yrU-y~BsraY7FHnyCblhZ4pqec7ZzGBguG976cd-hRqWVoq~0Yu7H0eMz3LXc8Ap8zGu24MfVq7kM0q-ycrgpn5yBeIDkxjvjQl64ovA3vJ~0tphfs8yJh-jyHBZzB79C3yOdgTdnBp0WXPzlu1ooL76o7~Xz4koOmtBiovc1EBLmxWuCJaiOrXyxSWRiaUoHeXh8JAmS5HVcdKu8szzmmnHduVD59ZpU9yEF9jDB5h9PPggMEuTdhbk701C7hw1NJltNcDpo~8E4HdCm2Tg__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "usdz": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-8a79-7589-9a33-698770f69c4e/output/model.usdz?Expires=1797484005&Signature=R5HwO-eFz5IePO8QImlLXV6OyJuBIUCrjpbD5gmfdY1KysWYsOU0ie6ieq0hBjG1T5z0zu7TRTZ-CGNJUQrsduKsi2sYXV7cmRraebWIMpfBDEUbQ1R5bWlR49ZlAcIhSmzQk8f7UpJm775KouEgcMOPjIzL~dshGT9Wnh1O64ZnfbbNIACEzFrPmZbpLczFBTvwGbMw8O9MD2KeBxPCk6P9OQJZCBnFlZYTncEXX9~SXH-M8cfu6DFSvXAkx3eePyh3eTYbat64vscRrfFaoqOQ01yttGKleo5tfcITT4kE-O2vc9Vq2DkycIB2oigWJ6d0MNuo9gLCk3R7f2pijQ__&Key-Pair-Id=K1VGYTHIYLM9UM"
+  },
+  "thumbnail_url": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-8a79-7589-9a33-698770f69c4e/output/preview.png?Expires=1797484005&Signature=C8HhhAQUub0hzWi0EaROg73YnRsRa2LEl7V4hIQApfaUiPSMVbHus4kBZrR00aSwW2~w93F867KoXpuhRS0g3iKu9ZeSGeEBLnmEurNRGRSxE8C6h7eqFOI8uLpfPlQ3fN-hP8xzHFJld1AZZ-FMQe00jP20m6YWPaNZYt1tmxAKh1sUmzn1WTbeSM5yQ1G0KNhguYylfB0sImmBXo59NZp9hqb0SoGYOPIDV9ciYlvOcvLK2PcS55lyJn4EJEuMc-c1sL8HZOmgATX6Kl5NlEXTuQWvwk-5-w~cjs7CEw5oXpVN2ZOW~xObSL38eFrY5AIzSS9KRS73aLiI8gVoTw__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "alpha_thumbnail_url": null,
+  "texture_urls": [],
+  "face_count": 15000
+ }
+}
