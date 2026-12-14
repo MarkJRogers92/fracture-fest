@@ -1,0 +1,13 @@
+{
+ "spec": {
+  "slug": "ff-shopping-cart",
+  "prompt": "Stylized cartoon video game prop, chunky toy-like proportions, clean simple shapes, bright saturated colors, single object. A metal grocery shopping cart with a red plastic handle, folding child seat and four swivel caster wheels, slightly dented.",
+  "polycount": 10000,
+  "texture_prompt": "bright cartoon colors, clean hand-painted stylized texture"
+ },
+ "preview_id": "01a272f1-77dc-7463-863f-8e175cf6f01e",
+ "preview_status": "SUCCEEDED",
+ "refine_id": "01a272f2-1c4b-7581-a7d6-fb690de274d9",
+ "refine_status": "SUCCEEDED",
+ "done": true
+}

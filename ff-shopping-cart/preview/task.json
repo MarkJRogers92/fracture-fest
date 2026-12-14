@@ -1,0 +1,50 @@
+{
+ "id": "01a272f1-77dc-7463-863f-8e175cf6f01e",
+ "type": "text-to-3d-preview",
+ "mode": "preview",
+ "name": "",
+ "model_type": "standard",
+ "seed": 3333383729,
+ "prompt": "Stylized cartoon video game prop, chunky toy-like proportions, clean simple shapes, bright saturated colors, single object. A metal grocery shopping cart with a red plastic handle, folding child seat and four swivel caster wheels, slightly dented.",
+ "texture_prompt": "",
+ "texture_image_url": "",
+ "status": "SUCCEEDED",
+ "created_at": 1797224759344,
+ "progress": 100,
+ "started_at": 1797224759352,
+ "finished_at": 1797224795973,
+ "model_urls": {
+  "glb": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-77dc-7463-863f-8e175cf6f01e/output/model.glb?Expires=1797483995&Signature=A0RIhOj9QOlwt~wyNsfMwvBn0QLqWjxdv6mhFTbEDznZ9tHs4XajzpOQpc01U0DlE9rrUp8LPJHMeRzW~MOAbg3mPvCACguJ4SwENahr2BlsatsPrUd1w7bp7Y2DMOQHUlSdgtmWDt05KSYVJtEZAxkT4FN4t7Q~l7IrHyJTqM-6CIiYsLvhck-vkXfrcw01zeYzJGiPP4XmAeTUMshbT80PZ8VYaxuIAnBE1trfzFPIRK9HMNegob~qyICE4A10rkzUbnkJz2wb58-m78NuIt44RuLrU7SL-DieAZWUXYsx-mxfP8i9E7MWhxPHZgp9DIS83oyZCTiTmixoniGiTw__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "fbx": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-77dc-7463-863f-8e175cf6f01e/output/model.fbx?Expires=1797483995&Signature=Q9W9BMIrHIAWxdUi5T0dWVVtQnRb5bncRi4As0ulBpslrqqhuXCPye1XlM-StcX1FD49Pt-8nhUA2kNlaN7iW~7X7GBsMNhVDDGTn-zTYdqfP90oFtjn0djfIOA9C-HjeZn0xU~BHxxnxtUry4S81X3csakjB2vWOBPvd7WEId4hVN9K2dxK~~ExeAGVsmq~Z75kdfxzzjyrDYnkEBx6yWzAM6o0Th3TdlwjvNo8~Ze7bHZB1JNo9bovrOnElvMCXY7bpRq5yYMqBhOwyJdjUTrEJpuScD1Vyse-kRSSzpkGM~dp~tfEwqBJcHsx-C~zkL40aHEq~-rPFo36Pt9eSA__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "usdz": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-77dc-7463-863f-8e175cf6f01e/output/model.usdz?Expires=1797483995&Signature=fFVHmmWWdcRtTNULOE84vr~G1~ere4nPGPWNccNu0NPxgW8Uo0tLUJyXoeBS7qUJKcNe~SQrmFDT44oBQfSJocFfV-V9-~6Eh5iMwARH6ewGf9MNVhrGA3Lf6Jh1RNQTtBW2R7ShoedcukfLGFWvqjrRlTtUdExnPyRSWnGL8x2qUiWqufVeC2~Ve1luaAKSNkGcWK4SLYltjPIs-2LOJj0Q8tSPLSg1xYfvTG5v19XAiCr65okZL-KDvn32K6qVSF-JDCKShMvGtYtQi32Q6VQVifwji3VqHQOLpgu1qrbPkoXjVk4dIYqmOJvnUQW6k4Y7W8GZKV-ChnteUcHuJQ__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "obj": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-77dc-7463-863f-8e175cf6f01e/output/model.obj?Expires=1797483995&Signature=gn1ZpeqiGI1UQhhX8-6Z5IONal5vMzfwHird~B6lG4UFyoIvGrl4qFkrKH4NWi56BAcQzJw1gdkZyrt5ze2jPu-ZJ-n6-slfK43UOcU27ZBb~0MTzcF-pY0ssoAfIiEIgpsnsYycPfW1Os3uwauvXjaGaL8UsoFmWVWAkiQRzolclr100rTfmVWLwqa6zmWFXb9hqfoph77DHdulNnsUt4I8SY~Rv8r9VBnN3u-JVLN65CWo~1FYvcDXgf3bMR~j9RhmWE5kxm3yy2lqxmlvrlfpvhqbWpOhFE~zFDIcDXuW6ZxQAl2Ow3IuLw6f~5EUSGU5Lxu9Np~IS5sh5M3FRQ__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "stl": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-77dc-7463-863f-8e175cf6f01e/output/model.stl?Expires=1797483995&Signature=oLy-sUZS4GarZ4aLRDTuGCdovGAFVXNPpbUeE2FkjN-6CJ8OKz8SGJX3fhIWfP5ZOP4mSievuEF6NonzJLoaNgz1pASt9Kopaj02rDH7Iy2xlXld~IfwIaDBOuwxcQhITywWWOG-E7L-wTQx-VFTaRuPL9qemlOrLLthmSgJBd-cLCtpoKdPldD3Pe2kdpPAaCQDeMT1gsVHIDU2jNNCfCsz4Ax8jmIiYEhswx5-eePvO5-33FpNLM45bnneXW5HODocY-MXKfvfEvP6fnzvT2eYzJpY-~Wv45gWoKYfgSoxY~6Es2PAbjL6CKnJvmYzAfYOsnl45a9~whZKF7pmLw__&Key-Pair-Id=K1VGYTHIYLM9UM"
+ },
+ "thumbnail_url": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-77dc-7463-863f-8e175cf6f01e/output/preview.png?Expires=1797483995&Signature=T08V4UbGzsKsmFWPon6EoVFLnZCd022DezfM5buY6Hf9lziM6jPdR7g7wPCl-aWMFuc76gkrQUQYVc4bW9LJXnCeuEmYMg0WIaF3KHz6xTKm7rcLyNhzcUMZW39U4CdBAMKOHPgkffHwJ~zIXd5gxD~9rLmTw~HmkmlXU5rtkzAuCBAY8FJrZYF~9ICrkOY7VRPTnBa8uoQOcHdhT2TaIqbSFC7izuUWtfP7lntMUoMcyXibnLpqV72o3im-3x5C7-I4JiYICerZj8daTegguJV8OXlBqLJ2VRjg35GLS-qY~uJqB24zfD7R3xOQ-8wi4BTs2EdJIbRIwumdyDvHnA__&Key-Pair-Id=K1VGYTHIYLM9UM",
+ "texture_urls": [],
+ "consumed_credits": 20,
+ "task_error": null,
+ "expires_at": 1797483995973,
+ "input": {
+  "ai_model": "latest",
+  "mode": "preview",
+  "prompt": "Stylized cartoon video game prop, chunky toy-like proportions, clean simple shapes, bright saturated colors, single object. A metal grocery shopping cart with a red plastic handle, folding child seat and four swivel caster wheels, slightly dented.",
+  "should_remesh": true,
+  "target_polycount": 10000,
+  "topology": "triangle"
+ },
+ "output": {
+  "seed": 3333383729,
+  "model_urls": {
+   "fbx": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-77dc-7463-863f-8e175cf6f01e/output/model.fbx?Expires=1797483995&Signature=Q9W9BMIrHIAWxdUi5T0dWVVtQnRb5bncRi4As0ulBpslrqqhuXCPye1XlM-StcX1FD49Pt-8nhUA2kNlaN7iW~7X7GBsMNhVDDGTn-zTYdqfP90oFtjn0djfIOA9C-HjeZn0xU~BHxxnxtUry4S81X3csakjB2vWOBPvd7WEId4hVN9K2dxK~~ExeAGVsmq~Z75kdfxzzjyrDYnkEBx6yWzAM6o0Th3TdlwjvNo8~Ze7bHZB1JNo9bovrOnElvMCXY7bpRq5yYMqBhOwyJdjUTrEJpuScD1Vyse-kRSSzpkGM~dp~tfEwqBJcHsx-C~zkL40aHEq~-rPFo36Pt9eSA__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "glb": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-77dc-7463-863f-8e175cf6f01e/output/model.glb?Expires=1797483995&Signature=A0RIhOj9QOlwt~wyNsfMwvBn0QLqWjxdv6mhFTbEDznZ9tHs4XajzpOQpc01U0DlE9rrUp8LPJHMeRzW~MOAbg3mPvCACguJ4SwENahr2BlsatsPrUd1w7bp7Y2DMOQHUlSdgtmWDt05KSYVJtEZAxkT4FN4t7Q~l7IrHyJTqM-6CIiYsLvhck-vkXfrcw01zeYzJGiPP4XmAeTUMshbT80PZ8VYaxuIAnBE1trfzFPIRK9HMNegob~qyICE4A10rkzUbnkJz2wb58-m78NuIt44RuLrU7SL-DieAZWUXYsx-mxfP8i9E7MWhxPHZgp9DIS83oyZCTiTmixoniGiTw__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "obj": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-77dc-7463-863f-8e175cf6f01e/output/model.obj?Expires=1797483995&Signature=gn1ZpeqiGI1UQhhX8-6Z5IONal5vMzfwHird~B6lG4UFyoIvGrl4qFkrKH4NWi56BAcQzJw1gdkZyrt5ze2jPu-ZJ-n6-slfK43UOcU27ZBb~0MTzcF-pY0ssoAfIiEIgpsnsYycPfW1Os3uwauvXjaGaL8UsoFmWVWAkiQRzolclr100rTfmVWLwqa6zmWFXb9hqfoph77DHdulNnsUt4I8SY~Rv8r9VBnN3u-JVLN65CWo~1FYvcDXgf3bMR~j9RhmWE5kxm3yy2lqxmlvrlfpvhqbWpOhFE~zFDIcDXuW6ZxQAl2Ow3IuLw6f~5EUSGU5Lxu9Np~IS5sh5M3FRQ__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "stl": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-77dc-7463-863f-8e175cf6f01e/output/model.stl?Expires=1797483995&Signature=oLy-sUZS4GarZ4aLRDTuGCdovGAFVXNPpbUeE2FkjN-6CJ8OKz8SGJX3fhIWfP5ZOP4mSievuEF6NonzJLoaNgz1pASt9Kopaj02rDH7Iy2xlXld~IfwIaDBOuwxcQhITywWWOG-E7L-wTQx-VFTaRuPL9qemlOrLLthmSgJBd-cLCtpoKdPldD3Pe2kdpPAaCQDeMT1gsVHIDU2jNNCfCsz4Ax8jmIiYEhswx5-eePvO5-33FpNLM45bnneXW5HODocY-MXKfvfEvP6fnzvT2eYzJpY-~Wv45gWoKYfgSoxY~6Es2PAbjL6CKnJvmYzAfYOsnl45a9~whZKF7pmLw__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "usdz": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-77dc-7463-863f-8e175cf6f01e/output/model.usdz?Expires=1797483995&Signature=fFVHmmWWdcRtTNULOE84vr~G1~ere4nPGPWNccNu0NPxgW8Uo0tLUJyXoeBS7qUJKcNe~SQrmFDT44oBQfSJocFfV-V9-~6Eh5iMwARH6ewGf9MNVhrGA3Lf6Jh1RNQTtBW2R7ShoedcukfLGFWvqjrRlTtUdExnPyRSWnGL8x2qUiWqufVeC2~Ve1luaAKSNkGcWK4SLYltjPIs-2LOJj0Q8tSPLSg1xYfvTG5v19XAiCr65okZL-KDvn32K6qVSF-JDCKShMvGtYtQi32Q6VQVifwji3VqHQOLpgu1qrbPkoXjVk4dIYqmOJvnUQW6k4Y7W8GZKV-ChnteUcHuJQ__&Key-Pair-Id=K1VGYTHIYLM9UM"
+  },
+  "thumbnail_url": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-77dc-7463-863f-8e175cf6f01e/output/preview.png?Expires=1797483995&Signature=T08V4UbGzsKsmFWPon6EoVFLnZCd022DezfM5buY6Hf9lziM6jPdR7g7wPCl-aWMFuc76gkrQUQYVc4bW9LJXnCeuEmYMg0WIaF3KHz6xTKm7rcLyNhzcUMZW39U4CdBAMKOHPgkffHwJ~zIXd5gxD~9rLmTw~HmkmlXU5rtkzAuCBAY8FJrZYF~9ICrkOY7VRPTnBa8uoQOcHdhT2TaIqbSFC7izuUWtfP7lntMUoMcyXibnLpqV72o3im-3x5C7-I4JiYICerZj8daTegguJV8OXlBqLJ2VRjg35GLS-qY~uJqB24zfD7R3xOQ-8wi4BTs2EdJIbRIwumdyDvHnA__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "alpha_thumbnail_url": null,
+  "texture_urls": [],
+  "face_count": 10000
+ }
+}
