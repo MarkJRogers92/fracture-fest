@@ -1,0 +1,51 @@
+{
+ "id": "01a272f1-814f-7268-aa13-3e71e3d17246",
+ "type": "text-to-3d-preview",
+ "mode": "preview",
+ "name": "",
+ "model_type": "standard",
+ "seed": 2281962316,
+ "prompt": "Stylized cartoon video game character, full body, standing in a T-pose with arms straight out and empty open hands, chunky friendly proportions, clean simple shapes, bright colors. A cheerful ER nurse woman in teal scrubs, white sneakers, a stethoscope around her neck, hair in a bun, an ID badge on a lanyard.",
+ "texture_prompt": "",
+ "texture_image_url": "",
+ "status": "SUCCEEDED",
+ "created_at": 1797224761682,
+ "progress": 100,
+ "started_at": 1797224761689,
+ "finished_at": 1797224803431,
+ "model_urls": {
+  "glb": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-814f-7268-aa13-3e71e3d17246/output/model.glb?Expires=1797484003&Signature=TY5Ox3gIDf3ZQoezhKOEHBgFme0UTCK4cw8mTjt4rl-l5FDDUoXNbEi-jl47TT1WP1jPKxjx3v7sEtD4kEPi1kiT-bf~4pCMHU-NJaHG7GON4LGAJo7t1PWSS-lGL26fVRCSmPIqT3~AdChwUlND58H4FeUGmzf1kejw7ucHbaahqciL2j77wZ~pvX96hrBOt~2ePqcC~V72OOzLPW1cYbhBZLG75cp3hqpC99yPz0HIp8qZDDUdPJmt5GFjaXBaYQyWxwv4AR5cVHoHLbCS~R1c2Gxykp7FkUyd60HFm5RgyHL6I12JrVu7j3dhyU2MAjtVVWipBTL7QvpabrdBMQ__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "fbx": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-814f-7268-aa13-3e71e3d17246/output/model.fbx?Expires=1797484003&Signature=AQldKzY6LBhgYEuruTG8hY-eK6ww8NstIgN20KguspG15VQYvc5m~L3r0F3XIf8P7uYG7U97Ul0JVZ3vduU3VFc8gdnHqNXylipWLiGYgFIzGPa1BvNCSItbGcXJjdQCKFhGCkMoQSdwu2N3cCLJ7ghszw4dlPm9AK9HDBip7FJKPRC6n2wndVxA0u~eCvqVSIQIymvOnCJP5NwXfAD2z7bo-n0HEBNL8jhAWzCAMYkdyAycMtx0cpG64fmHyDu6wtenDNvmJQPdA7Hhsl27V86qjfaZDXR6gzK-pe6TEh-M0jqXnxyOLBk4cc0s5qS6vBjaOMrP1susLbA~3aE3lQ__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "usdz": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-814f-7268-aa13-3e71e3d17246/output/model.usdz?Expires=1797484003&Signature=lMchxYGoGGyC-7X9u62dEv~zZnJa2OIa22mX1Q~5atN8ui05nGANEhp9sg8jeh7BleSfw3qohOHhQmNpiO3y3Azl2VpTg1BsE0ym3QC9xxTffVhXdVTN~ZEdBzzFWp07J2gxU8U0rwmAUl2RIrxWTlRDgaCaQfZlRhbhlSB9fYqNkljoWBLvPxOTPVKmgcTpK3t150KdMYfZ~dxEnUTc9Op0ISaVdnYExQebp5OrT2Mdhu2wtH7mCT62yWaIlQq3EGujxIk1JPFJ4GnJDKDh0PR7stpGIpP3XuKW8Xv5Nqdxt-Tk2yVp3~si8foGlOWM705s1bsVqtRoZ6Lsxlukpg__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "obj": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-814f-7268-aa13-3e71e3d17246/output/model.obj?Expires=1797484003&Signature=SSHYxQXkzaj6KkEGjJl0REMZUWPP9msHJUcgE6hva1c8ue6Ko3FY15UDk08yFndeqBIyGkRrtwjQSzbbekvLp5JsWHjBpL1ZcfxMzOKuDHhmrfczETctyteekplw~FwCQHT8PzAEO-GyO9dWlUxhFp8YWMxJ1c0BkE7hRX04M3~qGptF-ZA9VHkm40hZFcztHUNS4imspmw~eXNHlgXg4Wmjax6t7FyQV0pojRjqfwmEWz0jhOzs9~CeSFz5LhWcLE8MQ7OLA-bLvpNMwcKA9J0u2U8SZnH1cUcDYyY~PDduqs3VCLnptcARA5rH7yO3ZMWwGXBurfVlczgTmFBOGw__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "stl": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-814f-7268-aa13-3e71e3d17246/output/model.stl?Expires=1797484003&Signature=AIUbGYVYwxx6wmeMbpZcXZ3BSZhFLAARGsB7Fx6I8YdH9BaEnpCgN4Hh8hYa0ElRAg-Zk3yuGLTeiYGWxHRHlKrkFEYkiN9~~uVcPKC1njEZW1254F4x75hxXbbFSSKu2sDN5Bqg1YtPh5K9SO~PairXgKjWNZlXuTLEIi64gKeMOjy6lHnizDQOFTu~KszdTGE-Sguq2ir~B6LGDMMGAloBVKrOiYwV135tT4nbbXIQPVjCUFQI6ZaNr~Si~o93skEeFAzvZcPKP8hiSlqt7CACovzBCKU9C-Ugsmp22SiGmDFlFlvQJ2MY8nA-zYI9wfCuqTd-coD1qwqzIuj8~w__&Key-Pair-Id=K1VGYTHIYLM9UM"
+ },
+ "thumbnail_url": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-814f-7268-aa13-3e71e3d17246/output/preview.png?Expires=1797484003&Signature=AQdTq7eFK3F3eNyR7ukEl6rkyy89-7QAchzERetnBJgBtyTh1suS5UHt51vA9Y-W~yUNJy6Dsot0cdr05869CbtqLHE~Eus6PJ9RgYS1ZcufQ3c6UKUqOmyeIsHlGTuo~F-1HTb2UC1sJ~eNnlgJBi8Mbm7w6eItrV3IPzoOcKEjgxSsDgCyA2d2AArg9TdS0HDikUWh0KcOmEHerZSUIP8Qk~VFRBNABzNExC1j5IaKnQoshPKU6~a1-eHK89d03F1yzZqDmm6ejY9SqkWQpnmwH16ZIZZRxRhGHG5hXdxrCpTo4h6dRrQ8FxNIG5r2fjuEuydrvn6ugceNPWJ3~g__&Key-Pair-Id=K1VGYTHIYLM9UM",
+ "texture_urls": [],
+ "consumed_credits": 20,
+ "task_error": null,
+ "expires_at": 1797484003431,
+ "input": {
+  "ai_model": "latest",
+  "mode": "preview",
+  "pose_mode": "t-pose",
+  "prompt": "Stylized cartoon video game character, full body, standing in a T-pose with arms straight out and empty open hands, chunky friendly proportions, clean simple shapes, bright colors. A cheerful ER nurse woman in teal scrubs, white sneakers, a stethoscope around her neck, hair in a bun, an ID badge on a lanyard.",
+  "should_remesh": true,
+  "target_polycount": 15000,
+  "topology": "triangle"
+ },
+ "output": {
+  "seed": 2281962316,
+  "model_urls": {
+   "fbx": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-814f-7268-aa13-3e71e3d17246/output/model.fbx?Expires=1797484003&Signature=AQldKzY6LBhgYEuruTG8hY-eK6ww8NstIgN20KguspG15VQYvc5m~L3r0F3XIf8P7uYG7U97Ul0JVZ3vduU3VFc8gdnHqNXylipWLiGYgFIzGPa1BvNCSItbGcXJjdQCKFhGCkMoQSdwu2N3cCLJ7ghszw4dlPm9AK9HDBip7FJKPRC6n2wndVxA0u~eCvqVSIQIymvOnCJP5NwXfAD2z7bo-n0HEBNL8jhAWzCAMYkdyAycMtx0cpG64fmHyDu6wtenDNvmJQPdA7Hhsl27V86qjfaZDXR6gzK-pe6TEh-M0jqXnxyOLBk4cc0s5qS6vBjaOMrP1susLbA~3aE3lQ__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "glb": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-814f-7268-aa13-3e71e3d17246/output/model.glb?Expires=1797484003&Signature=TY5Ox3gIDf3ZQoezhKOEHBgFme0UTCK4cw8mTjt4rl-l5FDDUoXNbEi-jl47TT1WP1jPKxjx3v7sEtD4kEPi1kiT-bf~4pCMHU-NJaHG7GON4LGAJo7t1PWSS-lGL26fVRCSmPIqT3~AdChwUlND58H4FeUGmzf1kejw7ucHbaahqciL2j77wZ~pvX96hrBOt~2ePqcC~V72OOzLPW1cYbhBZLG75cp3hqpC99yPz0HIp8qZDDUdPJmt5GFjaXBaYQyWxwv4AR5cVHoHLbCS~R1c2Gxykp7FkUyd60HFm5RgyHL6I12JrVu7j3dhyU2MAjtVVWipBTL7QvpabrdBMQ__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "obj": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-814f-7268-aa13-3e71e3d17246/output/model.obj?Expires=1797484003&Signature=SSHYxQXkzaj6KkEGjJl0REMZUWPP9msHJUcgE6hva1c8ue6Ko3FY15UDk08yFndeqBIyGkRrtwjQSzbbekvLp5JsWHjBpL1ZcfxMzOKuDHhmrfczETctyteekplw~FwCQHT8PzAEO-GyO9dWlUxhFp8YWMxJ1c0BkE7hRX04M3~qGptF-ZA9VHkm40hZFcztHUNS4imspmw~eXNHlgXg4Wmjax6t7FyQV0pojRjqfwmEWz0jhOzs9~CeSFz5LhWcLE8MQ7OLA-bLvpNMwcKA9J0u2U8SZnH1cUcDYyY~PDduqs3VCLnptcARA5rH7yO3ZMWwGXBurfVlczgTmFBOGw__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "stl": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-814f-7268-aa13-3e71e3d17246/output/model.stl?Expires=1797484003&Signature=AIUbGYVYwxx6wmeMbpZcXZ3BSZhFLAARGsB7Fx6I8YdH9BaEnpCgN4Hh8hYa0ElRAg-Zk3yuGLTeiYGWxHRHlKrkFEYkiN9~~uVcPKC1njEZW1254F4x75hxXbbFSSKu2sDN5Bqg1YtPh5K9SO~PairXgKjWNZlXuTLEIi64gKeMOjy6lHnizDQOFTu~KszdTGE-Sguq2ir~B6LGDMMGAloBVKrOiYwV135tT4nbbXIQPVjCUFQI6ZaNr~Si~o93skEeFAzvZcPKP8hiSlqt7CACovzBCKU9C-Ugsmp22SiGmDFlFlvQJ2MY8nA-zYI9wfCuqTd-coD1qwqzIuj8~w__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "usdz": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-814f-7268-aa13-3e71e3d17246/output/model.usdz?Expires=1797484003&Signature=lMchxYGoGGyC-7X9u62dEv~zZnJa2OIa22mX1Q~5atN8ui05nGANEhp9sg8jeh7BleSfw3qohOHhQmNpiO3y3Azl2VpTg1BsE0ym3QC9xxTffVhXdVTN~ZEdBzzFWp07J2gxU8U0rwmAUl2RIrxWTlRDgaCaQfZlRhbhlSB9fYqNkljoWBLvPxOTPVKmgcTpK3t150KdMYfZ~dxEnUTc9Op0ISaVdnYExQebp5OrT2Mdhu2wtH7mCT62yWaIlQq3EGujxIk1JPFJ4GnJDKDh0PR7stpGIpP3XuKW8Xv5Nqdxt-Tk2yVp3~si8foGlOWM705s1bsVqtRoZ6Lsxlukpg__&Key-Pair-Id=K1VGYTHIYLM9UM"
+  },
+  "thumbnail_url": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-814f-7268-aa13-3e71e3d17246/output/preview.png?Expires=1797484003&Signature=AQdTq7eFK3F3eNyR7ukEl6rkyy89-7QAchzERetnBJgBtyTh1suS5UHt51vA9Y-W~yUNJy6Dsot0cdr05869CbtqLHE~Eus6PJ9RgYS1ZcufQ3c6UKUqOmyeIsHlGTuo~F-1HTb2UC1sJ~eNnlgJBi8Mbm7w6eItrV3IPzoOcKEjgxSsDgCyA2d2AArg9TdS0HDikUWh0KcOmEHerZSUIP8Qk~VFRBNABzNExC1j5IaKnQoshPKU6~a1-eHK89d03F1yzZqDmm6ejY9SqkWQpnmwH16ZIZZRxRhGHG5hXdxrCpTo4h6dRrQ8FxNIG5r2fjuEuydrvn6ugceNPWJ3~g__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "alpha_thumbnail_url": null,
+  "texture_urls": [],
+  "face_count": 15000
+ }
+}
