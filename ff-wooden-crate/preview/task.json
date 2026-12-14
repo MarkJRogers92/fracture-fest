@@ -1,0 +1,50 @@
+{
+ "id": "01a272f3-1948-75f7-bd7b-e8094de129b0",
+ "type": "text-to-3d-preview",
+ "mode": "preview",
+ "name": "",
+ "model_type": "standard",
+ "seed": 2511120853,
+ "prompt": "Stylized cartoon video game prop, chunky toy-like proportions, clean simple shapes, bright saturated colors, single object. A wooden shipping crate with metal corner brackets and stenciled arrow markings.",
+ "texture_prompt": "",
+ "texture_image_url": "",
+ "status": "SUCCEEDED",
+ "created_at": 1797224866436,
+ "progress": 100,
+ "started_at": 1797224866442,
+ "finished_at": 1797224902530,
+ "model_urls": {
+  "glb": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-1948-75f7-bd7b-e8094de129b0/output/model.glb?Expires=1797484102&Signature=CL2dT52TFMEVCoHJ33GUeh8MHcK6dkWL6DUAgBjNyfHZ2Kbwqldao9eG1-TgvribjPoDXwRWECaYrOR2yU7yv82g9MShc2LJY6w3kVUa2R8YDe0WZrgn2T4J~lRL6pZiash7FB~~HPkr1~Hin7zAk1rwQSU7RdCsnFAlOybCTDurjduLyw6cxCXW18oWrU43La7dffKbVugP8v7rcilGgm4afNFnonoEV~LW-DBtVN1SXtat~QtzZm5Bq9SMpQ73WpH34qTfMs~8FNuI9Ix8zBWZclshFLyMwG5ZkKy7TOHEsq1JbXQp889OS9x~6Y6eRVJZclLuWFjAmeVDnxAgjw__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "fbx": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-1948-75f7-bd7b-e8094de129b0/output/model.fbx?Expires=1797484102&Signature=Y9-mn2x7RQ-tmt8b8gaJd2O9W~ggrOEaNma5t-xOl6FAEB6SSohAGu6ua1zl0JarTX5UL05D-3NUAG1-2GTlyi6in8qKK6fnbjH8e-NX1d3aeaLh3LUBpH3pfOJSwkRjgWOGXRJ0Rej2fEXIMvz6VZZDT7YYt4U~NCNqvMoEpXMbr5dVTA1K7SI6IWaDSOgWyECQaONOu9KQIggKGxt2iqIU81VehqY93PXZ8lDLfn-KdFjOBrw~3ySAQJRew8bKXD3ofHWt19qydSSvmyyBTDv9U8DlTgOSE5gfWFS~borT9~E2gw2OccFxBszKG2NqlTEuQDEHx73qCFk50xdTYw__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "usdz": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-1948-75f7-bd7b-e8094de129b0/output/model.usdz?Expires=1797484102&Signature=h-oa5mM-GRDwYk2MqdD73rPmiWXdAJLEyOVjFSqFugRn6ogpXeU-V2osXcpOrl80CFop---XDBNwGC2fVsO1sLWD9GgyWM3P1ITACmphojwQpi8MwK8qit5Z6MlZmlqqJ2TWwdgLIbwzXqWSz3xmDdaQzDv3mDRPyEoEDRnFufeBOIdF2hA71PrDVAD39d~~8MIFo23RWR7aySdn-UO7j6l2y3G7c9HOyMzAEiwFypnB3kITXisWbbtJxWPwlwRp-ZZ11tIH-HP7vqTPcVptBGVAa7V0Hidf2RXA9HiiAJjc~LN7MAxemPLO1bHrDRpD0yBG7G-4rPdpuCzrj2C9-g__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "obj": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-1948-75f7-bd7b-e8094de129b0/output/model.obj?Expires=1797484102&Signature=hV-k~VBVHCqWFhfaBZWW8vTpZGFoyd24bWeAxRefipmcqwTWowUldLfmDSZcXwf6IwfvEFY2jMiu1gGMYrh173Hc5k4QSmreEBgg5TcuJu01Plj9k~r6v-1PRMLJ--b6PRyuWXnscKLUeSCrS60NVo7PkSAWfaybepD-eM8P8cUMHcuRVPAQFUqXSz-kcdhO0uqcQTLJOOftWslkgv0C9SQX2RLCw~vSwMev~DQnLNB~5utiDq3p~gcB4tA6N-iZDLNUJRd5zTl7fM4GIEwfijte7MT5nlQtrUBjI3roVGwV9qcxUBx4p1EVAti49x7~9ZRHK5DlC46jHI1Hnz8y4Q__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "stl": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-1948-75f7-bd7b-e8094de129b0/output/model.stl?Expires=1797484102&Signature=Fh-9XpmXlE734dRgpZd4DqkjmtSpHzX8M9AjPF5APniK4VUcU677pc9qkGpAN8ujuEdlIpA5lsOdWcuKmrgO3Mr63U0IItzqcuUdmCybJd8O3EoD6fcwgBs3honEjKTP3lNQ7sy2bNA8gPYKhRl-T0y4LnVkpUe5fV9GcU51yHz-ohs~Cdx2-1I0Ek-CD3b97nyBy8KWfFPQs-es19NV6KESE-nQFoTKucWufJ-i3Iq8Od1pW7I-2PT5HtEfy7aGtZVpKIu2YbGKS~1d~809IQoN8-0dgz~ObDVf3EPAojqeltNVnK-F3rl1thYnWNp2k2oKGILzXoy2i5HtcaSTNg__&Key-Pair-Id=K1VGYTHIYLM9UM"
+ },
+ "thumbnail_url": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-1948-75f7-bd7b-e8094de129b0/output/preview.png?Expires=1797484102&Signature=igcVpB4YLcaljKYKIEvVnnT~loPTCRXdems19iJHZhpmv9vwZSxkVErfV5ewsfYh5eUbK3BqtcKvI5jcgx1Md~fwWlb~OWghJE0bTd4mPsYzvEjpOW3D~5kTvetq3kjVMOHigwKfI0oFE9S6POQ3a3-ACIXIIOSmu2zoBU2qpEJDeTrFS795joF4NLeYvwxikYS4LiO70ZF95GbSCd9KRKcndkOW98SAuB2Q5KYrTtLjOYQWaMCCijHPZkvT9NDLcWJnAOBPGbfgiuuSskZ30-6kb5CwrNftba81UACXmQPC--L9N9Wlo5C31UeDZoZzzmAECYcc86VpkL28RBGD5g__&Key-Pair-Id=K1VGYTHIYLM9UM",
+ "texture_urls": [],
+ "consumed_credits": 20,
+ "task_error": null,
+ "expires_at": 1797484102530,
+ "input": {
+  "ai_model": "latest",
+  "mode": "preview",
+  "prompt": "Stylized cartoon video game prop, chunky toy-like proportions, clean simple shapes, bright saturated colors, single object. A wooden shipping crate with metal corner brackets and stenciled arrow markings.",
+  "should_remesh": true,
+  "target_polycount": 10000,
+  "topology": "triangle"
+ },
+ "output": {
+  "seed": 2511120853,
+  "model_urls": {
+   "fbx": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-1948-75f7-bd7b-e8094de129b0/output/model.fbx?Expires=1797484102&Signature=Y9-mn2x7RQ-tmt8b8gaJd2O9W~ggrOEaNma5t-xOl6FAEB6SSohAGu6ua1zl0JarTX5UL05D-3NUAG1-2GTlyi6in8qKK6fnbjH8e-NX1d3aeaLh3LUBpH3pfOJSwkRjgWOGXRJ0Rej2fEXIMvz6VZZDT7YYt4U~NCNqvMoEpXMbr5dVTA1K7SI6IWaDSOgWyECQaONOu9KQIggKGxt2iqIU81VehqY93PXZ8lDLfn-KdFjOBrw~3ySAQJRew8bKXD3ofHWt19qydSSvmyyBTDv9U8DlTgOSE5gfWFS~borT9~E2gw2OccFxBszKG2NqlTEuQDEHx73qCFk50xdTYw__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "glb": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-1948-75f7-bd7b-e8094de129b0/output/model.glb?Expires=1797484102&Signature=CL2dT52TFMEVCoHJ33GUeh8MHcK6dkWL6DUAgBjNyfHZ2Kbwqldao9eG1-TgvribjPoDXwRWECaYrOR2yU7yv82g9MShc2LJY6w3kVUa2R8YDe0WZrgn2T4J~lRL6pZiash7FB~~HPkr1~Hin7zAk1rwQSU7RdCsnFAlOybCTDurjduLyw6cxCXW18oWrU43La7dffKbVugP8v7rcilGgm4afNFnonoEV~LW-DBtVN1SXtat~QtzZm5Bq9SMpQ73WpH34qTfMs~8FNuI9Ix8zBWZclshFLyMwG5ZkKy7TOHEsq1JbXQp889OS9x~6Y6eRVJZclLuWFjAmeVDnxAgjw__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "obj": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-1948-75f7-bd7b-e8094de129b0/output/model.obj?Expires=1797484102&Signature=hV-k~VBVHCqWFhfaBZWW8vTpZGFoyd24bWeAxRefipmcqwTWowUldLfmDSZcXwf6IwfvEFY2jMiu1gGMYrh173Hc5k4QSmreEBgg5TcuJu01Plj9k~r6v-1PRMLJ--b6PRyuWXnscKLUeSCrS60NVo7PkSAWfaybepD-eM8P8cUMHcuRVPAQFUqXSz-kcdhO0uqcQTLJOOftWslkgv0C9SQX2RLCw~vSwMev~DQnLNB~5utiDq3p~gcB4tA6N-iZDLNUJRd5zTl7fM4GIEwfijte7MT5nlQtrUBjI3roVGwV9qcxUBx4p1EVAti49x7~9ZRHK5DlC46jHI1Hnz8y4Q__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "stl": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-1948-75f7-bd7b-e8094de129b0/output/model.stl?Expires=1797484102&Signature=Fh-9XpmXlE734dRgpZd4DqkjmtSpHzX8M9AjPF5APniK4VUcU677pc9qkGpAN8ujuEdlIpA5lsOdWcuKmrgO3Mr63U0IItzqcuUdmCybJd8O3EoD6fcwgBs3honEjKTP3lNQ7sy2bNA8gPYKhRl-T0y4LnVkpUe5fV9GcU51yHz-ohs~Cdx2-1I0Ek-CD3b97nyBy8KWfFPQs-es19NV6KESE-nQFoTKucWufJ-i3Iq8Od1pW7I-2PT5HtEfy7aGtZVpKIu2YbGKS~1d~809IQoN8-0dgz~ObDVf3EPAojqeltNVnK-F3rl1thYnWNp2k2oKGILzXoy2i5HtcaSTNg__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "usdz": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-1948-75f7-bd7b-e8094de129b0/output/model.usdz?Expires=1797484102&Signature=h-oa5mM-GRDwYk2MqdD73rPmiWXdAJLEyOVjFSqFugRn6ogpXeU-V2osXcpOrl80CFop---XDBNwGC2fVsO1sLWD9GgyWM3P1ITACmphojwQpi8MwK8qit5Z6MlZmlqqJ2TWwdgLIbwzXqWSz3xmDdaQzDv3mDRPyEoEDRnFufeBOIdF2hA71PrDVAD39d~~8MIFo23RWR7aySdn-UO7j6l2y3G7c9HOyMzAEiwFypnB3kITXisWbbtJxWPwlwRp-ZZ11tIH-HP7vqTPcVptBGVAa7V0Hidf2RXA9HiiAJjc~LN7MAxemPLO1bHrDRpD0yBG7G-4rPdpuCzrj2C9-g__&Key-Pair-Id=K1VGYTHIYLM9UM"
+  },
+  "thumbnail_url": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-1948-75f7-bd7b-e8094de129b0/output/preview.png?Expires=1797484102&Signature=igcVpB4YLcaljKYKIEvVnnT~loPTCRXdems19iJHZhpmv9vwZSxkVErfV5ewsfYh5eUbK3BqtcKvI5jcgx1Md~fwWlb~OWghJE0bTd4mPsYzvEjpOW3D~5kTvetq3kjVMOHigwKfI0oFE9S6POQ3a3-ACIXIIOSmu2zoBU2qpEJDeTrFS795joF4NLeYvwxikYS4LiO70ZF95GbSCd9KRKcndkOW98SAuB2Q5KYrTtLjOYQWaMCCijHPZkvT9NDLcWJnAOBPGbfgiuuSskZ30-6kb5CwrNftba81UACXmQPC--L9N9Wlo5C31UeDZoZzzmAECYcc86VpkL28RBGD5g__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "alpha_thumbnail_url": null,
+  "texture_urls": [],
+  "face_count": 10000
+ }
+}

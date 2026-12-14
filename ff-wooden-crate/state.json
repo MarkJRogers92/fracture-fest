@@ -1,0 +1,13 @@
+{
+ "spec": {
+  "slug": "ff-wooden-crate",
+  "prompt": "Stylized cartoon video game prop, chunky toy-like proportions, clean simple shapes, bright saturated colors, single object. A wooden shipping crate with metal corner brackets and stenciled arrow markings.",
+  "polycount": 10000,
+  "texture_prompt": "bright cartoon colors, clean hand-painted stylized texture"
+ },
+ "preview_id": "01a272f3-1948-75f7-bd7b-e8094de129b0",
+ "preview_status": "SUCCEEDED",
+ "refine_id": "01a272f3-c6b4-70f5-9ae6-5a774e8fbc58",
+ "refine_status": "SUCCEEDED",
+ "done": true
+}
