@@ -191,7 +191,6 @@ function splitGLB(glb, name) {
 }
 const models = [['meshy-rider-glb', 'rider'], ['meshy-medic-glb', 'medic'], ['meshy-patient-glb', 'patient'], ['meshy-guard-glb', 'guard'], ['meshy-attendant-glb', 'attendant'], ['meshy-crown-glb', 'crown'], ['meshy-rocket-glb', 'rocket-pack'],
   ...['a', 'b', 'c', 'd', 'e'].map(k => [`meshy-fan-${k}-glb`, `fan-${k}`])];
-const previousWebGame = process.env.CI ? await readFile('dist/game.js','utf8').catch(()=>null) : null;
 await rm('dist', { recursive: true, force: true });
 await mkdir('dist/models', { recursive: true });
 await mkdir('dist/sfx', { recursive: true });
@@ -223,14 +222,4 @@ if (!rapierMatch) throw new Error('Rapier wasm not found in the bundle: update t
 await writeFile('dist/rapier.wasm', Buffer.from(rapierMatch[2], 'base64'));
 const webGame = result.outputFiles[0].text.replace(rapierCall, 'module_or_path:globalThis.__ffFiles.rapier');
 await writeFile('dist/game.js', webGame);
-if (previousWebGame && previousWebGame !== webGame) {
-  let first = 0, tail = 0;
-  const size = Math.min(previousWebGame.length, webGame.length);
-  while (first < size && previousWebGame[first] === webGame[first]) first++;
-  while (tail < size-first && previousWebGame.at(-1-tail) === webGame.at(-1-tail)) tail++;
-  console.log('Web bundle difference', first, tail, previousWebGame.length, webGame.length);
-  const end = webGame.length-tail;
-  console.log('Bundle excerpt', JSON.stringify(webGame.slice(first,Math.min(first+6500,end))));
-  console.log('Built SHA-256', (await import('node:crypto')).createHash('sha256').update(webGame).digest('hex'));
-}
 console.log(`Built web dist/ (index.html ${(Buffer.byteLength(webHTML) / 1024).toFixed(0)} KB, game.js ${(webGame.length / 1024 / 1024).toFixed(1)} MB, rapier.wasm ${(rapierMatch[2].length * 3 / 4 / 1024 / 1024).toFixed(1)} MB, ${Object.keys(shipped.models).length} models, ${shipped.sfx.length} sounds, ${shipped.voice.length} voice lines)`);
