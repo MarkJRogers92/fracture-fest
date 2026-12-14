@@ -6,6 +6,30 @@ Each asset folder has `preview/` (untextured), `textured/` and, for characters, 
 
 Total credits recorded on these tasks: **805**.
 
+## final-walkthrough
+
+| Asset | Status | Credits | Main file | Prompt |
+|---|---|---|---|---|
+| fw-bell-board | pending/failed | 0 | `-` | Realistic 1970s period prop for a first-person investigation horror game, aged and worn, muted colors, single object. A wall-mounted Victorian servants' bell indicator board: a glazed mahogany case with a row of numbered windows and swinging red indicator flags, a brass bell on top. |
+| fw-boarded-door | pending/failed | 0 | `-` | Realistic 1970s period prop for a first-person investigation horror game, aged and worn, muted colors, single object. An interior panelled wooden door boarded shut with two rough timber planks nailed diagonally across it, bent nails, splintered edges. |
+| fw-cage-lift | pending/failed | 0 | `-` | Realistic 1970s period prop for a first-person investigation horror game, aged and worn, muted colors, single object. A small old residential cage lift: a wrought iron and brass elevator car with a folding scissor gate and a wooden floor. |
+| fw-carpenter-toolbox | pending/failed | 0 | `-` | Realistic 1970s period prop for a first-person investigation horror game, aged and worn, muted colors, single object. An old wooden carpenter's open toolbox holding a claw hammer, a handsaw, a folding rule and a paper bag of nails. |
+| fw-cellar-shelf | pending/failed | 0 | `-` | Realistic 1970s period prop for a first-person investigation horror game, aged and worn, muted colors, single object. Old wooden cellar shelving on rusted iron wall brackets, holding dusty glass preserving jars and a paint tin. |
+| fw-coat-stand | pending/failed | 0 | `-` | Realistic 1970s period prop for a first-person investigation horror game, aged and worn, muted colors, single object. A bentwood hall coat stand with a beige raincoat and a brown felt hat hanging on its hooks. |
+| fw-evidence-box | pending/failed | 0 | `-` | Realistic 1970s period prop for a first-person investigation horror game, aged and worn, muted colors, single object. A cardboard archive evidence box with a lid, string tie and a paper label, slightly crushed at one corner. |
+| fw-film-camera | pending/failed | 0 | `-` | Realistic 1970s period prop for a first-person investigation horror game, aged and worn, muted colors, single object. A 1970s 35mm single-lens reflex film camera with a chrome top plate, a worn leather strap and a flash unit on the hot shoe. |
+| fw-fitter-1978 | pending/failed, rig: pending | 0 | `-` | Realistic stylized game character, 1978 period clothing, full body, standing in a T-pose with arms straight out and empty open hands, muted colors. A 1970s carpenter in navy work overalls over a checked shirt, a flat cap, a leather tool belt and heavy work boots, face partly shadowed by the cap. |
+| fw-flashlight | pending/failed | 0 | `-` | Realistic 1970s period prop for a first-person investigation horror game, aged and worn, muted colors, single object. A 1970s chrome metal flashlight with a ribbed grip and a round glass lens. |
+| fw-grandfather-clock | pending/failed | 0 | `-` | Realistic 1970s period prop for a first-person investigation horror game, aged and worn, muted colors, single object. A tall dark oak longcase grandfather clock with a brass pendulum behind glass and a painted dial. |
+| fw-hall-mirror | pending/failed | 0 | `-` | Realistic 1970s period prop for a first-person investigation horror game, aged and worn, muted colors, single object. An antique hall mirror with a tarnished gilt carved frame and age-spotted foxed glass, slightly cracked in one corner. |
+| fw-june-1978 | pending/failed, rig: pending | 0 | `-` | Realistic stylized game character, 1978 period clothing, full body, standing in a T-pose with arms straight out and empty open hands, muted colors. June, an eight-year-old girl in 1978, brown bob haircut, a yellow turtleneck jumper, brown corduroy pinafore dress, knee socks and buckled shoes. |
+| fw-rag-doll | pending/failed | 0 | `-` | Realistic 1970s period prop for a first-person investigation horror game, aged and worn, muted colors, single object. A worn 1970s child's rag doll with yarn hair, button eyes, a faded floral dress and a stitched smile. |
+| fw-reel-recorder | pending/failed | 0 | `-` | Realistic 1970s period prop for a first-person investigation horror game, aged and worn, muted colors, single object. A 1970s portable reel-to-reel tape recorder with two tape reels, VU meters and chunky piano-key buttons. |
+| fw-rotary-phone | pending/failed | 0 | `-` | Realistic 1970s period prop for a first-person investigation horror game, aged and worn, muted colors, single object. A 1970s beige wall-mounted rotary dial telephone with a curly coiled handset cord. |
+| fw-ruth-1978 | pending/failed, rig: pending | 0 | `-` | Realistic stylized game character, 1978 period clothing, full body, standing in a T-pose with arms straight out and empty open hands, muted colors. Ruth, a woman in her forties in 1978, shoulder-length brown hair, a long knitted cardigan over a blouse, a plaid knee-length skirt, thick tights and low heeled shoes. |
+| fw-study-desk | pending/failed | 0 | `-` | Realistic 1970s period prop for a first-person investigation horror game, aged and worn, muted colors, single object. A dark oak 1970s study desk with drawers, a green leather writing blotter, an ink pen stand and scattered papers. |
+| fw-table-lamp | pending/failed | 0 | `-` | Realistic 1970s period prop for a first-person investigation horror game, aged and worn, muted colors, single object. A 1970s table lamp with a ceramic glazed base and a pleated cream fabric shade. |
+
 ## fracture-fest
 
 | Asset | Status | Credits | Main file | Prompt |

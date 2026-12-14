@@ -1,0 +1,106 @@
+{
+ "project": "final-walkthrough",
+ "assets": [
+  {
+   "slug": "fw-bell-board",
+   "prompt": "Realistic 1970s period prop for a first-person investigation horror game, aged and worn, muted colors, single object. A wall-mounted Victorian servants' bell indicator board: a glazed mahogany case with a row of numbered windows and swinging red indicator flags, a brass bell on top.",
+   "polycount": 15000
+  },
+  {
+   "slug": "fw-rotary-phone",
+   "prompt": "Realistic 1970s period prop for a first-person investigation horror game, aged and worn, muted colors, single object. A 1970s beige wall-mounted rotary dial telephone with a curly coiled handset cord.",
+   "polycount": 15000
+  },
+  {
+   "slug": "fw-boarded-door",
+   "prompt": "Realistic 1970s period prop for a first-person investigation horror game, aged and worn, muted colors, single object. An interior panelled wooden door boarded shut with two rough timber planks nailed diagonally across it, bent nails, splintered edges.",
+   "polycount": 15000
+  },
+  {
+   "slug": "fw-grandfather-clock",
+   "prompt": "Realistic 1970s period prop for a first-person investigation horror game, aged and worn, muted colors, single object. A tall dark oak longcase grandfather clock with a brass pendulum behind glass and a painted dial.",
+   "polycount": 15000
+  },
+  {
+   "slug": "fw-film-camera",
+   "prompt": "Realistic 1970s period prop for a first-person investigation horror game, aged and worn, muted colors, single object. A 1970s 35mm single-lens reflex film camera with a chrome top plate, a worn leather strap and a flash unit on the hot shoe.",
+   "polycount": 15000
+  },
+  {
+   "slug": "fw-cellar-shelf",
+   "prompt": "Realistic 1970s period prop for a first-person investigation horror game, aged and worn, muted colors, single object. Old wooden cellar shelving on rusted iron wall brackets, holding dusty glass preserving jars and a paint tin.",
+   "polycount": 15000
+  },
+  {
+   "slug": "fw-ruth-1978",
+   "prompt": "Realistic stylized game character, 1978 period clothing, full body, standing in a T-pose with arms straight out and empty open hands, muted colors. Ruth, a woman in her forties in 1978, shoulder-length brown hair, a long knitted cardigan over a blouse, a plaid knee-length skirt, thick tights and low heeled shoes.",
+   "pose": "t-pose",
+   "polycount": 20000,
+   "rig_height": 1.65
+  },
+  {
+   "slug": "fw-june-1978",
+   "prompt": "Realistic stylized game character, 1978 period clothing, full body, standing in a T-pose with arms straight out and empty open hands, muted colors. June, an eight-year-old girl in 1978, brown bob haircut, a yellow turtleneck jumper, brown corduroy pinafore dress, knee socks and buckled shoes.",
+   "pose": "t-pose",
+   "polycount": 20000,
+   "rig_height": 1.25
+  },
+  {
+   "slug": "fw-fitter-1978",
+   "prompt": "Realistic stylized game character, 1978 period clothing, full body, standing in a T-pose with arms straight out and empty open hands, muted colors. A 1970s carpenter in navy work overalls over a checked shirt, a flat cap, a leather tool belt and heavy work boots, face partly shadowed by the cap.",
+   "pose": "t-pose",
+   "polycount": 20000,
+   "rig_height": 1.78
+  },
+  {
+   "slug": "fw-cage-lift",
+   "prompt": "Realistic 1970s period prop for a first-person investigation horror game, aged and worn, muted colors, single object. A small old residential cage lift: a wrought iron and brass elevator car with a folding scissor gate and a wooden floor.",
+   "polycount": 15000
+  },
+  {
+   "slug": "fw-hall-mirror",
+   "prompt": "Realistic 1970s period prop for a first-person investigation horror game, aged and worn, muted colors, single object. An antique hall mirror with a tarnished gilt carved frame and age-spotted foxed glass, slightly cracked in one corner.",
+   "polycount": 15000
+  },
+  {
+   "slug": "fw-table-lamp",
+   "prompt": "Realistic 1970s period prop for a first-person investigation horror game, aged and worn, muted colors, single object. A 1970s table lamp with a ceramic glazed base and a pleated cream fabric shade.",
+   "polycount": 15000
+  },
+  {
+   "slug": "fw-study-desk",
+   "prompt": "Realistic 1970s period prop for a first-person investigation horror game, aged and worn, muted colors, single object. A dark oak 1970s study desk with drawers, a green leather writing blotter, an ink pen stand and scattered papers.",
+   "polycount": 15000
+  },
+  {
+   "slug": "fw-reel-recorder",
+   "prompt": "Realistic 1970s period prop for a first-person investigation horror game, aged and worn, muted colors, single object. A 1970s portable reel-to-reel tape recorder with two tape reels, VU meters and chunky piano-key buttons.",
+   "polycount": 15000
+  },
+  {
+   "slug": "fw-evidence-box",
+   "prompt": "Realistic 1970s period prop for a first-person investigation horror game, aged and worn, muted colors, single object. A cardboard archive evidence box with a lid, string tie and a paper label, slightly crushed at one corner.",
+   "polycount": 15000
+  },
+  {
+   "slug": "fw-rag-doll",
+   "prompt": "Realistic 1970s period prop for a first-person investigation horror game, aged and worn, muted colors, single object. A worn 1970s child's rag doll with yarn hair, button eyes, a faded floral dress and a stitched smile.",
+   "polycount": 15000
+  },
+  {
+   "slug": "fw-carpenter-toolbox",
+   "prompt": "Realistic 1970s period prop for a first-person investigation horror game, aged and worn, muted colors, single object. An old wooden carpenter's open toolbox holding a claw hammer, a handsaw, a folding rule and a paper bag of nails.",
+   "polycount": 15000
+  },
+  {
+   "slug": "fw-flashlight",
+   "prompt": "Realistic 1970s period prop for a first-person investigation horror game, aged and worn, muted colors, single object. A 1970s chrome metal flashlight with a ribbed grip and a round glass lens.",
+   "polycount": 15000
+  },
+  {
+   "slug": "fw-coat-stand",
+   "prompt": "Realistic 1970s period prop for a first-person investigation horror game, aged and worn, muted colors, single object. A bentwood hall coat stand with a beige raincoat and a brown felt hat hanging on its hooks.",
+   "polycount": 15000
+  }
+ ]
+}

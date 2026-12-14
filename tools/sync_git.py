@@ -14,7 +14,10 @@ BRANCH = "meshy-assets"
 REPOS = json.loads(os.environ.get("MESHY_REPOS", json.dumps({
     "fracture-fest": "MarkJRogers92/fracture-fest",
     "marktv": "MarkJRogers92/marktv-pilot",
+    "final-walkthrough": "MarkJRogers92/marktv-pilot",
 })))
+LOCAL = {"MarkJRogers92/fracture-fest": "fracture-fest", "MarkJRogers92/marktv-pilot": "marktv"}
+SUBDIR = {"final-walkthrough": "final-walkthrough"}
 SKIP_EXT = {".usdz", ".stl"}
 MSG_TAIL = ("\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
             "Claude-Session: https://claude.ai/code/session_01Vf9mX5JQxTqiYJcjmgtXLH")
@@ -36,7 +39,7 @@ def git(repo, *args, check=True):
 
 
 def ensure_repo(project):
-    repo = PUSH / project
+    repo = PUSH / LOCAL[REPOS[project]]
     if not (repo / ".git").exists():
         repo.mkdir(parents=True, exist_ok=True)
         git(repo, "init", "-q", "-b", BRANCH)
@@ -105,7 +108,7 @@ def sync_once():
             if synced.get(key) == "ok":
                 continue
             repo = ensure_repo(project)
-            dst = repo / a.name
+            dst = repo / SUBDIR.get(project, "") / a.name
             if dst.exists():
                 shutil.rmtree(dst)
             copy_asset(a, dst)
@@ -128,13 +131,13 @@ def push_extras():
     subprocess.run([sys.executable, str(ROOT / "tools/make_index.py")], capture_output=True)
     subprocess.run([sys.executable, str(ROOT / "tools/contact_sheet.py")], capture_output=True)
     for project in REPOS:
-        repo = PUSH / project
+        repo = PUSH / LOCAL[REPOS[project]]
         if not (repo / ".git").exists():
             continue
         shutil.copy2(ROOT / "INDEX.md", repo / "INDEX.md")
         cs = ROOT / f"contact-sheet-{project}.png"
         if cs.exists():
-            shutil.copy2(cs, repo / "contact-sheet.png")
+            shutil.copy2(cs, repo / f"contact-sheet-{project}.png")
         mdir = repo / "manifests"
         mdir.mkdir(exist_ok=True)
         for m in (ROOT / "manifests").glob("*.json"):
