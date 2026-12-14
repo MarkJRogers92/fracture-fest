@@ -1,0 +1,50 @@
+{
+ "id": "01a272f1-bba4-74b4-ba0e-7b4c7dacd11a",
+ "type": "text-to-3d-preview",
+ "mode": "preview",
+ "name": "",
+ "model_type": "standard",
+ "seed": 2390466512,
+ "prompt": "Stylized cartoon video game prop, chunky toy-like proportions, clean simple shapes, bright saturated colors, single object. A boxy white ambulance van with red stripes, a red light bar on the roof and double rear doors.",
+ "texture_prompt": "",
+ "texture_image_url": "",
+ "status": "SUCCEEDED",
+ "created_at": 1797224777190,
+ "progress": 100,
+ "started_at": 1797224777196,
+ "finished_at": 1797224815893,
+ "model_urls": {
+  "glb": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-bba4-74b4-ba0e-7b4c7dacd11a/output/model.glb?Expires=1797484015&Signature=Qp5SbLt3E~ZT-Barp31wkzM4Q0jZNw7HH10I5tnpb0-S2-SMZD5dFtyw8Cab2uAzc66hKspOS26KryPj0oBvXUgBBjicOeMjK6FW5b3tz8r1Ai7Kg53WivF3oQk9nVTqUdzPJXSv7xs0jYf0VvyUore96CSFCtqANTZrtMLNrBm6as4CDQFUwsCm9fKAYagXIBWbItvl129U-nSKg-~t3uTygs-~es4I1lJk98tFF4oWZd90aB4qY1lF3zmgSqMWd5cfxa-8zPBnEb9ZLhaFao7Ew72N3jvDMfI5GtTpbtoByHPx-qNs4U1j5yadHIdJwd2Xuc15JYMsSlSuApjhvg__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "fbx": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-bba4-74b4-ba0e-7b4c7dacd11a/output/model.fbx?Expires=1797484015&Signature=dbkHjX5R0L-f4Xag0NOXwkhJnw-lAFfQWaCKwqtXO8RoZVLdSCsb3u2zdwmHbI1c9Dyy24pyJEnWAqmA-wMYF2J4sap4AYM6rymAZDMtK5XkdkyTXJU8vR4mF-dgf57Zd6JGKjsStMUx-TTUSYpQZmzPR3ENkqJ4-PJtQs7UKseQvhC9wOwYS7hS2NGvhZSCcOKLeHfxJznfGE~7PugbAcgHpX6cvyyEBr~ZzBRVq4-WfOZ61LNegvr4HaoMdp1nh5BKbX-oas-e2rtnR2q9XcYdb9Goxic2dUM5PjKCCVkgwad~POSam1bsOOjnmmjwZywoV-XqxPbqJivpT69rgA__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "usdz": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-bba4-74b4-ba0e-7b4c7dacd11a/output/model.usdz?Expires=1797484015&Signature=HDjwrTN2c0dcUju3eMFGbggCVQCGj5DykfcEu4nvM~si~wBIf6xeD2hV0qLMc687xOrSNfnkUOTifEj8ROPr5N~EKTYjjf8WDIk6ld7b1Ypj1qjaAY27Nns9CAt3ojU8UzFpY4CWyb8zgUB6frYH2389RGMIckHmgwaoR5GAyBYkVYlyODUr7NsIWHV-YefOTQukfgPajSGZnTGNxy1kjfZFuV7CvZbSq6h1NqxRlLM4Ul4iYBrW5u0b6HE0E3eCrxcigK8UQX2hSakU8IsZO536GkNgRM1ags4cEGOYvxu7JYHQumnZ8JlGEeuYPQoYn-MvXY6GoFQCcOuvpyBfwA__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "obj": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-bba4-74b4-ba0e-7b4c7dacd11a/output/model.obj?Expires=1797484015&Signature=GyoLrkZHFUT-aV0OnADNEODY0qmPm9JBDqW3tqJqJrlB2vC~5hnnAZDKkNdrgS~F-D3LBqt2i9crbdM1QmU0RUegYCQALpCv3nyx2tBPnCJdGYWSORKLFvMX5orJ3hjxCvj8DAQ~VGdtZ9rDGHMt9iDkTZWNtIXdZc8WM8hEt3j5zuv-MUjCZ3YeexAwuEo13uFvQiFpwNRCemVZw4-GQ0PKSmVIw33cmAdP38FHPZmu48kthQVSAZWbsFpXirQ54Z~~TRm6RzpycCxvzLTlc8iNQr13NyH7DJre7uJMtJzUDhXS7J9DIP8qr5dsOXHwaFLEFKJl9LBTo38Zqhs-yQ__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "stl": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-bba4-74b4-ba0e-7b4c7dacd11a/output/model.stl?Expires=1797484015&Signature=knkr66FZjn456yOY0uxubn4no71ZDeuqg4way2ppR5F2CuOlIjz4xWRhEGk2Wbgifz9TZNy-Y5zMxHCxSRiLRCMDv7IPrsMmV9PUtQiRKnPQt8z7PfYjgE8iW-gxBmc545LyykMCKveUzhdRHAQn1ICwvH8Sw1bqgMsPqtKSp0GYl~rVP2JPk5ffryZUMiZ70WPQ-6Q29KpvV8DHlOK5ssTxxUXMxoqqdHRttbkfr-hFKBdyGJLgsomhAghsVfOLpcn83~RN7ynw8Qz4GF5OYwXBoL4-zhQpv~4zNVvd2D~TyYt8EN057xkrOs~wYeRWIAhzzLi0n23rQxHaFTKXNA__&Key-Pair-Id=K1VGYTHIYLM9UM"
+ },
+ "thumbnail_url": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-bba4-74b4-ba0e-7b4c7dacd11a/output/preview.png?Expires=1797484015&Signature=iI1-cmp0yWQLAfQvN2HIToDzUuTDPRoIkcSGyRSVGcZgZaGuPs0UPBjVXxuc8w5HGwgQ4-m2TamWbObsC4tRA9tXCZ78FURAtaYm6xk5q7UWCiF6w8lESlszPI6gTqX2824lusfpYHxlvdMTQVStQGpkqMKtxI3l4crDuTeiIIxKoFSZuSCcNNaHmj-UBDXRvVsDveLR8D4CNtJeAbchJYr90NJWo~51s5dRrVHuSzIKNVc0p4yz0ysRVcxf5BFNjYa2TUh9pRuHU2e0HlsyLVaPPZk-l26bj-~Lv465gLsmZqtw1P0mj2aJLBlDLNDrTxEMf~za5f28gZuMyU1X1Q__&Key-Pair-Id=K1VGYTHIYLM9UM",
+ "texture_urls": [],
+ "consumed_credits": 20,
+ "task_error": null,
+ "expires_at": 1797484015893,
+ "input": {
+  "ai_model": "latest",
+  "mode": "preview",
+  "prompt": "Stylized cartoon video game prop, chunky toy-like proportions, clean simple shapes, bright saturated colors, single object. A boxy white ambulance van with red stripes, a red light bar on the roof and double rear doors.",
+  "should_remesh": true,
+  "target_polycount": 10000,
+  "topology": "triangle"
+ },
+ "output": {
+  "seed": 2390466512,
+  "model_urls": {
+   "fbx": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-bba4-74b4-ba0e-7b4c7dacd11a/output/model.fbx?Expires=1797484015&Signature=dbkHjX5R0L-f4Xag0NOXwkhJnw-lAFfQWaCKwqtXO8RoZVLdSCsb3u2zdwmHbI1c9Dyy24pyJEnWAqmA-wMYF2J4sap4AYM6rymAZDMtK5XkdkyTXJU8vR4mF-dgf57Zd6JGKjsStMUx-TTUSYpQZmzPR3ENkqJ4-PJtQs7UKseQvhC9wOwYS7hS2NGvhZSCcOKLeHfxJznfGE~7PugbAcgHpX6cvyyEBr~ZzBRVq4-WfOZ61LNegvr4HaoMdp1nh5BKbX-oas-e2rtnR2q9XcYdb9Goxic2dUM5PjKCCVkgwad~POSam1bsOOjnmmjwZywoV-XqxPbqJivpT69rgA__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "glb": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-bba4-74b4-ba0e-7b4c7dacd11a/output/model.glb?Expires=1797484015&Signature=Qp5SbLt3E~ZT-Barp31wkzM4Q0jZNw7HH10I5tnpb0-S2-SMZD5dFtyw8Cab2uAzc66hKspOS26KryPj0oBvXUgBBjicOeMjK6FW5b3tz8r1Ai7Kg53WivF3oQk9nVTqUdzPJXSv7xs0jYf0VvyUore96CSFCtqANTZrtMLNrBm6as4CDQFUwsCm9fKAYagXIBWbItvl129U-nSKg-~t3uTygs-~es4I1lJk98tFF4oWZd90aB4qY1lF3zmgSqMWd5cfxa-8zPBnEb9ZLhaFao7Ew72N3jvDMfI5GtTpbtoByHPx-qNs4U1j5yadHIdJwd2Xuc15JYMsSlSuApjhvg__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "obj": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-bba4-74b4-ba0e-7b4c7dacd11a/output/model.obj?Expires=1797484015&Signature=GyoLrkZHFUT-aV0OnADNEODY0qmPm9JBDqW3tqJqJrlB2vC~5hnnAZDKkNdrgS~F-D3LBqt2i9crbdM1QmU0RUegYCQALpCv3nyx2tBPnCJdGYWSORKLFvMX5orJ3hjxCvj8DAQ~VGdtZ9rDGHMt9iDkTZWNtIXdZc8WM8hEt3j5zuv-MUjCZ3YeexAwuEo13uFvQiFpwNRCemVZw4-GQ0PKSmVIw33cmAdP38FHPZmu48kthQVSAZWbsFpXirQ54Z~~TRm6RzpycCxvzLTlc8iNQr13NyH7DJre7uJMtJzUDhXS7J9DIP8qr5dsOXHwaFLEFKJl9LBTo38Zqhs-yQ__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "stl": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-bba4-74b4-ba0e-7b4c7dacd11a/output/model.stl?Expires=1797484015&Signature=knkr66FZjn456yOY0uxubn4no71ZDeuqg4way2ppR5F2CuOlIjz4xWRhEGk2Wbgifz9TZNy-Y5zMxHCxSRiLRCMDv7IPrsMmV9PUtQiRKnPQt8z7PfYjgE8iW-gxBmc545LyykMCKveUzhdRHAQn1ICwvH8Sw1bqgMsPqtKSp0GYl~rVP2JPk5ffryZUMiZ70WPQ-6Q29KpvV8DHlOK5ssTxxUXMxoqqdHRttbkfr-hFKBdyGJLgsomhAghsVfOLpcn83~RN7ynw8Qz4GF5OYwXBoL4-zhQpv~4zNVvd2D~TyYt8EN057xkrOs~wYeRWIAhzzLi0n23rQxHaFTKXNA__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "usdz": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-bba4-74b4-ba0e-7b4c7dacd11a/output/model.usdz?Expires=1797484015&Signature=HDjwrTN2c0dcUju3eMFGbggCVQCGj5DykfcEu4nvM~si~wBIf6xeD2hV0qLMc687xOrSNfnkUOTifEj8ROPr5N~EKTYjjf8WDIk6ld7b1Ypj1qjaAY27Nns9CAt3ojU8UzFpY4CWyb8zgUB6frYH2389RGMIckHmgwaoR5GAyBYkVYlyODUr7NsIWHV-YefOTQukfgPajSGZnTGNxy1kjfZFuV7CvZbSq6h1NqxRlLM4Ul4iYBrW5u0b6HE0E3eCrxcigK8UQX2hSakU8IsZO536GkNgRM1ags4cEGOYvxu7JYHQumnZ8JlGEeuYPQoYn-MvXY6GoFQCcOuvpyBfwA__&Key-Pair-Id=K1VGYTHIYLM9UM"
+  },
+  "thumbnail_url": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-bba4-74b4-ba0e-7b4c7dacd11a/output/preview.png?Expires=1797484015&Signature=iI1-cmp0yWQLAfQvN2HIToDzUuTDPRoIkcSGyRSVGcZgZaGuPs0UPBjVXxuc8w5HGwgQ4-m2TamWbObsC4tRA9tXCZ78FURAtaYm6xk5q7UWCiF6w8lESlszPI6gTqX2824lusfpYHxlvdMTQVStQGpkqMKtxI3l4crDuTeiIIxKoFSZuSCcNNaHmj-UBDXRvVsDveLR8D4CNtJeAbchJYr90NJWo~51s5dRrVHuSzIKNVc0p4yz0ysRVcxf5BFNjYa2TUh9pRuHU2e0HlsyLVaPPZk-l26bj-~Lv465gLsmZqtw1P0mj2aJLBlDLNDrTxEMf~za5f28gZuMyU1X1Q__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "alpha_thumbnail_url": null,
+  "texture_urls": [],
+  "face_count": 10000
+ }
+}
