@@ -1,0 +1,50 @@
+{
+ "id": "01a272f1-a87a-701c-8d1d-e5d657cf0f12",
+ "type": "text-to-3d-preview",
+ "mode": "preview",
+ "name": "",
+ "model_type": "standard",
+ "seed": 879279250,
+ "prompt": "Stylized cartoon video game prop, chunky toy-like proportions, clean simple shapes, bright saturated colors, single object. A classic red metal kids' pull wagon with four black rubber wheels and a long T-handle.",
+ "texture_prompt": "",
+ "texture_image_url": "",
+ "status": "SUCCEEDED",
+ "created_at": 1797224771775,
+ "progress": 100,
+ "started_at": 1797224771782,
+ "finished_at": 1797224804158,
+ "model_urls": {
+  "glb": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-a87a-701c-8d1d-e5d657cf0f12/output/model.glb?Expires=1797484004&Signature=aZVAE3gwF9WWrTqzVpfLjGzcsazpuEH7e5~qEfQnK0T6bLwt87biVxh8wrq85EkugKV5lSkDjlzLIFPZYSyiL7ClXeGIeP6OnGh2gAjixcAOOIe1MVwBbqSMGMe4dA4OF5QskdCxrt3mEa445Cf6QBZMykkdnGWZcgBM1xp7RUiRTGWsbR28pUnjqyRAn6i1vfepbbDcoWzVzHFciyXUHmrAlM69ebDt3d~LyPjRfjTBTglzY8lrbXt5ZUYGAkTwgabP6k8QKPXNDz9Ddes7elAM3M5EJhB0~VRs~fSWNDVPNaUl~l83XOvIqMeHGsbQOK~3K-M-f30kZ48RFzul1A__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "fbx": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-a87a-701c-8d1d-e5d657cf0f12/output/model.fbx?Expires=1797484004&Signature=K6zYOhswhSxHachOrxKjSE-8qUhNW6VpsL4igunO3~sjSEY0aP8msyADi2Sb9qrTZBqMHRWnWfAz6vQzT6yOmc1oQywLy85WU7H2hudU55Jyrmtn9mvmTz46LN87Cz56rfu66Gkbid3BrUIDMH35SYEXVr1zadeEBVm82aJ1QLJTnmazZeL3bCeEjDRAguduv-uaJLQ~71yivd5Oz03BNacaqWMOBn~ghrmzEpaQf4WSXIsHqXHuA86~1lVq6~Eyrq2tDjY2-MaOgqgD7F-DKHCWu~-bHFcrGeZTwQsUh3U4UOS6ietCwuqtLId8er7nPXJIP5FBMKHXZ6ASnUmnbg__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "usdz": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-a87a-701c-8d1d-e5d657cf0f12/output/model.usdz?Expires=1797484004&Signature=hNU7av56nbtmUZDWL-OteMzZD-nUibAniZb7YQoCTFpeBfdutcy~WmtIgmVvt0SUYadz0lVWTRZRisUWMFL74Uwgp-SYQGrQ2tQv9BTkRuFKUbGDVHQtmnzwT4RIYL2NBwFGopR4MtDLlcNTd4BJkbHfD3~L8V0lheTCQIruFmFK3Kfra1T8TxB70okT~d0Ue~-gPwFTW6vPZ2p5pwGaRVFafo~qBiBva9~UGaPg9AYWsn8AlkHULNX3w1kAXDeTVuknVh4~yGdJKUea8mCc3~UOJlTnmBM2D7KOaKByEGrwB487qOeaU9LrIsAwnsExe~q8hhG-1b4lJIzeKTRlFA__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "obj": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-a87a-701c-8d1d-e5d657cf0f12/output/model.obj?Expires=1797484004&Signature=k63w30YBfvgEP5qkkZHv7Y19sDUmrtWQeHwMSJ05rA0guT2OtDlcnuan60gRGzGtKq6CLaSZQaYY0U06go9OE3-HIwFFl~hDeDO438zqyB~WE~G34k8P~Nd0I40sbPpIIHhvGyZOm8PGqGp4uegv2W-LAYq54iL3bXCKGBp98imwLrSHTHVBMNWz2VLGXDe9B5JfcqgdL~mrqan1Zab1lSJvltvQeCZEhK6hE3wdVqMqnoJMS7NFV6sAas00vwUvl8yTpmvk8tl-pj3dgE0d0TNDLKcdN5OneYO8crR25Al~lNwB1dqmCwvLBQoiqls5jaJJaYGb~bTONFi5z3wmxQ__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "stl": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-a87a-701c-8d1d-e5d657cf0f12/output/model.stl?Expires=1797484004&Signature=g3Y~eL06nkMUdM43pVYJG5sI~SGaDG48R~aIlcyUtJ~3s0tq4RiUynNrOaWJDrUN-DTEbQBgRDN7BmmERK3jShSNO5I7hpdyPtAHYG6XaJbCBPqSaRe5BJjgHHqOuY0ArDawa4lLAqLPDe0~dDTfvyCXQcSlf9kZ2nB-f~gkgz3FXmlhnYDvBG8B18YwADvghlJT3DtB4MB-tQKYs6e-IWrcp~jL6U1x6kYfHY8B3YpNdifo1Sal5M~OU~bHFK079vWhlwGfX2iYu7a9-Rwi38w~O3ixsrbhl0bAKtaLOlOAoSnt2T0Adw0cFI431t0F9U9nWQtJ0SYFBWio-0KFRw__&Key-Pair-Id=K1VGYTHIYLM9UM"
+ },
+ "thumbnail_url": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-a87a-701c-8d1d-e5d657cf0f12/output/preview.png?Expires=1797484004&Signature=lHysmXcR4CvW9hKSYYRKntlY9sRwNJcvqlMxM9VNsJyIYoSaxwlSPQoVzP0SzhHxSJ02RzG0~bvPQXBN-uXRVZBLHmBcyHY8AwONNQVzxfXVaDkc5q1EFu4zCVPh6YQoebb9K22JO9hi2dG3pFtegqlIODsE96iHDVOupZ7iGn6wPLT~ulrjP8YoZRm8E20p1iF21MqMtj5tXfwOrcgpFUV-kSftrokRrp2rH8D5yqlqDg4U2yv48zSmfP1O~5bC2dy4iIKLxuaDU6NqXZQ9tzg98edWZkD4e2c0qqxhSuPea02RA7~OFHGAJOKc4LTu8bdQwftXOcjQOi2FsM2sYw__&Key-Pair-Id=K1VGYTHIYLM9UM",
+ "texture_urls": [],
+ "consumed_credits": 20,
+ "task_error": null,
+ "expires_at": 1797484004158,
+ "input": {
+  "ai_model": "latest",
+  "mode": "preview",
+  "prompt": "Stylized cartoon video game prop, chunky toy-like proportions, clean simple shapes, bright saturated colors, single object. A classic red metal kids' pull wagon with four black rubber wheels and a long T-handle.",
+  "should_remesh": true,
+  "target_polycount": 10000,
+  "topology": "triangle"
+ },
+ "output": {
+  "seed": 879279250,
+  "model_urls": {
+   "fbx": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-a87a-701c-8d1d-e5d657cf0f12/output/model.fbx?Expires=1797484004&Signature=K6zYOhswhSxHachOrxKjSE-8qUhNW6VpsL4igunO3~sjSEY0aP8msyADi2Sb9qrTZBqMHRWnWfAz6vQzT6yOmc1oQywLy85WU7H2hudU55Jyrmtn9mvmTz46LN87Cz56rfu66Gkbid3BrUIDMH35SYEXVr1zadeEBVm82aJ1QLJTnmazZeL3bCeEjDRAguduv-uaJLQ~71yivd5Oz03BNacaqWMOBn~ghrmzEpaQf4WSXIsHqXHuA86~1lVq6~Eyrq2tDjY2-MaOgqgD7F-DKHCWu~-bHFcrGeZTwQsUh3U4UOS6ietCwuqtLId8er7nPXJIP5FBMKHXZ6ASnUmnbg__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "glb": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-a87a-701c-8d1d-e5d657cf0f12/output/model.glb?Expires=1797484004&Signature=aZVAE3gwF9WWrTqzVpfLjGzcsazpuEH7e5~qEfQnK0T6bLwt87biVxh8wrq85EkugKV5lSkDjlzLIFPZYSyiL7ClXeGIeP6OnGh2gAjixcAOOIe1MVwBbqSMGMe4dA4OF5QskdCxrt3mEa445Cf6QBZMykkdnGWZcgBM1xp7RUiRTGWsbR28pUnjqyRAn6i1vfepbbDcoWzVzHFciyXUHmrAlM69ebDt3d~LyPjRfjTBTglzY8lrbXt5ZUYGAkTwgabP6k8QKPXNDz9Ddes7elAM3M5EJhB0~VRs~fSWNDVPNaUl~l83XOvIqMeHGsbQOK~3K-M-f30kZ48RFzul1A__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "obj": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-a87a-701c-8d1d-e5d657cf0f12/output/model.obj?Expires=1797484004&Signature=k63w30YBfvgEP5qkkZHv7Y19sDUmrtWQeHwMSJ05rA0guT2OtDlcnuan60gRGzGtKq6CLaSZQaYY0U06go9OE3-HIwFFl~hDeDO438zqyB~WE~G34k8P~Nd0I40sbPpIIHhvGyZOm8PGqGp4uegv2W-LAYq54iL3bXCKGBp98imwLrSHTHVBMNWz2VLGXDe9B5JfcqgdL~mrqan1Zab1lSJvltvQeCZEhK6hE3wdVqMqnoJMS7NFV6sAas00vwUvl8yTpmvk8tl-pj3dgE0d0TNDLKcdN5OneYO8crR25Al~lNwB1dqmCwvLBQoiqls5jaJJaYGb~bTONFi5z3wmxQ__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "stl": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-a87a-701c-8d1d-e5d657cf0f12/output/model.stl?Expires=1797484004&Signature=g3Y~eL06nkMUdM43pVYJG5sI~SGaDG48R~aIlcyUtJ~3s0tq4RiUynNrOaWJDrUN-DTEbQBgRDN7BmmERK3jShSNO5I7hpdyPtAHYG6XaJbCBPqSaRe5BJjgHHqOuY0ArDawa4lLAqLPDe0~dDTfvyCXQcSlf9kZ2nB-f~gkgz3FXmlhnYDvBG8B18YwADvghlJT3DtB4MB-tQKYs6e-IWrcp~jL6U1x6kYfHY8B3YpNdifo1Sal5M~OU~bHFK079vWhlwGfX2iYu7a9-Rwi38w~O3ixsrbhl0bAKtaLOlOAoSnt2T0Adw0cFI431t0F9U9nWQtJ0SYFBWio-0KFRw__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "usdz": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-a87a-701c-8d1d-e5d657cf0f12/output/model.usdz?Expires=1797484004&Signature=hNU7av56nbtmUZDWL-OteMzZD-nUibAniZb7YQoCTFpeBfdutcy~WmtIgmVvt0SUYadz0lVWTRZRisUWMFL74Uwgp-SYQGrQ2tQv9BTkRuFKUbGDVHQtmnzwT4RIYL2NBwFGopR4MtDLlcNTd4BJkbHfD3~L8V0lheTCQIruFmFK3Kfra1T8TxB70okT~d0Ue~-gPwFTW6vPZ2p5pwGaRVFafo~qBiBva9~UGaPg9AYWsn8AlkHULNX3w1kAXDeTVuknVh4~yGdJKUea8mCc3~UOJlTnmBM2D7KOaKByEGrwB487qOeaU9LrIsAwnsExe~q8hhG-1b4lJIzeKTRlFA__&Key-Pair-Id=K1VGYTHIYLM9UM"
+  },
+  "thumbnail_url": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-a87a-701c-8d1d-e5d657cf0f12/output/preview.png?Expires=1797484004&Signature=lHysmXcR4CvW9hKSYYRKntlY9sRwNJcvqlMxM9VNsJyIYoSaxwlSPQoVzP0SzhHxSJ02RzG0~bvPQXBN-uXRVZBLHmBcyHY8AwONNQVzxfXVaDkc5q1EFu4zCVPh6YQoebb9K22JO9hi2dG3pFtegqlIODsE96iHDVOupZ7iGn6wPLT~ulrjP8YoZRm8E20p1iF21MqMtj5tXfwOrcgpFUV-kSftrokRrp2rH8D5yqlqDg4U2yv48zSmfP1O~5bC2dy4iIKLxuaDU6NqXZQ9tzg98edWZkD4e2c0qqxhSuPea02RA7~OFHGAJOKc4LTu8bdQwftXOcjQOi2FsM2sYw__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "alpha_thumbnail_url": null,
+  "texture_urls": [],
+  "face_count": 10000
+ }
+}
