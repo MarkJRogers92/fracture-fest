@@ -105,6 +105,7 @@ function setRiderGroups(g) { for (const c of riderColliders) c.setCollisionGroup
 // soft cone + twist limits for ball joints (Rapier's JS ball joint has no limits)
 const _a = V3(), _r = V3(), _ax = V3(), _w = V3(), _qp = new THREE.Quaternion(), _qc = new THREE.Quaternion(), _qrel = new THREE.Quaternion();
 function applyJointLimits(h, tone, joints = sphJoints) {
+  if (!(h > 0) || !Number.isFinite(h)) return;
   for (const J of joints) {
     const rp = J.p.rotation(), rc = J.c.rotation();
     _qp.set(rp.x, rp.y, rp.z, rp.w); _qc.set(rc.x, rc.y, rc.z, rc.w);
@@ -114,12 +115,19 @@ function applyJointLimits(h, tone, joints = sphJoints) {
     let dvx = 0, dvy = 0, dvz = 0;
     const ang = _a.angleTo(_r);
     if (ang > J.swing) {
-      _ax.crossVectors(_a, _r); const l = _ax.length();
-      if (l > 1e-5) {
-        _ax.multiplyScalar(1 / l);
-        const along = _w.dot(_ax), target = (ang - J.swing) * 0.25 / h;
-        if (along < target) { const d = target - along; dvx += _ax.x * d; dvy += _ax.y * d; dvz += _ax.z * d; }
+      _ax.crossVectors(_a, _r);
+      if (_ax.lengthSq() < 1e-10) {
+        // At a full fold the cross product vanishes. Continue any existing
+        // swing, or pick a stable perpendicular if the joint is stationary.
+        _ax.copy(_w).addScaledVector(_a, -_w.dot(_a));
+        if (_ax.lengthSq() < 1e-10) {
+          if (Math.abs(_a.y) < .9) _ax.set(-_a.z, 0, _a.x);
+          else _ax.set(_a.y, -_a.x, 0);
+        }
       }
+      _ax.normalize();
+      const along = _w.dot(_ax), target = (ang - J.swing) * .25 / h;
+      if (along < target) { const d = target - along; dvx += _ax.x * d; dvy += _ax.y * d; dvz += _ax.z * d; }
     }
     _qrel.copy(_qp).invert().multiply(_qc);
     const proj = _qrel.x * J.childAxis.x + _qrel.y * J.childAxis.y + _qrel.z * J.childAxis.z;

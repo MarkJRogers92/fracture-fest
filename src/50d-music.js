@@ -7,6 +7,7 @@ const Music = (() => {
   const BASS = [55, 0, 55, 0, 65.41, 0, 73.42, 0, 55, 0, 82.41, 0, 73.42, 65.41, 61.74, 0];
   const STAB = [220, 0, 0, 261.63, 0, 0, 293.66, 0, 220, 0, 0, 329.63, 0, 293.66, 0, 0];
   let bus = null, timer = 0, nextNote = 0, step = 0, active = false, level = 0;
+  let duckUntil = 0, duckGain = 1;
   let curCharge = 0, curHype = 0, volume = 0;
 
   function ensureBus() {
@@ -110,7 +111,8 @@ const Music = (() => {
     if (!ensureBus()) return;
     curCharge = charge;
     curHype = hype;
-    const target = !want ? 0 : state === 'aim' ? 0.38 : state === 'rolling' ? 0.68 : 0.88;
+    if (!want || AU.ctx.currentTime >= duckUntil) duckGain = 1;
+    const target = duckGain * (!want ? 0 : state === 'aim' ? 0.38 : state === 'rolling' ? 0.68 : 0.88);
     if (target !== volume) {
       volume = target;
       bus.gain.setTargetAtTime(volume, AU.ctx.currentTime, 0.08);
@@ -129,5 +131,15 @@ const Music = (() => {
     }
   }
 
-  return { update, stop() { update('title'); } };
+  // Give exceptional hits room in the mix. Audio time stops with a suspended context.
+  function duck(gain = .54, duration = .34) {
+    if (!active || !settings.music || !AU.ctx) return;
+    duckUntil = AU.ctx.currentTime + duration;
+    duckGain = gain;
+    if (volume > .5) {
+      volume *= gain;
+      bus.gain.setTargetAtTime(volume, AU.ctx.currentTime, .018);
+    }
+  }
+  return { update, duck, stop() { update('title'); } };
 })();

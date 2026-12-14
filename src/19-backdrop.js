@@ -3,6 +3,9 @@
 // mountain range near the horizon, so the world no longer ends at a hard line against the sky. The ring is
 // built once per course, after the course geometry, and lives in courseGroup so it hides with the course.
 const Backdrop = (() => {
+  const seaTime = { value: 0 };
+  let seaStart = 0;
+  function sea(t) { seaTime.value = settings.motion ? 0 : t; }
   const PALETTES = {
     green: { low: 0x557a35, hill: 0x4a6e2e, hill2: 0x6f8c3e, forest: 0x2e4a24, rock: 0x5f646c, snow: 0xe9eef4, snowLine: 108, trees: true },
     urban: { low: 0x6b7445, hill: 0x5b6a3a, hill2: 0x7f8250, forest: 0x34492a, rock: 0x6a6764, snow: 0xe6ebf1, snowLine: 120, trees: true },
@@ -178,17 +181,32 @@ const Backdrop = (() => {
       oceanMat.customProgramCacheKey = () => key + '|ocean';
       oceanMat.onBeforeCompile = function (sh, r) {
         prev.call(this, sh, r);
-        sh.uniforms.uTime = skyUniforms.uTime;
+        sh.uniforms.uTime = seaTime;
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOceanW;')
           .replace('#include <project_vertex>', '#include <project_vertex>\nvOceanW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTime;\nvarying vec3 vOceanW;')
           .replace('#include <map_fragment>', `#include <map_fragment>
-          { float w1 = sin(vOceanW.x * 0.28 + uTime * 1.15) * cos(vOceanW.z * 0.22 - uTime * 0.9);
-            float w2 = sin((vOceanW.x + vOceanW.z) * 0.55 - uTime * 1.6);
-            float crest = smoothstep(0.68, 0.96, w1 * 0.6 + w2 * 0.4);
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.58, 0.88, 0.98), crest * 0.22); }`);
+          // World-space swells cross at an angle. Fade the short glints
+          // before they cover less than a pixel near the horizon.
+          vec2 sea = vOceanW.xz;
+          float detail = 1.0 - smoothstep(0.17, 0.88, length(fwidth(sea)));
+          vec3 phase = vec3(dot(sea, vec2(.31,.18)), dot(sea, vec2(-.42,.57)), dot(sea, vec2(.86,.92)))
+                     + uTime * vec3(1.12,-1.49,1.72);
+          vec3 wave = sin(phase);
+          float swell = dot(wave, vec3(.51,.32,.17*detail));
+          float crest = smoothstep(.62,.99,swell);
+          float wake = (1.0-smoothstep(0.0,5.2,abs(abs(sea.x)-14.15-.34*wave.y)))
+                     * (1.0-smoothstep(22.0,37.0,abs(sea.y)));
+          float froth = wake * smoothstep(-.52,.92, wave.z + .38*sin(sea.y*2.6-uTime*3.5) + .37*wave.x);
+          diffuseColor.rgb += vec3(.004,.052,.049)*swell;
+          diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.62,.92,.99),detail*(.15*crest+.5*froth));`)
+          .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+          vec3 slope = cos(phase)*vec3(.046,.036,.028*detail);
+          vec3 ripple = vec3(slope.x-slope.y+slope.z,0.0,.56*slope.x+slope.y+slope.z);
+          normal = normalize(normal + mat3(viewMatrix) * ripple * (.28+.72*detail));`);
       };
       const ocean = new THREE.Mesh(new THREE.PlaneGeometry(560, 560), oceanMat);
+      ocean.name = 'ocean';
       ocean.rotation.x = -Math.PI / 2;
       ocean.position.set(cx, -.32, cz);
       group.add(ocean); courseGroup.add(group);
@@ -227,6 +245,10 @@ const Backdrop = (() => {
   const _bm = new THREE.Matrix4(), _bq = new THREE.Quaternion(), _bp = new THREE.Vector3(), _bs = new THREE.Vector3(1, 1, 1), _up = new THREE.Vector3(0, 1, 0);
   function update(dt) {
     skyUniforms.uTime.value += dt;
+    if (activeCourse.id === 'cruise') {
+      if (G.state === 'title' || G.state === 'aim') seaStart = skyUniforms.uTime.value;
+      sea(seaStart + G.simT);
+    }
     birdUniforms.uTime.value += dt;
     const c = courseGroup?.userData.backdropCentre;
     birds.visible = !!c;
@@ -243,5 +265,5 @@ const Backdrop = (() => {
     }
     birds.instanceMatrix.needsUpdate = true;
   }
-  return { build, update };
+  return { build, update, sea, get seaTime() { return seaTime.value; } };
 })();

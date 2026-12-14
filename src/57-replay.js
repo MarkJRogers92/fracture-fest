@@ -34,13 +34,15 @@ const Replay = (() => {
     });
     const air = typeof Aerial === 'undefined' ? null : Aerial.read();
     return {
-      time, sim: G.simT, transforms, marks, face: currentFace, fov: camera.fov, wheelPhase: cartGroup.userData.wheelPhase,
+      time, sim: G.simT, transforms, marks, face: currentFace, acting: RiderMotion.acting.toArray(), fov: camera.fov, wheelPhase: cartGroup.userData.wheelPhase,
+      pivot: Vehicles.pivot()?.rotation.y,
+      tripTime: RUN.trip?.t, seaTime: activeCourse.id === 'cruise' ? Backdrop.seaTime : undefined,
       target: G.cam.tgt.toArray(), grade: gradeKeys.map(key => grade.uniforms[key].value), impactUV: grade.uniforms.uImpactUV.value.toArray(),
       score: isSafety() ? safetyCondition() : LaneParty.active ? LaneParty.points() : Circuit.stunt ? Style.score() : RUN.score, diagnoses: RUN.injuries.length,
       pinMask: activeCourse.id === 'bowling' ? Bowling.mask : undefined,
       barnMask: activeCourse.id === 'barn' ? Barn.mask : undefined,
       rebounds: RUN.style?.rebounds ?? 0,
-      visibleProps: propBodies.map(prop => prop.mesh.visible),
+      settling: G.state === 'settle', visibleProps: propBodies.map(prop => prop.mesh.visible),
       air: air?.airborne ? { ...air } : null, hatOff: Outfits.hatOff(), attached: G.riderAttached,
     };
   }
@@ -60,6 +62,7 @@ const Replay = (() => {
     };
     const run = recording;
     run.time += dt;
+    ImpactSound.record(run, G.simT, Destruction.events, activeCourse.id === 'mall' ? Glass.sprays : activeCourse.id === 'airport' ? Airport.glass.sprays : null);
     // Remember the best scoring roll once, at payout. A later charge can
     // replace RUN.aftertouch.roll before the recording ends.
     const roll = RUN.aftertouch?.roll;
@@ -120,6 +123,7 @@ const Replay = (() => {
     run.kit = CrashKit.events;
     Crowd.record(run.kit);
     if (run.course === 'mall') run.mall = { bursts: Mall.bursts, sprays: Glass.sprays };
+    if (run.course === 'carwash') run.suds = Suds.events;
     if (run.course === 'airport') run.airport = Airport.glass.sprays;
     if (run.bail) {
       const timing = RUN.bailTiming;
@@ -170,6 +174,8 @@ const Replay = (() => {
     });
     propBodies.forEach((prop, index) => { prop.mesh.visible = a.visibleProps[index]; });
     playback.sim = mix(a.sim, b.sim);   // effects that are a pure function of sim time (the mall's glass spray) follow the slider
+    playback.tripTime = mix(a.tripTime ?? 0, b.tripTime ?? 0);
+    if (activeCourse.id === 'cruise') Backdrop.sea(mix(a.seaTime, b.seaTime));
     if (a === playback.saved) Destruction.update();
     else Destruction.update(playback.sim, playback.run.wreckage);
     if (typeof Cascade !== 'undefined') {
@@ -178,6 +184,7 @@ const Replay = (() => {
     }
     if (activeCourse.id === 'bowling') Bowling.display(a.pinMask);
     if (activeCourse.id === 'barn') Barn.display(a.barnMask);
+    if (activeCourse.id === 'carwash') Suds.draw(playback.sim, a === playback.saved ? undefined : playback.run.suds);
     if (activeCourse.id === 'airport') Airport.animate(playback.sim, a === playback.saved ? undefined : playback.run.airport);
     if (activeCourse.id === 'mall') {
       // Restoring the report uses the latest events even after watching a personal best.
@@ -189,6 +196,8 @@ const Replay = (() => {
     if (a === playback.saved) CrashKit.draw();
     else CrashKit.draw(playback.sim, playback.run.kit || []);
     playback.attached = a.attached !== false;   // the rider's ground shadow follows the recorded run, not the finished one
+    const pivot = Vehicles.pivot();
+    if (pivot && Number.isFinite(a.pivot) && Number.isFinite(b.pivot)) pivot.rotation.y = mix(a.pivot, b.pivot);
     if (Number.isFinite(a.wheelPhase) && Number.isFinite(b.wheelPhase)) setCartWheelPhase(mix(a.wheelPhase, b.wheelPhase));
     scratchTarget.fromArray(a.target).lerp(nextTarget.fromArray(b.target), blend);
     const manual = a !== playback.saved && (playback.manualView || pathView());
@@ -252,6 +261,7 @@ const Replay = (() => {
     sky.position.copy(camera.position);
     placeSunShadows(scratchTarget);
     setFace(a.face);
+    RiderMotion.restore(a.acting, b.acting, blend);
     if (playback.marks !== a.marks) applyFractures(a.marks);
     gradeKeys.forEach((key, index) => {
       grade.uniforms[key].value = settings.motion && motionKeys.has(key) ? 0 : mix(a.grade[index], b.grade[index]);
@@ -259,6 +269,7 @@ const Replay = (() => {
     grade.uniforms.uImpactUV.value.set(mix(a.impactUV[0], b.impactUV[0]), mix(a.impactUV[1], b.impactUV[1]));
     const xray = grade.uniforms.uXray.value;
     setXray(xray > 0.35);
+    animateExpression(playback.sim);
     MeshyRider.sync();
     const hot = xray * (8 + 2 * Math.sin(grade.uniforms.uTime.value * 10));
     for (const material of Object.values(boneMats)) material.emissiveIntensity = material.userData.broken ? hot : xray * 3.4;
@@ -971,6 +982,7 @@ const Replay = (() => {
   }
 
   function playHits(run, from, to) {
+    for (const cue of run.foley || []) if (cue.time > from && cue.time <= to) ImpactSound.wreck(cue.event, cue.tail);
     for (const hit of run.impacts) if (hit.time > from && hit.time <= to) {
       if (hit.effect) Feedback.playImpact(hit.effect);
       else AU[hit.sound](hit.speed);
@@ -1345,6 +1357,7 @@ const Replay = (() => {
     orbit, get orbiting() { return !!(playback?.manualView || playback?.editing) && !clip; },
     get active() { return Boolean(playback); },
     get sim() { return playback?.sim ?? null; },
+    get tripTime() { return playback?.tripTime; },
     get riderAttached() { return playback ? playback.attached !== false : G.riderAttached; },
     get playing() { return Boolean(playback?.playing); },
     reportButtons: () => latest ? '<button class="btn ff-replay-launch" id="replaybtn" type="button">Watch replay</button>'

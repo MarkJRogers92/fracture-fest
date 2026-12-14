@@ -299,6 +299,11 @@ const Airport = (() => {
     for (let i=-3;i<=3;i++) {
       const x = i*2.8;
       const m = rigid('security-gate', put => {
+        // A numbered lane's direction plate is fixed to the breakaway wing.
+        for (const px of [.4,.88]) put(px,.37,0,.027,.28,.025,black);
+        put(.64,.52,0,.88,.32,.042,gold);
+        put(.64,.54,-.026,.054,.155,.014,navy);
+        for (const side of [-1,1]) put(.64+.043*side,.48,-.026,.055,.147,.014,navy,-side*.8);
         for (const s of [-1,1]) {
           put(s*0.62,0,0, 1.18,0.68,0.08, 0xe54031);
           put(s*0.62,-0.26,0, 1.18,0.07,0.096, 0xff8247);
@@ -306,7 +311,7 @@ const Airport = (() => {
         }
       });
       addProp(m,V3(x,0.64,z),0,[cube(2.42,0.68,0.09,4)],surf.gate);
-      Object.assign(PROPS.at(-1), { fixed: true, fragile: { kind:'gate', w:2.42,h:0.68,d:0.09,color:0xe54031 } });
+      Object.assign(PROPS.at(-1), { fixed: true, fragile: { kind:'gate', w:2.42,h:0.68,d:0.09,color:0xe54031,sign:true } });
     }
     for (let i=-4;i<4;i++) {
       const x=(i+0.5)*2.8;

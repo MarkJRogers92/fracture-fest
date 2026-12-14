@@ -188,7 +188,12 @@ const Look = (() => {
       e.x = v.x; e.y = ground; e.z = v.z; e.height = h; e.opacity = baseOpacity * k * e.weight;
       if (i >= MAX_CONTACTS || k <= 0 || !Number.isFinite(ground)) continue;
       const r = (typeof e.radius === 'function' ? e.radius() : e.radius) * 2 * (1 + .25 * (1-k));
-      if (!e.q || Math.abs(e.qx - v.x) + Math.abs(e.qz - v.z) > 0.02) { e.q = (e.q || new THREE.Quaternion()).copy(e.floor == null ? tilt(v.x, v.z, ground, r * 0.5) : q0); e.qx = v.x; e.qz = v.z; }
+      // The liner can roll beneath a stationary foot, even on the
+      // centreline where the sampled height is constant.
+      if (!e.q || activeCourse.id === 'cruise' || Math.abs(e.qx - v.x) + Math.abs(e.qz - v.z) > 0.02) {
+        e.q = (e.q || new THREE.Quaternion()).copy(e.floor == null ? tilt(v.x, v.z, ground, r * 0.5) : q0);
+        e.qx = v.x; e.qz = v.z;
+      }
       m4.compose(p3.set(v.x, ground + 0.015, v.z), e.q, s3.set(r, 1, r));
       m4.multiply(shadowStretch);
       mesh.setMatrixAt(i, m4); shade.setX(i, k * e.weight); i++; shown++;

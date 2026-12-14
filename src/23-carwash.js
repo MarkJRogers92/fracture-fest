@@ -43,62 +43,126 @@ function washGroundAt(x, z) {
   return 0;
 }
 
-// Soap bubbles: one instanced mesh of pooled bubbles. The tunnel's spray arches mist constantly, hits throw bursts,
-// and a rider who got scrubbed trails suds for a few seconds. Art only: nothing here touches physics or score.
+// A single instanced pool for mist, foam left on the rider, and bursts.
+// The clock and contact events are sufficient to reproduce any replay frame.
 const Suds = (() => {
-  const MAX = 320, TINTS = [0xffffff, 0xffffff, 0xd7f4ff, 0xffd9ef, 0xfff6c9];
-  const pool = [];
-  let mesh = null, sprays = [], soapy = 0, emitAcc = 0;
-  const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _c = new THREE.Color();
+  const MAX = 320, TINTS = [0xffffff,0xffffff,0xd7f4ff,0xffd9ef,0xfff6c9];
+  const matrix = new THREE.Matrix4(), q = new THREE.Quaternion(), scale = V3(), p = V3(), color = new THREE.Color();
+  const mist = [], rollers = [], cling = [];
+  let mesh = null, events = [], soapUntil = 0, lastTrail = -1, count = 0;
   function init(group, arches) {
-    const mat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.06, metalness: 0, transparent: true, opacity: 0.6, depthWrite: false, iridescence: 1, iridescenceIOR: 1.3, iridescenceThicknessMinimum: 180, iridescenceThicknessMaximum: 620, envMapIntensity: 1.8, clearcoat: 1 });
-    mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), mat, MAX);
-    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.frustumCulled = false; mesh.castShadow = false; mesh.renderOrder = 2;
-    pool.length = 0;
-    for (let i = 0; i < MAX; i++) {
-      pool.push({ p: new THREE.Vector3(), v: new THREE.Vector3(), life: 0, max: 1, size: 0.1 });
-      mesh.setColorAt(i, _c.set(TINTS[i % TINTS.length]));
-      mesh.setMatrixAt(i, _m.makeScale(0, 0, 0));
+    const mat = new THREE.MeshPhysicalMaterial({ color:0xffffff, roughness:.06, transparent:true, opacity:.62,
+      depthWrite:false, iridescence:1, iridescenceIOR:1.3, envMapIntensity:1.8, clearcoat:1 });
+    mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1), mat, MAX);
+    mesh.name = 'wash-foam'; mesh.count = 0;
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.frustumCulled = false; mesh.castShadow = false; mesh.renderOrder = 2;
+    for (let i=0; i<MAX; i++) mesh.setColorAt(i,color.set(TINTS[i%TINTS.length]));
+    group.add(mesh);
+    mist.length = rollers.length = cling.length = 0;
+    const r = seededRandom('wash-arches');
+    for (const a of arches) for (let i=0; i<6; i++) {
+      mist.push({ x:a.x + r()*.24-.12, y:a.y, z:a.z + r()*.26-.13, phase:r(), duration:.95+r()*.82,
+        drift:.24+r()*.31, size:.021+r()*.04 });
     }
-    group.add(mesh); sprays = arches; soapy = 0;
+    for (const pr of PROPS) if (pr.surf?.brush) {
+      rollers.push({ key:pr.kinematic, pos:pr.pos, mesh:pr.mesh, scale:pr.mesh.scale.clone(), pulse:0 });
+    }
+    for (let i=0; i<24; i++) {
+      const part = ['chest','chest','upperArmL','upperArmR','thighL','thighR'][i%6];
+      const width = part==='chest' ? .145 : .064;
+      cling.push({part, local:V3((r()-.5)*width*2,(r()-.5)*.26,(r()<.5?-1:1)*width*.8), size:.028+.04*r()});
+    }
+    group.addEventListener('retire',()=>{
+      if (mesh?.parent !== group) return;
+      mesh=null; mist.length=rollers.length=cling.length=0; events=[];
+    });
+    reset();
   }
-  function spawn(p, v, size, life) {
-    const b = pool.find(x => x.life <= 0); if (!b) return;
-    b.p.copy(p); b.v.copy(v); b.size = size; b.life = b.max = life;
+  function reset() {
+    soapUntil=0; lastTrail=-1; events=[];
+    if (mesh) mesh.count=0;
+    for (const br of rollers) br.mesh.scale.copy(br.scale);
   }
-  function burst(p, n, speed) {
-    if (!mesh) return;
-    for (let i = 0; i < n; i++) spawn(p, _s.set(rand(-1, 1), rand(0.3, 1.4), rand(-1, 1)).normalize().multiplyScalar(rand(0.3, 1) * speed), rand(0.03, 0.11), rand(0.9, 2.2));
+  function burst(at,n,speed,brush=false) {
+    if (!mesh || settings.motion || events.length>=224) return;
+    let key, best=Infinity;
+    if (brush) for (const br of rollers) {
+      const distance=br.key==='brush-top' ? Math.abs(at.z-br.pos.z) : Math.hypot(at.x-br.pos.x,at.z-br.pos.z);
+      if (distance<best) { best=distance; key=br.key; }
+    }
+    const r=seededRandom('wash:'+events.length);
+    const bubbles=[];
+    for (let i=0; i<n; i++) {
+      const v=V3(r()*2-1,.3+r()*1.1,r()*2-1).normalize().multiplyScalar((.3+.7*r())*speed);
+      bubbles.push({v, size:.031+.078*r(), life:.9+1.3*r()});
+    }
+    events.push({ t:G.simT, origin:V3().copy(at), bubbles, key });
   }
-  function update(dt) {
+  function soap(seconds) {
+    soapUntil = Math.max(soapUntil,G.simT+seconds);
+    if (events.length<224) events.push({t:G.simT, until:soapUntil});
+  }
+  function bubble(radius) {
+    if (count>=MAX || radius<.002) return;
+    const k=radius * clamp((p.distanceTo(camera.position)-.6)/2.4,0,1);
+    if (k>.002) mesh.setMatrixAt(count++,matrix.compose(p,q,scale.setScalar(k)));
+  }
+  function draw(t, log=events) {
     if (!mesh || !mesh.parent) return;
-    dt = Math.min(dt, 0.05);
-    // the arches mist all the time; a scrubbed rider trails suds
-    emitAcc += dt * 60;
-    while (emitAcc >= 1) {
-      emitAcc -= 1;
-      const a = sprays[Math.floor(Math.random() * sprays.length)];
-      if (a) spawn(_s.set(a.x + rand(-0.15, 0.15), a.y, a.z + rand(-0.2, 0.2)), new THREE.Vector3(-a.x * rand(0.2, 0.5), rand(-1.6, -0.6), rand(-0.3, 0.3)), rand(0.03, 0.08), rand(0.8, 1.6));
+    count=0;
+    for (const br of rollers) br.pulse=0;
+    const light = settings.quality==='performance' || settings.quality==='stable';
+    let foam=0;
+    if (!settings.motion) {
+      for (let i=log.length-1; i>=0; i--) {
+        const e=log[i], age=t-e.t;
+        if (age<0) continue;
+        if (age>3.05) break;
+        if (e.until) { foam=Math.max(foam,clamp((e.until-t)*1.6,0,1)); continue; }
+        if (e.key && age<.55) {
+          const br=rollers.find(b=>b.key===e.key);
+          if (br) br.pulse=Math.sin(age*21)*Math.exp(-age*7);
+        }
+        const drift=-Math.expm1(-1.8*age)/1.8;
+        for (let j=0; j<e.bubbles.length; j+=light?2:1) {
+          const b=e.bubbles[j];
+          if (age>=b.life) continue;
+          p.copy(e.origin).addScaledVector(b.v,drift);
+          p.y=Math.max(.05,p.y+.20*(age-drift));
+          bubble(b.size * Math.min(1, .25+age*5, (b.life-age)*6));
+        }
+      }
+      if (foam) for (const fleck of cling) {
+        const node=RV[fleck.part].g;
+        p.copy(fleck.local).applyQuaternion(node.quaternion).add(node.position);
+        bubble(fleck.size*foam);
+      }
+      for (let i=0; i<mist.length; i+=light?2:1) {
+        const a=mist[i], phase=(t/a.duration+a.phase)%1;
+        p.set(a.x*(1-a.drift*phase),a.y*(1-phase*phase),a.z+.1*Math.sin(phase*7+i));
+        bubble(a.size*Math.sin(Math.PI*phase));
+      }
     }
-    if (soapy > 0 && RB.chest) {
-      soapy -= dt;
-      const c = RB.chest.translation();
-      if (Math.random() < dt * 30) spawn(_s.set(c.x + rand(-0.2, 0.2), c.y + rand(-0.1, 0.25), c.z + rand(-0.2, 0.2)), new THREE.Vector3(rand(-0.3, 0.3), rand(0.4, 0.9), rand(-0.3, 0.3)), rand(0.05, 0.12), rand(0.8, 1.6));
+    for (const br of rollers) {
+      const scale=br.mesh.scale.copy(br.scale), squash=1-.16*br.pulse;
+      if (br.key==='brush-top') scale.y*=squash;
+      else scale.x*=squash;
+      scale.z*=squash;
     }
-    for (let i = 0; i < MAX; i++) {
-      const b = pool[i];
-      if (b.life <= 0) { _m.makeScale(0, 0, 0); mesh.setMatrixAt(i, _m); continue; }
-      b.life -= dt;
-      b.v.multiplyScalar(Math.exp(-1.8 * dt)); b.v.y += 0.35 * dt;          // bubbles drift up slowly
-      b.p.addScaledVector(b.v, dt);
-      if (b.p.y < 0.05) { b.p.y = 0.05; b.v.y = Math.abs(b.v.y) * 0.3; }
-      // a bubble right against the lens would read as a giant blob, so it shrinks away close to the camera
-      const a = b.life / b.max, k = b.size * Math.min(1, (1 - a) * 6 + 0.3) * (a < 0.12 ? a / 0.12 : 1) * clamp((b.p.distanceTo(camera.position) - 0.6) / 2.4, 0, 1);
-      _m.compose(b.p, _q, _s.set(k, k, k)); mesh.setMatrixAt(i, _m);
-    }
-    mesh.instanceMatrix.needsUpdate = true;
+    mesh.count=count;
+    if (count) mesh.instanceMatrix.needsUpdate=true;
+    CarWash.wave(settings.motion ? 0 : t);
   }
-  return { init, burst, update, soap(t = 3) { soapy = Math.max(soapy, t); }, reset() { soapy = 0; for (const b of pool) b.life = 0; } };
+  function update() {
+    const live=['rolling','ragdoll','settle'].includes(G.state);
+    if (live && !settings.motion && G.simT<soapUntil && G.simT-lastTrail>.055) {
+      lastTrail=G.simT;
+      burst(RV.chest.g.position,2,.92);
+    }
+    draw(live ? G.simT : simClock);
+  }
+  return {init,reset,burst,soap,update,draw,get events(){return events;}};
 })();
 
 // Brush spin, soap fizz and the customer's reaction. The course descriptor wires it into the run.
@@ -155,7 +219,7 @@ const CarWash = (() => {
     if (surf.brush && speed > 0.6 && G.simT - scrubT > 0.35) { scrubT = G.simT; wash.scrubs++; Suds.soap(3); }
     if (surf.brush && G.simT - fizz > 0.5 && speed > 1.2) {
       fizz = G.simT;
-      if (point) Suds.burst(point, 14, 1.4);
+      if (point) Suds.burst(point, Math.min(32, 12 + Math.round(speed * 2)), 1.4 + Math.min(1.5, speed*.14), true);
       if (AU.ctx) { AU.burst('bandpass', 2600, 0.7, 0.35, 0.22); AU.burst('highpass', 5200, 0.5, 0.2, 0.3); }
       if (point && !Replay.active) spawnText(point.clone().setY(point.y + 0.5), pick(['SCRUB!', 'SWOOSH!', 'FWAP!']), 'full-service wash', '#6fe3ff', true);
     } else if ((surf === WASH_SURF.foam || surf === WASH_SURF.cube) && speed > 3 && point && G.simT - fizz > 0.35) {
@@ -538,5 +602,5 @@ COURSES.carwash = {
   camera: t => Math.abs(t.x) < WASH_TUNNEL.half + 0.6 && t.z > WASH_TUNNEL.z0 - 1 && t.z < WASH_TUNNEL.z1 + 0.5 && t.y < 2.6 ? { yaw: 2.95, pitch: 1.02, dist: 9 } : null,
   bed: 'amb_carwash',   // brush motors, spray and drains
   build: buildCarWash, groundAt: washGroundAt, step: h => CarWash.step(h),
-  reset: () => CarWash.reset(), update: dt => { CarWash.wave(performance.now() / 1000); Suds.update(dt); }, onHit: (surf, speed, point) => CarWash.hit(surf, speed, point),
+  reset: () => CarWash.reset(), update: () => Suds.update(), onHit: (surf, speed, point) => CarWash.hit(surf, speed, point),
 };

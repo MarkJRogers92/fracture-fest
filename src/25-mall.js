@@ -60,6 +60,7 @@ const Mall = (() => {
   // replay asks for positions at an absolute time, including before the first hit.
   // The water's own clock: G.simT stands still on the title and in Course Scout, where the fountain should still flow.
   let bursts = [], dropMesh, lastTreadTime, flow = 0;
+  const up = V3(0,1,0);
   const DROPS = 140, clock = { value: 0 }, ripple = { value: new THREE.Vector3(0, 0, -10) };
   function initDrops(group) {
     dropMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0),
@@ -73,12 +74,13 @@ const Mall = (() => {
     splashes++;
     const n = Math.min(60, Math.round(12 + speed * 4));
     const particles = new Float32Array(n * 4);
+    const r = seededRandom('fountain:'+bursts.length);
     for (let k = 0; k < particles.length; k += 4) {
-      const a = Math.random() * Math.PI * 2, out = rand(0.6, 2.2) * (0.6 + speed * 0.08);
+      const a = r() * Math.PI * 2, out = (.6 + 1.6*r()) * (.6 + speed*.08);
       particles[k] = Math.cos(a) * out;
-      particles[k + 1] = rand(2.2, 4.5) * (0.7 + speed * 0.05);
+      particles[k + 1] = (2.2 + 2.3*r()) * (.7 + speed*.05);
       particles[k + 2] = Math.sin(a) * out;
-      particles[k + 3] = rand(0.03, 0.07);
+      particles[k + 3] = .03 + r()*.04;
     }
     bursts.push({ t: G.simT, x: point.x, z: point.z, particles });
     // the recorded splash, louder for a faster hit; the synth stands in until it has loaded
@@ -139,7 +141,7 @@ const Mall = (() => {
     ripple.value.z = -10;
     for (const b of events) {
       const age = t - b.t;
-      if (age < 0 || age > 2.5) continue;
+      if (settings.motion || age < 0 || age > 2.5) continue;
       ripple.value.set(b.x, b.z, age);
       const a = b.particles;
       for (let i = 0; i < a.length && count < DROPS; i += 4) {
@@ -147,7 +149,12 @@ const Mall = (() => {
         if (h <= 0) continue;
         _p.set(b.x + age * a[i], F.water + h, b.z + age * a[i + 2]);
         const r = a[i + 3];
-        _m.compose(_p, _q.identity(), _s.set(r, r * 1.4, r));
+        // Stretch the droplets into the actual tangent on the way up
+        // and on the way back down, turning round at the crown.
+        _s.set(a[i], a[i+1] - 9.8*age, a[i+2]);
+        const stretch = clamp(.9 + _s.length()*.19, 1, 2.5);
+        _q.setFromUnitVectors(up, _s.normalize());
+        _m.compose(_p, _q, _s.set(r, r*stretch, r));
         dropMesh.setMatrixAt(count++, _m);
       }
     }
@@ -499,6 +506,7 @@ function buildMall() {
       { d: () => RAPIER.ColliderDesc.cylinder(0.36, 0.05), m: 2 },
       { d: () => RAPIER.ColliderDesc.cylinder(0.02, 0.32).setTranslation(0, -0.35, 0), m: 6 },
     ], MALL_SURF.table);
+    PROPS.at(-1).arcadeBreak = { kind: 'table', w: 1.1, h: .78, d: 1.1, color: 0xffefcc };
     for (let k = 0; k < 2; k++) {
       const a = layoutRange(0, Math.PI * 2), cx = x + Math.cos(a) * 0.9, cz = z + Math.sin(a) * 0.9;
       const c = furnish(g => {
@@ -511,6 +519,7 @@ function buildMall() {
         { d: () => RAPIER.ColliderDesc.cuboid(0.21, 0.21, 0.02).setTranslation(0, 0.24, -0.2), m: 1 },
         { d: () => RAPIER.ColliderDesc.cuboid(0.2, 0.22, 0.2).setTranslation(0, -0.22, 0), m: 1.5 },
       ], MALL_SURF.chair);
+      PROPS.at(-1).arcadeBreak = { kind: 'chair', w: .42, h: .88, d: .42, color: k ? 0x168083 : 0xda234d };
     }
   }
   // the kiosk: a counter with a striped awning; its glass sneeze guard comes from Glass

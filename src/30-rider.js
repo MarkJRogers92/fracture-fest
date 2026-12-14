@@ -180,7 +180,13 @@ function buildRider() {
       B(new THREE.CapsuleGeometry(0.011, 0.12, 4, 8), 'clavicle-' + side, g, sx * 0.08, 0.155, 0.045, 0, 0.2 * sx, Math.PI / 2 - 0.12 * sx);
       B(sph(0.06, 12, 8), 'scapula-' + side, g, sx * 0.095, 0.07, -0.07, 0, 0, 0, 1, 1.2, 0.25);
     }
-    for (let i = 0; i < 7; i++) B(new THREE.CylinderGeometry(0.024, 0.024, 0.03, 10), 'spineT', g, 0, -0.16 + i * 0.05, -0.06);
+    const vertebrae = [];
+    for (let i = 0; i < 9; i++) {
+      const bend = i / 8;
+      vertebrae.push(new THREE.CylinderGeometry(.023,.026,.034,10)
+        .translate(0,-.16 + i*.043, -.059 + .045 * bend**4));
+    }
+    B(mergeGeometries(vertebrae), 'spineT', g);
   }
   // ---- head ----
   {
@@ -239,11 +245,35 @@ function buildRider() {
     M(mergeGeometries(seams), CM.capStitch, cap).castShadow = false;
     M(new THREE.CylinderGeometry(0.113, 0.113, 0.014, 28, 1, false, Math.PI / 2, Math.PI), CM.cap, g, 0, 0.045, -0.115, -0.28, 0, 0, 1, 1, 1.27);
     M(sph(0.013, 10, 8), CM.cap, cap, 0, 0.164, 0, 0, 0, 0, 1, 0.5, 1);
-    // skull bones
-    B(sph(0.125, 20, 14), 'skull', g, 0, 0.012, -0.005, 0, 0, 0, 1, 1.08, 1.05);
-    for (const sx of [-1, 1]) { B(new THREE.TorusGeometry(0.024, 0.007, 6, 14), 'orbital', g, sx * 0.048, 0.022, 0.11); const hole = B(new THREE.CircleGeometry(0.022, 16), 'orbital', g, sx * 0.048, 0.022, 0.112); hole.material = new THREE.MeshBasicMaterial({ color: 0x000000 }); hole.userData.hole = true; }
-    B(new THREE.TorusGeometry(0.07, 0.016, 6, 16, Math.PI), 'jaw', g, 0, -0.08, 0.025, Math.PI / 2, 0, Math.PI);
-    B(new THREE.ConeGeometry(0.014, 0.04, 6), 'nasal', g, 0, -0.005, 0.135, 0.4, 0, 0);
+    // A tapered cranium, recessed orbits and a separate jaw read from
+    // the side as well as head-on. All parts follow the same head socket.
+    const cranium = sph(.124, 28, 20), pos = cranium.attributes.position;
+    for (let i=0; i<pos.count; i++) {
+      const x=pos.getX(i), y=pos.getY(i), z=pos.getZ(i);
+      const taper = THREE.MathUtils.smoothstep(-y,.002,.112);
+      const socket = Math.exp(-((Math.abs(x)-.046)**2 + (y+.023)**2) / .0011);
+      pos.setXYZ(i,x*(1-.31*taper),y*(y>0 ? .93 : .84),z>0 ? z-.031*socket : z*(1-.39*taper));
+    }
+    cranium.computeVertexNormals();
+    B(cranium,'skull',g,0,.035,-.012);
+    const dark = new THREE.MeshBasicMaterial({color:0x081322});
+    const jaw = [new THREE.TorusGeometry(.065,.012,7,24,Math.PI).rotateX(Math.PI/2).translate(0,-.092,.04)];
+    for (const side of [-1,1]) {
+      B(new THREE.TorusGeometry(.029,.008,7,18),'orbital',g,side*.046,.016,.097,0,side*.32,0,1,.87,1);
+      const socket = B(sph(.027,12,9),'orbital',g,side*.046,.016,.095,0,side*.32,0,1,.84,.5);
+      socket.material=dark; socket.userData.hole=true;
+      jaw.push(new THREE.CylinderGeometry(.012,.014,.077,10).rotateX(-.48).translate(side*.063,-.06,.024));
+      jaw.push(sph(.016,10,7).translate(side*.064,-.03,.008));
+    }
+    for (let i=-3; i<=3; i++) jaw.push(new THREE.BoxGeometry(.011,.016,.013).translate(i*.012,-.077,.099-.0012*i*i));
+    B(mergeGeometries(jaw),'jaw',g);
+    B(new THREE.ConeGeometry(.014,.039,6),'nasal',g,0,-.006,.116,.4,0,0);
+    // The cervical section belongs to the head. It meets the chest at
+    // the neck joint even when a rider folds forward on landing.
+    const neck = [];
+    for (let i=0; i<5; i++) neck.push(new THREE.CylinderGeometry(.019,.021,.022,9)
+      .translate(0,-.154 + i*.025,-.008 - i*.005));
+    B(mergeGeometries(neck),'neck',g);
   }
   // ---- arms ----
   for (const k of ['upperArmL', 'upperArmR']) {
@@ -260,7 +290,7 @@ function buildRider() {
   for (const k of ['forearmL', 'forearmR']) {
     const g = RV[k].g, sd = partSide(k), sx = sd === 'L' ? 1 : -1;
     const lb = RV[k].limb = limb(g, 0.16, -0.11, 0.045, 0.041, 0.034, CM.skin, CM.skin, { keys: [['radius-' + sd, 0.014, 0.013], ['ulna-' + sd, -0.014, 0.013]] });
-    const hand = new THREE.Group(); hand.position.y = 0; lb.lo.add(hand);
+    const hand = RV[k].hand = new THREE.Group(); hand.position.y = 0; lb.lo.add(hand);
     M(new RoundedBoxGeometry(0.032, 0.085, 0.075, 3, 0.014), CM.skin, hand, 0, -0.05, 0.004);
     for (let i = 0; i < 4; i++) M(new THREE.CapsuleGeometry(0.0095, 0.032, 4, 8), CM.skin, hand, -sx * 0.004, -0.105 + Math.abs(i - 1.5) * 0.004, -0.026 + i * 0.0175, 0, 0, sx * 0.25);
     M(new THREE.CapsuleGeometry(0.011, 0.03, 4, 8), CM.skin, hand, -sx * 0.01, -0.045, 0.045, 0.7, 0, 0);
@@ -354,9 +384,9 @@ function animateExpression(t){
   if(MeshyRider.active||G.xrayOn||currentFace==='ko')return;
   const f=RV.head.face;
   const blink=settings.motion?0:Math.max(0,1-Math.abs((t%3.7)-3.5)*14);
-  const scared=currentFace==='scared', tense=G.charging&&!Replay.active?G.charge:0;
+  const acting = RiderMotion.acting, scared = currentFace === 'scared', tense = acting.x;
   if(settings.motion)t=0;
-  const glance=clamp((G.aimYaw||0)*1.3,-.42,.42);
+  const glance=clamp(acting.w,-.42,.42);
   for(let i=0;i<2;i++){
     const {brow,sx}=f.brows[i];
     const wincing=currentFace==='pain';
@@ -364,8 +394,8 @@ function animateExpression(t){
     brow.rotation.z=Math.PI/2+sx*(wincing?-.35:scared?.25:.05-.31*tense);
     f.eyes[i].pupil.rotation.y=glance;
     f.eyes[i].pupil.rotation.x=scared?.27:Math.sin(t*2.7)*.07;
-    f.lids[i].lid.rotation.x=lerp(scared?-1.35:currentFace==='pain'?.25:-.75+tense*.34,.24,blink);
-    f.lids[i].lidLo.rotation.x=lerp(currentFace==='pain'?-.35:.55,-.3,blink);
+    f.lids[i].lid.rotation.x=lerp(scared?-1.35:currentFace==='pain'?.25:-.75+tense*.34,.24,Math.max(blink, acting.y));
+    f.lids[i].lidLo.rotation.x=lerp(currentFace==='pain'?-.35:.55,-.3,Math.max(blink, acting.y));
   }
   if(scared)f.oMouth.scale.set(1.1+.13*Math.sin(t*12),1.19+.19*Math.sin(t*16),.45);
   if(currentFace==='happy') f.smile.rotation.z=Math.PI+.17*tense+.18*glance;
@@ -375,7 +405,7 @@ function animateExpression(t){
 const cartGroup = new THREE.Group(); scene.add(cartGroup);
 const cartWheels = [];
 const cartWheelPositions = [[-0.24, -0.37], [0.24, -0.37], [-0.22, 0.31], [0.22, 0.31]];
-const wheelMatrix = new THREE.Matrix4();
+const wheelMatrix = new THREE.Matrix4(), casterTilt = new THREE.Matrix4();
 const CART_WHEEL_RADIUS = 0.065;
 let onWheelPhase = null; // set by 36-vehicles.js so other rides can spin their own wheels
 function setCartWheelPhase(phase) {
@@ -383,7 +413,14 @@ function setCartWheelPhase(phase) {
   onWheelPhase?.(phase);
   for (const wheel of cartWheels) {
     for (const [index, [x, z]] of cartWheelPositions.entries()) {
-      wheelMatrix.makeRotationX(phase % (Math.PI * 2)).setPosition(x, CART_WHEEL_RADIUS, z);
+      wheelMatrix.makeRotationX(phase % (Math.PI * 2));
+      const bend = cartGroup.userData.bend;
+      if (bend) {
+        const near = (1 + Math.sign(x) * bend.side) * (1 + Math.sign(z) * bend.end) * .25;
+        const wobble = settings.motion ? 0 : .095 * Math.sin(phase + index);
+        wheelMatrix.premultiply(casterTilt.makeRotationZ(Math.sign(x) * bend.amount * near * (.35 + wobble)));
+      }
+      wheelMatrix.setPosition(x, CART_WHEEL_RADIUS, z);
       wheel.setMatrixAt(index, wheelMatrix);
     }
     wheel.instanceMatrix.needsUpdate = true;

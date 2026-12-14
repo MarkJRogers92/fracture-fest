@@ -14,6 +14,11 @@ $('bodysvg').innerHTML = Object.entries(BODY_SHAPES).map(([k, s]) => s.replace('
 new ResizeObserver(([entry]) => {
   $('hud').style.setProperty('--guide-height', Math.ceil(entry.contentRect.height) + 'px');
 }).observe($('hint'));
+// Read the changing stack once on layout, never in the physics loop.
+let feedBounds;
+const measureCards = () => { feedBounds = $('feed').getBoundingClientRect(); };
+new ResizeObserver(measureCards).observe($('feed'));
+addEventListener('resize', measureCards);
 const HUD = {
   card(label, detail, color, pts, mult, airTrick=false) {
     if (LaneParty.active || (Circuit.stunt && !airTrick)) return;
@@ -104,26 +109,23 @@ const BRACE_POSE = {
 };
 // Title screen idle: the rider waits in the cart, breathing, looking around and now and then waving at the camera.
 const IDLE_POSE = Object.fromEntries(Object.keys(SEAT_POSE).map(k => [k, new THREE.Quaternion()]));
-const AIM_POSE = Object.fromEntries(ORDER.map(k => [k, new THREE.Quaternion()]));
-const IDLE_ARMS = {
-  upperArmL: qE(-0.62, 0, 0.32), forearmL: qE(-1.25, 0, 0.18), upperArmR: qE(-0.62, 0, -0.32), forearmR: qE(-1.25, 0, -0.18),
-};
 const _idleQ = new THREE.Quaternion(), _idleE = new THREE.Euler();
 function idlePose(t) {
-  for (const k in SEAT_POSE) IDLE_POSE[k].copy((Vehicles.current.id !== 'cart' && IDLE_ARMS[k]) || SEAT_POSE[k]);
+  for (const k in SEAT_POSE) IDLE_POSE[k].copy(SEAT_POSE[k]);
   const breathe = Math.sin(t * 1.7);
   IDLE_POSE.chest.multiply(_idleQ.setFromEuler(_idleE.set(breathe * 0.035, Math.sin(t * 0.23) * 0.08, 0)));
   // the head drifts between looks, with a quick glance every few seconds
-  const glance = Math.sin(t * 0.37) * 0.45 + Math.sin(t * 0.91 + 1.3) * 0.18 + (Math.sin(t * 0.13) > 0.82 ? 0.5 : 0);
-  IDLE_POSE.head.setFromEuler(_idleE.set(-0.1 + Math.sin(t * 0.53) * 0.12 + breathe * 0.02, glance, Math.sin(t * 0.29) * 0.08));
+  const glance = Math.sin(t * 0.37) * 0.45 + Math.sin(t * 0.91 + 1.3) * 0.18 + THREE.MathUtils.smoothstep(Math.sin(t * .13), .81, .88) * .5;
+  IDLE_POSE.head.multiply(_idleQ.setFromEuler(_idleE.set(-.1 + Math.sin(t * .53) * .12 + breathe * .02, glance, Math.sin(t * .29) * .08)));
   // a wave every nine seconds, eased in and out
   const w = (t % 9) / 1.9, wave = w < 1 ? Math.sin(Math.PI * w) ** 0.6 : 0;
   if (wave > 0.001) {
     IDLE_POSE.upperArmR.slerp(_idleQ.setFromEuler(_idleE.set(-0.35, 0, -2.55)), wave);
     IDLE_POSE.forearmR.slerp(_idleQ.setFromEuler(_idleE.set(-0.35, 0, -2.35 + Math.sin(t * 13) * 0.42)), wave);
   }
-  // hands drum on the cart rim between waves
-  IDLE_POSE.forearmL.multiply(_idleQ.setFromEuler(_idleE.set(Math.max(0, Math.sin(t * 9)) * 0.06, 0, 0)));
+  // A brief toe tap while waiting for the countdown.
+  const tap = Math.max(0, Math.cos(t * 1.35)) ** 5 * Math.sin(t * 15);
+  IDLE_POSE.footL.multiply(_idleQ.setFromEuler(_idleE.set(tap * .085, 0, 0)));
   return IDLE_POSE;
 }
 const checkpointMarker = new THREE.Group();
@@ -507,7 +509,7 @@ function resetVisuals() {
     effect.life = 0;
     (effect.s || effect.m).visible = false;
   }
-  Scars.reset(); G.kickT = 0;
+  Scars.reset(); cameraPulse.reset(); G.kickT = 0;
 }
 
 function startRun() {
@@ -757,7 +759,11 @@ function startReaction() {
   const arms = new Set(RUN.injuries.filter(i => i.tier >= 3 && /^(upperArm|forearm)/.test(i.part)).map(i => i.part.slice(-1))).size;
   const crawl = worst && worst.tier >= 4 && LEG_PARTS.has(worst.part) && arms < 2 && runRandom() < 0.7 && canCrawl();
   const kind = currentFace === 'ko' ? 'ko' : !worst || worst.tier < 2 ? 'daze' : crawl ? 'crawl' : 'clutch';
-  G.react = { kind, part: worst?.part ?? 'chest', t: 0, phase: runRandom() * 6 };
+  const chest = RB.chest.translation(), axes = bodyAxes();
+  // A mild landing on a flat patch leaves room for a tentative sit-up.
+  // Keep an unconscious or pinned rider down, including on railings.
+  const rise = kind === 'daze' && axes.front.y > .42 && chest.y - groundAt(chest.x,chest.z) < .45 && canCrawl();
+  G.react = { kind, part: worst?.part ?? 'chest', t: 0, phase: runRandom() * 6, rise };
 }
 const _ra = new THREE.Vector3(), _rb = new THREE.Vector3(), _rc = new THREE.Vector3();
 function bodyAxes() {
@@ -793,6 +799,21 @@ function settleReaction(h) {
     return;
   }
   if (R.kind === 'daze') {
+    if (R.rise && !settings.motion) {
+      // One hand finds the floor, the shoulders lift and then settle.
+      // Drive the existing joints with bounded forces, never teleport.
+      const lift = Math.sin(Math.PI * clamp((R.t - .16) / 1.27, 0, 1));
+      if (lift > 0) {
+        const x = chest.x + left.x * .33, z = chest.z + left.z * .33;
+        const floor = groundAt(x,z);
+        if (Number.isFinite(floor) && Math.abs(chest.y - floor) < .56) {
+          reachToward('forearmL', x, floor + .075, z, 32, k * lift);
+          const raise = lift * k * PARTS.chest.mass;
+          RB.chest.applyImpulse({ x: -up.x * 1.3 * raise, y: 12.5 * raise, z: -up.z * 1.3 * raise }, true);
+          RB.chest.applyTorqueImpulse({ x: left.x * lift * k * 4, y: 0, z: left.z * lift * k * 4 }, true);
+        }
+      }
+    }
     RB.head.applyTorqueImpulse({ x: up.x * Math.sin(R.t * 9) * 0.9 * k, y: up.y * Math.sin(R.t * 9) * 0.9 * k, z: up.z * Math.sin(R.t * 9) * 0.9 * k }, true);
     if (R.t > 0.9) reachToward('forearmR', chest.x + up.x * 0.5 + front.x * 0.35, chest.y + 0.65, chest.z + up.z * 0.5 + front.z * 0.35, 30, k);
     return;
@@ -896,12 +917,15 @@ function onImpact(part, dv, surf) {
   Themes.hit(v);
   if (!RUN.firstHit && v > 3) RUN.firstHit = part;
   if (!settings.motion && surf.dust && v > 2.7 && v < 3.4) spawnDust(cpt, 3, v, surf.grass ? 0x9ab878 : 0xdccfb8);
-  G.shake = Math.min(1.2, G.shake + v * 0.028);
+  cameraPulse.push(dir, v, surf.grass || surf.water || surf.hard < .6);
+  G.shake = Math.min(1.05, Math.max(G.shake + v * .009, v * .046));
   if (v >= 3.4) addDecal(part, cpt, dir, clamp(0.05 + v * 0.008, 0.06, 0.13));
   const cr = RB.chest.rotation(); _q.set(cr.x, cr.y, cr.z, cr.w).invert();
   const side = dir.clone().applyQuaternion(_q).x > 0 ? 'L' : 'R';
   const protectedSpeed = isSafety() ? v * SafetyAir.braceFactor(v, cpt, part) * Gear.mitigation(part) * Rescue.guard(v,cpt) * (Circuit.care?Risk.mitigation(part,v):1) : v;
   const tier = injure(part, protectedSpeed, side);
+  RiderMotion.impact(dir, v);
+  if (surf.water || surf.brush) CrashKit.soak(part);
   CrashKit.impact(part, v, surf, cpt, dir, tier);
   if (tier >= 3) { const hv = RB.head.linvel(); Outfits.knock(V3(hv.x, hv.y, hv.z)); }   // a broken bone knocks the hat clean off
   if (isSafety() && RUN.hitLog && RUN.hitLog.length < 40) RUN.hitLog.push([+G.simT.toFixed(2), part, +v.toFixed(1), +protectedSpeed.toFixed(1), tier]);
@@ -1021,6 +1045,7 @@ function physicsStep(simDt) {
       if (bf?.wind) for (const k of ORDER) RB[k].applyImpulse({ x: bf.wind * RB[k].mass() * h, y: 0, z: 0 }, true);
       if (bf?.grav) for (const k of ORDER) RB[k].applyImpulse({ x: 0, y: -9.81 * (bf.grav - 1) * RB[k].mass() * h, z: 0 }, true);
     }
+    Destruction.beforeStep();
     world.step(eq);
     G.simT += h;
     if (G.state !== 'settle') SafetyAir.step(h);
@@ -1068,7 +1093,7 @@ function physicsStep(simDt) {
 }
 
 // ---------- visuals sync & effects ----------
-function syncBodies(resetWheels = false) {
+function syncBodies(resetWheels = false, dt = 0) {
   for (const k of ORDER) { const b = RB[k], t = b.translation(), r = b.rotation(); RV[k].g.position.set(t.x, t.y, t.z); RV[k].g.quaternion.set(r.x, r.y, r.z, r.w); }
   {
     const t = cartBody.translation(), r = cartBody.rotation();
@@ -1080,6 +1105,8 @@ function syncBodies(resetWheels = false) {
     cartGroup.position.set(t.x, t.y, t.z);
   }
   for (const p of propBodies) { const t = p.b.translation(), r = p.b.rotation(); p.mesh.position.set(t.x, t.y, t.z); p.mesh.quaternion.set(r.x, r.y, r.z, r.w); }
+  if (resetWheels) RiderMotion.reset();
+  else RiderMotion.update(dt, simClock);
   MeshyRider.sync();
 }
 // another course's cached set, left out of a warm-up until that course is chosen
@@ -1127,7 +1154,21 @@ function updateFX(dt, sdt, t) {
     _textNdc.copy(T.s.position).project(camera);
     if (_textNdc.z < 1) {
       const half = sc / (d * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camera.aspect), edge = Math.max(0, 0.97 - half);
-      if (Math.abs(_textNdc.x) > edge) { _textNdc.x = Math.sign(_textNdc.x) * edge; T.s.position.copy(_textNdc.unproject(camera)); }
+      const ox = _textNdc.x, oy = _textNdc.y;
+      _textNdc.x = clamp(ox, -edge, edge);
+      // Free comic words can clear the diagnosis cards. Keep the X-ray
+      // label anchored to its bone. Choose the nearest clear edge.
+      if (!T.follow && feedBounds?.height && $('feed').childElementCount) {
+        const halfH = half * camera.aspect * .5;
+        const left = 2 * feedBounds.left / innerWidth - 1 - half - .025;
+        const below = 1 - 2 * feedBounds.bottom / innerHeight - halfH - .025;
+        const above = 1 - 2 * feedBounds.top / innerHeight + halfH;
+        if (_textNdc.x > left && oy > below && oy < above) {
+          if (oy - below < _textNdc.x - left && below > -.86) _textNdc.y = below;
+          else _textNdc.x = Math.max(-edge, left);
+        }
+      }
+      if (_textNdc.x !== ox || _textNdc.y !== oy) T.s.position.copy(_textNdc.unproject(camera));
     }
     if (T.life <= 0) T.s.visible = false;
   }
@@ -1660,7 +1701,7 @@ function cancelInput() {
   touchPresses.clear();
 }
 function quietBeds() {
-  Music.stop();
+  Music.stop(); ImpactSound.stop();
   if (AU.ctx) { AU.wind.g.gain.value = 0; AU.rattle.g.gain.value = 0; SFX.rideRoll(Vehicles.current.id, 0); }
 }
 // The pause menu has three panes: the main list (in a run), settings and controls. From the title the dialog
@@ -2142,7 +2183,7 @@ addEventListener('blur', () => {
   cancelInput();
   if (!pauseDialog.open && !Gear.isOpen() && !Stats.isOpen() && ['rolling', 'ragdoll', 'settle'].includes(G.state)) openSettings();
 });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { cancelInput(); Music.stop(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { cancelInput(); quietBeds(); } });
 const touchPresses = new Map();
 for (const button of document.querySelectorAll('[data-drive]')) {
   const code = button.dataset.drive;
@@ -2426,7 +2467,7 @@ function frame(now) {
     if (sceneDirty) { composer.render(0); sceneDirty = false; return; }
   }
   leaveFitting();
-  if (pauseDialog.open || Gear.isOpen() || Stats.isOpen() || (G.state === 'report' && !DoubleTake.active && !Replay.playing && !sceneDirty && !medicTail)) { Music.stop(); return; }
+  if (pauseDialog.open || Gear.isOpen() || Stats.isOpen() || (G.state === 'report' && !DoubleTake.active && !Replay.playing && !sceneDirty && !medicTail)) { Music.stop(); ImpactSound.stop(); return; }
   if (medicTail) { if (Medic.busy) Medic.update(dt); Attendant.update(dt); if (Guard.busy) Guard.update(dt); }
   // Avoid adding a tick of latency to normal 60 Hz displays.
   fastFrames = clamp(fastFrames + (dt > 0 && dt < .014 ? 1 : -1), 0, 8);
@@ -2509,14 +2550,9 @@ function updateFrame(dt) {
     // depend on how long somebody reads the instructions before launching.
     if (G.state === 'aim') {
       HUD.charge(G.charge);
-      const lean = G.charging ? -0.18 * G.charge : 0;
-      const steer = steerInput() * 0.14;
-      for (const k in SEAT_POSE) AIM_POSE[k].copy(SEAT_POSE[k]);
-      if (lean || steer) {
-        AIM_POSE.chest.multiply(_q.setFromEuler(_e.set(lean, 0, -steer)));
-        AIM_POSE.head.multiply(_q.setFromEuler(_e.set(lean * 0.4, -steer * 1.4, 0)));
-      }
-      poseRiderInCart(G.charging ? Math.sin(simClock * 34) * 0.003 * G.charge : 0, AIM_POSE);
+      // Charge and steering are visual poses. The release always starts
+      // from the ride's authored anchors, even on a very short tap.
+      poseRiderInCart();
     } else {
       physicsStep(dt * G.timeScale);
       flushImpactRumble();
@@ -2594,6 +2630,7 @@ function updateFrame(dt) {
     SFX.bed(activeCourse.bed ?? '', 0.2);
     AU.lp.frequency.value = damp(AU.lp.frequency.value, G.timeScale < 0.5 && G.slowT > 0 ? 900 : G.timeScale < 0.9 ? 2600 : 18000, 8, dt);
     Music.update(G.state, G.charge, RUN?.hype ?? 0);
+    ImpactSound.update(dt, G.state, cs, ride, G.state === 'rolling' && brakeInput() ? 1 : 0, G.charge);
   }
   // x-ray + grading
   G.xray = damp(G.xray, G.xrayT > 0 ? 1 : 0, G.xrayT > 0 ? 12 : 4, dt);
@@ -2608,9 +2645,12 @@ function updateFrame(dt) {
   if (G.xray < 0.05) { U.uImpactUV.value.lerp(_v.set(0.5, 0.5, 0), 1 - Math.exp(-6 * dt)); }
   U.uSat.value = 1.06 - (1 - G.timeScale) * 0.1; U.uSlow.value = 1 - G.timeScale;
   bloom.strength = 0.32 + G.xray * 0.15; bloom.threshold = 0.95 + G.xray * 3.0;
-  syncBodies(); animateExpression(G.simT); updateCamera(dt); Trails.update(dt); Crowd.update(dt); Backdrop.update(dt); Look.update(dt); Ambient.update(dt); updateFX(dt, dt * G.timeScale, t);
-  Feedback.update(dt, settings.motion, G.xrayOn);
+  // One prediction on the fixed tick. Pose, camera and the landing
+  // guide all use this same tick's position, even with the guide hidden.
   Aerial.draw(dt, settings.landingGuide, G.xrayOn);
+  syncBodies(false, G.state === 'aim' || G.state === 'title' ? dt : dt * G.timeScale);
+  animateExpression(G.state === 'aim' || G.state === 'title' ? t : G.simT); updateCamera(dt); Trails.update(dt); Crowd.update(dt); Backdrop.update(dt); Look.update(dt); Ambient.update(dt); updateFX(dt, dt * G.timeScale, t);
+  Feedback.update(dt, settings.motion, G.xrayOn);
   SafetyAir.drawRing(G.xrayOn); updateLandHint(); SafetyMat.update(dt, t); Medic.update(dt); Guard.update(dt); Attendant.update(dt); Wind.update(dt);
   if (Dispatch.active) Dispatch.animate();
   else Ghost.update();
@@ -2688,6 +2728,6 @@ window.__boot?.(1, 'Ready');
 const RIDE_CONTACT = { cart: 0.55, wheelchair: 0.45, wagon: 0.6, chair: 0.42, gurney: 0.8 };
 Look.contact.add(cartGroup, () => RIDE_CONTACT[Vehicles.current.id] ?? 0.55, 'ride');
 Look.contact.add(RV.pelvis.g, 0.34, 'rider', { rest: 0.12, when: () => !(Replay.active ? Replay.riderAttached : G.riderAttached) });
-window.FF = { get cachedCourses(){ return [...courseCache.keys()]; }, THREE, Wreck, PressClub, AutoVideo, get Studio(){return Studio}, get Party(){return Party}, Hall, BadTV, Freestyle, Cascade, Dispatch, Themes, DoubleTake, Rescue, Bowling, Barn, CrashKit, Aftertouch, TrialSkills, StuntSchool, Banter, Style, Airport, Destruction, Circuit, Warm, courseChallenges, Look, Ambient, MAT, macroVar, antialiasPass, icon, RV, Wardrobe, Outfits, chooseRide, Stats, Toast, setXray, setRiderStyle: rider => { settings.rider = rider; applySettings(); }, Rank, SaveFile, Friends, refreshTitle: () => updateCoursePicker(), get courseGroup() { return courseGroup; }, get STATIC() { return STATIC; }, setFace, get face() { return currentFace; }, CalledShot, Dressing, SafetyMat, Medic, Guard, Attendant, Fans, Drill, Wind, Scars, get texts() { return FX.texts; }, Tutorial, UI, Career, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails, Mall, Glass, MALL: { TOP: MALL_TOP, LIP: MALL_LIP, LIP_Y: MALL_LIP_Y, HALF: MALL_HALF, FOUNTAIN: MALL_FOUNTAIN, FOOD: MALL_FOOD, WINDOW_Z: MALL_WINDOW_Z } };
+window.FF = { RiderMotion, get cachedCourses(){ return [...courseCache.keys()]; }, THREE, Wreck, PressClub, AutoVideo, get Studio(){return Studio}, get Party(){return Party}, Hall, BadTV, Freestyle, Cascade, Dispatch, Themes, DoubleTake, Rescue, Bowling, Barn, CrashKit, Aftertouch, TrialSkills, StuntSchool, Banter, Style, Airport, Destruction, Circuit, Warm, courseChallenges, Look, Ambient, MAT, macroVar, antialiasPass, icon, RV, Wardrobe, Outfits, chooseRide, Stats, Toast, setXray, setRiderStyle: rider => { settings.rider = rider; applySettings(); }, Rank, SaveFile, Friends, refreshTitle: () => updateCoursePicker(), get courseGroup() { return courseGroup; }, get STATIC() { return STATIC; }, setFace, get face() { return currentFace; }, CalledShot, Dressing, SafetyMat, Medic, Guard, Attendant, Fans, Drill, Wind, Scars, get texts() { return FX.texts; }, Tutorial, UI, Career, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails, Mall, Glass, MALL: { TOP: MALL_TOP, LIP: MALL_LIP, LIP_Y: MALL_LIP_Y, HALF: MALL_HALF, FOUNTAIN: MALL_FOUNTAIN, FOOD: MALL_FOOD, WINDOW_Z: MALL_WINDOW_Z } };
 FF.advance = (sec, fps = 60, render = true) => { for (let i = 0; i < sec * fps; i++) { if (G.state === 'report' && !Replay.active) { if (Medic.busy) Medic.update(1 / fps); if (Attendant.busy) Attendant.update(1 / fps); if (Guard.busy) Guard.update(1 / fps); } update(1 / fps); } if (render) { composer.render(1 / fps); Guard.drawFeed(); } };
 FF.key = (code, type = 'keydown') => dispatchEvent(new KeyboardEvent(type, { code }));

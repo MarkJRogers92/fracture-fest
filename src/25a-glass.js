@@ -66,25 +66,43 @@ function createGlass(wallLabel = 'shop window', wallKey = 'window') {
   // threshold for a clean break or uses the simulation's random stream.
   // Limit the whole registry to one dynamic line buffer per active venue.
   let fissures = null, shownCracks = null, lastCrackFrame = -1;
-  function crack(p, point, side) {
+  function surfacePoint(p, point) {
+    const offset = _v.copy(point || p.c).sub(p.c);
+    return p.c.clone().addScaledVector(p.ax, clamp(offset.dot(p.ax), -p.w/2, p.w/2))
+      .addScaledVector(p.ay, clamp(offset.dot(p.ay), -p.h/2, p.h/2))
+      .addScaledVector(p.az, (offset.dot(p.az) > 0 ? 1 : -1) * (p.thick/2 + .004));
+  }
+  function crack(p, at, vel) {
     if (p.crack) return;
     const marks = sprays.fractures ??= [];
-    const r = seededRandom('pane:'+p.key), lines=[];
-    const origin=V3().copy(point||p.c).sub(p.c);
-    const x=clamp(origin.dot(p.ax),-.44*p.w,.44*p.w), y=clamp(origin.dot(p.ay),-.44*p.h,.44*p.h);
-    const v=(a,b) => p.c.clone().addScaledVector(p.ax,clamp(a,-p.w/2,p.w/2))
-      .addScaledVector(p.ay,clamp(b,-p.h/2,p.h/2)).addScaledVector(p.az,side*(p.thick/2+.004));
-    const size=Math.min(.94,.53*Math.min(p.w,p.h));
-    for(let i=0;i<9;i++){
-      let u=x,w=y,prev=v(x,y);
-      const theta=(i+r()*.58)*2*Math.PI/9;
-      for(let j=0;j<4;j++){
-        const a=theta+r()*.58-.29,d=size*(.065+r()*.19);
-        u+=Math.cos(a)*d; w+=Math.sin(a)*d;
-        const next=v(u,w);
-        lines.push(...prev.toArray(),...next.toArray());
-        if(j===1||j===2) lines.push(...next.toArray(),...v(u+Math.cos(a+1)*d*.67,w+Math.sin(a+1)*d*.67).toArray());
-        prev=next;
+    const r = seededRandom('pane:'+p.key), lines = [];
+    const offset = _v.copy(at).sub(p.c);
+    const x = offset.dot(p.ax), y = offset.dot(p.ay);
+    const vx = vel ? p.ax.dot(vel) : 0, vy = vel ? p.ay.dot(vel) : 0;
+    const travel = Math.atan2(vy, vx), bias = Math.min(1, Math.hypot(vx, vy) / 6);
+    const size = Math.min(.94, .53 * Math.min(p.w, p.h));
+    // Stop each ray at the first edge. Clamping both coordinates separately
+    // would paint an extra line along the frame for a glancing blow.
+    const reach = (a, d, half) => d ? Math.max(0, (Math.sign(d) * half - a) / d) : Infinity;
+    const write = (u, v) => lines.push(..._p.copy(at).addScaledVector(p.ax, u-x).addScaledVector(p.ay, v-y).toArray());
+    function segment(u, v, angle, length) {
+      const dx = Math.cos(angle), dy = Math.sin(angle);
+      const dist = Math.min(length, reach(u, dx, p.w/2), reach(v, dy, p.h/2));
+      if (dist > 0) { write(u,v); write(u + dx*dist, v + dy*dist); }
+      return dist < length;
+    }
+    for (let i=0; i<9; i++) {
+      let u=x, v=y;
+      const angle = (i+r()*.58)*2*Math.PI/9, along = Math.cos(angle-travel)*bias;
+      for (let j=0; j<4; j++) {
+        const a = angle + r()*.58-.29 + bias*.22*Math.sin(travel-angle)*j;
+        const d = size*(.065+r()*.19)*(1+.6*along);
+        if (segment(u,v,a,d)) break;
+        u += Math.cos(a)*d; v += Math.sin(a)*d;
+        if (j===1 || j===2) {
+          const turn = bias>.1 ? Math.sign(Math.sin(travel-a)) || 1 : (i+j)%2 ? 1 : -1;
+          segment(u,v,a + turn*(.45+r()*.4),d*(.45+r()*.3));
+        }
       }
     }
     p.crack={t:G.simT,until:Infinity,lines};marks.push(p.crack);
@@ -136,22 +154,28 @@ function createGlass(wallLabel = 'shop window', wallKey = 'window') {
   }
 
   // where a shard settles: a ballistic arc from its start until it meets the floor under it
-  function seedSpray(p, n, vel) {
-    const out = [];
+  function seedSpray(p, n, vel, point) {
+    // cosmetic only: a local seed, most shards leaving from around the strike and flung away from it
+    const out = [], r = seededRandom('spray:' + p.key), R = (a, b) => a + r() * (b - a);
+    const o = _v.copy(point).sub(p.c), hw = p.w / 2, hh = p.h / 2;
+    const hu = o.dot(p.ax), hv = o.dot(p.ay);
+    const side = vel ? Math.sign(vel.x * p.az.x + vel.y * p.az.y + vel.z * p.az.z) || 1 : (r() < 0.5 ? -1 : 1);
+    const rad = 0.05 + 0.2 * Math.min(p.w, p.h);
     for (let i = 0; i < n; i++) {
-      const lx = rand(-0.5, 0.5) * p.w, ly = rand(-0.5, 0.5) * p.h;
+      const hit = r() < 0.6;
+      const lx = hit ? clamp(hu + R(-1, 1) * rad, -hw, hw) : R(-hw, hw), ly = hit ? clamp(hv + R(-1, 1) * rad, -hh, hh) : R(-hh, hh);
+      const k = hit ? clamp(1 - Math.hypot(lx - hu, ly - hv) / (rad * 1.5), 0, 1) : 0;
       const s = p.c.clone().addScaledVector(p.ax, lx).addScaledVector(p.ay, ly);
-      const side = vel ? Math.sign(vel.x * p.az.x + vel.y * p.az.y + vel.z * p.az.z) || 1 : (Math.random() < 0.5 ? -1 : 1);
-      const v = V3(rand(-1.2, 1.2), rand(0.4, 2.6), rand(-1.2, 1.2)).addScaledVector(p.az, side * rand(1, 3.2));
-      if (vel) v.addScaledVector(_v.set(vel.x, vel.y, vel.z), rand(0.15, 0.4));
+      const v = V3(R(-1.2, 1.2), R(0.4, 2.6), R(-1.2, 1.2)).addScaledVector(p.az, side * R(1, 3.2) * (1 + 0.6 * k))
+        .addScaledVector(p.ax, (lx - hu) * k * 1.5).addScaledVector(p.ay, (ly - hv) * k * 1.5);
+      if (vel) v.addScaledVector(_v.set(vel.x, vel.y, vel.z), R(0.15, 0.4) * (1 + 0.5 * k));
       let tl = 0.6, g = 0;
       for (let k = 0; k < 3; k++) {
         const x = s.x + v.x * tl, z = s.z + v.z * tl;
-        g = groundAt(x, z); if (!Number.isFinite(g)) g = 0;
         const a = -4.9, b = v.y, c = s.y - g - 0.01, d = b * b - 4 * a * c;
         tl = d > 0 ? (-b - Math.sqrt(d)) / (2 * a) : 0.6;
       }
-      out.push({ s, v, tl: Math.max(0.05, tl), size: rand(0.025, 0.07), spin: V3(rand(-14, 14), rand(-14, 14), rand(-14, 14)) });
+      out.push({ s, v, tl: Math.max(0.05, tl), size: R(0.025, 0.07) * (1 - 0.35 * k), spin: V3(R(-14, 14), R(-14, 14), R(-14, 14)) });
     }
     return out;
   }
@@ -163,7 +187,6 @@ function createGlass(wallLabel = 'shop window', wallKey = 'window') {
     AU.burst('highpass', 3200, 0.6, big ? 1 : 0.8, 0.12);
     AU.burst('bandpass', 5200, 2.5, 0.55, 0.28);
     AU.tone('triangle', 4200, 2600, 0.12, 0.09);
-    for (const d of [60, 140, 230, 340]) setTimeout(() => AU.ctx && AU.burst('bandpass', rand(4200, 7600), 6, rand(0.18, 0.32), rand(0.05, 0.1)), d);
   }
 
   // break a pane: point is where it was struck, vel the striking body's velocity (both optional)
@@ -171,7 +194,8 @@ function createGlass(wallLabel = 'shop window', wallKey = 'window') {
   function brk(key, point = null, vel = null, part = null) {
     const p = panes.get(key);
     if (!p || p.broken || !p.body) return false;
-    if(!p.crack)crack(p,point,point&&V3().copy(point).sub(p.c).dot(p.az)>0?1:-1);
+    const strike = surfacePoint(p, point);
+    if (!p.crack) crack(p, strike, vel);
     p.crack.until=G.simT+(settings.motion?0:.076);
     p.broken = true; p.t = G.simT; broken.push(key);
     p.body.setEnabled(false); p.pr.mesh.visible = false;
@@ -200,8 +224,11 @@ function createGlass(wallLabel = 'shop window', wallKey = 'window') {
         c.pr.mesh.visible = true; c.pane = key; p.slots.push(c);
       }
     }
-    p.spray = seedSpray(p, Math.round(GLASS_SPRAY * clamp(p.area / 2, 1, 2.5)), vel);
-    sprays.push({ t: p.t, spray: p.spray });
+    p.spray = seedSpray(p, Math.round(GLASS_SPRAY * clamp(p.area / 2, 1, 2.5)), vel, strike);
+    const { x, y, z } = strike;
+    const lastDelay = p.spray.reduce((max, s) => Math.max(max, s.tl), 0);
+    sprays.push({ t: p.t, spray: p.spray, kind: 'glass', position: {x,y,z}, lastDelay,
+      impulse: vel ? Math.abs(p.az.dot(vel)) * 5 : 30 });
     if (RUN && !Replay.active) {
       (RUN.glass ??= new Set()).add(key);
       // a pane counts as a hit surface (a rider part's cut records it through onImpact instead)
@@ -228,7 +255,7 @@ function createGlass(wallLabel = 'shop window', wallKey = 'window') {
     const vn = v.x * p.az.x + v.y * p.az.y + v.z * p.az.z;
     if (Math.abs(vn)<1.45 || lz*vn>=0 || Math.abs(lx)>=p.w/2+r*.5 || Math.abs(ly)>=p.h/2+r*.5 ||
         Math.abs(lz)>=p.thick/2+r+Math.abs(vn)*h*3) return false;
-    if(!p.crack)crack(p,t,lz>0?1:-1);
+    if (!p.crack) crack(p, surfacePoint(p, t), v);
     return Math.abs(vn)>=GLASS_SPEED;
   };
   function step(h) {
@@ -260,7 +287,7 @@ function createGlass(wallLabel = 'shop window', wallKey = 'window') {
       const tau = t - p.t;
       for (const s of p.spray) {
         if (n >= SPRAY_MAX) break;
-        const f = Math.min(tau, s.tl);
+        const f = settings.motion ? s.tl : Math.min(tau, s.tl);
         _p.set(s.s.x + s.v.x * f, s.s.y + s.v.y * f - 4.9 * f * f, s.s.z + s.v.z * f);
         _q.setFromEuler(_e.set(s.spin.x * f, s.spin.y * f, s.spin.z * f));
         _m.compose(_p, _q, _s.setScalar(s.size)); sprayMesh.setMatrixAt(n++, _m);

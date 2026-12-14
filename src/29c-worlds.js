@@ -253,18 +253,31 @@ const Locations=(()=>{
       B(0,.45,23.23,9.93,.15,.13,cream);
       // A broad water plane hides the city floor around the liner.
       B(0,-1,0,180,.53,178,0x1688ac);
-      for(let j=0;j<7;j++)body((j%3-1)*2.31,1.405,5.5+j*2.28,target,9,cube(1.74,1.14,1.04),(b,c)=>{
-        for(const d of sides)for(const k of sides){
-          b(d*.71,-.04,k*.4,.07,.87,.07,iron);
-          c(d*.71,-.44,k*.4,.12,.13,dark,.12,Math.PI/2);
-        }
-        for(const h of [-.26,.19])b(0,h,0,1.77,.1,1.08,cream);
-        for(const d of sides){
-          c(d*.41,.34,0,.36,.19,iron,.31);
-          c(d*.41,.46,0,.31,.13,0xb2c8d2,.09);
-          c(d*.41,.54,0,.059,.07,gold);
-        }
-      },{prize:true,friction:.56});
+      // Service covers share their geometry. The chassis and dishes stay
+      // with the real trolley even when a lid is knocked off the buffet.
+      const lids=[];
+      for (const d of sides) {
+        lids.push(tint(new THREE.CylinderGeometry(.09,.31,.13,20).translate(d*.41,.46,0).toNonIndexed(),0xb2c8d2));
+        lids.push(tint(new THREE.CylinderGeometry(.059,.059,.07,12).translate(d*.41,.54,0).toNonIndexed(),gold));
+      }
+      const covers=mergeGeometries(lids);
+      for(let j=0;j<7;j++){
+        body((j%3-1)*2.31,1.405,5.5+j*2.28,target,9,cube(1.74,1.14,1.04),(b,c)=>{
+          for(const d of sides)for(const k of sides){
+            b(d*.71,-.04,k*.4,.07,.87,.07,iron);
+            c(d*.71,-.44,k*.4,.12,.13,dark,.12,Math.PI/2);
+          }
+          for(const h of [-.26,.19])b(0,h,0,1.77,.1,1.08,cream);
+          for(const d of sides) {
+            c(d*.41,.34,0,.36,.19,iron,.31);
+            c(d*.41,.434,0,.29,.008,0xdb703c);
+          }
+        },{prize:true,friction:.56});
+        const pr=PROPS.at(-1), top=new THREE.Mesh(covers,paint);
+        top.name='buffet-covers'; top.castShadow=top.receiveShadow=true;
+        pr.mesh.add(top);
+        pr.spill={kind:'buffet',mesh:top,threshold:19,w:1.74,h:1.14,d:1.04,color:0xb2c8d2};
+      }
     }else if(id==='wedding'){
       for(const s of sides){
         for(let j=0;j<8;j++)towerCloth(s*8.9,5.6*j-19);
@@ -484,7 +497,9 @@ const Locations=(()=>{
   }
   const rock=t=>.093*Math.sin(t*1.92);
   const liftY=t=>1.79*(1-Math.cos(t*2.44));
-  const time=()=>RUN?.trip?.t||0;
+  // The platform stops independently of the simulation in settle. Use
+  // the recorded drive time when sampling the ground under replay poses.
+  const time=()=>Replay.tripTime ?? RUN?.trip?.t ?? 0;
   const ground={
     court:(x,z)=>Math.abs(x)<=12&&z>=-2.985&&z<8.415?(12-Math.floor((z+2.985)/.95))*.235:0,
     cruise:(x,z)=>Math.abs(x)<=5.6&&z>=-1.8&&z<=20.9 ? .82+x*Math.tan(rock(time())) : Math.abs(x)<4.74&&z>=21&&z<23.25 ? .42 : 0,

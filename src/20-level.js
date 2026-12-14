@@ -594,13 +594,16 @@ function addProp(mesh, pos, rotY, colliders, surf, kinematic = null) { PROPS.pus
 function buildPlazaProps() {
   const canMat = std(0x2f6044, 0.5, 0.45), lidMat = std(0x24493a, 0.45, 0.5);
   for (const [x, z] of [[-1.7, 9.4], [1.5, 11.8]]) {
+    let looseLid;
     const m = propMesh(g => {
       const body = new THREE.Mesh(lathe([[0, -0.45], [0.27, -0.45], [0.29, -0.4], [0.29, -0.3], [0.3, -0.28], [0.3, 0.1], [0.31, 0.12], [0.31, 0.38], [0.3, 0.4], [0, 0.4]]), canMat); g.add(body);
       for (const y of [-0.3, 0.1, 0.38]) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.305, 0.012, 6, 32), lidMat); r.rotation.x = Math.PI / 2; r.position.y = y; g.add(r); }
-      const lid = new THREE.Mesh(lathe([[0, 0.4], [0.32, 0.4], [0.32, 0.43], [0.2, 0.5], [0.06, 0.53], [0, 0.53]]), lidMat); g.add(lid);
+      const lid = new THREE.Mesh(lathe([[0, 0.4], [0.32, 0.4], [0.32, 0.43], [0.2, 0.5], [0.06, 0.53], [0, 0.53]]), lidMat); g.add(lid); looseLid = lid;
       const bag = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.03, 6, 24), std(0x111111, 0.35)); bag.rotation.x = Math.PI / 2; bag.position.y = 0.41; g.add(bag);
     });
     addProp(m, V3(x, 0.45, z), layoutRange(0, 6), [{ d: () => RAPIER.ColliderDesc.cylinder(0.47, 0.3), m: 14 }], SURF.can);
+    looseLid.name = 'bin-lid';
+    PROPS.at(-1).spill = { kind:'bin', mesh:looseLid, threshold:24, w:.64, h:.94, d:.64, color:0x24493a };
   }
   const coneMat = std(0xff6512, 0.55), band = std(0xf4f4f4, 0.3, 0, { emissive: 0x666666 });
   for (const x of [-2.9, -1.7, -0.5, 0.7]) {

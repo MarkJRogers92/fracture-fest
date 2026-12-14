@@ -1,7 +1,8 @@
+import { breakResponse, driftAt, landingAt } from './modules/breakage.mjs';
 // ================= BREAKAWAY PROPS AND CART DAMAGE =================
 // One Rapier contact decides the break. Keep the impulse that actually hit the
 // rider, then remove that obstacle before the next step. Flying pieces are
-// decorative and share two fixed instance buffers across all courses. Replay
+// decorative and share fixed instance buffers across all courses. Replay
 // owns the event list, never a physics body from a previous world.
 const Destruction = (() => {
   const rules = {
@@ -11,6 +12,8 @@ const Destruction = (() => {
     luggage: [12, 250, 'Lost luggage'],
     gate:    [18, 300, 'Gate crasher'],
     display: [22, 400, 'Clearance sale'],
+    table:   [62, 200, 'Table service'],
+    chair:   [37, 100, 'Take a seat'],
   };
   const fragile = new Map(), loose = new Map(), pending = new Map();
   let events = [], visibleLog = null, perk = false, dent = null, damage = 0, lastDent = -1;
@@ -28,6 +31,8 @@ const Destruction = (() => {
   function deform(event) {
     if (shown === event) return;
     shown = event;
+    cartGroup.userData.bend = event;
+    setCartWheelPhase(cartGroup.userData.wheelPhase ?? 0);
     for (const { pos, stock, local, inverse } of cage) {
       pos.array.set(stock);
       if (event) {
@@ -48,7 +53,12 @@ const Destruction = (() => {
     }
   }
 
-  const LIMIT = 128, CLOTH = 24, SHEETS = 32;
+  const LIMIT = 128, CLOTH = 24, SHEETS = 32, ROUNDS = 32;
+  const incoming = V3(), deckRotation = new THREE.Quaternion();
+  let deck = null;
+  function beforeStep() {
+    if (fragile.size || loose.size) incoming.copy(cartBody.linvel());
+  }
   const wreckTex = typeof makeTex === 'function' ? makeTex(128, 128, (g, w, h) => {
     g.fillStyle = '#eceef2'; g.fillRect(0, 0, w, h);
     g.strokeStyle = 'rgba(28,36,48,0.22)'; g.lineWidth = 4; g.strokeRect(2, 2, w - 4, h - 4);
@@ -56,8 +66,8 @@ const Destruction = (() => {
     for (let i = 0; i < 160; i++) { g.fillStyle = i % 2 ? 'rgba(255,255,255,0.16)' : 'rgba(20,24,30,0.1)'; g.fillRect((i * 37) % w, (i * 53) % h, 2, 2); }
   }) : null;
   const mat = std(0xffffff, 0.72, 0.04, wreckTex ? { map: wreckTex } : {});
-  function pool(geometry, max) {
-    const mesh = new THREE.InstancedMesh(geometry, mat, max);
+  function pool(geometry, max, material = mat) {
+    const mesh = new THREE.InstancedMesh(geometry, material, max);
     mesh.name = 'wreckage';
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.setColorAt(0, new THREE.Color()); // compile with instance colours during the normal warm-up
@@ -71,67 +81,129 @@ const Destruction = (() => {
   for (const [x, y] of [[0, 0.4], [0.18, 0.5], [0.5, 0.31], [0.39, 0.12], [0.25, 0.2], [0.28, -0.5],
     [-0.28, -0.5], [-0.25, 0.2], [-0.39, 0.12], [-0.5, 0.31], [-0.18, 0.5]]) shirt.lineTo(x, y);
   const clothes = pool(new THREE.ExtrudeGeometry(shirt, { depth: 1, bevelEnabled: false }).translate(0, 0, -0.5).rotateX(-Math.PI / 2), CLOTH);
-  const sheetGeo = new THREE.BoxGeometry(1, 1, 1);
-  const sheets = pool(sheetGeo, SHEETS);
+  const paper = makeTex(128,160,(g,w,h)=>{
+    g.fillStyle='#fffaf0'; g.fillRect(0,0,w,h);
+    g.fillStyle='#b93239'; g.fillRect(5,6,118,38);
+    g.fillStyle='white'; g.font='900 24px sans-serif'; g.fillText('FEST',12,34);
+    g.fillStyle='#243342'; g.fillRect(9,53,50,44);
+    for(let i=0;i<11;i++){
+      const x=i<6?66:9;
+      g.fillRect(x,53+i*8,119-x-(i%3)*6,3);
+    }
+    g.fillStyle='#146d88'; g.fillRect(9,143,106,7);
+  });
+  const sheetGeo = new THREE.BoxGeometry(1,1,1,5,1,4);
+  const edge = sheetGeo.attributes.position;
+  for(let i=0;i<edge.count;i++) edge.setY(i,edge.getY(i)+1.3*edge.getX(i)**2+.26*Math.sin(edge.getZ(i)*6));
+  sheetGeo.computeVertexNormals();
+  const sheets = pool(sheetGeo,SHEETS,std(0xffffff,.91,0,{map:paper}));
+  const rounds = pool(new THREE.CylinderGeometry(.5, .5, 1, 16), ROUNDS);
+  const pools = [blocks, clothes, sheets, rounds];
 
   // Bake a flight, a short rebound and a level resting pose for each piece.
   // The private stream never advances the course layout or the injury dice.
-  function fragments(spec, at, q, velocity) {
+  function fragments(spec, at, q, velocity, strike = at, severity = 1) {
     const pieces = [], random = seededRandom(activeCourse.id + ':' + events.length + ':' + spec.kind);
     const range = (a, b) => a + random() * (b - a);
-    const { kind, w, h, d, color } = spec, force = perk ? 1.45 : 1;
+    const { kind, w, h, d, color } = spec;
+    const force = clamp(Math.sqrt(severity), 1, 1.5) * (perk ? 1.35 : 1);
     const yaw = new THREE.Euler().setFromQuaternion(q, 'YXZ').y;
     const palette = [0xf34c50, 0xf6c336, 0x179b99, 0x4284d9, 0xfff7dd, 0x793bad];
-    function add(x, y, z, width, height, depth, tint, cloth = false, sheet = false) {
+    const local = strike.clone().sub(at).applyQuaternion(q.clone().invert());
+    function add(x, y, z, width, height, depth, tint, type = 'block', delay = 0, upright = 0) {
       const from = V3(x, y, z).applyQuaternion(q).add(at);
-      const vx = force * range(-2.55, 2.55) + velocity.x * 0.23;
-      const vz = force * range(-2.2, 2.2) + velocity.z * 0.23;
-      const vy = force * range(1.1, cloth || sheet ? 5.0 : 3.25);
-      // The horizontal speed decays in flight and on the bounce.
-      const travel = t => t * (1 - 0.26 * t);
-      let land = 0.6, floor = 0;
-      for (let i = 0; i < 3; i++) {
-        const distance = travel(land);
-        floor = groundAt(from.x + vx * distance, from.z + vz * distance);
-        if (!Number.isFinite(floor)) floor = 0;
-        floor += height / 2 + 0.008 + pieces.length * 0.0009;
-        land = (vy + Math.sqrt(vy * vy + 19.62 * Math.max(0, from.y - floor))) / 9.81;
-      }
-      pieces.push({ from, vx, vy, vz, land, floor, cloth, sheet, turn: range(-11, 11),
-        yaw, tilt: range(-9, 9), size: V3(width, height, depth), color: new THREE.Color(tint) });
+      const soft = type === 'cloth' || type === 'sheet';
+      const near = 1 - Math.min(1, from.distanceTo(strike) / Math.max(w, h, d));
+      const heavy = width * depth > .48;
+      const kick = force * (.66 + near * .63) * (heavy ? .7 : 1);
+      const vx = kick * (range(-2.15, 2.15) + clamp(from.x-strike.x,-1,1)*1.8) + velocity.x * (.16 + near*.16);
+      const vz = kick * (range(-1.9, 1.9) + clamp(from.z-strike.z,-1,1)*1.8) + velocity.z * (.16 + near*.16);
+      const vy = kick * range(.65, soft ? 4.4 : 3.15);
+      const drag = soft ? 1.4 : .72, slide = soft ? .025 : range(.05,.18);
+      const { land, floor } = landingAt(from, vx, vy, vz, drag, height/2 + .007 + pieces.length*.0007, slide, groundAt);
+      const atRest = driftAt(land + slide, drag);
+      const endZ = from.z + vz*atRest;
+      const onDeck = deck && Math.abs(from.x + vx*atRest)<=5.6 && endZ>=-1.8 && endZ<=20.9;
+      pieces.push({ from, vx, vy, vz, land, floor, drag, slide, type, delay, upright, onDeck,
+        turn: range(-10,10), yaw, tilt: range(-8,8), size: V3(width,height,depth), color: new THREE.Color(tint) });
     }
     if (kind === 'bench') {
-      for (const side of [-1, 1]) {
-        for (let i = 0; i < 6; i++) add(side * w / 4, h * 0.25 + (i > 3 ? 0.23 : 0), (i % 4 - 1.5) * d / 5,
-          w * range(0.36, 0.56), 0.04, d / 5, i % 2 ? color : 0xc58e51);
-        add(side * w * 0.4, -h * 0.15, 0, 0.075, 0.07, 0.48, 0x374150);
+      // Split each board at the actual strike, leaving a long and a short end.
+      const split = clamp(local.x, -.35*w, .35*w);
+      for (const side of [-1,1]) {
+        for (let i=0; i<6; i++) {
+          const length = w/2 - side * (split + range(-.06,.06));
+          add(side*(w-length)/2, i<4 ? h*.25 : h*.58+(i-4)*.13, i<4 ? (i-1.5)*d/5 : -d/2,
+            length, .04, d/5, i%2 ? color : 0xc58e51, 'block', i<4 ? 0 : .04, i<4 ? 0 : 1);
+        }
+        add(side*w*.43, -.07, 0, .075, .07, .48, 0x374150);
+        for (let i=0; i<4; i++) add(split, h*.24, range(-.18,.18), range(.08,.24), .014, .024, 0xffc881, 'chip');
       }
     } else if (kind === 'gate') {
-      for (let i = 0; i < 6; i++) {
-        const x = w * ((i + 0.5) / 6 - 0.5);
-        add(x, 0, 0, w / 6, d, h, color);
-        add(x, 0.08, -d / 2, w / 6, 0.012, 0.11, 0xfff4e3);
+      for (let i=0; i<6; i++) {
+        const x = w*((i+.5)/6-.5), delay = .042*Math.abs(x-local.x);
+        add(x, 0, 0, w/6, d, h, color, 'block', delay, 1);
+        add(x, .08, -d/2, w/6, .012, .11, 0xfff4e3, 'block', delay, 1);
+      }
+      if (spec.sign) {
+        // The wayfinding plate hangs on the far clip for one last beat.
+        add(.64, .52, 0, .88, .042, .32, 0xffbe23, 'placard', .23, 1);
+        for (const x of [.4,.88]) add(x,.37,0,.027,.025,.28,0x27333a,'block',.18,1);
       }
     } else if (kind === 'display') {
-      for (let i = 0; i < 4; i++) {
-        const y = -0.7 + i * 0.32;
-        add(0, y, 0, w, 0.055, d, 0xffefcc);
-        for (let j = 0; j < 3; j++) add((j - 1) * 0.37, y + 0.14, 0, 0.33, 0.22, 0.38, [0x168083, 0xda234d, 0xd4a64b][(i + j) % 3]);
+      for (let i=0; i<4; i++) {
+        const y = -.7+i*.32, release = .04 + .1*Math.abs(y-local.y);
+        add(0,y,-.03,w,.055,d,0xffefcc,'block',release);
+        for (let j=0; j<3; j++) {
+          const x=(j-1)*.37;
+          // One box teeters on the top shelf after the rest have spilled.
+          const delay = i===3 && j===(local.x<0 ? 2 : 0) ? .39 : release + Math.abs(x-local.x)*.09;
+          add(x,y+.14,-.03,.33,.22,.38,[0x168083,0xda234d,0xd4a64b][(i+j)%3],'block',delay);
+        }
       }
-      for (let i = 0; i < 5; i++) add(0, 0.2, 0, 0.24, 0.008, 0.32, palette[i % palette.length], false, true);
-      for (const side of [-1, 1]) add(side * w / 2, 0, 0, h, 0.045, d, color);
-      add(0, 0, d / 2, w, 0.06, h, color);
+      for (let i=0; i<5; i++) add(0,.2,0,.24,.008,.32,palette[i],'sheet',.01*i);
+      for (const side of [-1,1]) add(side*w/2,0,0,.05,.045,h,color,'block',0,1);
+      add(0,0,d/2,w,.06,h,color,'block',.055,1);
     } else if (kind === 'luggage') {
-      for (const side of [-1, 1]) add(0, side * h * 0.26, 0, w, h * 0.35, d, color);
-      for (let i = 0; i < 4; i++) add(0, h / 2, 0, 0.51, 0.026, 0.53, palette[i], true);
-      for (let i = 0; i < 6; i++) add(0, 0, 0, 0.12, 0.06, 0.18, palette[5 - i]);
-    } else {
-      for (const side of [-1, 1]) {
-        add(0, side * h / 2, 0, w, 0.014, d, 0xbb894e);
-        add(0, 0, side * d / 2, w, 0.014, h, 0xdbac74);
-        add(side * w / 2, 0, 0, d, 0.014, h, 0xbd8654);
+      for (const side of [-1,1]) {
+        add(0,side*h*.26,0,w,h*.35,d,color);
+        for (const z of [-1,1]) add(-w*.48,-.04,side*.18+z*.032,.07,.035,.07,0x232736,'round');
       }
-      for (let i = 0; i < 5; i++) add(0, 0, 0, 0.17, 0.022, 0.12, i === 0 ? 0xff5921 : 0xfff0d7);
+      for (let i=0; i<4; i++) add(0,h/2,0,.51,.026,.53,palette[i],'cloth',i*.038);
+      for (let i=0; i<5; i++) add(0,0,0,.12,.06,.18,palette[5-i]);
+      add(.29,h/2,0,.2,.008,.1,0xfff0d7,'sheet',.07);
+    } else if (kind === 'bin') {
+      add(0,.46,0,.64,.064,.64,color,'round');
+      for (let i=0; i<8; i++) add(0,.38,0,.18,.009,.245,0xfff8e6,'sheet',.015*i);
+      for (let i=0; i<4; i++) add(0,.32,0,.08,.125,.08,palette[i],'round',.024*i);
+    } else if (kind === 'buffet') {
+      for (const side of [-1,1]) {
+        const x=.41*side, delay=side*local.x<0 ? .11 : 0;
+        add(x,.46,0,.62,.115,.62,color,'round',delay);
+        for (let i=0; i<4; i++) {
+          add(x,.44,range(-.15,.15),.12,.068,.105,[0xdd641a,0x8daa38,0xfbbc42,0xcd4830][i],'round',delay+.015*i);
+        }
+        add(x,.37,.18,.235,.009,.22,0xfff9ed,'sheet',delay);
+      }
+    } else if (kind === 'table') {
+      add(0,.38,0,w,.05,d,color,'round');
+      add(0,0,0,.1,.1,.72,0x414851,'block',0,1);
+      add(0,-.35,0,.66,.04,.66,0x414851,'round');
+      add(.1,.42,.05,.42,.03,.3,0xd52f34,'block',.035);
+      add(-.2,.48,-.12,.1,.14,.1,0xfff4ea,'round',.045);
+      add(-.2,.55,-.12,.108,.012,.108,0xd52f34,'round',.072);
+      for (let i=0; i<7; i++) add(.1,.45,.05,.09,.014,.012,0xffb633,'chip',i*.01);
+    } else if (kind === 'chair') {
+      add(0,.02,0,w,.04,d,color);
+      add(0,.24,-.2,w,.04,d,color,'block',.05,1);
+      for (const x of [-.18,.18]) for (const z of [-.18,.18]) add(x,-.22,z,.03,.03,.44,0x4a505a,'block',0,1);
+    } else {
+      for (const side of [-1,1]) {
+        add(0,side*h/2,0,w,.014,d,0xbb894e);
+        add(0,0,side*d/2,w,.014,h,0xdbac74,'block',0,1);
+        add(side*w/2,0,0,d,.014,h,0xbd8654,'block',0,2);
+      }
+      for (let i=0; i<5; i++) add(0,0,0,.17,.012,.12,i===0?0xff5921:0xfff0d7,'sheet',.023*i);
     }
     return pieces;
   }
@@ -178,6 +250,7 @@ const Destruction = (() => {
   function reset() {
     kicked.clear();
     events = []; pending.clear(); fragile.clear(); loose.clear();
+    deck = activeCourse.id === 'cruise' ? propBodies.find(p=>p.pr.kinematic==='Promenade deck')?.mesh : null;
     Backlot.reset(events);
     SurfaceFX.reset(events);
     perk = Circuit.has('butterfingers');
@@ -189,12 +262,16 @@ const Destruction = (() => {
       if (!isSafety() || Circuit.care) fragile.set(f.collider.handle, { b: f.collider, mesh: f.mesh, spec: f });
     }
     for (const { b, pr, mesh } of propBodies) {
-      if (pr.fragile) mesh.visible = true;
-      const target = { b, mesh, spec: pr.fragile };
+      // Food court props always keep their original colliders and mass.
+      // Only the free-play version can come apart after a hard contact.
+      const spec = pr.fragile || (RUN?.aftertouch && !Circuit.active && !Party.active && !Studio.active && !DoubleTake.dedicated && !StuntSchool.current && !LaneParty.active ? pr.arcadeBreak : null);
+      if (pr.fragile || pr.arcadeBreak) mesh.visible = true;
+      if (pr.spill) pr.spill.mesh.visible = true;
+      const target = { b, mesh, spec, spill:pr.spill };
       for (let i = 0; i < b.numColliders(); i++) {
         const handle = b.collider(i).handle;
-        if (pr.fragile && (!isSafety() || Circuit.care || activeCourse.id === 'airport')) fragile.set(handle, target);
-        if (perk && b.isDynamic() && pr.glassChunk == null) loose.set(handle, target);
+        if (spec && (!isSafety() || Circuit.care || activeCourse.id === 'airport')) fragile.set(handle, target);
+        if (pr.spill || (perk && b.isDynamic() && pr.glassChunk == null)) loose.set(handle, target);
       }
     }
     update();
@@ -214,7 +291,20 @@ const Destruction = (() => {
     const other = cart !== null ? (cart === a ? b : a) : riderByHandle.has(a) ? b : a;
     const target = fragile.get(other) || loose.get(other);
     if (!target || (pending.get(target)?.impulse ?? 0) >= impulse) return;
-    pending.set(target, { impulse, part });
+    pending.set(target, { impulse, part, handle: cart ?? (riderByHandle.has(a) ? a : b) });
+  }
+
+  function toss(b, mesh, spec, part, handle, impulse, threshold) {
+    const position = V3().copy(b.translation());
+    rot.copy(b.rotation());
+    if (spec.ry) rot.multiply(new THREE.Quaternion().setFromAxisAngle(V3(0, 1, 0), spec.ry));
+    const strike = V3().copy(world.getCollider(handle).translation());
+    const pieces = fragments(spec, position, rot, part ? prevVel[part] : incoming, strike, impulse / threshold);
+    const lastDelay = pieces.reduce((t,p) => Math.max(t,p.delay+p.land),0);
+    mesh.visible = false;
+    events.push({ t:G.simT, mesh, pieces, kind:spec.kind, impulse, lastDelay,
+      position:{ x:position.x, y:position.y, z:position.z } });
+    return position;
   }
 
   function flush() {
@@ -233,17 +323,31 @@ const Destruction = (() => {
       dent = null;
     }
     if (!pending.size) return;
-    for (const [target, { impulse, part }] of pending) {
+    for (const [target, { impulse, part, handle }] of pending) {
       const { b, mesh, spec } = target;
       if (!b.isEnabled()) continue;
       if (RUN.odKit?.baggage && DriveKit.protectedCargo(b)) continue;
-      if (spec && impulse >= rules[spec.kind][0] * (perk ? 0.6 : 1)) {
-        const position = V3().copy(b.translation());
-        rot.copy(b.rotation());
-        if (spec.ry) rot.multiply(new THREE.Quaternion().setFromAxisAngle(V3(0, 1, 0), spec.ry));
-        const velocity = part ? prevVel[part] : cartBody.linvel();
-        b.setEnabled(false); mesh.visible = false;
-        events.push({ t: G.simT, mesh, pieces: fragments(spec, position, rot, velocity) });
+      if (target.spill && impulse >= target.spill.threshold) {
+        const spill = target.spill;
+        toss(b,spill.mesh,spill,part,handle,impulse,spill.threshold);
+        // Only the contents go flying. Do not change this body's collision,
+        // its prize tracking or the player's score.
+        target.spill = null;
+      }
+      const threshold = spec && rules[spec.kind][0] * (perk ? .6 : 1);
+      const response = spec && breakResponse(target.wear, impulse, threshold);
+      if (response && !response.broken) {
+        target.wear = response.wear;
+        if (response.stage) {
+          const first = !target.base;
+          target.base ??= mesh.scale.clone();
+          events.push({ t: G.simT, mesh, kind: spec.kind, partial: true, first, base: target.base, stage: response.stage });
+        }
+      }
+      if (response?.broken) {
+        const position = toss(b,mesh,spec,part,handle,impulse,threshold);
+        const velocity = part ? prevVel[part] : incoming;
+        b.setEnabled(false);
         RUN.wrecks++;
         if(RUN.odKit?.jackpad)DriveKit.pad(position);
         if(Circuit.care && !part && !G.riderAttached && RUN.sent)RUN.cartWrecks++;
@@ -274,31 +378,68 @@ const Destruction = (() => {
       // A personal best might never have hit a static bench that was hidden
       // during the latest run. Static scenery isn't in replay pose snapshots.
       for (const { fragile: f } of STATIC) if (f) f.mesh.visible = true;
+      for (const {pr} of propBodies) if (pr.spill) pr.spill.mesh.visible = true;
+      if (visibleLog) for (const e of visibleLog) if (e.partial && e.first) e.mesh.scale.copy(e.base);
       visibleLog = log;
     }
-    if (!log.length && !shown && !blocks.count && !clothes.count && !sheets.count) return;
+    if (!log.length && !shown && !blocks.count && !clothes.count && !sheets.count && !rounds.count) return;
     let current = null;
-    blocks.count = clothes.count = sheets.count = 0;
+    const light = settings.quality === 'performance' || settings.quality === 'stable';
+    for (const mesh of pools) mesh.count = 0;
     for (const event of log) {
       const age = t - event.t;
+      if (event.partial) {
+        // Only scale the shell. Position and rotation belong to the body
+        // snapshot, including on a backwards seek across several dents.
+        if (event.first || age >= 0) event.mesh.scale.copy(event.base);
+        if (age >= 0) {
+          const crush = event.kind === 'carton' ? .065 : event.kind === 'luggage' ? .045 : .018;
+          const shake = settings.motion ? 0 : .034 * Math.sin(age * 39) * Math.exp(-age * 9);
+          event.mesh.scale.y *= 1 - crush * event.stage - shake;
+          event.mesh.scale.x *= 1 + crush * event.stage * .31 + shake * .5;
+        }
+        continue;
+      }
       if (event.mesh) event.mesh.visible = age < 0;
       if (age < 0) continue;
-      if (!event.mesh) { current = event; continue; }
+      if (!event.mesh) current = event;
+    }
+    // Keep recent action visible in a long chain. Resolve damage and shell
+    // visibility chronologically above, then fill each pool newest first.
+    for (let i = log.length - 1; i >= 0; i--) {
+      const event = log[i], age = t - event.t;
+      if (age < 0 || !event.pieces) continue;
       for (const p of event.pieces) {
-        const mesh = p.cloth ? clothes : p.sheet ? sheets : blocks;
+        if ((settings.motion || light) && p.type === 'chip') continue;
+        const mesh = p.type === 'cloth' ? clothes : p.type === 'sheet' ? sheets : p.type === 'round' ? rounds : blocks;
         if (mesh.count === mesh.instanceMatrix.count) continue;
-        const u = Math.min(age, p.land), travel = u * (1 - 0.26 * u);
-        const bounce = clamp((age - p.land) / 0.24, 0, 1);
-        const flutter = p.sheet && u < p.land ? Math.sin(u * 14 + p.yaw) * 0.14 : 0;
-        const y = u < p.land ? p.from.y + u * (p.vy - 4.905 * u) + flutter : p.floor + bounce * (1 - bounce) * 0.28;
-        point.set(p.from.x + p.vx * travel, y, p.from.z + p.vz * travel);
-        const roll = Math.sin(Math.PI * u / p.land);
-        rot.setFromEuler(spin.set(p.tilt * 0.38 * roll, p.yaw + p.turn * (u + bounce * 0.08), p.turn * 0.2 * roll));
+        const elapsed = settings.motion ? p.land + .4 : Math.max(0, age - p.delay);
+        const u = Math.min(elapsed, p.land);
+        const bounce = clamp((elapsed-p.land)/.26, 0, 1);
+        const travel = driftAt(u+bounce*p.slide, p.drag);
+        const roll = Math.sin(Math.PI*u/p.land);
+        const flutter = p.type === 'sheet' || p.type === 'cloth' ? roll*Math.sin(u*14+p.yaw)*.12 : 0;
+        const y = u < p.land ? lerp(p.from.y,p.floor,u/p.land)+4.905*u*(p.land-u)+flutter
+          : p.floor + bounce*(1-bounce)*p.slide*2.4;
+        point.set(p.from.x+p.vx*travel, y, p.from.z+p.vz*travel);
+        const pitch = p.upright ? (1-u/p.land)*Math.PI/2 : 0;
+        const twist = p.upright === 2 ? Math.PI/2 : 0;
+        rot.setFromEuler(spin.set(pitch + p.tilt*.38*roll, p.yaw+twist+p.turn*(u+bounce*.08), p.turn*.2*roll,'YXZ'));
+        if (p.onDeck && deck) {
+          // Read the recorded deck mesh. During a replay the physics world
+          // is parked at the end of the run and its angle would be wrong.
+          const contact = THREE.MathUtils.smoothstep(u/p.land,.69,1);
+          const angle = deck.rotation.z;
+          const height = deck.position.y + .17 / Math.cos(angle)
+            + (point.x-deck.position.x) * Math.tan(angle) + p.size.y*.5 + .01;
+          point.y += (height-p.floor)*contact;
+          rot.premultiply(deckRotation.identity().slerp(deck.quaternion,contact));
+        }
         mesh.setMatrixAt(mesh.count, matrix.compose(point, rot, p.size)); mesh.setColorAt(mesh.count++, p.color);
       }
     }
     deform(current);
-    for (const mesh of [blocks, clothes, sheets]) {
+    for (const mesh of pools) {
       mesh.visible = mesh.count > 0;
       if (mesh.visible) mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true;
     }
@@ -309,7 +450,7 @@ const Destruction = (() => {
       const { x, y, z } = b.translation();
       return { kind: spec.kind, x, y, z, visible: mesh.visible, solid: b.isEnabled() };
     });
-    return { targets, count: blocks.count + clothes.count + sheets.count, limit: LIMIT + CLOTH + SHEETS, damage: shown?.amount || 0 };
+    return { targets, count: blocks.count + clothes.count + sheets.count + rounds.count, limit: LIMIT + CLOTH + SHEETS + ROUNDS, damage: shown?.amount || 0 };
   }
-  return { reset, hit, flush, update, link, info, get events() { return events; } };
+  return { reset, beforeStep, hit, flush, update, link, info, get events() { return events; } };
 })();

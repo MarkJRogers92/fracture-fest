@@ -311,6 +311,20 @@ const Vehicles = (() => {
 
   // Called every physics substep while the rider is aboard. Only rides with grip do anything.
   const _right = V3(), _rq = new THREE.Quaternion();
+  // Contact points in ride space. The wagon's grip follows the pivot, even
+  // while changing direction. These never touch the seat's physical pose.
+  function handhold(side, out) {
+    if (current.id === 'gurney') return out.set(side * .32, DECK + .076, -.155);
+    if (current.id === 'wheelchair') return out.set(side * .255, .737, .094);
+    if (current.id === 'wagon') return out.set(side * .067, .5, -.36)
+      .applyQuaternion(wagonHandle.quaternion).add(wagonHandle.position);
+    return out.set(side * .32, .965, .205);
+  }
+  function resetMotion() {
+    swivel = swivelV = 0;
+    officeSeat.rotation.y = wagonHandle.rotation.y = 0;
+  }
+  const pivot = () => current.id === 'wagon' ? wagonHandle : current.id === 'chair' ? officeSeat : null;
   // Visual life on the move: the wagon's handle swings into the turn, the office chair's seat swivels after it.
   let swivel = 0, swivelV = 0;
   function animate(h) {
@@ -406,5 +420,5 @@ const Vehicles = (() => {
     }
   }
 
-  return { set, colliders, step, locked, signatureHint, signatureStep, signatureBail, get current() { return current; }, list: () => Object.values(RIDES) };
+  return { set, colliders, step, handhold, resetMotion, pivot, locked, signatureHint, signatureStep, signatureBail, get current() { return current; }, list: () => Object.values(RIDES) };
 })();

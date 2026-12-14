@@ -117,3 +117,21 @@ test('rider and patient shader hooks keep preprocessor directives on their own l
     }
   }
 });
+
+test('a contact shadow tilts with the rolling deck when its centre is stationary',()=>{
+  const ctx=setup();
+  ctx.activeCourse.id='cruise';
+  let slope=.078;
+  ctx.groundAt=x=>.82+x*slope;
+  const shoe=new THREE.Object3D();
+  shoe.position.y=.885;
+  ctx.scene.add(shoe);
+  ctx.Look.contact.add(shoe,.16,'foot',{rest:.065});
+  const m=new THREE.Matrix4();
+  for (slope of [.078, -.064, 0]) {
+    ctx.Look.update();
+    ctx.Look.contactMesh.getMatrixAt(0,m);
+    const p=V3(.4,0,0).applyMatrix4(m);
+    assert.ok(Math.abs(p.y-(.835+p.x*slope))<1e-5);
+  }
+});

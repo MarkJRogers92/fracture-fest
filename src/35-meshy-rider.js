@@ -31,10 +31,14 @@ const MeshyRider = (() => {
   // eyelid joints. Coordinates here are metres in each GLB's T-pose. The
   // original UVs and the outline follow the displaced brow, cheeks and chin.
   const expression = { value: new THREE.Vector4() }; // alarm, wince, KO, blink
+  const actingUniform = { value: new THREE.Vector4() };
   const faceShape = `
+    attribute vec3 ffOpen;
+    uniform vec4 ffActing;
     uniform vec4 ffExpression;
     uniform vec4 ffFeatures; // eye y, lip y, face width scale, patient
     vec3 ffAct(vec3 p) {
+      p += ffOpen * ffActing.z;
       if (p.y < 1.39 || p.z < .025 || abs(p.x) > .12) return p;
       float front = smoothstep(.025,.081,p.z) * (1. - smoothstep(.057,.12,abs(p.x)));
       float brow = smoothstep(.008,.026,p.y-ffFeatures.x) * (1. - smoothstep(.038,.074,p.y-ffFeatures.x));
@@ -42,7 +46,9 @@ const MeshyRider = (() => {
       float jaw = (1. - smoothstep(-.012,.017,p.y-ffFeatures.y)) * smoothstep(1.39,1.46,p.y);
       float drop = jaw * dot(ffExpression.xyz, vec3(.024,-.004,.009));
       p.y += front * (brow * (.005+.011*inner) * (ffExpression.x - .58*ffExpression.y) - drop);
-      p.z -= front * .28 * drop;
+      // Follow the gaze with the leading brow and clench the jaw before impact.
+      p.y += front * brow * (p.x * .13 * ffActing.w - .006 * ffActing.y);
+      p.z += front * (jaw * .005 * ffActing.x - .28 * drop);
       return p;
     }`;
   const faceColor = `
@@ -89,6 +95,7 @@ const MeshyRider = (() => {
     material.onBeforeCompile = function(sh, renderer) {
       prev.call(this, sh, renderer);
       sh.uniforms.ffExpression = expression;
+      sh.uniforms.ffActing = actingUniform;
       sh.uniforms.ffFeatures = features;
       sh.vertexShader = faceShape + '\nvarying vec3 vFFBind;\n' +
         sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvFFBind = position; transformed = ffAct(transformed);');
@@ -127,6 +134,10 @@ const MeshyRider = (() => {
   function relaxFingers(hand, correction) {
     const {position,normal,skinIndex,skinWeight} = mesh.geometry.attributes;
     const index = mesh.skeleton.bones.indexOf(hand);
+    // Save the displacement back to the open bind pose. Only vertices
+    // dominated by the hand participate, and the outline uses the same delta.
+    if (!mesh.geometry.attributes.ffOpen) mesh.geometry.setAttribute('ffOpen', new THREE.BufferAttribute(new Float32Array(position.count * 3), 3));
+    const open = mesh.geometry.attributes.ffOpen;
     const inv = correction.clone().invert();
     const along = V3(0,-1,0).applyQuaternion(inv), inward = V3(0,0,-1).applyQuaternion(inv);
     const axis = V3().crossVectors(along,inward);
@@ -142,6 +153,7 @@ const MeshyRider = (() => {
       p.addScaledVector(along,(radius-offset)*Math.sin(angle)+tail*Math.cos(angle)-d);
       p.addScaledVector(inward,(radius-offset)*(1-Math.cos(angle))+tail*Math.sin(angle));
       p.add(wrist).applyMatrix4(local);
+      open.setXYZ(i, position.getX(i) - p.x, position.getY(i) - p.y, position.getZ(i) - p.z);
       position.setXYZ(i,p.x,p.y,p.z);
       n.fromBufferAttribute(normal,i).transformDirection(mesh.matrixWorld).applyAxisAngle(axis,angle).transformDirection(local);
       normal.setXYZ(i,n.x,n.y,n.z);
@@ -189,6 +201,7 @@ const MeshyRider = (() => {
     shell.material.uniforms.uWidth = { value: 0.003 };
     shell.material.uniforms.ffExpression = expression;
     shell.material.uniforms.ffFeatures = features;
+    shell.material.uniforms.ffActing = actingUniform;
     shell.material.vertexShader = faceShape + skinnedVertex.replace('transformed +=', 'transformed = ffAct(transformed); transformed +=');
     shell.castShadow = false;
     shell.receiveShadow = false;
@@ -217,10 +230,11 @@ const MeshyRider = (() => {
 
   function sync() {
     if (!model || !enabled) return;
-    const t = Replay.sim ?? G.simT;
+    const t = Replay.sim ?? (G.state === 'aim' || G.state === 'title' ? simClock : G.simT);
+    const act = actingUniform.value.copy(RiderMotion.acting);
     const blink = settings.motion || currentFace !== 'happy' ? 0 : Math.max(0,1-Math.abs(t%3.7-3.5)*14);
-    const tension = !Replay.active && G.charging && currentFace === 'happy' ? .36 * G.charge : 0;
-    expression.value.set(currentFace === 'scared' ? 1 : 0, currentFace === 'pain' ? 1 : tension, currentFace === 'ko' ? 1 : 0, blink);
+    const tension = currentFace === 'happy' ? .32 * act.x : 0;
+    expression.value.set(currentFace === 'scared' ? 1 : 0, currentFace === 'pain' ? 1 : tension, currentFace === 'ko' ? 1 : 0, Math.max(blink, act.y));
     for (const entry of bindings) {
       const { part, bone, offset, restRotation } = entry;
       const joint = RV[part].g;

@@ -297,6 +297,34 @@ function limitBackWall(eye) {
 }
 
 
+// A single short suspension response per cluster of contacts. Its phase
+// follows the fixed game tick, so slow motion still resolves a clean kick
+// and scraping several rails at once cannot stack a screenful of noise.
+const cameraPulse = (() => {
+  const axis = V3(), recoil = V3();
+  let strength = 0, age = 1;
+  function reset() { age = 1; strength = 0; }
+  function push(direction, speed, soft) {
+    if (settings.motion) return;
+    const hit = THREE.MathUtils.smoothstep(speed, 2.5, 15) * (soft ? .55 : 1);
+    if (hit <= strength * Math.exp(-age * 8)) return;
+    axis.copy(direction).normalize();
+    strength = hit; age = 0;
+  }
+  function step(eye, dt, manual, cut) {
+    if (settings.motion) reset();
+    if (age >= .54) return;
+    age += dt;
+    const amount = strength * Math.exp(-age * 8) * (manual ? .32 : cut ? .53 : 1);
+    const travel = .14 * Math.sin(age * 45);
+    recoil.copy(axis).multiplyScalar(travel);
+    recoil.y += .047 * Math.sin(age * 73);
+    recoil.x += .036 * Math.sin(age * 56);
+    eye.addScaledVector(recoil, amount);
+  }
+  return { reset, push, step };
+})();
+
 function updateCamera(dt) {
   if (Scout.active) { Scout.view(dt); return; }
   const C = G.cam; let target = _v2, yaw, pitch, dist, fov = 50;
@@ -355,8 +383,20 @@ function updateCamera(dt) {
     if (slot) { target.set(slot.x, slot.y + 0.3, slot.z); yaw = 2.62; pitch = 0.72; dist = 7.4; }
     if (G.state === 'rolling') {
       const v = cartBody.linvel();
-      target.z += Math.min(2.2, v.z * 0.15);
-      dist += Math.min(1.6, Math.hypot(v.x, v.z) * 0.12);
+      const speed = Math.hypot(v.x, v.z);
+      target.z += clamp(v.z * .15, -.8, 2.2);
+      dist += Math.min(1.6, speed * .12);
+      if (!settings.motion) {
+        // Accelerate into the shot without hiding the lip. Keep the
+        // portrait lane centred during a last-second sideways bail.
+        const fast = THREE.MathUtils.smoothstep(speed, 5, 17);
+        const wide = camera.aspect >= .85;
+        const lead = clamp(v.x / 8, -1, 1);
+        target.x += lead * (wide ? .85 : .4);
+        yaw += lead * (wide ? .1 : .045);
+        pitch -= fast * (wide ? .037 : .015);
+        fov += fast * (wide ? 4 : 2);
+      }
     }
   } else {
     riderCenter(target); const v = RB.chest.linvel(); target.x += v.x * 0.12; target.y += v.y * 0.06 + 0.2; target.z += v.z * 0.15;
@@ -438,6 +478,9 @@ function updateCamera(dt) {
   if (G.fovKick > 0.01 && !settings.motion) { fov -= G.fovKick; dist *= 1 - G.fovKick * 0.02; }
   G.fovKick = damp(G.fovKick || 0, 0, 7, dt);
   yaw += C.userYaw; pitch = clamp(pitch + C.userPitch, 0.05, 1.2); dist *= C.zoom;
+  // Crossing the ±π seam after a sideways flight should never send
+  // the spectator the long way around the rider.
+  if (!manual && !C.snap && !cut?.fresh) yaw = C.yaw + Math.atan2(Math.sin(yaw - C.yaw), Math.cos(yaw - C.yaw));
   // the chase camera trails a falling rider a little, so big tumbles have weight
   const k = manual ? 16 : cut ? 12 : G.state === 'title' ? 1.5 : G.state === 'ragdoll' ? 3.4 : 5;
   // Cut to a newly loaded course instead of flying through its architecture.
@@ -461,7 +504,7 @@ function updateCamera(dt) {
   camera.position.y = Math.max(camera.position.y, groundAt(camera.position.x, camera.position.z) + 0.6);
   // the jolt of a big break runs along the direction of the hit, not at random
   if (!settings.motion && G.kickT > 0) camera.position.addScaledVector(G.kickDir, Math.sin((KICK_TIME - G.kickT) * 75) * (G.kickT / KICK_TIME) * 0.09);
-  if (!settings.motion && G.shake > 0.001) { const s = G.shake * 0.12; camera.position.x += rand(-s, s); camera.position.y += rand(-s, s); camera.position.z += rand(-s, s); }
+  cameraPulse.step(camera.position, dt, manual, cut);
   // Test the actual, damped eye position after ground clearance. During a turn or an impact
   // recovery it can be on the opposite side of an obstacle from the desired camera position.
   chaseLook.copy(C.tgt);

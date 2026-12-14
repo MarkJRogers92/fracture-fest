@@ -101,7 +101,8 @@ const Backlot = (() => {
       solid.setEnabled(false);
       const spec={kind:'gate',w:2.8,h:2.18,d:.08,color:rooms[id][4]};
       const pieces=fragments(spec,V3(x,1.09,z),new THREE.Quaternion(),hit.v);
-      log.push({t:G.simT,mesh:model(id).door,pieces});
+      log.push({ t:G.simT, mesh:model(id).door, pieces, kind:'gate', position:{x, y:1.09, z},
+        impulse:Math.abs(hit.v.z)*6, lastDelay:pieces.reduce((t,p)=>Math.max(t,p.delay+p.land),0) });
       hit.b.setLinvel({x:hit.v.x,y:hit.v.y,z:hit.v.z*.91},true);
       RUN.wrecks++; RUN.score+=700; link();
       RUN.backlot={name:rooms[id][3],points:700,boosted:false};
@@ -193,6 +194,7 @@ const SurfaceFX = (()=>{
       return Math.hypot(x-Math.round(x/5)*5,z-Math.round(z/4)*4)<1.3&&z>2&&z<18?.086:.016;
     }
     if(id==='picnic'&&Math.hypot(x,z-18)<2.84)return .477;
+    if(id==='cruise' && Math.abs(x)<4.74 && z>=21 && z<23.25)return .463;
     if(id==='carwash'&&Math.abs(x)<2.6&&z>18.5&&z<32)return .033;
     for(const w of spills)if(x>w.x0&&x<w.x1&&z>w.z0&&z<w.z1)return w.y+.052;
     return null;
@@ -206,14 +208,14 @@ const SurfaceFX = (()=>{
     if(force<1.22)return;
     prev=G.simT;
     source.waves.push({t:G.simT,x:p.x,y:h,z:p.z,u:v.x*.11,v:v.z*.11,f:clamp(force*.3,1.35,4.5)});
-    if(activeCourse.id==='picnic'||activeCourse.id==='splash')SFX.play('splash',{gain:.19,cool:.55,rate:1.23});
+    if(activeCourse.id==='picnic'||activeCourse.id==='splash'||activeCourse.id==='cruise')SFX.play('splash',{gain:.19,cool:.55,rate:1.23});
   }
   function step(){
     if(!source||G.simT<sample)return;
     sample=G.simT+.032;
     if(Vehicles.current.id==='cart'&&source.marks.length<142)skid();
     const id=activeCourse.id;
-    if(!spills.length&&id!=='mall'&&id!=='splash'&&id!=='picnic'&&id!=='carwash')return;
+    if(!spills.length&&id!=='mall'&&id!=='splash'&&id!=='picnic'&&id!=='carwash'&&id!=='cruise')return;
     if(source.waves.length>=48)return;
     if(!G.riderAttached){
       drop(RB.pelvis,'pelvis');drop(RB.chest,'chest');
@@ -244,7 +246,7 @@ const SurfaceFX = (()=>{
         point.set(w.x+a*w.u*.24,w.y,w.z+a*w.v*.24);
         wake.setMatrixAt(wake.count++,matrix.compose(point,turn.identity(),size.setScalar(radius)));
       }
-      const cap=settings.quality==='performance'?8:14;
+      const cap=settings.quality==='performance'||settings.quality==='stable'?8:14;
       for(let k=0;k<cap;k++){
         const ang=2.4*k+i, speed=w.f*(.57+(k%4)*.14);
         const y=age*(speed-4.905*age);

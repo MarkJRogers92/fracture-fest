@@ -92,7 +92,49 @@ function makeCrashReel(source) {
       if (rise !== bounce) offer({ time: rise.time, id: 'rebound', label: 'Kick', color: '#ffe063',
         description: 'Rebound · ' + detail }, 'Rebound', .56, .55, detail);
     }
-    offer(cue('release'), 'Takeoff', .64, .65, source.bail?.verdict || 'Out of the seat');
+    const release = cue('release');
+    const takeoff = offer(release, 'Takeoff', 1.12, .54, source.bail?.verdict || 'Out of the seat');
+    if (takeoff) takeoff.framing = 'side';
+
+    // Four chapter buttons are enough for the transport. A short lead-in
+    // shares Takeoff's chapter. Keep the big hit, trick and named finish
+    // ahead of other shots when a run has more than four good moments.
+    if (shots.length < 4) {
+      let chosen, weight = -Infinity;
+      const sprays = source.mall?.sprays || source.airport || [];
+      for (const event of [...(source.wreckage || []), ...sprays]) {
+        // Glass uses many small shards. One pane should not outrank a
+        // much harder hit just because it was drawn with more triangles.
+        const pieces = event?.pieces?.length || Math.min(22, (event?.spray?.length || 0) * .36);
+        if (!pieces || event.partial || !Number.isFinite(event.t)) continue;
+        let position = event.position;
+        if (!position) {
+          const origin = (event.pieces || []).filter(p => p.from);
+          if (!origin.length) continue;
+          position = origin.reduce((center, p) => center.add(p.from), V3()).divideScalar(origin.length);
+        }
+        if (!Number.isFinite(position.x + position.y + position.z)) continue;
+        const score = Math.min(120, event.impulse || 0) + pieces;
+        if (score <= weight) continue;
+        // When the break coincides with the hit, show the follow-through.
+        const beat = originals.find(f => f.sim >= event.t + .12 && f.sim <= event.t + .82 &&
+          shots.every(s => Math.abs(s.at - f.time) >= .8));
+        if (!beat) continue;
+        weight = score;
+        chosen = { time: beat.time, id: 'wreck', label: 'Wreckage', color: '#ffd26a',
+          description: 'Breakaway debris', position, breakTime: event.t };
+      }
+      const insert = offer(chosen, 'Breakaway', .26, .51);
+      if (insert) insert.framing = 'wreck';
+    }
+    // Prefer the settled shot to another angle on the same tumble. Never
+    // invent a finish for a recording which ended while still in flight.
+    const last = originals.at(-1);
+    if (last?.settling && end > (hit?.at ?? 0) + 1.4) {
+      const finish = offer({ time: end - .56, id: 'aftermath', label: 'Aftermath',
+        description: 'The scene after the crash' }, 'Aftermath', .38, .56);
+      if (finish) finish.framing = 'wide';
+    }
     const peak = cue('apex');
     if (!turn || (peak && (peak.time < trick.start || peak.time > trick.time)))
       offer(peak, 'Flight', .45, .5, peak?.description);
@@ -114,7 +156,7 @@ function makeCrashReel(source) {
       source.safety ? originals.at(-1).score + '% condition' : fmt(source.total) + ' pts');
   }
   shots.sort((a, b) => a.at - b.at);
-  const frames = [], impacts = [];
+  const frames = [], impacts = [], foley = [];
   let clock = 0;
   for (const [n, shot] of shots.entries()) {
     const low = Math.max(shot.at - shot.before, n ? (shots[n - 1].at + shot.at) / 2 : 0);
@@ -126,7 +168,18 @@ function makeCrashReel(source) {
     shot.color ||= '#70dcff';
     const hit = shot.id === 'hit' || shot.id === 'after' || shot.id === 'roll';
     const stunt = shot.id === 'stunt' || shot.id === 'rebound';
-    if (!settings.motion && (shot.finale || hit || shot.id === 'apex' || stunt)) shot.eye = crashLens(poses, shot, source.course);
+    if (!settings.motion && (shot.framing || shot.finale || hit || shot.id === 'apex' || stunt)) {
+      if (shot.framing === 'side') {
+        const split = poses.findIndex(f => f.time >= shot.at - .29);
+        if (split > 10 && poses.length - split > 4) {
+          const runUp = poses.slice(0, split);
+          shot.leadUntil = poses[split].time;
+          shot.lead = { ...shot, at: runUp[runUp.length >> 1].time, framing: 'track' };
+          shot.lead.eye = crashLens(runUp, shot.lead, source.course);
+        }
+      }
+      shot.eye = crashLens(shot.lead ? poses.filter(f => f.time >= shot.leadUntil) : poses, shot, source.course);
+    }
     // One display frame on the outgoing shot at the cut. Never interpolate
     // across a skip or trigger the sounds in the skipped stretch.
     if (frames.length) clock += 1 / 30;
@@ -141,7 +194,7 @@ function makeCrashReel(source) {
           : stunt ? .85 * (1 - THREE.MathUtils.smoothstep(d, .06, .42)) : 0;
         clock += f.time - p.time + weight * Math.min(f.time - p.time, Math.max(0, f.sim - p.sim));
       }
-      const pose = { ...f, shot, time: clock, originalTime: f.time };
+      const pose = { ...f, shot: f.time < shot.leadUntil ? shot.lead : shot, time: clock, originalTime: f.time };
       frames.push(pose); part.push(pose);
     }
     const map = t => {
@@ -152,12 +205,19 @@ function makeCrashReel(source) {
       return lerp(a.time, b.time, (t - a.originalTime) / (b.originalTime - a.originalTime));
     };
     shot.time = map(shot.at);
+    if (shot.lead) shot.lead.time = map(shot.lead.at);
+    // Deduplicate a shared cut boundary without dropping simultaneous
+    // break and landing cues inside one shot.
+    const previousEnd = foley.at(-1)?.originalTime ?? -1;
+    for (const cue of source.foley || []) if (cue.time >= low && cue.time <= high && cue.time > previousEnd) {
+      foley.push({ ...cue, originalTime: cue.time, time: map(cue.time) });
+    }
     for (const impact of source.impacts) if (impact.time >= low && impact.time <= high && impact.time > (impacts.at(-1)?.originalTime ?? -1)) {
       impacts.push({ ...impact, originalTime: impact.time, time: map(impact.time) });
     }
   }
   if (frames.length < 2) return source;
-  return { ...source, original: source, frames, impacts, moments: shots.filter(s => s.number), end: clock,
+  return { ...source, original: source, frames, impacts, foley, moments: shots.filter(s => s.number), end: clock,
     highlight: impacts.find(h => h.originalTime === highlight)?.time ?? shots.find(s => s.id === 'hit')?.time ?? shots[0].time };
 }
 
@@ -169,6 +229,9 @@ function crashLens(poses, shot, course) {
   const frame = poses.find(f => f.time >= shot.at) || poses.at(-1);
   const center = chest(frame), travel = center.clone().sub(chest(poses[0]));
   const direction = Math.atan2(travel.x, travel.z);
+  const { framing } = shot;
+  const debris = framing === 'wreck' ? V3().copy(shot.position) : null;
+  if (debris) center.lerp(debris, .73);
   const stunt = shot.id === 'stunt' || shot.id === 'rebound';
   const air = shot.id === 'apex' || stunt, bounce = shot.id === 'after' || shot.id === 'roll';
   const ray = new THREE.Raycaster(), roots = [courseGroup, cartGroup];
@@ -199,14 +262,18 @@ function crashLens(poses, shot, course) {
   courseGroup.updateMatrixWorld(true);
   const clearance = new RAPIER.Ball(.30), upright = new THREE.Quaternion();
   const walls = groups(0xffff, GRP.WORLD);
-  for (const turn of [1.21, -1.21, 1.93, -1.93, 2.45, -2.45]) {
+  const turns = framing === 'side' ? [1.53, -1.53, 1.85, -1.85, 1.2, -1.2] :
+    framing === 'track' ? [.64, -.64, .88, -.88, 1.2, -1.2] :
+    framing === 'wide' ? [2.75, -2.75, 2.15, -2.15, 1.54, -1.54] : [1.21, -1.21, 1.93, -1.93, 2.45, -2.45];
+  const radius = framing === 'wide' ? 6.4 : framing === 'track' ? 3.45 : framing === 'side' ? 4.35 :
+    shot.finale && shot.id !== 'hit' ? 4.05 : stunt ? 3.05 : air ? 3.7 : 3.15;
+  for (const turn of turns) {
     const yaw = direction + (air || bounce ? -turn : turn);
-    const radius = shot.finale && shot.id !== 'hit' ? 4.05 : stunt ? 3.05 : air ? 3.7 : 3.15;
     const eye = center.clone().add(V3(Math.sin(yaw) * radius, 0, Math.cos(yaw) * radius));
     if (course && COURSES[course]?.trip) eye.z = Math.min(eye.z, 26.6);
     if (course === 'bowling') eye.z = Math.min(eye.z, 15.8);
     if (course === 'barn' || course === 'trampoline' || course === 'furniture') eye.z = Math.min(eye.z, 22.8);
-    const high = shot.id === 'finale' || bounce || Math.abs(turn) > 2;
+    const high = framing === 'wide' || framing === 'wreck' || shot.id === 'finale' || bounce || Math.abs(turn) > 2;
     eye.y = Math.max(groundAt(eye.x, eye.z) + .42, center.y + (high ? 2.1 : air ? -1.45 : -.96));
     // A clear centre ray can still put the edge of the picture inside
     // the airport's window frame. Leave room around the lens as well.
@@ -219,7 +286,7 @@ function crashLens(poses, shot, course) {
         restoreProp(mesh, f, 2 + ORDER.length + i);
         mesh.visible = f.visibleProps[i];
       });
-      return clear(eye, chest(f)) && clear(eye, chest(f, 'head'));
+      return debris ? clear(eye, debris) : clear(eye, chest(f)) && clear(eye, chest(f, 'head'));
     })) return eye;
   }
   return null;
@@ -232,11 +299,16 @@ function frameCrashShot(shot, target, time) {
   const push = THREE.MathUtils.smoothstep(t, -.66, .04);
   const easeOut = THREE.MathUtils.smoothstep(t, .18, .94);
   const acrobatic = shot.id === 'stunt' || shot.id === 'rebound';
-  const angle = shot.finale ? 65 - 17 * push + 16 * easeOut : contact ? 62 - 18 * push + 12 * easeOut : 61 - (acrobatic ? 6 : 10) * push + 5 * easeOut;
+  const angle = shot.framing === 'wide' ? 56 + 6 * push : shot.framing === 'track' ? 67 : shot.framing === 'wreck' ? 64 : shot.finale ? 65 - 17 * push + 16 * easeOut : contact ? 62 - 18 * push + 12 * easeOut : 61 - (acrobatic ? 6 : 10) * push + 5 * easeOut;
   const tangent = Math.tan(angle * Math.PI / 360) * Math.max(1, .94 / camera.aspect, Math.min(1.4, 530 / innerHeight));
   camera.position.copy(shot.eye);
   // An inverted rider needs headroom for both feet above the torso.
   target.copy(RV.chest.g.position).lerp(RV.pelvis.g.position, acrobatic ? .54 : .32).lerp(RV.head.g.position, .1);
+  if (shot.framing === 'wreck') {
+    // Keep the falling pieces in frame, even if the rider has flown on.
+    target.sub(shot.position).clampLength(0, .7).add(shot.position);
+    target.y += .12;
+  }
   camera.lookAt(target);
   // Place the rider above the playback controls, preserving headroom in portrait.
   camera.rotateX(-Math.atan((innerHeight < 540 ? .16 : .1) * tangent));

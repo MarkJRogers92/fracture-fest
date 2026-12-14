@@ -19,15 +19,21 @@ const CrashKit = (() => {
     const { geometry, material } = mesh;
     const { position, skinIndex } = geometry.attributes;
     const paint = new THREE.Uint8BufferAttribute(new Uint8Array(position.count * 4), 4, true);
+    const dampness = new THREE.Uint8BufferAttribute(new Uint8Array(position.count), 1, true);
     geometry.setAttribute('wear', paint.setUsage(THREE.DynamicDrawUsage));
+    geometry.setAttribute('dampness', dampness.setUsage(THREE.DynamicDrawUsage));
     const prev = material.onBeforeCompile, key = material.customProgramCacheKey();
-    material.customProgramCacheKey = () => key + '|wear';
+    material.customProgramCacheKey = () => key + '|wear-water';
     material.onBeforeCompile = function (sh, renderer) {
       prev.call(this, sh, renderer);
-      sh.vertexShader = 'attribute vec4 wear; varying vec4 vWear;\n' +
-        sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWear = wear;');
-      sh.fragmentShader = 'varying vec4 vWear;\n' +
-        sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nvec3 wearTint = vWear.b > 0.96 ? diffuseColor.rgb * vec3(0.35,0.44,0.54) : vWear.rgb;\ndiffuseColor.rgb = mix(diffuseColor.rgb, wearTint, vWear.a);');
+      sh.vertexShader = 'attribute vec4 wear; attribute float dampness; varying vec4 vWear; varying float vDamp;\n' +
+        sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWear = wear; vDamp = dampness;');
+      sh.fragmentShader = 'varying vec4 vWear; varying float vDamp;\n' +
+        sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+          vec3 smear = mix(vWear.rgb, vWear.rgb * vec3(.45,.51,.58), vDamp);
+          diffuseColor.rgb *= mix(vec3(1.), vec3(.35,.44,.54), vDamp);
+          diffuseColor.rgb = mix(diffuseColor.rgb, smear, vWear.a);`)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor *= 1. - .52*vDamp;');
     };
     // Dominant bind bone, mapping the intervening spine / toe joints onto
     // their nearest driven parent. Cache the groups only once per glTF.
@@ -45,13 +51,13 @@ const CrashKit = (() => {
       zone.box.expandByPoint(p); zone.indices.push(i);
     }
     for (const z of Object.values(zones)) z.center = z.box.getCenter(V3());
-    skins.push({ zones, position, rest: position.array.slice(), paint, shod: true });
+    skins.push({ zones, position, rest: position.array.slice(), paint, dampness, shod: true });
     shown = null;
   }
 
   function dress(skin, events) {
-    const { zones, position, rest, paint } = skin;
-    paint.array.fill(0);
+    const { zones, position, rest, paint, dampness } = skin;
+    paint.array.fill(0); dampness.array.fill(0);
     if (!skin.shod) { position.array.set(rest); position.needsUpdate = true; skin.shod = true; }
     for (const ev of events) {
       const zone = zones[ev.part];
@@ -73,7 +79,9 @@ const CrashKit = (() => {
           // A cool, darker version of the actual fabric print. Break the
           // water line up a little around the cuff rather than a sharp seam.
           const a = clamp(.68+(c.y-y)*2.4+.1*Math.sin(x*113+z*22),.21,.94);
-          if(a>paint.getW(i)) paint.setXYZW(i,0,0,1,a);
+          // Keep water separate from dirt so a wet sleeve can still scuff
+          // and the print shows through regardless of event order.
+          dampness.setX(i, a);
         } else {
           // The impact direction lives in the limb's frame, so a slide on
           // the back can't cover the front of the shirt with road rash.
@@ -81,16 +89,19 @@ const CrashKit = (() => {
           if (ev.part.startsWith('upperArm')) d.set(d.y, ev.part.endsWith('L') ? -d.x : d.x, d.z);
           const facing = clamp(0.46 + d.dot(ev.dir) * 4.6, 0, 1);
           const grit = 0.65 + 0.19 * Math.sin(101 * y + 73 * z) + 0.16 * Math.cos(198 * x - 87 * y);
-          const alpha = facing * grit * ev.force;
-          if (alpha <= paint.getW(i)) continue;
+          const prior = paint.getW(i);
+          const layer = facing * grit * ev.force * (grit > .92 ? .6 : 1);
+          if (layer < .01) continue;
+          const alpha = Math.min(.97, Math.max(prior, layer) + .42 * Math.min(prior, layer));
+          if (alpha <= prior) continue;
           // Pale grit on dark trousers, earth or asphalt in the smear.
-          if (grit > 0.92) paint.setXYZW(i, 0.52, 0.43, 0.30, alpha * 0.6);
+          if (grit > 0.92) paint.setXYZW(i, 0.52, 0.43, 0.30, alpha);
           else paint.setXYZW(i, ev.grass ? 0.062 : 0.056, ev.grass ? 0.110 : 0.039, 0.022, alpha);
         }
       }
     }
     if (!skin.shod) position.needsUpdate = true;
-    paint.needsUpdate = true;
+    paint.needsUpdate = dampness.needsUpdate = true;
   }
 
   // Merge each loose item into a single draw, reusing the actual tread, hubs,
@@ -180,7 +191,9 @@ const CrashKit = (() => {
   }
   function impact(part, v, surf, point, dir, tier) {
     if (v < 3.8 || isSafety()) return;
-    if (clothes.has(part) && !live.some(e => e.kind === 'scuff' && e.part === part)) {
+    const worn = clothes.has(part) && live.filter(e => e.kind === 'scuff' && e.part === part);
+    // The several solver contacts in a single tumble leave one scuff.
+    if (worn && worn.length < 4 && (!worn.length || G.simT - worn.at(-1).time >= .3)) {
       const local = dir.clone().applyQuaternion(new THREE.Quaternion().copy(RB[part].rotation()).invert());
       live.push({ kind: 'scuff', part, time: G.simT, dir: local, force: clamp(v / 10, 0.45, 1), grass: !!surf.grass });
     }
@@ -188,7 +201,7 @@ const CrashKit = (() => {
     const threshold = /^(shin|foot)/.test(part) ? 6.5 : tier >= 4 ? 9 : 11;
     if (v < threshold) return;
     const foot = 'foot' + (partSide(part) || (dir.x > 0 ? 'L' : 'R'));
-    if (live.some(e => e.part === foot || e.kind === 'shoe' && G.simT - e.time < 0.24)) return;
+    if (live.some(e => e.kind === 'shoe' && (e.part === foot || G.simT - e.time < .24))) return;
     toss('shoe', foot, RB[foot], V3(), v, foot === 'footL' ? 1 : -1);
     live.at(-1).contact = point.clone();
   }
@@ -224,7 +237,7 @@ const CrashKit = (() => {
       for (const skin of skins) dress(skin, active);
       for (const part of feet) {
         sneakers[part].visible = false;
-        dressFoot(part, active.some(e => e.part === part));
+        dressFoot(part, active.some(e => e.kind === 'shoe' && e.part === part));
       }
       wheel.visible = secondWheel.visible = false;
       const lost = active.filter(e => e.kind === 'wheel').length;

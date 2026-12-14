@@ -72,6 +72,7 @@ const Aerial = (() => {
   }
 
   function end() {
+    landIn = Infinity;
     air.airborne = false;
     air.steer = air.side = air.lean = 0;
     air.flail = air.brace = air.tip = false;

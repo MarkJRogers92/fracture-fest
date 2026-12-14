@@ -39,7 +39,7 @@ const Feedback = (() => {
   const matrix = new THREE.Object3D();
   const forward = V3(0, 0, 1);
   const tangent = V3();
-  let clock = 0, lastAudio = -Infinity, lastAudioWeight = 0, lastBurst = -Infinity, lastStrength = 0, lastAccent = -Infinity, burstId = 0;
+  let clock = 0, lastBurst = -Infinity, lastStrength = 0, lastAccent = -Infinity, burstId = 0;
   let graphic = true;
   let wheelTravel = 0, brakeTimer = 0, wasBraking = false;
 
@@ -58,8 +58,8 @@ const Feedback = (() => {
     return 'prop';
   }
 
-  function playImpact(effect) {
-    if (!AU.ctx || !effect) return;
+  function playImpact(effect, time = null) {
+    if (!ImpactSound.hit(effect, time)) return;
     const { kind, speed, tier = 0 } = effect;
     const gain = clamp(speed / 12, 0.14, 1);
     if (kind === 'metal') {
@@ -129,12 +129,7 @@ const Feedback = (() => {
 
   function impact(point, direction, surface, speed, time, braced, tier = 0, part = '') {
     const kind = kindOf(surface, braced);
-    const audioWeight = speed + tier * 0.6;
-    if (speed >= 2.3 && (time - lastAudio > 0.085 || audioWeight > lastAudioWeight * 1.7)) {
-      playImpact({ kind, speed, tier });
-      lastAudio = time;
-      lastAudioWeight = audioWeight;
-    }
+    if (speed >= 2.3) playImpact({ kind, speed, tier, position: point, direction }, time);
     const exposedSkin = part === 'head' || part === 'forearmL' || part === 'forearmR';
     const canAccent = !braced && !surface.grass && speed >= 7.5 && time - lastAccent > 0.24 &&
       (tier >= 4 || (tier >= 3 && exposedSkin && speed > 9.8 && kind === 'masonry'));
@@ -164,7 +159,7 @@ const Feedback = (() => {
         color: new THREE.Color(profile.color).multiplyScalar(profile.glow * (0.64 + random() * 0.60)),
       };
     });
-    const effect = { kind, speed, tier, origin, pieces,
+    const effect = { kind, speed, tier, origin, pieces, position: point.clone(), direction: direction.clone(),
       accent: canAccent ? accentFor(point, direction, surface, kind, speed, tier, part, random) : null };
     liveEffects.push({ time: clock, effect });
     if (liveEffects.length > 32) liveEffects.shift();
@@ -263,8 +258,9 @@ const Feedback = (() => {
 
   function reset() {
     liveEffects.length = 0;
-    clock = wheelTravel = brakeTimer = lastStrength = lastAudioWeight = 0;
-    lastAudio = lastBurst = lastAccent = -Infinity;
+    clock = wheelTravel = brakeTimer = lastStrength = 0;
+    lastBurst = lastAccent = -Infinity;
+    ImpactSound.resetHits();
     wasBraking = false;
     finishDraw(fragments, 0);
     finishDraw(droplets, 0);
