@@ -62,6 +62,7 @@ canvas#c:active{cursor:grabbing}
 #dress-panel .dp-share{display:flex;gap:5px;margin-top:6px}
 #dress-panel .dp-share button{flex:1;padding:4px 6px;border-radius:6px;border:1px solid #5c708e;background:#16253b;color:#dce7f5;font:700 10px/1.2 Inter,sans-serif;cursor:pointer}
 #dress-panel .dp-share button:hover{border-color:#ffd23f;color:#fff}
+@media(pointer:coarse){#dress-panel .dp-share button{min-height:36px}}
 #dress-panel .dp-status:not(:empty){font:700 12px/1.3 Inter,sans-serif;color:#ffda70;margin-top:5px}
 @media (max-width:620px){#dress-panel{top:auto;bottom:178px;right:8px;width:200px;padding:7px 8px 8px}#dress-panel .dp-slot{padding:6px 7px;font-size:11px}#dress-panel .dp-h{font-size:11px;letter-spacing:.1em}#dress-panel .dp-h small{font-size:9px}}
 #called-chip[data-odds=long]{border-color:#ffd23f}
@@ -333,7 +334,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .rider-options #rank-badge{margin-top:3px}
 #rider-rank-chip{float:right;font-weight:700;font-size:12px;color:#aab4c3}
 #rider-rank-chip b{color:#ffd23f}
-#dress-toggle{display:none}
+#dress-toggle{display:none;pointer-events:auto}
 @media(max-height:820px) and (min-width:621px){
   #title h1{font-size:clamp(44px,6vw,74px)}
   #title .tagline{margin:13px 0 12px}
@@ -487,7 +488,8 @@ body.fitting #title,body.fitting #settingsbtn{opacity:0;transition:opacity .25s}
 #report .paper:focus{outline:none}
 .totals{position:static}
 .xray{align-self:start}
-#huckCue{position:absolute;top:23%;left:50%;transform:translateX(-50%);text-align:center;color:#1d0d02;background:#ff7a1a;padding:7px 22px;border:2px solid #ffd2a8;border-radius:8px;box-shadow:0 8px 28px #0008}
+/* Let the live score, Style and request rows set the top of the bail prompt. */
+#huckCue{position:relative;left:50%;transform:translateX(-50%);width:max-content;max-width:min(86vw,360px);margin-top:clamp(8px,1.5vh,16px);text-align:center;color:#1d0d02;background:#ff7a1a;padding:7px 22px;border:2px solid #ffd2a8;border-radius:8px;box-shadow:0 8px 28px #0008}
 #huckCue.bail-soon{background:#f4f7ff;border-color:#9fb3cf;color:#1b2533}
 #huckCue.bail-locked{background:#7cf0ff;border-color:#2a8ea0;color:#062a33}
 #huckCue small,#huckCue strong{display:block}
@@ -552,12 +554,13 @@ canvas#c{touch-action:none}
   .course.ride-only strong:before{display:block;margin:0 0 7px}
   .course.ride-only small{margin-top:4px}
   #dress-controls{position:absolute;right:10px;top:max(10px,env(safe-area-inset-top));text-align:right}
-  #dress-toggle{display:inline-flex;align-items:center;gap:5px;min-height:44px;padding:5px 8px;border:1px solid #8595ab;border-radius:8px;background:#101b2ded;color:#fff;font:800 11px/1.2 Inter,system-ui;pointer-events:auto}
+  #dress-toggle{display:inline-flex;align-items:center;gap:5px;min-height:44px;padding:5px 8px;border:1px solid #8595ab;border-radius:8px;background:#101b2ded;color:#fff;font:800 11px/1.2 Inter,system-ui}
   #dress-toggle:after{content:'▾';color:#ffd23f}
   #dress-toggle[aria-expanded=true]:after{content:'▴'}
   #dress-toggle[aria-expanded=false]+#dress-panel{display:none}
   #dress-panel{position:static;text-align:left;margin-top:3px;background:#101b2df5}
   #dress-panel .dp-slot{min-height:44px}
+  #hud:has(#dress-toggle[aria-expanded=true]) #called-chip{visibility:hidden}
   /* slim on a phone: the card sits under the flight, so it hugs its contents and keeps the keys to one row */
   #air-panel{width:max-content;max-width:calc(100vw - 28px);padding:4px 8px}
   #air-keys{gap:2px 4px;margin-top:3px;font-size:10px;flex-wrap:nowrap}
@@ -1374,6 +1377,7 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
   #dress-toggle{display:inline-flex;align-items:center;min-height:42px;padding:6px 10px;border:1px solid #8595ab;border-radius:9px;background:#101b2ded;color:#fff;font-weight:800}
   #dress-toggle[aria-expanded=false]+#dress-panel{display:none}
   #dress-panel{top:46px;right:0;width:208px;background:#101b2df5}
+  #hud:has(#dress-toggle[aria-expanded=true]) #called-chip:not([hidden]){display:block;width:fit-content;max-width:calc(100vw - 456px);margin-inline:auto}
 }
 @media(max-width:760px){
   #hud #pop{max-width:90vw;font-size:clamp(20px,5vw,26px)}
@@ -1385,6 +1389,18 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
   #pause{padding:14px 14px 0}
   #pause label{padding-block:8px}
   #pause-settings select{max-width:52%;text-overflow:ellipsis}
+}
+@media(max-height:520px) and (min-width:621px){
+  #score{font-size:34px}
+  #style-line{font-size:12px}
+  #huckCue{padding:4px 14px}
+  #huckCue strong{font-size:20px}
+}
+@media(pointer:coarse) and (max-height:520px) and (min-width:621px){
+  #hud:not(.safety-hud) #hint{max-width:calc(100vw - 368px);font-size:13px}
+}
+@media(pointer:coarse) and (max-width:380px){
+  #hud:not(.safety-hud) #hint:has(#bail-meter){bottom:132px}
 }
 @media(max-width:620px) and (pointer:fine){
   #hud:not(.safety-hud) #hint{bottom:max(12px,env(safe-area-inset-bottom));width:94vw;max-width:94vw;white-space:normal}
@@ -1452,7 +1468,9 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
 <div id="hud" class="hud hidden">
   <div id="voice-caption" role="status" aria-live="polite" hidden></div>
   <div id="logo">FRACTURE<span>FEST</span><small id="hud-course">Civic Center Steps</small></div>
-  <div id="scorebox"><div id="score">0</div><div id="scorelbl">POINTS</div><div id="ghostline" hidden></div><div id="iron-hud" hidden></div><div id="style-line" hidden></div><div id="trickline" hidden></div><div id="called-chip" hidden></div><div class="score-multipliers"><div class="combo-group"><div id="combo">×1.0 <span >COMBO</span></div><div id="combobar"><i></i></div></div><div id="hype" aria-hidden="true">CROWD <b><i></i></b><span>×1</span></div></div></div>
+  <div id="scorebox"><div id="score">0</div><div id="scorelbl">POINTS</div><div id="ghostline" hidden></div><div id="iron-hud" hidden></div><div id="style-line" hidden></div><div id="trickline" hidden></div><div id="called-chip" hidden></div>
+    <div id="huckCue" hidden><small id="huckLabel">BAIL WINDOW</small><strong id="huckPrompt">BAIL NOW</strong></div>
+    <div class="score-multipliers"><div class="combo-group"><div id="combo">×1.0 <span >COMBO</span></div><div id="combobar"><i></i></div></div><div id="hype" aria-hidden="true">CROWD <b><i></i></b><span>×1</span></div></div></div>
   <div id="feed"></div>
   <div id="dress-controls" hidden>
     <button id="dress-toggle" type="button" aria-controls="dress-panel" aria-expanded="false">Set dressing</button>
@@ -1467,7 +1485,6 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
     <div id="rescue-strip" hidden><svg width="15" height="16" viewBox="0 0 20 22" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M10 0 19 4V10 Q18 18 10 22 Q2 18 1 10V4Z M8.5 5V8.5H5V11.5H8.5V15H11.5V11.5H15V8.5H11.5V5Z"/></svg><span></span><b></b></div>
   </div>
   <div id="air-panel" hidden><strong id="air-mode">Air control</strong><div id="air-meter" aria-hidden="true"><i></i></div><div id="air-keys" aria-hidden="true"></div><div id="air-call" hidden></div></div>
-  <div id="huckCue" hidden><small id="huckLabel">BAIL WINDOW</small><strong id="huckPrompt">BAIL NOW</strong></div>
   <div id="xtag">X-RAY</div>
   <div id="pop"></div>
 </div>

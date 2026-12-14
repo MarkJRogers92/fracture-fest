@@ -29,7 +29,11 @@ const { chromium } = require('playwright');
     assert.deepEqual(await page.evaluate(() => [FF.course.id, FF.Dressing.encode()]), ['loading-dock', setup]);
     await click('startbtn');
     await page.evaluate(() => FF.advance(.1, 60, false));
-    if (await page.locator('#dress-toggle').isVisible()) await click('dress-toggle');
+    // At tablet widths the HUD inherits pointer-events:none from the overlay.
+    // Use a real pointer click so a tap falling through to the canvas fails.
+    const toggle = page.locator('#dress-toggle');
+    assert.ok(await toggle.isVisible());
+    await toggle.click();
     assert.deepEqual(await page.evaluate(() => Object.values(FF.run.dress.layout)), ['spring', 'barrel', 'wet']);
     page.once('dialog', d => d.accept('FFSET1:plaza:barrel,spring,none'));
     await page.locator('[data-share="load"]').click();
@@ -42,6 +46,7 @@ const { chromium } = require('playwright');
     await quit();
     console.log('Setup link, cross-course paste and active layout passed');
 
+    await page.setViewportSize({ width: 844, height: 390 });
     for (const [ride, title] of Object.entries({
       cart: 'CART TORPEDO', wheelchair: 'WHEELIE TURBO', wagon: 'TILLER WHIP',
       chair: 'SWIVEL HELICOPTER', gurney: 'CRASH RAIL RAM',
@@ -57,6 +62,11 @@ const { chromium } = require('playwright');
         for (let i = 0; i < 400 && FF.G.state === 'rolling'; i++) {
           FF.advance(1 / 60, 60, false);
           if (pressed || cue.hidden || cue.classList.contains('bail-soon')) continue;
+          const top = cue.getBoundingClientRect().top;
+          for (const id of ['scorelbl', 'called-chip', 'style-line', 'ghostline']) {
+            const row = document.getElementById(id);
+            if (!row.hidden && row.getBoundingClientRect().bottom > top) throw Error('Bail prompt covers ' + id);
+          }
           if (ride === 'wagon') FF.key('ArrowRight');
           FF.key('Space'); FF.key('Space', 'keyup');
           // Release both controls before the queued bail reaches the lip.
@@ -76,6 +86,7 @@ const { chromium } = require('playwright');
       await quit();
     }
 
+    await page.setViewportSize({ width: 960, height: 720 });
     const dialogs = { party: 'party-night', studio: 'production', save: 'rk-brief' };
     const seen = new Set();
     for (let day = 14; day < 18; day++) {
