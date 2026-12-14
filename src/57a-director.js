@@ -121,7 +121,7 @@ function makeCrashReel(source) {
           shots.every(s => Math.abs(s.at - f.time) >= .8));
         if (!beat) continue;
         weight = score;
-        chosen = { time: beat.time, id: 'wreck', label: 'Wreckage', color: '#ffd26a',
+        chosen = { time: beat.time, id: 'wreck', label: 'Debris', color: '#ffd26a',
           description: 'Breakaway debris', position, breakTime: event.t };
       }
       const insert = offer(chosen, 'Breakaway', .26, .51);
@@ -131,7 +131,7 @@ function makeCrashReel(source) {
     // invent a finish for a recording which ended while still in flight.
     const last = originals.at(-1);
     if (last?.settling && end > (hit?.at ?? 0) + 1.4) {
-      const finish = offer({ time: end - .56, id: 'aftermath', label: 'Aftermath',
+      const finish = offer({ time: end - .56, id: 'aftermath', label: 'Rest',
         description: 'The scene after the crash' }, 'Aftermath', .38, .56);
       if (finish) finish.framing = 'wide';
     }

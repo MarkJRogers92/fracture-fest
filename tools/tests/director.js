@@ -167,11 +167,20 @@ async function checkSightlines() {
         }
         const header = document.querySelector('.replay-header'), consoleEl = document.querySelector('.replay-console');
         const fits = [header, consoleEl].every(e => e.scrollWidth <= e.clientWidth + 1);
-        return { x, y, fits, space: consoleEl.getBoundingClientRect().top - header.getBoundingClientRect().bottom };
+        // A chapter can overlap its neighbour even when the console itself fits.
+        const clipped = [];
+        for (const button of document.querySelectorAll('#replay-moments button')) {
+          const label = document.createRange();
+          label.selectNodeContents(button.firstChild);
+          const text = label.getBoundingClientRect(), box = button.getBoundingClientRect();
+          if (text.left < box.left + 1 || text.right > box.right - 1) clipped.push(button.dataset.moment);
+        }
+        return { x, y, fits, clipped, space: consoleEl.getBoundingClientRect().top - header.getBoundingClientRect().bottom };
       });
       console.log(width, result);
       assert.ok(result.x < .76 && result.y < .56, 'rider in frame');
       assert.ok(result.fits && result.space > height * .32, 'room for the action');
+      assert.deepEqual(result.clipped, [], 'chapter labels must fit their own buttons at ' + width + 'px');
     }
     const restored = await page.evaluate(() => {
       document.getElementById('replay-back').click();
