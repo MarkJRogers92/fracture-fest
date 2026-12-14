@@ -1,0 +1,50 @@
+{
+ "id": "01a272f3-9044-75e1-a9d7-ea89a6fd50c6",
+ "type": "text-to-3d-preview",
+ "mode": "preview",
+ "name": "",
+ "model_type": "standard",
+ "seed": 2175279976,
+ "prompt": "Stylized cartoon video game prop, chunky toy-like proportions, clean simple shapes, bright saturated colors, single object. A shiny gold trophy shaped like a cracked femur bone mounted on a black marble plinth with a small gold plaque.",
+ "texture_prompt": "",
+ "texture_image_url": "",
+ "status": "SUCCEEDED",
+ "created_at": 1797224896620,
+ "progress": 100,
+ "started_at": 1797224896628,
+ "finished_at": 1797224929325,
+ "model_urls": {
+  "glb": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-9044-75e1-a9d7-ea89a6fd50c6/output/model.glb?Expires=1797484129&Signature=Wc8luiTTuQWB50DOoAQDGQeEFAv~iGvw5pRH~Wk1gMbudPXcVvhvNqmIC9E12~4cj3XAEpbrrAKeJKclAlpEAnc1hqkdcNwa1YyVVEaxAs-I3cAGIAa0tCV4PA5f4aTP098xFNCrHa5Hc49QG4iTvy6hlJ9s1pAfWSYfuCkMmYz3rWe9z~VfG57hnRP4rJneb4SSCuU9CoF6R0OGrMKdA3T2JJiLzpYT05BFcX~Cj9uX6lOeVSawqr6uquDS7jtXAaFQXh0m7TIjto6ZgVhxtHF3skH5N4GGq-NUIPCXsgnxHxslSkdxIQYzhdGu5bxT89456IKnHymzEQrSrtwtjg__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "fbx": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-9044-75e1-a9d7-ea89a6fd50c6/output/model.fbx?Expires=1797484129&Signature=G9AgbXuROxIAIcyN5lnKH1cY8uUFYxmVr22QUBR0KKRlJ4VW8s2beeXEb4U7CkRUc9lVNr61d5-MLhsGfic3AOcfIMsVErj2HtKCNcAp8DPYPLKyUoviAoyxsbuJM6Wtf3qt~ZlF0W6AzPav3Fw7iPqKsPg4VKCd79gkML9738lcBoR-E755JbHn6FBBQS2Nj0lwmGJoKXnNSaQm4MQJgPmiyGiVvi-FmNuqdNFoFxjOA9UGPVXhWZYz9ZxxcSovA37EK~08Yl3N9DFY3fy7-7BM1mgXPm0CIi4N797~QLaJYqPEHlpvRQ9KuCgV7kWgHw1CQLwzVHwi3RADymbwpQ__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "usdz": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-9044-75e1-a9d7-ea89a6fd50c6/output/model.usdz?Expires=1797484129&Signature=PgHI8X9zSgF-MMlk2-I~QH64EICOy5xMttFU9yBfOJe5CJDz~Nyjt~11OOmuKO9~ZgKgsGzrloLWZnYxVft4jRPjS1QhQOQeiBOBel2usGHR9PkZJmbINssKv3E04CgAQbEOedhTosyb1tnh2JZ0q~SQT9gP8wgW0laaAL6Lrb6KK24zQLTXpfhTVF8RbEkGufKOl-8Vjh~sQvA47INBksbHTeG9qAT8HwwpFQcbn4T4fEbQeyfSe4LNHqFFTXwQHxytcNVPNw~D5nTHQzQi~QnyARCdHdq~sOzCebpaQdpzNtUMOiAd~Z1wusGIQOfAZG9EMT0Jf045WXA3G4gQtg__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "obj": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-9044-75e1-a9d7-ea89a6fd50c6/output/model.obj?Expires=1797484129&Signature=JtitnCxqjRL7UnKuSoyewPBg9DjNgeTVNLxl6c4e9~O0c9z90vdig~2y~97nMwIFtymI9-8aNacZ9YUX~Y0Q~cwzhPJWw3SvPkyUVbIpWHAQ1m-Kgr-g3gmfvJg-U4AYsl7nGxNxmw5ly6rkvu5tj9hgEL0zJHVugBccQWd5dwmKnV9lz9izEJT8fd9Mv-w2egNNKc3dRj4vC7ZWPco9~hp9TCO7wMkpxeRe0id3LjGZ0CJBzl1M1~haXwWEFb2c9FhPIiv5dPorLbXiWpglZZNwQyvTTj-Ifsdd12xG4-n4tjHJcFexLlIebbTJnnrL2EioEpE~KuuLLnpdiRNaYA__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "stl": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-9044-75e1-a9d7-ea89a6fd50c6/output/model.stl?Expires=1797484129&Signature=AaMM68bFH9Yy9o31LG~etFKe0j1PUrpi6jGXc5oKzJbxUgfcajDVvvu1kmYTM2hUYSuycV6OoUoXDCtKViAfQGerBj41v43vH2Lie4OQKW4zidRj3AeXUkmU0I3j5gqyhNByf6gNRahb8CIPAr6mw-pyuYKo3S-cicAPtfH1DV1sgDqGNNsAc9cjf7cWuh4BggjIEcCnZN~NdU12HExPJztdGUOsCGcYxrs4ZcH6hB2U2HK0tZTVg2ko0k7XD4tZIbJE-8cnNBfwn3gvDYv7mHM6C0MOv2n~jaDs1UXuPTkcDca2rHnODjR9~cTnj-vDh2zYSvlMZVEhV14jSIZ22g__&Key-Pair-Id=K1VGYTHIYLM9UM"
+ },
+ "thumbnail_url": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-9044-75e1-a9d7-ea89a6fd50c6/output/preview.png?Expires=1797484129&Signature=cqETTPg-F1E85cKRUiI5awTQI8VPHId6jodNAcRaGX-aSUUKZGk1oE7uifEK7A9gN8UQMnsgolKKdfvW0nScIkXOf59CPd22KFbbVRtId8WHjC8fnDn81aBRh~pB84WJbC54VHuHiMq2saDBNryKnoOtTEf4LlAXqpaR04oqZzXp-c9vCF1ifVP4unh6ghF3VIhUQ7fJDFvv3w3pvB3RXIWPMV~8P0w6Qea3sNKa6O7OIc4q4wjKcoiLWiv~zvK3c7H8KBwSLXmfSz8-D5E3RCEDSHYSBDBtgE7lM2-EzCb-zl0ZBS9KMrAxk0CBiJXX1DWaArX~dcsf3dmiEA05HQ__&Key-Pair-Id=K1VGYTHIYLM9UM",
+ "texture_urls": [],
+ "consumed_credits": 20,
+ "task_error": null,
+ "expires_at": 1797484129325,
+ "input": {
+  "ai_model": "latest",
+  "mode": "preview",
+  "prompt": "Stylized cartoon video game prop, chunky toy-like proportions, clean simple shapes, bright saturated colors, single object. A shiny gold trophy shaped like a cracked femur bone mounted on a black marble plinth with a small gold plaque.",
+  "should_remesh": true,
+  "target_polycount": 10000,
+  "topology": "triangle"
+ },
+ "output": {
+  "seed": 2175279976,
+  "model_urls": {
+   "fbx": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-9044-75e1-a9d7-ea89a6fd50c6/output/model.fbx?Expires=1797484129&Signature=G9AgbXuROxIAIcyN5lnKH1cY8uUFYxmVr22QUBR0KKRlJ4VW8s2beeXEb4U7CkRUc9lVNr61d5-MLhsGfic3AOcfIMsVErj2HtKCNcAp8DPYPLKyUoviAoyxsbuJM6Wtf3qt~ZlF0W6AzPav3Fw7iPqKsPg4VKCd79gkML9738lcBoR-E755JbHn6FBBQS2Nj0lwmGJoKXnNSaQm4MQJgPmiyGiVvi-FmNuqdNFoFxjOA9UGPVXhWZYz9ZxxcSovA37EK~08Yl3N9DFY3fy7-7BM1mgXPm0CIi4N797~QLaJYqPEHlpvRQ9KuCgV7kWgHw1CQLwzVHwi3RADymbwpQ__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "glb": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-9044-75e1-a9d7-ea89a6fd50c6/output/model.glb?Expires=1797484129&Signature=Wc8luiTTuQWB50DOoAQDGQeEFAv~iGvw5pRH~Wk1gMbudPXcVvhvNqmIC9E12~4cj3XAEpbrrAKeJKclAlpEAnc1hqkdcNwa1YyVVEaxAs-I3cAGIAa0tCV4PA5f4aTP098xFNCrHa5Hc49QG4iTvy6hlJ9s1pAfWSYfuCkMmYz3rWe9z~VfG57hnRP4rJneb4SSCuU9CoF6R0OGrMKdA3T2JJiLzpYT05BFcX~Cj9uX6lOeVSawqr6uquDS7jtXAaFQXh0m7TIjto6ZgVhxtHF3skH5N4GGq-NUIPCXsgnxHxslSkdxIQYzhdGu5bxT89456IKnHymzEQrSrtwtjg__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "obj": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-9044-75e1-a9d7-ea89a6fd50c6/output/model.obj?Expires=1797484129&Signature=JtitnCxqjRL7UnKuSoyewPBg9DjNgeTVNLxl6c4e9~O0c9z90vdig~2y~97nMwIFtymI9-8aNacZ9YUX~Y0Q~cwzhPJWw3SvPkyUVbIpWHAQ1m-Kgr-g3gmfvJg-U4AYsl7nGxNxmw5ly6rkvu5tj9hgEL0zJHVugBccQWd5dwmKnV9lz9izEJT8fd9Mv-w2egNNKc3dRj4vC7ZWPco9~hp9TCO7wMkpxeRe0id3LjGZ0CJBzl1M1~haXwWEFb2c9FhPIiv5dPorLbXiWpglZZNwQyvTTj-Ifsdd12xG4-n4tjHJcFexLlIebbTJnnrL2EioEpE~KuuLLnpdiRNaYA__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "stl": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-9044-75e1-a9d7-ea89a6fd50c6/output/model.stl?Expires=1797484129&Signature=AaMM68bFH9Yy9o31LG~etFKe0j1PUrpi6jGXc5oKzJbxUgfcajDVvvu1kmYTM2hUYSuycV6OoUoXDCtKViAfQGerBj41v43vH2Lie4OQKW4zidRj3AeXUkmU0I3j5gqyhNByf6gNRahb8CIPAr6mw-pyuYKo3S-cicAPtfH1DV1sgDqGNNsAc9cjf7cWuh4BggjIEcCnZN~NdU12HExPJztdGUOsCGcYxrs4ZcH6hB2U2HK0tZTVg2ko0k7XD4tZIbJE-8cnNBfwn3gvDYv7mHM6C0MOv2n~jaDs1UXuPTkcDca2rHnODjR9~cTnj-vDh2zYSvlMZVEhV14jSIZ22g__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "usdz": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-9044-75e1-a9d7-ea89a6fd50c6/output/model.usdz?Expires=1797484129&Signature=PgHI8X9zSgF-MMlk2-I~QH64EICOy5xMttFU9yBfOJe5CJDz~Nyjt~11OOmuKO9~ZgKgsGzrloLWZnYxVft4jRPjS1QhQOQeiBOBel2usGHR9PkZJmbINssKv3E04CgAQbEOedhTosyb1tnh2JZ0q~SQT9gP8wgW0laaAL6Lrb6KK24zQLTXpfhTVF8RbEkGufKOl-8Vjh~sQvA47INBksbHTeG9qAT8HwwpFQcbn4T4fEbQeyfSe4LNHqFFTXwQHxytcNVPNw~D5nTHQzQi~QnyARCdHdq~sOzCebpaQdpzNtUMOiAd~Z1wusGIQOfAZG9EMT0Jf045WXA3G4gQtg__&Key-Pair-Id=K1VGYTHIYLM9UM"
+  },
+  "thumbnail_url": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-9044-75e1-a9d7-ea89a6fd50c6/output/preview.png?Expires=1797484129&Signature=cqETTPg-F1E85cKRUiI5awTQI8VPHId6jodNAcRaGX-aSUUKZGk1oE7uifEK7A9gN8UQMnsgolKKdfvW0nScIkXOf59CPd22KFbbVRtId8WHjC8fnDn81aBRh~pB84WJbC54VHuHiMq2saDBNryKnoOtTEf4LlAXqpaR04oqZzXp-c9vCF1ifVP4unh6ghF3VIhUQ7fJDFvv3w3pvB3RXIWPMV~8P0w6Qea3sNKa6O7OIc4q4wjKcoiLWiv~zvK3c7H8KBwSLXmfSz8-D5E3RCEDSHYSBDBtgE7lM2-EzCb-zl0ZBS9KMrAxk0CBiJXX1DWaArX~dcsf3dmiEA05HQ__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "alpha_thumbnail_url": null,
+  "texture_urls": [],
+  "face_count": 10000
+ }
+}
