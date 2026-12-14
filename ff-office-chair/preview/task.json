@@ -1,0 +1,50 @@
+{
+ "id": "01a272f1-99c8-77f3-af18-f6214ccdda2f",
+ "type": "text-to-3d-preview",
+ "mode": "preview",
+ "name": "",
+ "model_type": "standard",
+ "seed": 1757668462,
+ "prompt": "Stylized cartoon video game prop, chunky toy-like proportions, clean simple shapes, bright saturated colors, single object. A black mesh swivel office chair with armrests, gas lift column and a five-star base with caster wheels.",
+ "texture_prompt": "",
+ "texture_image_url": "",
+ "status": "SUCCEEDED",
+ "created_at": 1797224769386,
+ "progress": 100,
+ "started_at": 1797224769394,
+ "finished_at": 1797224809211,
+ "model_urls": {
+  "glb": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-99c8-77f3-af18-f6214ccdda2f/output/model.glb?Expires=1797484009&Signature=X-hcgo3G2aedIMuXOZOTRYqFsC1DgpeOf8EnAsSTnEGNvO8K4f~QQy7YsRBKfQHaNhkqvB9pbPtvJ~cqyZZ03gmvnF1L5BjP64AU6Q1QYle6m7i70wSVxu6iha4R96ufR16aHSe0W6a5-aDPWPfhkYG2qhucxqyUw0dc2cZ~RBhz9cNCvgyB0h-Zvy-oPdmIpoOXMMSjl9avrvT3t09GwkSvEpYJX~s6Kp6miVFbBiKJXNolytBk93ZIwG-a1twaXJHad5qWAy1eTpCAQ2iNbttYBmfzpVSt2xwRG9JpBnJjplhZbbB~lQVvS7ea3Vm7gAR7pR1bBePUR4uxBcoH4w__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "fbx": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-99c8-77f3-af18-f6214ccdda2f/output/model.fbx?Expires=1797484009&Signature=hheXZRR5J9UFercdKBRk41YPm~Y4EsDdzjxiaJd7JlqaPFn12Od7gRwcNcR--SI2jgMD3crJIjGXZzYecr9miyyVpRZDn0KsbD3lFLJXNYrZuljR3U5iQr-AQW~ESHfC3Ht7vbQnAt09aDuv5ZOzFACsvS-qHre1nJuYpdcz5oStCzRPKTUp41XCkBnc0bJDyabagkvracvbVE5~dBxRD7v97wtXUP~a6QyjNfhqFLgyXfe11SFISAQ9bj98FXXGLd~esnHMcIUBINz0jQfyvx4NTCjy8o45QiiOQM7moG76Y0xhLuCt9uIlk4CW0f9WX3V-eUxqyi933Ld8Rahsvw__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "usdz": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-99c8-77f3-af18-f6214ccdda2f/output/model.usdz?Expires=1797484009&Signature=qImVkfH71C~AShz8YM3wwUepKQAOgFPsP3ETJJxQZpWi53hb3nm6~5WcXPmIfWXvWqwG9IOTlsiVmZcfU7W4c--qBu4GXJSCHoSM5vcLG2C6tLemYuqp3-YYvy2RE96G1hz8YT3zyamtAP3R2w-7iumLOLuRa2XVU6r~GzyE7EYkiyNssFwnNUf9I2WWbX7usG1CAyth-IovD5~3RIkjrXFfV-ZsYaCanzxJDpAfFE0IuOo9b~sb9IytEzvKUhcO7QyL70iEOe1r89JXF7yUJ8RIMONVQj6ynUh3xBJ3xR01jHuzYTuGRm-hI8E9dXpQadGmbrmSFxE1857m5ZZmWw__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "obj": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-99c8-77f3-af18-f6214ccdda2f/output/model.obj?Expires=1797484009&Signature=p3Q~HBmpbaasEayLQT7ZSb00yFxvCmAI8LiF35bWkTQX5s0xneAxLG1bydSy8D1p6u6PYntIvHYiZNVPEjD4fRdJnivwqZHHM0kIf~66vldbxC82rm54hZZQXArpviZqFGd5eB9zkA1bFYIwgkM-cBJJ4Fwpbnh7RtYsgnZ4jC1AsctbDhbi2JPRYjTFRBo8HUCaHHMJGNf1-IjtTKGErN2hk7B0-6kIiwFM1ns9jwyWSbEFWLt-QuB25mWUa2t3GCGd4QsaBiFJWQMBMRAbzg4Vv-0JA-zFIJ0zRCVopn84Bbo8kmXhzgoXDuh7JyNBa80GumSbMU4FbyulFOLlZg__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "stl": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-99c8-77f3-af18-f6214ccdda2f/output/model.stl?Expires=1797484009&Signature=UEnRiyL-af61LfL6KkTRw1ZkDCe0jdY6wpj1Fq1Se-uhUn1ExlUIBuyphy7aK5~r7EDZKTLv5G9i3xbqSzawDjySoi9vfImtNUGrRC1equ5IG6~e8-FvA~UcjApobR6qEjdwBZTmUjxY6iwQ3MzdSMW65XPXxM~M0IFRY-dCeZWqJ1BClVkdNNHmuVLub~xJO1p4UD-8MvjyOSllCJD3e06i6XJvp1p7QTjKsVtEx7PvhTYZTHqHCFUkqvza3vx48kK8wQw4t7we2YAxR1m9Vfduj~R-JIMd2WE0aOeEQUjRuym8xpAMhka6g1e6U2VWnTZ~FkjMs8PbBJwfil2KFg__&Key-Pair-Id=K1VGYTHIYLM9UM"
+ },
+ "thumbnail_url": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-99c8-77f3-af18-f6214ccdda2f/output/preview.png?Expires=1797484009&Signature=bHOwlf2GwN4HMDmiMemmaUvEGGT-pWbXlC12hlC57Rh0~gJUdyeT~G4A~1wlLmsDhG4eJOxNwsOrUgnqW3lFtarSmkTShonc7v45-DPJv9h-NRb5j33mmyett4suy4Bu9q28X0etKjxYyjL7b2Gb6MnZnM8rqi4rEyNd4bqm1Q2nr6r2lfQz7IGiC1xY257jeN-irRtAZZsUYA8BPmpEetgh1uiHOxIa1HlOCj65Y8itE0ZPHe4ZdX-GFMpBGmk-74L8f9HJC9qk5xDvaXqkhKzRFj~bQgxoLtHaDYLcB2t0Y1II3HGfTmA5wA-wCCqIni2xtVyswiKMmnTRqCfpPQ__&Key-Pair-Id=K1VGYTHIYLM9UM",
+ "texture_urls": [],
+ "consumed_credits": 20,
+ "task_error": null,
+ "expires_at": 1797484009211,
+ "input": {
+  "ai_model": "latest",
+  "mode": "preview",
+  "prompt": "Stylized cartoon video game prop, chunky toy-like proportions, clean simple shapes, bright saturated colors, single object. A black mesh swivel office chair with armrests, gas lift column and a five-star base with caster wheels.",
+  "should_remesh": true,
+  "target_polycount": 10000,
+  "topology": "triangle"
+ },
+ "output": {
+  "seed": 1757668462,
+  "model_urls": {
+   "fbx": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-99c8-77f3-af18-f6214ccdda2f/output/model.fbx?Expires=1797484009&Signature=hheXZRR5J9UFercdKBRk41YPm~Y4EsDdzjxiaJd7JlqaPFn12Od7gRwcNcR--SI2jgMD3crJIjGXZzYecr9miyyVpRZDn0KsbD3lFLJXNYrZuljR3U5iQr-AQW~ESHfC3Ht7vbQnAt09aDuv5ZOzFACsvS-qHre1nJuYpdcz5oStCzRPKTUp41XCkBnc0bJDyabagkvracvbVE5~dBxRD7v97wtXUP~a6QyjNfhqFLgyXfe11SFISAQ9bj98FXXGLd~esnHMcIUBINz0jQfyvx4NTCjy8o45QiiOQM7moG76Y0xhLuCt9uIlk4CW0f9WX3V-eUxqyi933Ld8Rahsvw__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "glb": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-99c8-77f3-af18-f6214ccdda2f/output/model.glb?Expires=1797484009&Signature=X-hcgo3G2aedIMuXOZOTRYqFsC1DgpeOf8EnAsSTnEGNvO8K4f~QQy7YsRBKfQHaNhkqvB9pbPtvJ~cqyZZ03gmvnF1L5BjP64AU6Q1QYle6m7i70wSVxu6iha4R96ufR16aHSe0W6a5-aDPWPfhkYG2qhucxqyUw0dc2cZ~RBhz9cNCvgyB0h-Zvy-oPdmIpoOXMMSjl9avrvT3t09GwkSvEpYJX~s6Kp6miVFbBiKJXNolytBk93ZIwG-a1twaXJHad5qWAy1eTpCAQ2iNbttYBmfzpVSt2xwRG9JpBnJjplhZbbB~lQVvS7ea3Vm7gAR7pR1bBePUR4uxBcoH4w__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "obj": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-99c8-77f3-af18-f6214ccdda2f/output/model.obj?Expires=1797484009&Signature=p3Q~HBmpbaasEayLQT7ZSb00yFxvCmAI8LiF35bWkTQX5s0xneAxLG1bydSy8D1p6u6PYntIvHYiZNVPEjD4fRdJnivwqZHHM0kIf~66vldbxC82rm54hZZQXArpviZqFGd5eB9zkA1bFYIwgkM-cBJJ4Fwpbnh7RtYsgnZ4jC1AsctbDhbi2JPRYjTFRBo8HUCaHHMJGNf1-IjtTKGErN2hk7B0-6kIiwFM1ns9jwyWSbEFWLt-QuB25mWUa2t3GCGd4QsaBiFJWQMBMRAbzg4Vv-0JA-zFIJ0zRCVopn84Bbo8kmXhzgoXDuh7JyNBa80GumSbMU4FbyulFOLlZg__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "stl": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-99c8-77f3-af18-f6214ccdda2f/output/model.stl?Expires=1797484009&Signature=UEnRiyL-af61LfL6KkTRw1ZkDCe0jdY6wpj1Fq1Se-uhUn1ExlUIBuyphy7aK5~r7EDZKTLv5G9i3xbqSzawDjySoi9vfImtNUGrRC1equ5IG6~e8-FvA~UcjApobR6qEjdwBZTmUjxY6iwQ3MzdSMW65XPXxM~M0IFRY-dCeZWqJ1BClVkdNNHmuVLub~xJO1p4UD-8MvjyOSllCJD3e06i6XJvp1p7QTjKsVtEx7PvhTYZTHqHCFUkqvza3vx48kK8wQw4t7we2YAxR1m9Vfduj~R-JIMd2WE0aOeEQUjRuym8xpAMhka6g1e6U2VWnTZ~FkjMs8PbBJwfil2KFg__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "usdz": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-99c8-77f3-af18-f6214ccdda2f/output/model.usdz?Expires=1797484009&Signature=qImVkfH71C~AShz8YM3wwUepKQAOgFPsP3ETJJxQZpWi53hb3nm6~5WcXPmIfWXvWqwG9IOTlsiVmZcfU7W4c--qBu4GXJSCHoSM5vcLG2C6tLemYuqp3-YYvy2RE96G1hz8YT3zyamtAP3R2w-7iumLOLuRa2XVU6r~GzyE7EYkiyNssFwnNUf9I2WWbX7usG1CAyth-IovD5~3RIkjrXFfV-ZsYaCanzxJDpAfFE0IuOo9b~sb9IytEzvKUhcO7QyL70iEOe1r89JXF7yUJ8RIMONVQj6ynUh3xBJ3xR01jHuzYTuGRm-hI8E9dXpQadGmbrmSFxE1857m5ZZmWw__&Key-Pair-Id=K1VGYTHIYLM9UM"
+  },
+  "thumbnail_url": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-99c8-77f3-af18-f6214ccdda2f/output/preview.png?Expires=1797484009&Signature=bHOwlf2GwN4HMDmiMemmaUvEGGT-pWbXlC12hlC57Rh0~gJUdyeT~G4A~1wlLmsDhG4eJOxNwsOrUgnqW3lFtarSmkTShonc7v45-DPJv9h-NRb5j33mmyett4suy4Bu9q28X0etKjxYyjL7b2Gb6MnZnM8rqi4rEyNd4bqm1Q2nr6r2lfQz7IGiC1xY257jeN-irRtAZZsUYA8BPmpEetgh1uiHOxIa1HlOCj65Y8itE0ZPHe4ZdX-GFMpBGmk-74L8f9HJC9qk5xDvaXqkhKzRFj~bQgxoLtHaDYLcB2t0Y1II3HGfTmA5wA-wCCqIni2xtVyswiKMmnTRqCfpPQ__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "alpha_thumbnail_url": null,
+  "texture_urls": [],
+  "face_count": 10000
+ }
+}

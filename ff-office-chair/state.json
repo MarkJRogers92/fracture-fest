@@ -1,0 +1,13 @@
+{
+ "spec": {
+  "slug": "ff-office-chair",
+  "prompt": "Stylized cartoon video game prop, chunky toy-like proportions, clean simple shapes, bright saturated colors, single object. A black mesh swivel office chair with armrests, gas lift column and a five-star base with caster wheels.",
+  "polycount": 10000,
+  "texture_prompt": "bright cartoon colors, clean hand-painted stylized texture"
+ },
+ "preview_id": "01a272f1-99c8-77f3-af18-f6214ccdda2f",
+ "preview_status": "SUCCEEDED",
+ "refine_id": "01a272f2-7281-7498-b361-19ad9653bcb6",
+ "refine_status": "SUCCEEDED",
+ "done": true
+}
