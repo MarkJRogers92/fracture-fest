@@ -1,0 +1,50 @@
+{
+ "id": "01a272f3-563d-76d2-b563-3b4236843d1d",
+ "type": "text-to-3d-preview",
+ "mode": "preview",
+ "name": "",
+ "model_type": "standard",
+ "seed": 2493572694,
+ "prompt": "Stylized cartoon video game prop, chunky toy-like proportions, clean simple shapes, bright saturated colors, single object. A green metal dumpster with two black plastic lids, one lid propped open, overflowing black trash bags.",
+ "texture_prompt": "",
+ "texture_image_url": "",
+ "status": "SUCCEEDED",
+ "created_at": 1797224889005,
+ "progress": 100,
+ "started_at": 1797224889013,
+ "finished_at": 1797224927537,
+ "model_urls": {
+  "glb": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-563d-76d2-b563-3b4236843d1d/output/model.glb?Expires=1797484127&Signature=RzwtrzJe4ZLUzTb9Ug2fnbX062x83zmBHlDC-7~RHZGUda0jwS8urLZ0WSEucz7fxnuu~A2x8VrM6751UobCrtztLBQBmXwAuxUYeShPEA94ht-AIygyYW8xZAS-qE19n0p~rga4FhSM9ykWNaEbtBbHUnFVmPVvz1aP3DygutMTj7U2AHnq3O7DxZUF20HjP1zdLB8xcQG3LJxhZcubeUb~K8IK44~2W6EwarYKlyKBqvJQystVjKnmzkBzw78MpDQLILeRIUAx7U-IIdUA6YhCW88YG9-oI0-DJO9lIoSclV3Bd~zNyazvTngzrR-j1xz7sIYAVnT7faBrPxXYCA__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "fbx": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-563d-76d2-b563-3b4236843d1d/output/model.fbx?Expires=1797484127&Signature=DrmYmCkx~fY-8t7nJZrftTkNO2~TnkwZg9I2sX8mdh3rHPG5GxBHp1votZTIuNzTVOnyzJgqIoPJqiVwXZ3FkMbyVLasAtITdL8FCT42VT26kd8aB0tWZ~fyfm4VMnHhIDnGI9Jv0G80AuJtxwvuFwOCoIyNlTkYkjhpnU1EM5rxC4NA9tRhejCD02EYo455Y6dC0jgSqdcPSNAo76A9DaOuVlGb22U6GF6xOgs-Avuchs2aZxAvLxIEwTppqbssB2~P3aTDwx9eqCYdpweViDuA6l7loQa2KrvQwwKljMM~xwuEPmQ-CdJENKDvDJUMCQx-8oIVqU5Nu9rdZ2qY9A__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "usdz": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-563d-76d2-b563-3b4236843d1d/output/model.usdz?Expires=1797484127&Signature=SOA88lCUmB2pBMu9i~nMc2JYPLCWMzwc35Pmx4ZdbMPqJTM2qET3BXaaHiunYz6AJ8fHH8Ia2QlIUNPrb6RRcf4mhQ1ON~Pye31pR9hyDCsfGQmo-nzDIbzVYyySlKsvPgaVJDbhvyvEmtHaQxALjR3L~d1VuTDmQcvEgxzraGFR-stJsNwSGnQw9R~hxg6xVxdMnrJfHfCXAgk4pexSRo~GDJYH0zaDzSsPY1QxCQFkht0MFXTGEiZWjzEVF94~bwo2Sziene3ZET0IVCf-dx6kIthrDxU~-v7lUC4ez9vply1FZmF01CbfcKzW0SrNqPMvfo3ElCMj2J2rG3~BEA__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "obj": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-563d-76d2-b563-3b4236843d1d/output/model.obj?Expires=1797484127&Signature=IyUdvZlyW5WZFWgqA7HKsnT0sO89Klpu1Grpor2LtotfwY0dxGhxV9EhEOhSJLzjA8rUEYNM03AbbiZGMaCgP1mWCfIbFzUHb0hFgdjV~uizEHXRgkx4qzTOpiM~EawwTCc8I6r1BasHUFwX9a2USM3Ve0Ff6MdplQcAHisv6iBaa65z5zbE2lepqH8Vmula0LbmGVvdGEHXObkYHsncYhcS-c47YJV277PyVJ68bcfqShCWNsdswfS8a6mDYnHJnd0UNm4DVuUQ9eanFOs8~xesjOh4Pc8VHIOkPRnqxAIpVtE3BBCW6Ffe~XdHv9c-bDlMknCxRXBtnxF2QsWqIw__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "stl": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-563d-76d2-b563-3b4236843d1d/output/model.stl?Expires=1797484127&Signature=LVAAnEJhQqFBXiFhxvMYSeqADuHQh6tpGOXhNbOwxo2wdXxBWNmrByDc5eU2AVEaOECehKBDw4aFeokHZtKldSTcXFspC28GME5W6yA2B9oQy6islOec56t7xmWABhfrFvjlPCHmaGb~lWg-VgkA4ysFW5S3SrfjT1gNWUet4uh2DS2i-0CKYfXiXXmipBHQ60f8dtKBARDOuwe7T9ey-dVGjwsmE202DsPZd-D~sPFrW6xeG9OZEc4kB2F1uMygVAcAAmPvvyRkHtmFsziCRaZH-AFEW6yUXzAu8e2p9MptEPhA0qpXQBXusgrNc382MSiqRQbkXX3mIUgIQCi4dw__&Key-Pair-Id=K1VGYTHIYLM9UM"
+ },
+ "thumbnail_url": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-563d-76d2-b563-3b4236843d1d/output/preview.png?Expires=1797484127&Signature=Jm6SsYbBXbx8cQsrclJER96GqpXkA5b7x2ZJLLEJXe4soLqmyXzeB-CZJY~4FjF3SKcGL9TlfHfGusQzwc2HV66YOZWh1m4WRG8Jpw-tRj3mKr524teDAC7eesxvc09sslKHB2s7TiZ1-0VlT1vmDHFFf1~yEg1eE6NyM1fgrztC3n8uzZ7KfMYC4s~TcAlZgoNu6vFIDDr72UHxRLvRvOdpdyJX3YESdBxWhHt1rFIqzuK7oFz4KimleaSkMSaPsj8wHZl8zoRxsc~1vadP~FbcZW1OiSCmUNsroRL23Wd5JSk50uHmpgRn6Fn0XEFWTztNX3Yn2c~eYPOZFibS7g__&Key-Pair-Id=K1VGYTHIYLM9UM",
+ "texture_urls": [],
+ "consumed_credits": 20,
+ "task_error": null,
+ "expires_at": 1797484127537,
+ "input": {
+  "ai_model": "latest",
+  "mode": "preview",
+  "prompt": "Stylized cartoon video game prop, chunky toy-like proportions, clean simple shapes, bright saturated colors, single object. A green metal dumpster with two black plastic lids, one lid propped open, overflowing black trash bags.",
+  "should_remesh": true,
+  "target_polycount": 10000,
+  "topology": "triangle"
+ },
+ "output": {
+  "seed": 2493572694,
+  "model_urls": {
+   "fbx": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-563d-76d2-b563-3b4236843d1d/output/model.fbx?Expires=1797484127&Signature=DrmYmCkx~fY-8t7nJZrftTkNO2~TnkwZg9I2sX8mdh3rHPG5GxBHp1votZTIuNzTVOnyzJgqIoPJqiVwXZ3FkMbyVLasAtITdL8FCT42VT26kd8aB0tWZ~fyfm4VMnHhIDnGI9Jv0G80AuJtxwvuFwOCoIyNlTkYkjhpnU1EM5rxC4NA9tRhejCD02EYo455Y6dC0jgSqdcPSNAo76A9DaOuVlGb22U6GF6xOgs-Avuchs2aZxAvLxIEwTppqbssB2~P3aTDwx9eqCYdpweViDuA6l7loQa2KrvQwwKljMM~xwuEPmQ-CdJENKDvDJUMCQx-8oIVqU5Nu9rdZ2qY9A__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "glb": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-563d-76d2-b563-3b4236843d1d/output/model.glb?Expires=1797484127&Signature=RzwtrzJe4ZLUzTb9Ug2fnbX062x83zmBHlDC-7~RHZGUda0jwS8urLZ0WSEucz7fxnuu~A2x8VrM6751UobCrtztLBQBmXwAuxUYeShPEA94ht-AIygyYW8xZAS-qE19n0p~rga4FhSM9ykWNaEbtBbHUnFVmPVvz1aP3DygutMTj7U2AHnq3O7DxZUF20HjP1zdLB8xcQG3LJxhZcubeUb~K8IK44~2W6EwarYKlyKBqvJQystVjKnmzkBzw78MpDQLILeRIUAx7U-IIdUA6YhCW88YG9-oI0-DJO9lIoSclV3Bd~zNyazvTngzrR-j1xz7sIYAVnT7faBrPxXYCA__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "obj": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-563d-76d2-b563-3b4236843d1d/output/model.obj?Expires=1797484127&Signature=IyUdvZlyW5WZFWgqA7HKsnT0sO89Klpu1Grpor2LtotfwY0dxGhxV9EhEOhSJLzjA8rUEYNM03AbbiZGMaCgP1mWCfIbFzUHb0hFgdjV~uizEHXRgkx4qzTOpiM~EawwTCc8I6r1BasHUFwX9a2USM3Ve0Ff6MdplQcAHisv6iBaa65z5zbE2lepqH8Vmula0LbmGVvdGEHXObkYHsncYhcS-c47YJV277PyVJ68bcfqShCWNsdswfS8a6mDYnHJnd0UNm4DVuUQ9eanFOs8~xesjOh4Pc8VHIOkPRnqxAIpVtE3BBCW6Ffe~XdHv9c-bDlMknCxRXBtnxF2QsWqIw__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "stl": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-563d-76d2-b563-3b4236843d1d/output/model.stl?Expires=1797484127&Signature=LVAAnEJhQqFBXiFhxvMYSeqADuHQh6tpGOXhNbOwxo2wdXxBWNmrByDc5eU2AVEaOECehKBDw4aFeokHZtKldSTcXFspC28GME5W6yA2B9oQy6islOec56t7xmWABhfrFvjlPCHmaGb~lWg-VgkA4ysFW5S3SrfjT1gNWUet4uh2DS2i-0CKYfXiXXmipBHQ60f8dtKBARDOuwe7T9ey-dVGjwsmE202DsPZd-D~sPFrW6xeG9OZEc4kB2F1uMygVAcAAmPvvyRkHtmFsziCRaZH-AFEW6yUXzAu8e2p9MptEPhA0qpXQBXusgrNc382MSiqRQbkXX3mIUgIQCi4dw__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "usdz": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-563d-76d2-b563-3b4236843d1d/output/model.usdz?Expires=1797484127&Signature=SOA88lCUmB2pBMu9i~nMc2JYPLCWMzwc35Pmx4ZdbMPqJTM2qET3BXaaHiunYz6AJ8fHH8Ia2QlIUNPrb6RRcf4mhQ1ON~Pye31pR9hyDCsfGQmo-nzDIbzVYyySlKsvPgaVJDbhvyvEmtHaQxALjR3L~d1VuTDmQcvEgxzraGFR-stJsNwSGnQw9R~hxg6xVxdMnrJfHfCXAgk4pexSRo~GDJYH0zaDzSsPY1QxCQFkht0MFXTGEiZWjzEVF94~bwo2Sziene3ZET0IVCf-dx6kIthrDxU~-v7lUC4ez9vply1FZmF01CbfcKzW0SrNqPMvfo3ElCMj2J2rG3~BEA__&Key-Pair-Id=K1VGYTHIYLM9UM"
+  },
+  "thumbnail_url": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f3-563d-76d2-b563-3b4236843d1d/output/preview.png?Expires=1797484127&Signature=Jm6SsYbBXbx8cQsrclJER96GqpXkA5b7x2ZJLLEJXe4soLqmyXzeB-CZJY~4FjF3SKcGL9TlfHfGusQzwc2HV66YOZWh1m4WRG8Jpw-tRj3mKr524teDAC7eesxvc09sslKHB2s7TiZ1-0VlT1vmDHFFf1~yEg1eE6NyM1fgrztC3n8uzZ7KfMYC4s~TcAlZgoNu6vFIDDr72UHxRLvRvOdpdyJX3YESdBxWhHt1rFIqzuK7oFz4KimleaSkMSaPsj8wHZl8zoRxsc~1vadP~FbcZW1OiSCmUNsroRL23Wd5JSk50uHmpgRn6Fn0XEFWTztNX3Yn2c~eYPOZFibS7g__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "alpha_thumbnail_url": null,
+  "texture_urls": [],
+  "face_count": 10000
+ }
+}
