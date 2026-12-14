@@ -1,0 +1,17 @@
+{
+ "spec": {
+  "slug": "ff-surgeon",
+  "prompt": "Stylized cartoon video game character, full body, standing in a T-pose with arms straight out and empty open hands, chunky friendly proportions, clean simple shapes, bright colors. A tired middle-aged male surgeon in green surgical scrubs, a patterned scrub cap, a surgical mask pulled down under his chin, blue latex gloves and clogs.",
+  "pose": "t-pose",
+  "polycount": 15000,
+  "rig_height": 1.8,
+  "texture_prompt": "bright cartoon colors, clean hand-painted stylized texture"
+ },
+ "preview_id": "01a272f1-5aaa-7367-9ff0-da92c7de1e74",
+ "preview_status": "SUCCEEDED",
+ "refine_id": "01a272f2-2e71-7312-90a9-8118ee8800e0",
+ "refine_status": "SUCCEEDED",
+ "rig_id": "01a272f2-d693-70fd-aa07-489981b26790",
+ "rig_status": "SUCCEEDED",
+ "done": true
+}

@@ -1,0 +1,51 @@
+{
+ "id": "01a272f1-5aaa-7367-9ff0-da92c7de1e74",
+ "type": "text-to-3d-preview",
+ "mode": "preview",
+ "name": "",
+ "model_type": "standard",
+ "seed": 4035894759,
+ "prompt": "Stylized cartoon video game character, full body, standing in a T-pose with arms straight out and empty open hands, chunky friendly proportions, clean simple shapes, bright colors. A tired middle-aged male surgeon in green surgical scrubs, a patterned scrub cap, a surgical mask pulled down under his chin, blue latex gloves and clogs.",
+ "texture_prompt": "",
+ "texture_image_url": "",
+ "status": "SUCCEEDED",
+ "created_at": 1797224751976,
+ "progress": 100,
+ "started_at": 1797224751982,
+ "finished_at": 1797224793220,
+ "model_urls": {
+  "glb": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-5aaa-7367-9ff0-da92c7de1e74/output/model.glb?Expires=1797483993&Signature=ljwXjaN9dHzm4pnQACSQh1EDN~fOEet~3CwPHB66zMke6KNxlPrAr-CpLvsqWiaC1ldD-GxGEl20rDC34uvcBkDy~lB5r5yb0o8bU3MUnX-otVKPSOEms1lExGCzaHEs7xQMyFNM8W6kYzF6h5kz~UFWx4iM2pK48x1TJ5N9C7uA95ABSnT8BnRsG8zQpZkfqwHD01nRVZ1EAnnrqAfVf1vcRMBst3FamgVT8kak3VE4fXg8-FBCwmEWHCb3RvvvniKo9gG~6fxbczqKPZH2v-qxNJkXWjcUXHq1CtMh-bO864OAbteABSo2qZekhpSqpvuHjNNOUuFq6QOgEqChDg__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "fbx": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-5aaa-7367-9ff0-da92c7de1e74/output/model.fbx?Expires=1797483993&Signature=bsJW5W7AZmtaUR1Ik7RVxfvrgaXWPoS~P-5vw2pmLY13hQDyVKVy5q6vqaLcwLIE8vjc2UszFzPVoN60rU9VmEWoRytjS225gvlIxOMo~1le08g9JxRwoD2Y3k9M5NRgjJ1itmjVvevKE~UBwgKtVoeV0tkeRg5x7LHhrnNmewABgeaEaqSFp5lO74-lG93dKfevxYAURZJcRFYi~ICShBziQ034NGRWcta55in6Fh-sbMZYuI6s-sOQVT4Ji7PIshYNkOh4FvZ8lWpIL9paz8VTWjXSM~FAtmMuVwTUQG1fqsUeZqkay6R0y7ZzZ0vPY6Dh1uv~qDagX8k5hCg2bg__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "usdz": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-5aaa-7367-9ff0-da92c7de1e74/output/model.usdz?Expires=1797483993&Signature=qeDmtmILI9iOjVlrujRJ5uFUuk8r7LwJHCFHPOlDSQH~DbuzmwM39bt4H9naRVlWH5Je~dcOvdxebcqtWi4NewBDLHUpaKHgiNRuHGyP8IqpzLZTgdqbbVlzcKFsT4IWoiTmltqQ7b~ROZ9xpmhF4-ih8Un5q5Aue~-nOMue370Kb~TldYQOf30bp1ob0tCaFqyq5CWWr2jkNamoyGb0Jx-Y2V2PnyY7G8FWFjSIkUpXZ6fWO-BPYc95HT6Xf66yGDfO5Pni26bVK8mkoD1LyJks1oUSYkr6R5-9I-QBzZ9lMuHZUuproQ1IowEm6b2~RuFjYyZwTI7F2oEkAmen0w__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "obj": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-5aaa-7367-9ff0-da92c7de1e74/output/model.obj?Expires=1797483993&Signature=ZTsGp-w02GHcTz8rpqJvYlL3Eeo0swmpaH-XbnGyDWKh99z0S1BnhGEBFhcPKOyjmsbVq2uA~dE20l6j067-7QRgIU3DZKml4AjxYA7j9kDWlx4zB9Lh7IgS~WE9RnVb6QvjyMkxQEQTLU3ahsKfOjsxNRfcz6GEVpH67fduTvSe~zEVa8ag~KsHNQ2lBWZCNN7mDK6RCDzSpeyHAuEf2dm6-3j4t~NzYHY3MEUOuyZOc17SRHSkOf7L-lEWO~hry3P7uMHYVRupUgdh-JmVLid6slyZhjhpMJooJMbE000yA7~bG35GdPvGRc8sjVVmW4jppA72MWdB6ctUc~Ch0Q__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "stl": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-5aaa-7367-9ff0-da92c7de1e74/output/model.stl?Expires=1797483993&Signature=CrMmmiTEuCzz~WL4mkiHLqlOdfIhef8hrptQ6FrNjr5pAkBmuA-K6VdsyXZyEzlWFNASgrXJ91Jhlv7A9HU2WZL35Vtuzt5vIUse3FLnuHj1t8F6HHv1qMD9VM94br-r363xG-YoO1vFw2L7TmM5mHLTfBPw3fyVT69zRz1LPkMKoDgrePNg8OvgXNgaX9kT-mj-rYsbFRR362NCiks~-9dvoyeIeeqmcuYYxX~NgeJATfaOs1TazJ~9-ld5XU-b0mBKc5JxFIhSVHAhzEILeWekE7wnoXjMSYKNWVSwJYLdpOGzeScoZfoF1EGaKUpZn0o5LG3sMI2FP3cUoQJjuw__&Key-Pair-Id=K1VGYTHIYLM9UM"
+ },
+ "thumbnail_url": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-5aaa-7367-9ff0-da92c7de1e74/output/preview.png?Expires=1797483993&Signature=FJi4iLrtXuHK0Kz5WaXJmW3-Mra6zeeDhWN5tV3XRNFSC~kK4H3NUsAZwTJNp86dwVzMGXBmFaqqKAUAl4aK32ZzaSBJ5qMmHYjuU~Shn6Vds7HBmTI3meww6JMOehpCoM7DL~rMA5LlFxYfzG2QR4NjxlOx~aVFwt4lPI0GERm20M0WFjtSVd7M~BhaIIl41-RsgV0gksSq0JLLjQMr3l3vIwdoc0ikjwUb9~nXjRfrfvUEvlySDIhUkA9HI-7dcF~EJDRLdvnu0OVXBXHAVa2M52T5S3hBI280lPFBunIrnlHNo5kuQe4-l3eGS2EuOtzGg~-qNuUcQ~GdEb7IFw__&Key-Pair-Id=K1VGYTHIYLM9UM",
+ "texture_urls": [],
+ "consumed_credits": 20,
+ "task_error": null,
+ "expires_at": 1797483993220,
+ "input": {
+  "ai_model": "latest",
+  "mode": "preview",
+  "pose_mode": "t-pose",
+  "prompt": "Stylized cartoon video game character, full body, standing in a T-pose with arms straight out and empty open hands, chunky friendly proportions, clean simple shapes, bright colors. A tired middle-aged male surgeon in green surgical scrubs, a patterned scrub cap, a surgical mask pulled down under his chin, blue latex gloves and clogs.",
+  "should_remesh": true,
+  "target_polycount": 15000,
+  "topology": "triangle"
+ },
+ "output": {
+  "seed": 4035894759,
+  "model_urls": {
+   "fbx": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-5aaa-7367-9ff0-da92c7de1e74/output/model.fbx?Expires=1797483993&Signature=bsJW5W7AZmtaUR1Ik7RVxfvrgaXWPoS~P-5vw2pmLY13hQDyVKVy5q6vqaLcwLIE8vjc2UszFzPVoN60rU9VmEWoRytjS225gvlIxOMo~1le08g9JxRwoD2Y3k9M5NRgjJ1itmjVvevKE~UBwgKtVoeV0tkeRg5x7LHhrnNmewABgeaEaqSFp5lO74-lG93dKfevxYAURZJcRFYi~ICShBziQ034NGRWcta55in6Fh-sbMZYuI6s-sOQVT4Ji7PIshYNkOh4FvZ8lWpIL9paz8VTWjXSM~FAtmMuVwTUQG1fqsUeZqkay6R0y7ZzZ0vPY6Dh1uv~qDagX8k5hCg2bg__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "glb": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-5aaa-7367-9ff0-da92c7de1e74/output/model.glb?Expires=1797483993&Signature=ljwXjaN9dHzm4pnQACSQh1EDN~fOEet~3CwPHB66zMke6KNxlPrAr-CpLvsqWiaC1ldD-GxGEl20rDC34uvcBkDy~lB5r5yb0o8bU3MUnX-otVKPSOEms1lExGCzaHEs7xQMyFNM8W6kYzF6h5kz~UFWx4iM2pK48x1TJ5N9C7uA95ABSnT8BnRsG8zQpZkfqwHD01nRVZ1EAnnrqAfVf1vcRMBst3FamgVT8kak3VE4fXg8-FBCwmEWHCb3RvvvniKo9gG~6fxbczqKPZH2v-qxNJkXWjcUXHq1CtMh-bO864OAbteABSo2qZekhpSqpvuHjNNOUuFq6QOgEqChDg__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "obj": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-5aaa-7367-9ff0-da92c7de1e74/output/model.obj?Expires=1797483993&Signature=ZTsGp-w02GHcTz8rpqJvYlL3Eeo0swmpaH-XbnGyDWKh99z0S1BnhGEBFhcPKOyjmsbVq2uA~dE20l6j067-7QRgIU3DZKml4AjxYA7j9kDWlx4zB9Lh7IgS~WE9RnVb6QvjyMkxQEQTLU3ahsKfOjsxNRfcz6GEVpH67fduTvSe~zEVa8ag~KsHNQ2lBWZCNN7mDK6RCDzSpeyHAuEf2dm6-3j4t~NzYHY3MEUOuyZOc17SRHSkOf7L-lEWO~hry3P7uMHYVRupUgdh-JmVLid6slyZhjhpMJooJMbE000yA7~bG35GdPvGRc8sjVVmW4jppA72MWdB6ctUc~Ch0Q__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "stl": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-5aaa-7367-9ff0-da92c7de1e74/output/model.stl?Expires=1797483993&Signature=CrMmmiTEuCzz~WL4mkiHLqlOdfIhef8hrptQ6FrNjr5pAkBmuA-K6VdsyXZyEzlWFNASgrXJ91Jhlv7A9HU2WZL35Vtuzt5vIUse3FLnuHj1t8F6HHv1qMD9VM94br-r363xG-YoO1vFw2L7TmM5mHLTfBPw3fyVT69zRz1LPkMKoDgrePNg8OvgXNgaX9kT-mj-rYsbFRR362NCiks~-9dvoyeIeeqmcuYYxX~NgeJATfaOs1TazJ~9-ld5XU-b0mBKc5JxFIhSVHAhzEILeWekE7wnoXjMSYKNWVSwJYLdpOGzeScoZfoF1EGaKUpZn0o5LG3sMI2FP3cUoQJjuw__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "usdz": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-5aaa-7367-9ff0-da92c7de1e74/output/model.usdz?Expires=1797483993&Signature=qeDmtmILI9iOjVlrujRJ5uFUuk8r7LwJHCFHPOlDSQH~DbuzmwM39bt4H9naRVlWH5Je~dcOvdxebcqtWi4NewBDLHUpaKHgiNRuHGyP8IqpzLZTgdqbbVlzcKFsT4IWoiTmltqQ7b~ROZ9xpmhF4-ih8Un5q5Aue~-nOMue370Kb~TldYQOf30bp1ob0tCaFqyq5CWWr2jkNamoyGb0Jx-Y2V2PnyY7G8FWFjSIkUpXZ6fWO-BPYc95HT6Xf66yGDfO5Pni26bVK8mkoD1LyJks1oUSYkr6R5-9I-QBzZ9lMuHZUuproQ1IowEm6b2~RuFjYyZwTI7F2oEkAmen0w__&Key-Pair-Id=K1VGYTHIYLM9UM"
+  },
+  "thumbnail_url": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f1-5aaa-7367-9ff0-da92c7de1e74/output/preview.png?Expires=1797483993&Signature=FJi4iLrtXuHK0Kz5WaXJmW3-Mra6zeeDhWN5tV3XRNFSC~kK4H3NUsAZwTJNp86dwVzMGXBmFaqqKAUAl4aK32ZzaSBJ5qMmHYjuU~Shn6Vds7HBmTI3meww6JMOehpCoM7DL~rMA5LlFxYfzG2QR4NjxlOx~aVFwt4lPI0GERm20M0WFjtSVd7M~BhaIIl41-RsgV0gksSq0JLLjQMr3l3vIwdoc0ikjwUb9~nXjRfrfvUEvlySDIhUkA9HI-7dcF~EJDRLdvnu0OVXBXHAVa2M52T5S3hBI280lPFBunIrnlHNo5kuQe4-l3eGS2EuOtzGg~-qNuUcQ~GdEb7IFw__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "alpha_thumbnail_url": null,
+  "texture_urls": [],
+  "face_count": 15000
+ }
+}
