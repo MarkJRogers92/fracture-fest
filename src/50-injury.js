@@ -42,6 +42,18 @@ const AU = {
   slowmo() { if (!this.ctx) return; this.tone('sine', 220, 50, 0.3, 0.7); this.burst('lowpass', 300, 1, 0.4, 0.6, 0.4); },
   tick() { if (!this.ctx) return; this.tone('square', 1500, 1200, 0.04, 0.03); },
   ding() { if (!this.ctx) return; this.tone('sine', 880, 870, 0.15, 0.4); this.tone('sine', 1320, 1310, 0.1, 0.5, 0.08); },
+  comboChime(chain) {
+    if (!this.ctx || chain < 2) return;
+    const scale = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.5];
+    const f = scale[Math.min(scale.length - 1, chain - 2)];
+    this.tone('triangle', f, f * 1.01, 0.085, 0.16);
+  },
+  compoundDrop(v) {
+    if (!this.ctx) return;
+    const k = clamp(v / 14, 0.5, 1);
+    this.tone('sine', 88, 32, 0.52 * k, 0.34);
+    this.burst('bandpass', 2800, 1.8, 0.45 * k, 0.09);
+  },
 };
 
 // ================= EFFECTS =================

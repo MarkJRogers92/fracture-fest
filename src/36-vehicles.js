@@ -57,11 +57,11 @@ const Vehicles = (() => {
     }
   }
 
-  // Keep the original wheelchair celebration pose independent of the cart.
+  // Seated upright, feet on the footrests, hands near the armrests/push rims.
   const chairSeat = {
     ...cartSeat,
-    upperArmL: qE(-.25,0,2.45), forearmL: qE(-.25,0,2.45),
-    upperArmR: qE(-.25,0,-2.45), forearmR: qE(-.25,0,-2.45),
+    upperArmL: qE(-0.32, 0, 0.24), forearmL: qE(-1.28, 0, -0.06),
+    upperArmR: qE(-0.32, 0, -0.24), forearmR: qE(-1.28, 0, 0.06),
     pelvis: qE(-0.05, 0, 0), chest: qE(-0.12, 0, 0), head: qE(-0.05, 0, 0),
     thighL: qE(-1.5, 0, 0.06), shinL: qE(-0.22, 0, 0.02), footL: qE(0.05, 0, 0),
     thighR: qE(-1.5, 0, -0.06), shinR: qE(-0.22, 0, -0.02), footR: qE(0.05, 0, 0),
@@ -172,7 +172,7 @@ const Vehicles = (() => {
     office.add(officeSeat);
   }
   const officeRider = V3(0, 0.6, -0.02);
-  const officeSeatPose = { ...chairSeat, thighL: qE(-1.45, 0, 0.12), shinL: qE(-0.35, 0, 0.04), thighR: qE(-1.45, 0, -0.12), shinR: qE(-0.35, 0, -0.04) };
+  const officeSeatPose = { ...chairSeat, upperArmL: qE(-.25, 0, 2.45), forearmL: qE(-.25, 0, 2.45), upperArmR: qE(-.25, 0, -2.45), forearmR: qE(-.25, 0, -2.45), thighL: qE(-1.45, 0, 0.12), shinL: qE(-0.35, 0, 0.04), thighR: qE(-1.45, 0, -0.12), shinR: qE(-0.35, 0, -0.04) };
   function officeColliders() {
     const cols = [];
     for (let i = 0; i < 5; i++) {
@@ -344,5 +344,54 @@ const Vehicles = (() => {
     const parts = []; ride.traverse(o => { if (o.isMesh && !o.isInstancedMesh && chunky.includes(o.material)) parts.push(o); });
     for (const o of parts) { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); if (o.geometry.boundingSphere.radius >= 0.05) Look.outline(o, { width: 0.006 }); }
   }
-  return { set, colliders, step, locked, get current() { return current; }, list: () => Object.values(RIDES) };
+  // Signature ride moves (triggered only when Shift/Load is held, so non-Load tests are untouched).
+  let sigUsed = false, sigSpin = 0;
+  function signatureReset() { sigUsed = false; sigSpin = 0; }
+  function signatureStep(h) {
+    if (sigUsed || G.state !== 'rolling' || !G.riderAttached || isSafety()) return;
+    if (!brakeInput?.()) { sigSpin = Math.max(0, sigSpin - h * 2); return; }
+    const id = current.id;
+    if (id === 'chair') {
+      sigSpin = Math.min(1, sigSpin + h * 2.5);
+      cartBody.applyTorqueImpulse({ x: 0, y: 18 * h, z: 0 }, true);
+    } else if (id === 'gurney') {
+      const v = cartBody.linvel();
+      if (Math.hypot(v.x, v.z) > 3.5) {
+        sigUsed = true;
+        const f = cartBody.mass() * 2.4;
+        cartBody.applyImpulse({ x: Math.sin(G.aimYaw) * f, y: 0, z: Math.cos(G.aimYaw) * f }, true);
+        if (RUN) { RUN.score += 800; HUD.card('CRASH RAIL RAM', 'armored charge', '#9fe7ff', 800, 1); }
+        if (AU.ctx) AU.tone('sawtooth', 140, 220, 0.14, 0.22);
+      }
+    }
+  }
+  function signatureBail(huck, side) {
+    if (sigUsed || isSafety() || !brakeInput?.()) return;
+    const id = current.id;
+    if (id === 'cart') {
+      sigUsed = true;
+      const f = cartBody.mass() * 5.5;
+      cartBody.applyImpulse({ x: Math.sin(G.aimYaw) * f, y: 0.4 * cartBody.mass(), z: Math.cos(G.aimYaw) * f }, true);
+      if (RUN) { RUN.score += 750; HUD.card('CART TORPEDO', 'empty cart launched', '#ffda53', 750, 1); }
+      if (AU.ctx) AU.whoosh();
+    } else if (id === 'wheelchair') {
+      sigUsed = true;
+      for (const k of ORDER) RB[k].applyImpulse({ x: 0, y: 1.85 * RB[k].mass(), z: 0 }, true);
+      if (RUN) { RUN.score += 750; HUD.card('WHEELIE TURBO', 'extra ramp lift', '#85ffce', 750, 1); }
+      if (AU.ctx) AU.tone('triangle', 320, 680, 0.14, 0.2);
+    } else if (id === 'chair' && sigSpin > 0.2) {
+      sigUsed = true;
+      for (const k of ORDER) RB[k].applyTorqueImpulse({ x: 0, y: 4.5 * RB[k].mass(), z: 0 }, true);
+      if (RUN) { RUN.score += 850; HUD.card('SWIVEL HELICOPTER', '360° launch spin', '#ffab90', 850, 1); }
+      if (AU.ctx) AU.tone('triangle', 420, 880, 0.14, 0.24);
+    } else if (id === 'wagon' && Math.abs(side) > 0.2) {
+      sigUsed = true;
+      const f = side * 3.8;
+      for (const k of ORDER) RB[k].applyImpulse({ x: Math.cos(G.aimYaw) * f * RB[k].mass(), y: 0.5 * RB[k].mass(), z: -Math.sin(G.aimYaw) * f * RB[k].mass() }, true);
+      if (RUN) { RUN.score += 800; HUD.card('TILLER WHIP', 'slingshot drift', '#ffd23f', 800, 1); }
+      if (AU.ctx) AU.tone('sine', 280, 560, 0.14, 0.22);
+    }
+  }
+
+  return { set, colliders, step, locked, signatureReset, signatureStep, signatureBail, get current() { return current; }, list: () => Object.values(RIDES) };
 })();

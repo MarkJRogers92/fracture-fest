@@ -148,6 +148,10 @@ const OverdriveUI=(()=>{
       <small>${Overdrive.tiers[c.tier]||'Service'}</small>
       <strong>${c.name}</strong>${c.desc}${c.evolution?'<i class="od-evo">★ II · '+c.evolution+'</i>':''}
       ${c.link?'<em>⚡ '+c.link+'</em>':''}</button>`).join('');
+    const rental = Overdrive.rentalOffer(t);
+    const rentBtn = rental ? `<button id="od-rent" ${t.cash < rental.price || t.rentalRide === rental.ride ? 'disabled' : ''}><span><strong>Ride rental · ${typeof Vehicles!=='undefined'?Vehicles.list().find(r=>r.id===rental.ride)?.name||rental.ride:rental.ride}</strong>Swap off the cart for the next stop</span><b>${t.rentalRide===rental.ride?'Rented':'$'+rental.price}</b></button>` : '';
+    const bossMod = d.boss ? Overdrive.bossFx(t, n) : null;
+    const bossTag = bossMod ? `<div class="od-boss-fx"><b>${bossMod.name}</b> · ${bossMod.desc}</div>` : '';
     return `<div class="od-view">
       ${head('Overdrive / '+(n>10?'Endless · Stage '+num(n):'Stage '+num(n)+' of 10'),t.result.won?'Go endless':'Pit stop')}
       <div class="od-stats"><span><b>${t.lives} ♥</b> left</span><span><b>$${t.cash}</b> cash</span><span><b>${fmt(t.total)}</b> pts</span></div>
@@ -156,7 +160,9 @@ const OverdriveUI=(()=>{
       ${badges(t)}
       ${stock?`<div class="od-sub">Perk shop <span role="status">${message||(t.rules>=4&&n===2?'★ Upgrade after 2 clears':'Select a perk to buy')}</span></div><div class="od-stock">${stock}</div>`:''}
       ${e?`<button id="od-event" ${e.disabled||e.taken?'disabled':''}><span><strong>${e.title}</strong>${e.desc}</span><b>${e.taken?'Taken':'Accept'}</b></button>`:''}
+      ${rentBtn}
       <div class="od-sub">${d.boss?'Boss challenge':'Pick a route'} <span>Miss costs 1 life</span></div>
+      ${bossTag}
       <div class="od-options">${d.dest.map((stop,i)=>{
         const [course,id]=stop;
         return `<button data-od-route="${i}" ${i||d.ults.length?'':'data-pad-default'}>${picture(course)}
@@ -265,9 +271,11 @@ const OverdriveUI=(()=>{
   .od-item em{color:#f9d36d;display:block;border-top:1px dashed #fff6;margin-top:5px;padding-top:5px}
   #circuit .od-view button:disabled{cursor:default;filter:saturate(.45);opacity:.7}
   .od-view button:enabled:hover{box-shadow:inset 0 0 0 2px #fff;filter:brightness(1.16)}
-  #od-event{--ink:#ffa0bd;--bg:#6a284f;display:flex;margin:9px 0 0;width:100%;align-items:center;justify-content:space-between;gap:12px;padding:8px 13px}
-  #od-event strong{margin:0}
-  #od-event b{font:14px Bungee,system-ui;color:var(--ink)}
+  #od-event,#od-rent{--ink:#ffa0bd;--bg:#6a284f;display:flex;margin:9px 0 0;width:100%;align-items:center;justify-content:space-between;gap:12px;padding:8px 13px}
+  #od-rent{--ink:#7df2db;--bg:#164a52}
+  #od-event strong,#od-rent strong{margin:0}
+  #od-event b,#od-rent b{font:14px Bungee,system-ui;color:var(--ink)}
+  .od-boss-fx{margin:0 0 8px;padding:6px 10px;border-radius:7px;background:#3a1c42;border:1px solid #ff8fae;color:#ffe6ef;font:700 12px/1.3 Inter,system-ui}
   .od-options button{--ink:#d9ff50;--bg:#31442b;display:flex;gap:12px;align-items:center;padding:0;overflow:hidden}
   .od-options button:last-child{--ink:#ff9db8;--bg:#592850}
   .od-options button:only-child{grid-column:1/-1}

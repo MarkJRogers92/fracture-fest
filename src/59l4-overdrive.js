@@ -678,8 +678,39 @@ const Overdrive=(()=>{
     t.saved=false;t.hand=null;t.result=null;
     return true;
   }
+  const BOSS_FX = {
+    lockdown: ['Security Lockdown', 'Crosswind + tighter bail window', { wind: 2.4 }],
+    rush: ['Black Friday Rush', '1.15× launch speed · extra scatter', { speed: 1.15 }],
+    codeblue: ['Code Blue', 'Heavier gravity · +50% fracture pts', { grav: 1.22, frac: 1.5 }],
+  };
+  const BOSS_FX_KEYS = Object.keys(BOSS_FX);
+  const RENTAL_RIDES = ['wheelchair', 'wagon', 'chair', 'gurney'];
+  function bossFx(t, stage = t?.stops?.length) {
+    if (!t || !stage || stage % 5 !== 0) return null;
+    const rng = seededRandom((t.seed || '') + ':bossfx:' + stage);
+    const id = BOSS_FX_KEYS[Math.floor(rng() * BOSS_FX_KEYS.length)];
+    const [name, desc, mod] = BOSS_FX[id];
+    return { id, name, desc, mod };
+  }
+  function rentalOffer(t) {
+    const stage = (t?.stops?.length || 0) + 1;
+    if (!t || stage < 3) return null;
+    const rng = seededRandom((t.seed || '') + ':ride:' + stage);
+    const ride = RENTAL_RIDES[Math.floor(rng() * RENTAL_RIDES.length)];
+    return { ride, price: 3 };
+  }
+  function rentRide(t) {
+    const offer = rentalOffer(t);
+    if (!offer || t.cash < offer.price || t.rentalRide === offer.ride) return false;
+    t.cash -= offer.price;
+    t.rentalRide = offer.ride;
+    save(t);
+    return offer.ride;
+  }
+
   const inventory=t=>t.coupon?[...t.perks,'coupon']:t.perks;
   return {begin,shared,stats,loadout,legendary:expandedPairs,specialsFor,presets,ultimates,achieved,bonuses,tip,goals,finish,deal,buy,take,choose,progress,pay,reward,record,hasSave,clearResume,resume,unlocks,perks,tiers,
+    BOSS_FX, bossFx, rentalOffer, rentRide,
     perk:cardFor,names:t=>inventory(t).map(id=>perks[id][0]).join(' · '),
     manifest:t=>{
       const {active,items}=loadout(t);

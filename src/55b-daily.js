@@ -5,7 +5,14 @@
 const Daily = (() => {
   const STORE_KEY = 'ff-daily-v1';
   // Rough course medians with no mutators, from the balance harness (charge 0.9, perfect bail).
-  const BASE_TARGET = { plaza: 26000, 'loading-dock': 26000, skatepark: 22000, garage: 38000, carwash: 17000, mall: 45000, airport: 55000 };
+  const BASE_TARGET = {
+    plaza: 26000, 'loading-dock': 26000, skatepark: 22000, garage: 38000, carwash: 17000, mall: 45000, airport: 55000,
+    putt: 28000, midway: 32000, royal: 34000, cinema: 30000, picnic: 24000, splash: 26000,
+    site: 32000, studio: 30000, village: 28000, funeral: 22000, wedding: 28000,
+    superstore: 34000, court: 26000, cruise: 30000, ramp: 32000,
+  };
+  const NEW_TARGETS_FROM = '2026-12-15';
+  const LEGACY_COURSES = new Set(['plaza', 'loading-dock', 'skatepark', 'garage', 'carwash', 'mall', 'airport']);
   const JOINED = { mall: '2026-12-12' };
   const MUT_FACTOR = { moon: 1.35, rocket: 1.1, bouncy: 1.2, glass: 1.25 };
   const SHIFT_NAMES = ['Graveyard Shift', 'Double Shift', 'Swing Shift', 'Early Bird', 'Overtime', 'Holiday Cover', 'Short-Staffed', 'Full Moon Rota'];
@@ -25,8 +32,8 @@ const Daily = (() => {
     while (mutators.length < count) mutators.push(pool.splice(Math.floor(r() * pool.length), 1)[0]);
     mutators.sort((a, b) => Mutators.ORDER.indexOf(a) - Mutators.ORDER.indexOf(b));
     const factor = mutators.reduce((f, id) => f * (MUT_FACTOR[id] ?? 1), 1);
-    // Keep completed weeks comparable when the airport target changes.
-    const base = course === 'airport' && date < '2026-12-14' ? 25000 : BASE_TARGET[course];
+    // Keep completed weeks comparable when course targets are calibrated.
+    const base = course === 'airport' && date < '2026-12-14' ? 25000 : (!LEGACY_COURSES.has(course) && date < NEW_TARGETS_FROM ? 25000 : BASE_TARGET[course]);
     const target = Math.round(((base ?? 25000) * factor * (0.95 + r() * 0.2)) / 500) * 500;
     return { date, course, mutators, target, name: SHIFT_NAMES[Math.floor(r() * SHIFT_NAMES.length)] };
   }

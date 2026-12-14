@@ -160,6 +160,8 @@ const Career = (() => {
       select(button.dataset.contract);
       preview();
       render(root);
+      const startBtn = $('startbtn');
+      if (startBtn && byId[selected]) startBtn.setAttribute('aria-label', `Start contract: ${byId[selected].name}`);
       root.querySelector(`[data-contract="${selected}"]`)?.focus({ preventScroll: true });
     };
   }

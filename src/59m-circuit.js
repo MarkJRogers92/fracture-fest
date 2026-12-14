@@ -231,12 +231,12 @@ const Circuit = (() => {
     }
     else if(b.dataset.odRoute!==undefined){
       if(Overdrive.choose(t,Number(b.dataset.odRoute)))driveLaunch(t);
-    }else if(b.dataset.odBuy||b.id==='od-event'){
-      const shop=b.dataset.odBuy,ok=shop?Overdrive.buy(t,shop):Overdrive.take(t);
+    }else if(b.dataset.odBuy||b.id==='od-event'||b.id==='od-rent'){
+      const shop=b.dataset.odBuy,rent=b.id==='od-rent',ok=rent?Overdrive.rentRide(t):shop?Overdrive.buy(t,shop):Overdrive.take(t);
       if(!ok){UI.sound('deny');return}
       UI.sound('step');
       const scroll=modal.scrollTop;
-      pit(shop?'Purchased · '+b.querySelector('strong').textContent:'Deal accepted');
+      pit(rent?'Rented ride · '+ok:shop?'Purchased · '+b.querySelector('strong').textContent:'Deal accepted');
       modal.scrollTop=scroll;
       if(overdrive()){
         $('report').querySelector('.od-report').outerHTML=OverdriveUI.report(t,result);
@@ -337,7 +337,7 @@ const Circuit = (() => {
   function launch() {
     result = null;
     Mutators.force(trip.mods);
-    chooseRide(route().ride, false);
+    chooseRide((overdrive() && route().rentalRide) || route().ride, false);
     chooseCourse(stop(index()).id, true, false);
     showLayer('title', false);
     startRun();

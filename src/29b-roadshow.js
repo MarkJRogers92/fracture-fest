@@ -54,7 +54,8 @@ const Roadshow=(()=>{
       }
       speckle(g,w,h,17000,['#ffffe128','#11061832'],1,3);
     });
-    addStatic(xf(new THREE.PlaneGeometry(28,60),0,0,-2,-Math.PI/2),std(0xffffff,.69,0,{map:floorMap}),{cast:false});
+    const floorRough = (id==='splash'||id==='cruise') ? PBR.wetSheen : (id==='royal'||id==='cinema'||id==='funeral'||id==='court'||id==='wedding') ? PBR.polishedTile : null;
+    addStatic(xf(new THREE.PlaneGeometry(28,60),0,0,-2,-Math.PI/2),std(0xffffff,floorRough?0.78:0.69,0,{map:floorMap, ...(floorRough?{roughnessMap:floorRough,bumpMap:floorRough,bumpScale:0.014,envMapIntensity:0.92}:{})}),{cast:false});
     staticBox(0,-.3,-2,14,.3,30,turf);
     parkSurface(-3.5,3.5,-30,-3,4,81,(_,z)=>height(z),std(0xffffff,.64,.04,{map:makeTex(512,2048,(g,w,h)=>{
       g.fillStyle=venue?venue.track:lanes?'#193756':'#37465c';g.fillRect(0,0,w,h);

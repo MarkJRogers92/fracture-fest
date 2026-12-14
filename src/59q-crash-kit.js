@@ -238,6 +238,9 @@ const CrashKit = (() => {
       else if (ev.kind === 'wheel') fly(ev.part==='leftCaster'?secondWheel:wheel,ev,time-ev.time);
     }
   }
-  function reset() { live.length = 0; draw(); }
-  return { bind, impact, soak, clang, draw, reset, wave, get events() { return live.slice(); } };
+  let carried = [];
+  function carry() { carried = live.filter(e => e.kind === 'scuff').map(e => ({ ...e, time: -1 })); }
+  function clearCarry() { carried = []; }
+  function reset() { live.length = 0; if (carried.length) live.push(...carried); draw(); }
+  return { bind, impact, soak, clang, draw, reset, carry, clearCarry, wave, get events() { return live.slice(); } };
 })();
