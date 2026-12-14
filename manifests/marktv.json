@@ -1,0 +1,68 @@
+{
+ "project": "marktv",
+ "assets": [
+  {
+   "slug": "mtv-crt-tv",
+   "prompt": "Realistic detailed retro prop, single object, high quality PBR. A 1980s console CRT television with a wood-grain cabinet, curved glass screen, silver channel dials and a rabbit-ear antenna on top.",
+   "polycount": 30000
+  },
+  {
+   "slug": "mtv-vcr",
+   "prompt": "Realistic detailed retro prop, single object, high quality PBR. A 1990s black VHS video cassette recorder with a front loading slot, rows of buttons and a green LED clock display.",
+   "polycount": 30000
+  },
+  {
+   "slug": "mtv-vhs-tape",
+   "prompt": "Realistic detailed retro prop, single object, high quality PBR. A black VHS video cassette tape half pulled out of a worn white cardboard rental sleeve.",
+   "polycount": 30000
+  },
+  {
+   "slug": "mtv-remote",
+   "prompt": "Realistic detailed retro prop, single object, high quality PBR. A chunky 1990s black TV remote control with rubbery colored buttons and a big red power button.",
+   "polycount": 30000
+  },
+  {
+   "slug": "mtv-studio-camera",
+   "prompt": "Realistic detailed retro prop, single object, high quality PBR. A vintage 1970s television studio broadcast camera on a wheeled pedestal dolly, with a big zoom lens, side handles and a red tally light.",
+   "polycount": 30000
+  },
+  {
+   "slug": "mtv-broadcast-tower",
+   "prompt": "Realistic detailed retro prop, single object, high quality PBR. A tall red and white steel lattice television broadcast transmission tower with antenna arrays and red aviation warning lights.",
+   "polycount": 30000
+  },
+  {
+   "slug": "mtv-news-desk",
+   "prompt": "Realistic detailed retro prop, single object, high quality PBR. A 1990s local TV news anchor desk with a curved glossy blue and silver front panel, chrome trim and two desk microphones.",
+   "polycount": 30000
+  },
+  {
+   "slug": "mtv-recliner",
+   "prompt": "Realistic detailed retro prop, single object, high quality PBR. A cozy worn brown corduroy 1980s recliner armchair with a crocheted afghan blanket draped over the back.",
+   "polycount": 30000
+  },
+  {
+   "slug": "mtv-popcorn",
+   "prompt": "Realistic detailed retro prop, single object, high quality PBR. A red and white striped paper movie theater popcorn bucket overflowing with buttery popcorn.",
+   "polycount": 30000
+  },
+  {
+   "slug": "mtv-film-projector",
+   "prompt": "Realistic detailed retro prop, single object, high quality PBR. A vintage 16mm film projector with two large film reels on top arms, a metal body and a lens.",
+   "polycount": 30000
+  },
+  {
+   "slug": "mtv-retro-mic",
+   "prompt": "Realistic detailed retro prop, single object, high quality PBR. A vintage chrome broadcast ribbon microphone on a desk stand, 1950s radio announcer style.",
+   "polycount": 30000
+  },
+  {
+   "slug": "mtv-night-owl",
+   "prompt": "Stylized cartoon character, full body, standing upright in a T-pose with wing-arms straight out to the sides: a friendly night owl late-night movie host with big round yellow eyes, brown feathers, a burgundy velvet smoking jacket and a black bow tie.",
+   "pose": "t-pose",
+   "polycount": 20000,
+   "rig_height": 1.3,
+   "texture_prompt": "rich warm colors, velvet jacket, soft feathers"
+  }
+ ]
+}
