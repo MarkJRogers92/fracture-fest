@@ -74,6 +74,13 @@ def copy_asset(src, dst):
             out = dst / sub / f.name.replace(f"{sub}_", "", 1)
             out.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(f, out)
+    anim = src / "animations"
+    if anim.is_dir():
+        for f in sorted(anim.rglob("*")):
+            if f.is_file() and not f.name.endswith(".part"):
+                out = dst / "animations" / f.relative_to(anim)
+                out.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(f, out)
     shutil.copy2(src / "state.json", dst / "state.json")
 
 

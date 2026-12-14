@@ -67,3 +67,8 @@ Total credits recorded on these tasks: **1455**.
 | mtv-studio-camera | textured | 30 | `marktv/mtv-studio-camera/textured/textured_model_urls.glb` | Realistic detailed retro prop, single object, high quality PBR. A vintage 1970s television studio broadcast camera on a wheeled pedestal dolly, with a big zoom lens, side handles and a red tally light. |
 | mtv-vcr | textured | 30 | `marktv/mtv-vcr/textured/textured_model_urls.glb` | Realistic detailed retro prop, single object, high quality PBR. A 1990s black VHS video cassette recorder with a front loading slot, rows of buttons and a green LED clock display. |
 | mtv-vhs-tape | textured | 30 | `marktv/mtv-vhs-tape/textured/textured_model_urls.glb` | Realistic detailed retro prop, single object, high quality PBR. A black VHS video cassette tape half pulled out of a worn white cardboard rental sleeve. |
+
+## zips
+
+| Asset | Status | Credits | Main file | Prompt |
+|---|---|---|---|---|
