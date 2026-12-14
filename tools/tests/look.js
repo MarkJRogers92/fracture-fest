@@ -215,8 +215,9 @@ async function contact(browser, errors) {
     FF.manualFrames = true;
     document.getElementById('startbtn').click(); FF.advance(0.3, 30, true);
     const c = FF.Look.debug().contacts, ride = c.list.find(e => e.name === 'ride'), t = FF.cart.translation();
-    return { count: c.count, opacity: c.opacity, ride, cart: { x: t.x, z: t.z }, ground: ride && FF.course.groundAt(ride.x, ride.z) };
+    return { count: c.count, spectators: FF.Crowd.people.length, opacity: c.opacity, ride, cart: { x: t.x, z: t.z }, ground: ride && FF.course.groundAt(ride.x, ride.z) };
   });
+  assert.equal(aim.spectators, 40, 'plaza fills the performance crowd cap without overshooting');
   assert.ok(aim.count >= 6, `plaza contacts ${aim.count}`);
   assert.equal(aim.opacity, 0.55, 'performance opacity');
   assert.ok(aim.ride, 'ride patch');

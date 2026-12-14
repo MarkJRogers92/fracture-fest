@@ -30,6 +30,7 @@ const SEEDED = {
 async function open(browser, storage, errors, options = { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 }, query = '') {
   const context = await browser.newContext(options);
   const page = await context.newPage();
+  if (process.env.CI) page.setDefaultTimeout(90000);
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
   await page.addInitScript(storage => {
@@ -64,7 +65,7 @@ async function titleButton(browser, errors) {
     if (safety) await page.evaluate(() => { document.querySelector('[data-course="plaza"]').click(); document.querySelector('[data-mode=safety]').click(); });
     assert.equal(await page.evaluate(() => FF.mode), safety ? 'safety' : 'arcade');
     assert.equal(await page.isVisible('#statsbtn'), true, `the Medical File button shows ${safety ? 'in Safety' : 'in Arcade'}`);
-    await page.click('#statsbtn', { timeout: 90000 });
+    await page.click('#statsbtn');
     assert.equal((await file(page))?.open, true, 'the button opens the Medical File');
     await page.context().close();
   }

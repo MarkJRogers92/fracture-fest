@@ -2,7 +2,8 @@
 // - The aim screen shows the panel and three slot markers in Arcade on the plaza, and nothing in Safety or on
 //   a course without slots. Tab moves between slots, ↑ / ↓ changes the prop, and the panel and the world follow.
 // - The Freight Yard and the Skyline Parkade have their own three slots and markers.
-// - A wet floor pays SLIP 'N' SLIDE for a slide across it.
+// - A wet floor pays SLIP 'N' SLIDE for a slide across it. A soft slide can stay below
+//   the damage threshold, so verify the contact with the actual Rapier floor collider.
 // - Daily Shift on a dressed course: the card names today's set, the panel is read-only, and the set is the one
 //   picked from the date.
 // - 1.18: two different props paying in one run add DOUBLE BOOKING; a prop stunt contract checks the props.
@@ -59,13 +60,26 @@ const { chromium } = require('playwright');
         }
         // the bail locks in and goes at the lip (1.31.1): ride on until the rider leaves the cart
         for (let i = 0; i < 120 && FF.G.state === 'rolling'; i++) FF.advance(1 / 60, 60, false);
-        for (let i = 0; i < 900 && FF.G.state === 'ragdoll'; i++) FF.advance(1 / 60, 60, false);
+        const wetFloors = FF.Dressing.entries.filter(e => e.pr.wet && e.body?.isEnabled()).map(e => e.body.collider(0));
+        const rider = new Set(Object.values(FF.RB).map(b => b.handle));
+        let wetContact = false;
+        for (let i = 0; i < 900 && FF.G.state === 'ragdoll'; i++) {
+          FF.advance(1 / 60, 60, false);
+          if (!wetContact) for (const floor of wetFloors) {
+            FF.world.contactPairsWith(floor, other => {
+              if (!rider.has(other.parent()?.handle)) return;
+              FF.world.contactPair(floor, other, manifold => {
+                if (manifold.numSolverContacts() > 0) wetContact = true;
+              });
+            });
+          }
+        }
         FF.key('ArrowUp', 'keyup'); FF.key('Space', 'keyup');
         const dress = FF.run.dress ? { ...FF.run.dress } : null, surfaces = [...FF.run.surfaces];
         for (let i = 0; i < 1200 && FF.G.state !== 'report'; i++) FF.advance(1 / 30, 30, false);
         const section = [...document.querySelectorAll('#report h4')].find(h => h.textContent.toUpperCase() === 'SET DRESSING');
         const contract = [...document.querySelectorAll('.stunt-contract-report li')].map(li => li.textContent.replace(/\s+/g, ' ').trim());
-        return { dress, surfaces, contract, score: FF.run.score, section: !!section, rows: [...document.querySelectorAll('#report .row.dress')].map(r => r.textContent.replace(/\s+/g, ' ').trim()), tag: document.querySelector('#report .case-venue')?.textContent.includes('Dressed set') };
+        return { dress, surfaces, wetContact, contract, score: FF.run.score, section: !!section, rows: [...document.querySelectorAll('#report .row.dress')].map(r => r.textContent.replace(/\s+/g, ' ').trim()), tag: document.querySelector('#report .case-venue')?.textContent.includes('Dressed set') };
       };
     };
     await page.evaluate(helpers);
@@ -158,7 +172,7 @@ const { chromium } = require('playwright');
 
     const wet = await page.evaluate(() => { FF.Dressing.set('plaza', { landing: 'wet', floor: 'wet', bollards: 'wet' }); startOn('arcade', 'plaza'); return playRun(0.85, 'nobail'); });
     log.push(['wet', wet.dress, wet.rows]);
-    assert.ok(wet.surfaces.includes('Wet floor'), 'rider hit the wet floor');
+    assert.ok(wet.wetContact, 'rider contacted a wet floor collider');
     assert.ok(wet.dress.slide >= 0.6 && wet.dress.slidePts >= 540, `slid and paid (${wet.dress.slide.toFixed(2)} m, ${wet.dress.slidePts})`);
     assert.ok(wet.rows.some(r => /Slip 'n' slide · \d\.\d m/.test(r)), 'report row names the slide');
 
@@ -173,6 +187,7 @@ const { chromium } = require('playwright');
 
     const empty = await page.evaluate(() => { FF.Dressing.set('plaza', { landing: 'none', floor: 'none', bollards: 'none' }); startOn('arcade', 'plaza'); return playRun(0.55, 'nobail'); });
     log.push(['empty', empty.dress, empty.surfaces]);
+    assert.equal(empty.wetContact, false, 'empty floor has no spill contact');
     assert.equal(empty.dress, null, 'an empty layout is a plain run');
     assert.ok(!empty.surfaces.some(s => /Mattress|Cart row|Wet floor|Caution sign/.test(s)), 'switched-off props never touch the rider');
     assert.equal(empty.section, false);

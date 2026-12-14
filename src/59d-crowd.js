@@ -160,7 +160,7 @@ const Crowd = (() => {
     // three rows beside the landing; a course can set its own (the mall adds two along its upper-floor balconies)
     const rows = course.crowdRows ?? [gap, gap + 0.95, gap + 1.9], rise = course.crowdRise ?? 4.5;
     for (let z = z0; z <= z1 && out.length < cap; z += 1.15) {
-      for (const sideSign of [-1, 1]) for (let row = 0; row < rows.length; row++) {
+      for (const sideSign of [-1, 1]) for (let row = 0; row < rows.length && out.length < cap; row++) {
         if (Math.random() > 0.62) continue;
         const x = sideSign * (rows[row] + rand(-0.2, 0.2)), zz = z + rand(-0.35, 0.35);
         const ref = groundAt(0, zz);

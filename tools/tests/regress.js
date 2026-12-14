@@ -49,6 +49,9 @@ async function main() {
     }
     assert.equal(cases.length, 2 * (arcade.length + courses.length) - 2);
     await page.evaluate(() => { FF.manualFrames = true; });
+    // The full venue sweep can cross midnight on CI. Keep the same calendar
+    // date from the preview through the final Daily Shift launch.
+    await page.clock.setFixedTime(new Date());
     const today = await page.evaluate(() => FF.Daily.plan());
     cases.push({ mode: 'arcade', ride: 'cart', course: today.course, daily: true });
     for (const scenario of cases) {
