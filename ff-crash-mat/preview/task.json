@@ -1,0 +1,50 @@
+{
+ "id": "01a272f2-f605-77cb-8ee8-49a2e1324370",
+ "type": "text-to-3d-preview",
+ "mode": "preview",
+ "name": "",
+ "model_type": "standard",
+ "seed": 3210738312,
+ "prompt": "Stylized cartoon video game prop, chunky toy-like proportions, clean simple shapes, bright saturated colors, single object. A thick blue foam gymnastics crash mat with a big white medical cross printed on top and fabric carry handles on the sides.",
+ "texture_prompt": "",
+ "texture_image_url": "",
+ "status": "SUCCEEDED",
+ "created_at": 1797224859301,
+ "progress": 100,
+ "started_at": 1797224859308,
+ "finished_at": 1797224887696,
+ "model_urls": {
+  "glb": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f2-f605-77cb-8ee8-49a2e1324370/output/model.glb?Expires=1797484087&Signature=PJ1zE29gjM9YBvSacUh7-Hd8vIhXDlcrX~jmfzAnCASbAvRJ4W9AQaPvGRNlBZBfiwEmP2i3KvRInR7dwD8wc-uxWn75ORpPzZn9GIuSB5oMFndwriJRVWb3ISG1jR-GrQedPgI8mdnICLWDZfsauo0OKGm3jHW66ij~r5ps4U45SY0sZT1Z4yiL6oLNjMw-B5Weoz3fV8ZVCGzXIRHj2jP7UVgHxIRxJzSxwUWNHWXlab6dZVSu7wpcdVetRi-R6mrrdqnl99GxrJMkSSgNvJDEpvEWxMiArUjwSi15oJtOsPIPRs0sleeueFhwvVvI9kWyflVcFMgT90PM04mvvg__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "fbx": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f2-f605-77cb-8ee8-49a2e1324370/output/model.fbx?Expires=1797484087&Signature=SsJsnIIfW993FHBCv~apCagD8R9Y5xgjHLfdRi7U8ID8deGjumvZ8gSyt3eg7lGDfVlhXgdbj8Nx9JOG75AHqUpeeNlWYBtLACh-YctIL3mEvE3i2imPDFPVn9OutZbHAJ~qTy3CHtGf-g8~LwGjlmTpPKMxNwoH8ahrMk4Pdq5Tz1Wyj3B0WIMkhEBuIxAHg-vfhWh~jNEFc96SWcnnELbeHkkM-2~7lbW2VCBqycMOI2ua0F-vP8JQP08ueBaxraB6PQZsGPizwYNeDQZjtjDUrMucZ6kXnOzvSF5mhszlXG5AA0JKqSGNkVsjF-toOllO3w4Ly7cN28ZO~btqMQ__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "usdz": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f2-f605-77cb-8ee8-49a2e1324370/output/model.usdz?Expires=1797484087&Signature=JDxNaWkmvMfbYjatsEBQENKxpXwzks7up1iTWmWnlGPxQscYTjN0I1pcrAfNcnzAaHCCzZzTfJvFH~nM~sXClSQkXlVZF7GoMNDLYNBApeW6OzLQF4OGNnvPthmIOZH9dCEZnv0CPBvVqiHjEUO25oxZ2aMqemxZBPQB891MF5YVxutYOMpN3ggbXoXFlkv9XrJQvYp-xs-R5g4GkMPX9kWDJrInDMCPj1CgMSRKSUo80B0G8WG15YYyPVKYfPCawJv2TyIxPMwM6YljtY5TbtYKTXrSSUboaIB6PVFI7BLk4vtl~wKIMmyfwW4gX4QPuU7tC5O2qA2qILy0XVLAMQ__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "obj": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f2-f605-77cb-8ee8-49a2e1324370/output/model.obj?Expires=1797484087&Signature=AygcmmEdJqp6AouoxIl0nunjc~e7xMEg-BM1osnS9oMGBvh7Zb4q3Z~PLxp1mANMt~hvY2pEeyk5gJ4fjyr6K7UbOYzrBG5kvTc2HtbqWwmJcFMRSn9xaz6W6nWJCX90aP6Pe6J-g~is~63Lr9HyzN6-mNMHMr7XRbzWAswqQhK4eTQECXLSDKz2O1kHFxLvyWVfDoXkgchTN2JCgs8aU-mvsOArWhJiwJhjQAhFOlDh2mbEF~I3gWOfJYNhHMDg4HFOtprFNBJsRUbJ1BuYu5mKOcid8Huh-t24YHp4~wnUgaGqd7OMKvxr8U6XsL7VVWXDqaiKFpjABJomkc~wBw__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "stl": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f2-f605-77cb-8ee8-49a2e1324370/output/model.stl?Expires=1797484087&Signature=JeJb3iLD00GwMEHhYreOWqBfhdCeSEc9SpABDXCn9W32kPTFcLyXYU1~qVyrYZf4Y6XtaWiiSSzQNJEMeGeMikRe3lUVsNnAOVfKAD4gc9B9kknrQSYHtk9yg4~8Oy3wn1NwK5NiKTX0kr~LTQgQdD6CsmAPgojh-hdbU0UPxihGhyA1WxDUzdS~varHzE0bhieg6czqJPqmdrMrPI2D8bP0wLtsrTa8J~etrXbqezgLxpDqtX8DGzPBC~DyT3zNQSeWA~cvi5H-l7Anx8y0viwv30Wi3VcmlmxVPYH7zBRu7Qh0VV1MyoXqmbKXAIvpAts7l8kdIkE0FrkmdYzFFg__&Key-Pair-Id=K1VGYTHIYLM9UM"
+ },
+ "thumbnail_url": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f2-f605-77cb-8ee8-49a2e1324370/output/preview.png?Expires=1797484087&Signature=pj9Ea17krrK5AzOXS0fRKVByRwLbjFWd7ZNEiXVI9JypdYIzuJv-bjX8J4452ej7WQp2Z8gDdGTO2cWVo-AG9XR~Plh46blyh-9PKz6PA7BSkY5ZpGHl47MNJiJhK1lhU5cUxCLIngOpygf4J5PvOiSmP13pmETlaJN~fYOnoJ~pLnpaw6j3V1MHpoEkkfgLmiDjbOxI8UCtJUk9dDuMF~4RErwQ~RD71zmKEYm0I3ZNJgUoMscudmcVXneJDmbIYrttW3hVZzaW~LXIA6wwJvDg0jdjLuuFsfmk~YA8R8Nt0gMbt7ZnHbfcmn4tj8-r9YMKhYrzt3cQLJW7RbUhLg__&Key-Pair-Id=K1VGYTHIYLM9UM",
+ "texture_urls": [],
+ "consumed_credits": 20,
+ "task_error": null,
+ "expires_at": 1797484087696,
+ "input": {
+  "ai_model": "latest",
+  "mode": "preview",
+  "prompt": "Stylized cartoon video game prop, chunky toy-like proportions, clean simple shapes, bright saturated colors, single object. A thick blue foam gymnastics crash mat with a big white medical cross printed on top and fabric carry handles on the sides.",
+  "should_remesh": true,
+  "target_polycount": 10000,
+  "topology": "triangle"
+ },
+ "output": {
+  "seed": 3210738312,
+  "model_urls": {
+   "fbx": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f2-f605-77cb-8ee8-49a2e1324370/output/model.fbx?Expires=1797484087&Signature=SsJsnIIfW993FHBCv~apCagD8R9Y5xgjHLfdRi7U8ID8deGjumvZ8gSyt3eg7lGDfVlhXgdbj8Nx9JOG75AHqUpeeNlWYBtLACh-YctIL3mEvE3i2imPDFPVn9OutZbHAJ~qTy3CHtGf-g8~LwGjlmTpPKMxNwoH8ahrMk4Pdq5Tz1Wyj3B0WIMkhEBuIxAHg-vfhWh~jNEFc96SWcnnELbeHkkM-2~7lbW2VCBqycMOI2ua0F-vP8JQP08ueBaxraB6PQZsGPizwYNeDQZjtjDUrMucZ6kXnOzvSF5mhszlXG5AA0JKqSGNkVsjF-toOllO3w4Ly7cN28ZO~btqMQ__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "glb": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f2-f605-77cb-8ee8-49a2e1324370/output/model.glb?Expires=1797484087&Signature=PJ1zE29gjM9YBvSacUh7-Hd8vIhXDlcrX~jmfzAnCASbAvRJ4W9AQaPvGRNlBZBfiwEmP2i3KvRInR7dwD8wc-uxWn75ORpPzZn9GIuSB5oMFndwriJRVWb3ISG1jR-GrQedPgI8mdnICLWDZfsauo0OKGm3jHW66ij~r5ps4U45SY0sZT1Z4yiL6oLNjMw-B5Weoz3fV8ZVCGzXIRHj2jP7UVgHxIRxJzSxwUWNHWXlab6dZVSu7wpcdVetRi-R6mrrdqnl99GxrJMkSSgNvJDEpvEWxMiArUjwSi15oJtOsPIPRs0sleeueFhwvVvI9kWyflVcFMgT90PM04mvvg__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "obj": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f2-f605-77cb-8ee8-49a2e1324370/output/model.obj?Expires=1797484087&Signature=AygcmmEdJqp6AouoxIl0nunjc~e7xMEg-BM1osnS9oMGBvh7Zb4q3Z~PLxp1mANMt~hvY2pEeyk5gJ4fjyr6K7UbOYzrBG5kvTc2HtbqWwmJcFMRSn9xaz6W6nWJCX90aP6Pe6J-g~is~63Lr9HyzN6-mNMHMr7XRbzWAswqQhK4eTQECXLSDKz2O1kHFxLvyWVfDoXkgchTN2JCgs8aU-mvsOArWhJiwJhjQAhFOlDh2mbEF~I3gWOfJYNhHMDg4HFOtprFNBJsRUbJ1BuYu5mKOcid8Huh-t24YHp4~wnUgaGqd7OMKvxr8U6XsL7VVWXDqaiKFpjABJomkc~wBw__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "stl": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f2-f605-77cb-8ee8-49a2e1324370/output/model.stl?Expires=1797484087&Signature=JeJb3iLD00GwMEHhYreOWqBfhdCeSEc9SpABDXCn9W32kPTFcLyXYU1~qVyrYZf4Y6XtaWiiSSzQNJEMeGeMikRe3lUVsNnAOVfKAD4gc9B9kknrQSYHtk9yg4~8Oy3wn1NwK5NiKTX0kr~LTQgQdD6CsmAPgojh-hdbU0UPxihGhyA1WxDUzdS~varHzE0bhieg6czqJPqmdrMrPI2D8bP0wLtsrTa8J~etrXbqezgLxpDqtX8DGzPBC~DyT3zNQSeWA~cvi5H-l7Anx8y0viwv30Wi3VcmlmxVPYH7zBRu7Qh0VV1MyoXqmbKXAIvpAts7l8kdIkE0FrkmdYzFFg__&Key-Pair-Id=K1VGYTHIYLM9UM",
+   "usdz": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f2-f605-77cb-8ee8-49a2e1324370/output/model.usdz?Expires=1797484087&Signature=JDxNaWkmvMfbYjatsEBQENKxpXwzks7up1iTWmWnlGPxQscYTjN0I1pcrAfNcnzAaHCCzZzTfJvFH~nM~sXClSQkXlVZF7GoMNDLYNBApeW6OzLQF4OGNnvPthmIOZH9dCEZnv0CPBvVqiHjEUO25oxZ2aMqemxZBPQB891MF5YVxutYOMpN3ggbXoXFlkv9XrJQvYp-xs-R5g4GkMPX9kWDJrInDMCPj1CgMSRKSUo80B0G8WG15YYyPVKYfPCawJv2TyIxPMwM6YljtY5TbtYKTXrSSUboaIB6PVFI7BLk4vtl~wKIMmyfwW4gX4QPuU7tC5O2qA2qILy0XVLAMQ__&Key-Pair-Id=K1VGYTHIYLM9UM"
+  },
+  "thumbnail_url": "https://assets.meshy.ai/d56eac35-a44e-4f5a-9334-1fa07a94318b/tasks/01a272f2-f605-77cb-8ee8-49a2e1324370/output/preview.png?Expires=1797484087&Signature=pj9Ea17krrK5AzOXS0fRKVByRwLbjFWd7ZNEiXVI9JypdYIzuJv-bjX8J4452ej7WQp2Z8gDdGTO2cWVo-AG9XR~Plh46blyh-9PKz6PA7BSkY5ZpGHl47MNJiJhK1lhU5cUxCLIngOpygf4J5PvOiSmP13pmETlaJN~fYOnoJ~pLnpaw6j3V1MHpoEkkfgLmiDjbOxI8UCtJUk9dDuMF~4RErwQ~RD71zmKEYm0I3ZNJgUoMscudmcVXneJDmbIYrttW3hVZzaW~LXIA6wwJvDg0jdjLuuFsfmk~YA8R8Nt0gMbt7ZnHbfcmn4tj8-r9YMKhYrzt3cQLJW7RbUhLg__&Key-Pair-Id=K1VGYTHIYLM9UM",
+  "alpha_thumbnail_url": null,
+  "texture_urls": [],
+  "face_count": 10000
+ }
+}
