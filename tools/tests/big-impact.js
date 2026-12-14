@@ -89,6 +89,30 @@ const { chromium } = require('playwright');
         out.chair.push({ride:Vehicles.current.id,idle,charged,movement,huck:FF.run.huck,air:point()});
         quit();
       }
+      // The whole pile can be closer than a shoulder-width to the
+      // chest. Check both the live camera and the saved chase view.
+      start('midway','wagon');
+      FF.key('Space'); step(.5); FF.key('Space','keyup');
+      const cue=document.getElementById('huckCue');
+      let nearest=Infinity, samples=0;
+      for(let i=0; i<1800 && G.state!=='report'; i++){
+        if(G.state==='rolling' && !cue.hidden && !cue.classList.contains('bail-soon')){
+          FF.key('Space'); FF.key('Space','keyup');
+        }
+        step(1/60);
+        if(G.state==='ragdoll'){
+          nearest=Math.min(nearest,FF.camera.position.distanceTo(RV.chest.g.position));
+          samples++;
+        }
+      }
+      out.pile={nearest,samples,hit:FF.run.surfaces.has('Prize block'),finished:G.state==='report'};
+      click('replaybtn'); click('replay-reel');
+      out.pile.replay=Infinity;
+      for(let i=0;i<=60;i++){
+        Replay.seek(Replay.span[1]*i/60);
+        out.pile.replay=Math.min(out.pile.replay,FF.camera.position.distanceTo(RV.chest.g.position));
+      }
+      Replay.close(); click('againbtn'); step(.25); quit();
       start('mall');
       const target = kind=>Destruction.info().targets.find(t=>t.kind===kind);
       function crash(kind,speed) {
@@ -176,6 +200,8 @@ const { chromium } = require('playwright');
       assert.deepEqual(chair.charged,chair.idle,'animated wind-up cannot reposition the physical rider');
     }
     assert.deepEqual(data.chair[0].air,data.chair[1].air,'waiting in aim cannot change the office chair launch');
+    assert.ok(data.pile.finished && data.pile.hit && data.pile.samples>20,JSON.stringify(data.pile));
+    assert.ok(data.pile.nearest>1.4 && data.pile.replay>1.4,'camera inside the prize pile '+JSON.stringify(data.pile));
     assert.deepEqual(data.pivot.middle,data.pivot.again);
     assert.ok(Math.abs(data.pivot.middle.pivot-data.pivot.beginning.pivot)>.005,'wagon pivot is recorded');
     for (const e of [data.table,data.display]) {

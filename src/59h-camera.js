@@ -165,6 +165,7 @@ function chaseCrowded(chest, direction, distance, near) {
 const chaseDirection = new THREE.Vector3(), chaseLook = new THREE.Vector3();
 const chaseSide = new THREE.Vector3(), candidateSide = new THREE.Vector3();
 const chaseTurns = [Math.PI / 3, -Math.PI / 3, Math.PI / 2, -Math.PI / 2, Math.PI];
+const trailingTurns = [0, ...chaseTurns], chaseProbe = new THREE.Vector3();
 
 // Look around the obstacle when pulling straight in would put the lens inside the rider.
 // Keep an already clear shoulder until the original view has enough room to return.
@@ -184,25 +185,42 @@ function chooseChaseView(chest, direction, length) {
     G.chaseSide = false;
     return direct;
   }
-  function roomAlong(side) {
-    const room = Math.min(sideReach, chaseReach(chest, side, sideReach + CHASE_GAP) - CHASE_GAP);
+  function roomAlong(side, contact) {
+    // During a pile-up, allow loose props right at the point of impact.
+    // Walls and the floor still block the entire path from the chest.
+    if (contact && world.castRay(new RAPIER.Ray(chest, side), contact, true, undefined, groups(0xffff, GRP.WORLD))) return 0;
+    const from = contact ? chaseProbe.copy(chest).addScaledVector(side, contact) : chest;
+    const room = Math.min(sideReach, contact + chaseReach(from, side, sideReach + CHASE_GAP - contact) - CHASE_GAP);
     if (room < 2 || chest.y + side.y * room < groundAt(chest.x + side.x * room, chest.z + side.z * room) + 0.45) return 0;
     if (checkEdges && chaseCrowded(chest, side, room, CHASE_CROWD)) return 0;
     return room;
   }
-  if (G.chaseSide) {
-    const room = roomAlong(chaseSide);
-    if (room) return room;
+  function shoulder(yaw, rise, contact = 0) {
+    if (G.chaseSide) {
+      const room = roomAlong(chaseSide, contact);
+      if (room) return room;
+    }
+    for (const turn of contact ? trailingTurns : chaseTurns) {
+      candidateSide.set(Math.sin(yaw + turn), rise, Math.cos(yaw + turn)).normalize();
+      const room = roomAlong(candidateSide, contact);
+      if (room) {
+        chaseSide.copy(candidateSide);
+        G.chaseSide = true;
+        return room;
+      }
+    }
+    return 0;
   }
   const yaw = Math.atan2(direction.x, direction.z);
-  for (const turn of chaseTurns) {
-    candidateSide.set(Math.sin(yaw + turn), 0.72, Math.cos(yaw + turn)).normalize();
-    const room = roomAlong(candidateSide);
-    if (room) {
-      chaseSide.copy(candidateSide);
-      G.chaseSide = true;
-      return room;
-    }
+  const side = shoulder(yaw, .72);
+  if (side) return side;
+  // A stack of prizes can block every shoulder at once. Try looking
+  // down from behind the rider before pulling the lens inside the body.
+  if (direct < 2 && G.state === 'ragdoll') {
+    const v = RB.chest.linvel();
+    const trail = Math.hypot(v.x, v.z) > 1 ? Math.atan2(-v.x, -v.z) : yaw;
+    const above = shoulder(trail, 1.25, Math.min(1.25, sideReach * .48));
+    if (above) return above;
   }
   G.chaseSide = false;
   G.chaseStuck = !roomy;
