@@ -210,6 +210,9 @@ async function bevels(browser, errors) {
 
 async function contact(browser, errors) {
   const page = await open(browser, seed(), errors, undefined, '?nointro&balanceSeed=contact');
+  // The guard streams in independently. Compare two populated aim frames
+  // so a late guard arrival cannot add a single patch to just the second count.
+  await page.waitForFunction(() => FF.Guard.visible, null, { timeout: 120000 });
   // at aim on the plaza: patches for the rider, the ride and the props, the ride's flat on the ground under the cart
   const aim = await page.evaluate(() => {
     FF.manualFrames = true;
@@ -262,7 +265,13 @@ async function contact(browser, errors) {
   await page.evaluate(() => FF.key('Escape'));
   const first = aim.count;
   for (const round of [1, 2]) for (const id of [...COURSES.slice(1), 'plaza']) await goCourse(page, id);
-  const again = await page.evaluate(() => { FF.chooseRide('cart'); FF.advance(1 / 30, 30, false); return FF.Look.debug().contacts.count; });
+  const again = await page.evaluate(() => {
+    FF.chooseRide('cart');
+    document.getElementById('startbtn').click();
+    FF.advance(0.3, 30, true);
+    if (FF.G.state !== 'aim' || !FF.Guard.visible) throw Error('Incomplete scene after returning to plaza');
+    return FF.Look.debug().contacts.count;
+  });
   assert.equal(again, first, `plaza contacts after two rounds: ${again}, first ${first}`);
   console.log(`  plaza ${first} contacts, ride patch ${runInfo.worst.toFixed(3)} m off at worst, 1 draw call`);
   await page.context().close();

@@ -92,13 +92,18 @@ function streamTimings(file) {
     await page.selectOption('#replay-speed', '1');
     await page.selectOption('#replay-format', 'portrait');
     await page.locator('#replay-clip').evaluate(el => el.click());
-    await page.waitForFunction(() => document.getElementById('replay-clip').textContent === 'Stop & save', null, { timeout: 180000 });
-    const partialDownload = page.waitForEvent('download');
-    await page.evaluate(() => new Promise(resolve => setTimeout(() => {
-      document.getElementById('replay-clip').click();
-      document.getElementById('replay-clip').click(); // Repeat gesture while the recorder finalizes.
-      resolve();
-    }, 1000)));
+    // Schedule Stop from the actual recording clock. Two Playwright
+    // round trips can consume a short highlight on a busy WebGL worker.
+    const partialDownload = page.waitForEvent('download', { timeout: 180000 });
+    await page.waitForFunction(() => {
+      const button = document.getElementById('replay-clip');
+      if (button.textContent !== 'Stop & save') return false;
+      const [elapsed, duration] = document.getElementById('replay-clock').textContent.split('/').map(parseFloat);
+      if (!(duration > 1 && elapsed >= duration / 2)) return false;
+      button.click();
+      button.click(); // Repeat gesture while the recorder finalizes.
+      return true;
+    }, null, { timeout: 180000, polling: 25 });
     const partial = await partialDownload;
     const portraitFile = 'portrait.' + partial.suggestedFilename().split('.').pop();
     await partial.saveAs(portraitFile);
@@ -107,7 +112,7 @@ function streamTimings(file) {
     assert.ok(partialStreams.some(s => s.codec_type === 'audio'), 'portrait clip contains game audio');
     assert.deepEqual([portrait.width, portrait.height], [720, 1280]);
     await page.selectOption('#replay-format', 'view');
-    assert.ok(partialStreams.every(s => s.end > 0.5 && s.end < range - 0.1), 'Stop & save produces a playable partial clip');
+    assert.ok(partialStreams.every(s => s.end > 0.5 && s.end < range - 0.1), `Stop & save for a ${range}s selection produced ${partialStreams.map(s => s.codec_type + '=' + s.end).join(', ')}`);
     assert.ok(await tracksReleased());
 
     await page.evaluate(() => {
