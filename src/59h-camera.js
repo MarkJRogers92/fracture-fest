@@ -99,7 +99,7 @@ function updateSeeThrough(dt) {
     }
   }
 }
-const _textNdc = new THREE.Vector3();
+const _textNdc = new THREE.Vector3(), _textView = new THREE.Vector3();
 // Is there a clear line from p along the unit direction for reach metres? Colliders other than the rider's
 // block it, and so do the drawn course and cart: buildings, walls and trim are drawn without colliders. The drawn
 // check runs from the far end back to p, since a wall is only solid from the side it is drawn on.
@@ -573,9 +573,10 @@ function updateCamera(dt) {
   limitBackWall(camera.position);
   camera.lookAt(chaseLook);
   if (Math.abs(camera.fov - C.fov) > 0.01) { camera.fov = C.fov; camera.updateProjectionMatrix(); }
+  // HUD projections also need the new orientation on the first frame of a camera cut.
+  camera.updateMatrixWorld();
   if (G.state === 'ragdoll' && Aerial.airborne() && !cut) {
     // how far past a comfortable edge the rider sits (the bottom edge leaves room for the air panel)
-    camera.updateMatrixWorld();
     const p = riderCenter(_v).project(camera);
     // (a portrait phone's card sits higher up its tall screen, over the lower third)
     const floor = camera.aspect < 0.85 ? -0.22 : -0.4;

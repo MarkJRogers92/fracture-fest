@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fracture Fest</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2315233a'/%3E%3Cpath fill='%23ffca32' d='M15 3h11l-9 11h8L7 30l5-12H5z'/%3E%3C/svg%3E">
-<meta name="application-version" content="2.9.0">
+<meta name="application-version" content="2.9.1">
 <meta name="claude:search" content="Fracture Fest is a 3D ragdoll physics crash game: launch a shopping cart or a hospital wheelchair down stairs, ramps, a parking garage and a car wash, bail at the edge and score points for every bruise and broken bone. It has a Crash Arcade with combos, air tricks, mutators and a daily challenge, and Safety Trials where you brake and brace to land softly. Cartoon city courses with an X-ray hit camera and an ER report card. Similar to stair-dismount and ragdoll stunt games.">
 <script>
   let reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1343,6 +1343,35 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
   #hud:has(#hint:not(.fade-out):not(:empty)) #air-panel {
     bottom:max(126px,calc(var(--flight-hint-top,180px) + 14px));
   }
+}
+/* Get out of the way immediately, then restore the card gently after the crossing. */
+#hud #air-panel{transition:opacity .12s}
+#hud #air-panel.dodge{opacity:.14;transition:none}
+.reduce-motion #hud #air-panel{transition:none}
+@media(pointer:coarse) and (orientation:landscape) and (max-height:520px) {
+  #hud #air-panel,#hud:has(#hint:not(.fade-out):not(:empty)) #air-panel {
+    left:max(14px,env(safe-area-inset-left));top:116px;bottom:auto;transform:none;width:196px;padding:5px 7px;
+  }
+  #hud #air-keys{display:grid;grid-template-columns:1fr 1fr;gap:2px 4px;margin-top:3px}
+  #hud #air-keys span{justify-content:center;padding:1px 2px}
+  #hud #air-keys kbd{min-width:15px;padding:0 3px}
+  /* Leave room for two lines even when the landing call is short. */
+  #hud #air-call{min-height:calc(2.4em + 4px);margin-top:3px;padding:2px 4px;display:flex;align-items:center;justify-content:center}
+  #hud:not(.safety-hud) #hint:has(.air-sub){bottom:max(18px,env(safe-area-inset-bottom));width:calc(100vw - 368px)}
+}
+@media(pointer:coarse) and (orientation:landscape) and (max-height:350px) {
+  #hud #air-panel,#hud:has(#hint:not(.fade-out):not(:empty)) #air-panel{top:88px}
+  #hud:not(.hidden)~#settingsbtn{top:46px}
+  #logo{top:10px;font-size:14px}
+  #logo small{font-size:8px}
+}
+@media(pointer:coarse) and (orientation:landscape) and (max-width:620px) {
+  #hud:not(.safety-hud) #hint:has(#bail-meter){bottom:18px;width:calc(100vw - 368px)}
+  #hud #hint .air-sub{font-size:12px}
+  #cctv{bottom:96px;width:23vw}
+  #hud #air-panel,#hud:has(#hint:not(.fade-out):not(:empty)) #air-panel{width:clamp(162px,29vw,196px)}
+  #hud #pop.show{font-size:20px;max-width:34vw}
+  #hud #pop.show small{font-size:11px}
 }
 #title #practice-links{display:flex;align-items:stretch;gap:8px;flex-wrap:wrap}
 #title #practice-links button,#title #practice-open{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 12px;border:1px solid #7386a1;border-radius:8px;color:white;background:#192b42;font:800 14px/1.2 Inter,sans-serif}

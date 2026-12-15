@@ -36,6 +36,15 @@ const Aerial = (() => {
   let timeLeft = capacity, started = -Infinity, contacted = -Infinity, yaw = 0, spotted = false;
   let slowArmed = false, flew = false, landIn = Infinity;
   const airPanel = $('air-panel'), airMeter = $('air-meter'), airMode = $('air-mode'), airKeys = $('air-keys'), airCall = $('air-call');
+  // The flight hint can move the card even when the card's own size stays the same.
+  let panelRect = null;
+  const invalidatePanel = () => { panelRect = null; };
+  const panelSize = new ResizeObserver(invalidatePanel);
+  panelSize.observe(airPanel);
+  const hint = $('hint');
+  panelSize.observe(hint);
+  let hintFaded = false;
+  addEventListener('resize', invalidatePanel);
   const keyChips = {};
   let keysFor = '';
 
@@ -79,6 +88,7 @@ const Aerial = (() => {
     marker.visible = false; arc.visible = false;
     steerAx = steerAz = steerFor = 0;
     airPanel.hidden = true;
+    airPanel.classList.remove('dodge'); Dodge.reset(airPanel); invalidatePanel();
     spotted = false;
   }
 
@@ -297,34 +307,43 @@ const Aerial = (() => {
 
   function draw(dt, showGuide, xray) {
     const live = G.state === 'ragdoll' && air.airborne;
-    airPanel.hidden = !live || xray;
+    const hide = !live || xray;
+    if (airPanel.hidden !== hide) {
+      airPanel.hidden = hide;
+      invalidatePanel();
+      if (hide) airPanel.classList.remove('dodge');
+    }
     if (live) {
       airMeter.style.setProperty('--air', air.reserve.toFixed(3));
-      airMode.textContent = air.flail ? (air.lean > 0.3 ? 'Front flip!' : air.lean < -0.3 ? 'Back flip!' : Math.abs(air.side) > 0.3 ? 'Barrel roll!' : 'Flailing') :
-        air.tip ? (air.lean < 0 ? 'Tipping back' : 'Tipping forward') : air.brace ? 'Braced' : air.steer ? 'Steering' : air.reserve > 0 ? (isSafety() ? 'Air control' : 'Air time') : 'Air control spent';
+      setHudText(airMode, air.flail ? (air.lean > 0.3 ? 'Front flip!' : air.lean < -0.3 ? 'Back flip!' : Math.abs(air.side) > 0.3 ? 'Barrel roll!' : 'Flailing') :
+        air.tip ? (air.lean < 0 ? 'Tipping back' : 'Tipping forward') : air.brace ? 'Braced' : air.steer ? 'Steering' : air.reserve > 0 ? (isSafety() ? 'Air control' : 'Air time') : 'Air control spent');
       drawKeys();
     }
     const point = live ? predict() : null;
     // Safety: call out which part of the body is about to hit, so you can turn away from a head-first landing
-    let call = null;
+    let call = null, message = '';
     if (live && isSafety()) {
       call = SafetyAir.forecast(landIn);
-      airCall.textContent = call ? `Landing: ${call.label}` : '';
+      message = call ? `Landing: ${call.label}` : '';
       airCall.dataset.k = call?.kind ?? '';
     } else if (live && !xray) {
       // Crash Arcade with a called shot open: which part is heading for the ground, green when it is the one asked for
       const shot = CalledShot.forecast(landIn);
       if (shot) {
         call = shot;
-        airCall.textContent = shot.match ? `Landing: ${shot.label} ✓` : `Landing: ${shot.label} · want ${CalledShot.want}`;
+        message = shot.match ? `Landing: ${shot.label} ✓` : `Landing: ${shot.label} · want ${CalledShot.want}`;
         airCall.dataset.k = shot.match ? 'want' : 'meh';
       }
     }
     if (call && point && RUN.rescue && SafetyMat.current && !RUN.safe?.target && landIn > 0.35) {
       const miss = point.x - SafetyMat.current.x;
-      if (Math.abs(miss) > SafetyMat.W/2) airCall.textContent += miss > 0 ? ' · Steer right →' : ' · ← Steer left';
+      if (Math.abs(miss) > SafetyMat.W/2) message += miss > 0 ? ' · Steer right →' : ' · ← Steer left';
     }
-    airCall.hidden = !call;
+    if (call) setHudText(airCall, message);
+    if (airCall.hidden !== !call) {
+      airCall.hidden = !call;
+      invalidatePanel();
+    }
     if (point && (!showGuide || xray)) { marker.visible = false; arc.visible = false; spotted = false; return; }
     marker.visible = !!point;
     if (!point) { spotted = false; arc.visible = false; return; }
@@ -380,6 +399,15 @@ const Aerial = (() => {
       air.reserve=timeLeft/capacity;
     },
     landIn: () => landIn,
+    // Only a visible ring should dim the controls. Keep them readable with the guide off.
+    dodge() {
+      if (airPanel.hidden) return;
+      const faded = hint.classList.contains('fade-out');
+      if (!panelRect || faded !== hintFaded) panelRect = airPanel.getBoundingClientRect();
+      hintFaded = faded;
+      airPanel.classList.toggle('dodge', Dodge.over(airPanel, panelRect, marker.visible && marker.position));
+    },
+    get cardBounds() { return airPanel.hidden ? null : panelRect; },
     landing: () => marker.visible ? marker.position.toArray() : null,
   };
 })();
