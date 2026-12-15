@@ -34,7 +34,7 @@ const Aerial = (() => {
   const markedPoint = V3();
   const air = { airborne: false, steer: 0, flail: false, brace: false, tip: false, side: 0, lean: 0, reserve: 1, inSide: 0, inLean: 0, inAction: false };
   let timeLeft = capacity, started = -Infinity, contacted = -Infinity, yaw = 0, spotted = false;
-  let slowArmed = false, flew = false, landIn = Infinity;
+  let slowArmed = false, flew = false, landIn = Infinity, ahead = null;
   const airPanel = $('air-panel'), airMeter = $('air-meter'), airMode = $('air-mode'), airKeys = $('air-keys'), airCall = $('air-call');
   const keyChips = {};
   let keysFor = '';
@@ -79,6 +79,7 @@ const Aerial = (() => {
     marker.visible = false; arc.visible = false;
     steerAx = steerAz = steerFor = 0;
     airPanel.hidden = true;
+    airPanel.classList.remove('dodge'); Dodge.reset(airPanel); ahead = null;
     spotted = false;
   }
 
@@ -305,6 +306,7 @@ const Aerial = (() => {
       drawKeys();
     }
     const point = live ? predict() : null;
+    ahead = point;
     // Safety: call out which part of the body is about to hit, so you can turn away from a head-first landing
     let call = null;
     if (live && isSafety()) {
@@ -380,6 +382,11 @@ const Aerial = (() => {
       air.reserve=timeLeft/capacity;
     },
     landIn: () => landIn,
+    // Once the camera has moved for the frame: the card steps aside while the rider or the landing
+    // spot is behind it (the marker where the guide shows one, else the predicted spot).
+    dodge() {
+      airPanel.classList.toggle('dodge', !airPanel.hidden && Dodge.over(airPanel, G.simT, [RV.pelvis.g.position, RV.head.g.position], [marker.visible ? marker.position : ahead]));
+    },
     landing: () => marker.visible ? marker.position.toArray() : null,
   };
 })();

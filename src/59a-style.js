@@ -169,6 +169,7 @@ const Style=(()=>{
   }
   function heldHint(t){
     if(t.load>0)return 'LOADING…';
+    if(!Coach.show('load'))return '';
     return coarsePointer.matches?'HOLD LOAD FOR TRICKS':'HOLD SHIFT / LT TO LOAD';
   }
   function label(){

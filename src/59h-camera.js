@@ -99,7 +99,7 @@ function updateSeeThrough(dt) {
     }
   }
 }
-const _textNdc = new THREE.Vector3();
+const _textNdc = new THREE.Vector3(), _textView = new THREE.Vector3();
 // Is there a clear line from p along the unit direction for reach metres? Colliders other than the rider's
 // block it, and so do the drawn course and cart: buildings, walls and trim are drawn without colliders. The drawn
 // check runs from the far end back to p, since a wall is only solid from the side it is drawn on.

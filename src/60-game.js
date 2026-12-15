@@ -429,10 +429,21 @@ function bailFocusEnabled() {
 }
 function showRollHint() {
   if (bailFocusEnabled()) {
-    const cue = RUN.style ? 'Hold ' + safetyKey('Shift','LT','Load') + ' to load' : 'Watch for orange';
+    const cue = RUN.style && Coach.show('load') ? 'Hold ' + safetyKey('Shift','LT','Load') + ' to load' : 'Watch for orange';
     HUD.hint(`<span id="focus-hint">${cue}</span><div id="bail-meter" aria-hidden="true"><i></i></div>`);
   }
-  else HUD.hint(`Lean the ${Vehicles.current.noun} · Bail when the ${activeCourse.lipName} turns orange<div id="bail-meter" aria-hidden="true"><i></i></div><small class="key-hint">${safetyKey('Space','A','Tap Bail')} to bail · ${RUN.style ? 'Hold ' + safetyKey('Shift','LT','Load') + ' ' + Vehicles.signatureHint() : 'Steer to kick sideways'}</small>`);
+  else HUD.hint(`Lean the ${Vehicles.current.noun} · Bail when the ${activeCourse.lipName} turns orange<div id="bail-meter" aria-hidden="true"><i></i></div><small class="key-hint">${safetyKey('Space','A','Tap Bail')} to bail${RUN.style ? (Coach.show('load') ? ' · Hold ' + safetyKey('Shift','LT','Load') + ' ' + Vehicles.signatureHint() : '') : ' · Steer to kick sideways'}</small>`);
+}
+// The air card already lists the flip keys: the hint only adds what it leaves out. Pose and
+// rebound prompts follow Coach; without them the player is told how to steer the landing.
+function airHint() {
+  const tricks = RUN.style ? [
+    Coach.show('pose') && `Hold ${safetyKey('Shift','LT','Pose')} to pose · Release before impact`,
+    Coach.show('rebound') && `Tap ${safetyKey('Shift','LT','Bounce')} on the rebound cue`,
+  ].filter(Boolean) : [];
+  if (tricks.length) return `<span class="air-sub">${tricks.join('<br>')}</span>`;
+  return coarsePointer.matches ? '<span class="air-sub">Arrows alone steer your landing</span>' :
+    '<span class="air-sub">Arrows alone steer your landing &nbsp;·&nbsp; controller: hold A + left stick</span>';
 }
 function updateBailCue() {
   G.bailFocusActive = false;
@@ -473,7 +484,7 @@ function updateBailCue() {
     setHudText(bailPrompt, locked ? (locked.perfect ? 'HOLD ON…' : 'TOO EARLY') :
       soon ? 'WAIT FOR ORANGE' : safetyKey('PRESS SPACE','PRESS A','TAP BAIL'));
   } else {
-    setHudText(bailLabel, locked ? `LOCKED IN · LAUNCHING AT THE ${activeCourse.lipName.toUpperCase()}` : soon ? 'GET READY · BAIL ON ORANGE' : 'BAIL WINDOW · HOLD + ARROW TO FLIP');
+    setHudText(bailLabel, locked ? `LOCKED IN · LAUNCHING AT THE ${activeCourse.lipName.toUpperCase()}` : soon ? 'GET READY · BAIL ON ORANGE' : RUN && Coach.show('flip') ? 'BAIL WINDOW · HOLD + ARROW TO FLIP' : 'BAIL WINDOW');
     setHudText(bailPrompt, locked ? (G.bailQueued.perfect ? 'HOLD ON…' : 'TOO EARLY') : soon ? 'WAIT FOR IT' : 'BAIL NOW');
   }
   if (rolling && HUD.bailMeter) {
@@ -707,11 +718,7 @@ function releaseRider(bail, cause = bail ? 'bail' : 'unknown') {
   if (isSafety() && (edgeThrow || kickerPop || dockSpill)) Aerial.tumble(TUMBLE_TURN + TUMBLE_PER_CHARGE * G.charge);
   setFace('scared'); AU.whoosh(); SFX.fall(RUN.huck);
   G.landPhase = isSafety() && !flightStage() && Safety.reached(activeCourse.id, RUN, G.furthestZ) ? 'crossed' : 'move';
-  if (!Dispatch.active) HUD.hint(isSafety() ? landHint(G.landPhase) :
-    // the air card already lists the flip keys: the hint only adds what it leaves out
-    RUN.style ? `<span class="air-sub">Hold ${safetyKey('Shift','LT','Pose')} to pose · Release before impact<br>Tap ${safetyKey('Shift','LT','Bounce')} on the rebound cue</span>` :
-    (coarsePointer.matches ? '<span class="air-sub">Arrows alone steer your landing</span>' :
-      '<span class="air-sub">Arrows alone steer your landing &nbsp;·&nbsp; controller: hold A + left stick</span>'));
+  if (!Dispatch.active) HUD.hint(isSafety() ? landHint(G.landPhase) : airHint());
   G.flightHint = !Dispatch.active; G.groundT = 0;
   updateBailCue(); updateTouchControls();
 }
@@ -1165,25 +1172,30 @@ function updateFX(dt, sdt, t) {
     T.life -= dt;
     const age = 1.4 - T.life, pop = age < 0.12 ? age / 0.12 * 1.25 : age < 0.22 ? 1.25 - (age - 0.12) * 2.5 : 1;
     // sized against the screen height, so a tall phone screen shrinks the word to fit its narrow width,
-    // and nudged sideways so the whole starburst stays on screen
+    // and nudged in from the edges so the whole starburst stays on screen
     if (T.follow) { const b = RB[T.follow].translation(); T.s.position.set(b.x, b.y + 0.24 + T.lift + age * 0.06, b.z); }
     else T.s.position.addScaledVector(T.v, dt * 0.6);
     const d = camera.position.distanceTo(T.s.position), sc = d * 0.075 * pop * clamp(camera.aspect * 1.15, 0.55, 1);
     T.s.scale.set(sc * 2, sc, 1); T.s.material.opacity = Math.min(1, T.life * 2.5);
     _textNdc.copy(T.s.position).project(camera);
     if (_textNdc.z < 1) {
-      const half = sc / (d * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camera.aspect), edge = Math.max(0, 0.97 - half);
+      // On screen, size follows the depth along the view, not the straight-line distance: an off-centre
+      // word is wider than d would say. Clamp both ways, so a word spawned high never runs off the top.
+      const depth = -_textView.copy(T.s.position).applyMatrix4(camera.matrixWorldInverse).z;
+      const span = depth * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+      const half = sc / (span * camera.aspect), edge = Math.max(0, 0.97 - half);
+      const halfY = sc / (2 * span), edgeY = Math.max(0, 0.97 - halfY);
       const ox = _textNdc.x, oy = _textNdc.y;
       _textNdc.x = clamp(ox, -edge, edge);
+      _textNdc.y = clamp(oy, -edgeY, edgeY);
       // Free comic words can clear the diagnosis cards. Keep the X-ray
       // label anchored to its bone. Choose the nearest clear edge.
       if (!T.follow && feedBounds?.height && $('feed').childElementCount) {
-        const halfH = half * camera.aspect * .5;
         const left = 2 * feedBounds.left / innerWidth - 1 - half - .025;
-        const below = 1 - 2 * feedBounds.bottom / innerHeight - halfH - .025;
-        const above = 1 - 2 * feedBounds.top / innerHeight + halfH;
-        if (_textNdc.x > left && oy > below && oy < above) {
-          if (oy - below < _textNdc.x - left && below > -.86) _textNdc.y = below;
+        const below = 1 - 2 * feedBounds.bottom / innerHeight - halfY - .025;
+        const above = 1 - 2 * feedBounds.top / innerHeight + halfY;
+        if (_textNdc.x > left && _textNdc.y > below && _textNdc.y < above) {
+          if (_textNdc.y - below < _textNdc.x - left && below > -.86) _textNdc.y = below;
           else _textNdc.x = Math.max(-edge, left);
         }
       }
@@ -2687,7 +2699,7 @@ function updateFrame(dt) {
   // guide all use this same tick's position, even with the guide hidden.
   Aerial.draw(dt, settings.landingGuide, G.xrayOn);
   syncBodies(false, G.state === 'aim' || G.state === 'title' ? dt : dt * G.timeScale);
-  animateExpression(G.state === 'aim' || G.state === 'title' ? t : G.simT); updateCamera(dt); Trails.update(dt); Crowd.update(dt); Backdrop.update(dt); Look.update(dt); Ambient.update(dt); updateFX(dt, dt * G.timeScale, t);
+  animateExpression(G.state === 'aim' || G.state === 'title' ? t : G.simT); updateCamera(dt); Aerial.dodge(); Trails.update(dt); Crowd.update(dt); Backdrop.update(dt); Look.update(dt); Ambient.update(dt); updateFX(dt, dt * G.timeScale, t);
   Feedback.update(dt, settings.motion, G.xrayOn);
   SafetyAir.drawRing(G.xrayOn); updateLandHint(); SafetyMat.update(dt, t); Medic.update(dt); Guard.update(dt); Attendant.update(dt); Wind.update(dt);
   if (Dispatch.active) Dispatch.animate();
@@ -2766,6 +2778,6 @@ window.__boot?.(1, 'Ready');
 const RIDE_CONTACT = { cart: 0.55, wheelchair: 0.45, wagon: 0.6, chair: 0.42, gurney: 0.8 };
 Look.contact.add(cartGroup, () => RIDE_CONTACT[Vehicles.current.id] ?? 0.55, 'ride');
 Look.contact.add(RV.pelvis.g, 0.34, 'rider', { rest: 0.12, when: () => !(Replay.active ? Replay.riderAttached : G.riderAttached) });
-window.FF = { RiderStudio, RiderMotion, get cachedCourses(){ return [...courseCache.keys()]; }, THREE, Wreck, PressClub, AutoVideo, get Studio(){return Studio}, get Party(){return Party}, Hall, BadTV, Freestyle, Cascade, Dispatch, Themes, DoubleTake, Rescue, Bowling, Barn, CrashKit, Aftertouch, TrialSkills, StuntSchool, Banter, Style, Airport, Destruction, Circuit, Warm, courseChallenges, Look, Ambient, MAT, macroVar, antialiasPass, icon, RV, Wardrobe, Outfits, chooseRide, Stats, Toast, setXray, setRiderStyle: rider => { settings.rider = rider; applySettings(); }, Rank, SaveFile, Friends, refreshTitle: () => updateCoursePicker(), get courseGroup() { return courseGroup; }, get STATIC() { return STATIC; }, setFace, get face() { return currentFace; }, CalledShot, Dressing, SafetyMat, Medic, Guard, Attendant, Fans, Drill, Wind, Scars, get texts() { return FX.texts; }, Tutorial, UI, Career, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails, Mall, Glass, MALL: { TOP: MALL_TOP, LIP: MALL_LIP, LIP_Y: MALL_LIP_Y, HALF: MALL_HALF, FOUNTAIN: MALL_FOUNTAIN, FOOD: MALL_FOOD, WINDOW_Z: MALL_WINDOW_Z } };
+window.FF = { Coach, spawnText, RiderStudio, RiderMotion, get cachedCourses(){ return [...courseCache.keys()]; }, THREE, Wreck, PressClub, AutoVideo, get Studio(){return Studio}, get Party(){return Party}, Hall, BadTV, Freestyle, Cascade, Dispatch, Themes, DoubleTake, Rescue, Bowling, Barn, CrashKit, Aftertouch, TrialSkills, StuntSchool, Banter, Style, Airport, Destruction, Circuit, Warm, courseChallenges, Look, Ambient, MAT, macroVar, antialiasPass, icon, RV, Wardrobe, Outfits, chooseRide, Stats, Toast, setXray, setRiderStyle: rider => { settings.rider = rider; applySettings(); }, Rank, SaveFile, Friends, refreshTitle: () => updateCoursePicker(), get courseGroup() { return courseGroup; }, get STATIC() { return STATIC; }, setFace, get face() { return currentFace; }, CalledShot, Dressing, SafetyMat, Medic, Guard, Attendant, Fans, Drill, Wind, Scars, get texts() { return FX.texts; }, Tutorial, UI, Career, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails, Mall, Glass, MALL: { TOP: MALL_TOP, LIP: MALL_LIP, LIP_Y: MALL_LIP_Y, HALF: MALL_HALF, FOUNTAIN: MALL_FOUNTAIN, FOOD: MALL_FOOD, WINDOW_Z: MALL_WINDOW_Z } };
 FF.advance = (sec, fps = 60, render = true) => { for (let i = 0; i < sec * fps; i++) { if (G.state === 'report' && !Replay.active) { if (Medic.busy) Medic.update(1 / fps); if (Attendant.busy) Attendant.update(1 / fps); if (Guard.busy) Guard.update(1 / fps); } update(1 / fps); } if (render) { composer.render(1 / fps); Guard.drawFeed(); } };
 FF.key = (code, type = 'keydown') => dispatchEvent(new KeyboardEvent(type, { code }));

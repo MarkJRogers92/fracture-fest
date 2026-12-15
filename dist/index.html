@@ -1351,6 +1351,18 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
     bottom:max(126px,calc(var(--flight-hint-top,180px) + 14px));
   }
 }
+/* The air card steps aside while the rider or the landing spot is behind it (Dodge). */
+#hud #air-panel{transition:opacity .12s}
+#hud #air-panel.dodge{opacity:.14}
+/* A short landscape phone has no spare middle: the card sits in the left column under
+   Settings, clear of the arrows, instead of over the landing. */
+@media(pointer:coarse) and (orientation:landscape) and (max-height:520px) {
+  #hud #air-panel,#hud:has(#hint:not(.fade-out):not(:empty)) #air-panel {
+    left:max(14px,env(safe-area-inset-left));top:116px;bottom:auto;transform:none;width:max-content;max-width:212px;
+  }
+  /* the narrow column wraps the longer landing calls: hold two lines so the card keeps its height as the call changes */
+  #hud #air-call{min-height:calc(2.4em + 6px);display:flex;align-items:center;justify-content:center}
+}
 #title #practice-links{display:flex;align-items:stretch;gap:8px;flex-wrap:wrap}
 #title #practice-links button,#title #practice-open{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 12px;border:1px solid #7386a1;border-radius:8px;color:white;background:#192b42;font:800 14px/1.2 Inter,sans-serif}
 #title #practice-links button{flex:1 1 120px}

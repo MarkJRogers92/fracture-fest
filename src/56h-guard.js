@@ -126,10 +126,12 @@ const Guard = (() => {
   }
   // after the main frame: draw the feed into the frame's box (in CSS pixels, from the bottom left)
   // on a phone the feed shares its corner with the air card and the x-ray tag: it steps aside while you are in the air.
-  // On every screen it also steps aside for the x-ray hit, so the skeleton and its break label have the screen alone.
+  // On every screen it also steps aside for the x-ray hit, so the skeleton and its break label have the screen alone,
+  // and while the rider flies behind it.
   const narrow = matchMedia('(max-width:620px)'), airPanel = $('air-panel');
   function drawFeed() {
-    const aside = (narrow.matches && !airPanel.hidden) || G.xray > 0.05, on = feeding() && !aside;
+    const behind = feeding() && G.state === 'ragdoll' && Dodge.over(frame, G.simT, [RV.pelvis.g.position, RV.head.g.position]);
+    const aside = (narrow.matches && !airPanel.hidden) || G.xray > 0.05 || behind, on = feeding() && !aside;
     frame.classList.toggle('on', on);
     // stepping aside for the air card is instant: a fade would leave the feed's labels showing through the card
     frame.classList.toggle('aside', aside);

@@ -86,7 +86,7 @@ A course descriptor is an entry in `COURSES`. It holds `id`, `name`, `start`, `l
 | `55-missions.js` … `55f-stats.js` | Challenges, stunt contracts, Daily Shift, friends board, unlocks, Career, Rider Rank, Medical File stats |
 | `56-safety.js` … `56i-attendant.js` | Safety Trials, Safety air skills, Iron Patient, crash mat, medic, Daily Drill, wind, guard, attendant |
 | `57-replay.js`, `57a-director.js`, `57b-ghost.js` | Replay (event jumps, frame step, scrub, best trick, clip and postcard export), ghosts |
-| `58-feedback.js` … `58e-toast.js` | Impact feedback, menu and controller navigation, X-ray scars, save transfer, achievement pop-up |
+| `58-feedback.js` … `58g-dodge.js` | Impact feedback, menu and controller navigation, X-ray scars, save transfer, achievement pop-up, run hints by experience (`Coach`), panels that step aside for the rider (`Dodge`) |
 | `59-aerial.js` … `59j-ambient.js` | Air control, tricks, trails, crowd, Meshy fans, tutorial, Called Shot, Set Dressing, camera, outfits, ambient motion |
 | `59a-style.js`, `59l-terminal.js`, `59l2-risk.js`, `59m-circuit.js` | Poses, Style, recovery, perks, synergies, tour routes, goals, score, boost choices, completion records and returning to Arcade |
 | `60-game.js` | HUD, game loop and state machine (`G.state`: `title`, `aim`, `ragdoll`, `settle`, …), menus, settings, and the `window.FF` test hook |
