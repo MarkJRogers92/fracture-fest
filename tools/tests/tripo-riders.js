@@ -22,22 +22,26 @@ const { chromium } = require('playwright');
     });
     const url = process.env.FF_TEST_URL || pathToFileURL(path.resolve(__dirname,'../../index.html')).href;
     await page.goto(url+'?nointro&balanceSeed=riders', { timeout:150000 });
-    const ready = () => page.waitForFunction(() => window.FF && !FF.G.splash, null, {timeout:120000});
+    const ready = async () => {
+      await page.waitForFunction(() => window.FF && !FF.G.splash, null, {timeout:120000});
+      await page.evaluate(() => { FF.manualFrames = true; });
+    };
+    const waitForSkin = id => page.waitForFunction(id => FF.MeshyRider.skin === id, id, {timeout:120000});
     await ready();
     await page.locator('#ride-skin').selectOption('zero', {force:true});
-    await page.waitForFunction(() => FF.MeshyRider.skin === 'zero');
+    await waitForSkin('zero');
     assert.equal(await page.inputValue('#rider-style'), 'zero');
-    await page.reload();
+    await page.reload({ timeout:150000 });
     await ready();
-    await page.waitForFunction(() => FF.MeshyRider.skin === 'zero');
+    assert.equal(await page.inputValue('#rider-style'), 'zero', 'reload kept the selected rider');
+    await waitForSkin('zero');
     for (const [id, {name}] of Object.entries(roster)) {
       await page.locator('#ride-skin').selectOption(id, {force:true});
-      await page.waitForFunction(id => FF.MeshyRider.skin === id, id);
+      await waitForSkin(id);
       assert.equal(await page.inputValue('#rider-style'), id);
       assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('ff-settings-v1')).rider), id);
       for (const ride of ['cart','chair','wheelchair','wagon','gurney']) {
         await page.evaluate(({ride, name}) => {
-          FF.manualFrames = true;
           const { G, Replay, scene, RV, THREE } = FF;
           const step = t => FF.advance(t,60,false);
           const click = id => document.getElementById(id).click();

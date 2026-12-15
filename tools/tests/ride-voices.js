@@ -20,6 +20,7 @@ const cast = require('../../src/tripo-riders.json');
     const url = process.env.FF_TEST_URL || pathToFileURL(path.resolve(__dirname,'../../index.html')).href;
     await page.goto(url+'?nointro&balanceSeed=cast',{ timeout:150000 });
     await page.waitForFunction(()=>window.FF && !FF.G.splash,null,{timeout:120000});
+    await page.evaluate(()=>{ FF.manualFrames=true; });
     await page.click('#ride-change');
     const hear = page.locator('#hear-rider');
     assert.equal(await hear.isVisible(),false);
@@ -28,27 +29,33 @@ const cast = require('../../src/tripo-riders.json');
       await page.waitForFunction(id=>FF.MeshyRider.skin===id,id);
       const before = await page.evaluate(()=>localStorage.getItem('ff-quips-v1'));
       await hear.click();
-      await page.waitForFunction(()=>FF.AU.ctx?.state==='running');
-      await page.waitForFunction(()=>{
+      await page.waitForFunction(()=>FF.AU.ctx?.state==='running',null,{polling:20,timeout:9000});
+      // Stop in the same turn that detects the sound. On software-rendered
+      // browsers a second UI round trip can land after playback and restart it.
+      const preview = await page.evaluate(async ()=>{
+        const button=document.getElementById('hear-rider'), caption=document.getElementById('voice-sample');
         const meter=FF.AU.ctx.createAnalyser();
         FF.AU.dry.connect(meter);
-        const samples=new Float32Array(meter.fftSize);
-        return new Promise(resolve=>{
-          const until=performance.now()+6500;
-          function check(){
+        const samples=new Float32Array(meter.fftSize), until=performance.now()+6500;
+        try {
+          while (true) {
             meter.getFloatTimeDomainData(samples);
-            const audible=samples.some(v=>Math.abs(v)>.012);
-            if(audible || performance.now()>until){ FF.AU.dry.disconnect(meter);resolve(audible); }
-            else requestAnimationFrame(check);
+            if (samples.some(v=>Math.abs(v)>.012)) break;
+            if (performance.now()>until) throw Error('No audible rider preview');
+            await new Promise(resolve=>setTimeout(resolve,20));
           }
-          check();
-        });
-      },null,{timeout:9000});
-      assert.equal(await page.textContent('#voice-sample'),riderLines[id].any[0]);
-      assert.equal(await page.evaluate(()=>localStorage.getItem('ff-quips-v1')),before);
-      if (process.env.FF_CAST_SHOTS && id==='zero') await page.screenshot({path:path.join(process.env.FF_CAST_SHOTS,'picker.png')});
-      await hear.click();
-      assert.equal(await page.textContent('#voice-sample'),'');
+          const playing=button.getAttribute('aria-pressed'), text=caption.textContent;
+          const history=localStorage.getItem('ff-quips-v1');
+          button.click();
+          return {playing,text,history,after:caption.textContent,pressed:button.getAttribute('aria-pressed')};
+        } finally { FF.AU.dry.disconnect(meter); }
+      });
+      assert.deepEqual(preview,{playing:'true',text:riderLines[id].any[0],history:before,after:'',pressed:'false'});
+      if (process.env.FF_CAST_SHOTS && id==='zero') {
+        await hear.click();
+        await page.screenshot({path:path.join(process.env.FF_CAST_SHOTS,'picker.png')});
+        await page.waitForFunction(()=>document.getElementById('hear-rider').getAttribute('aria-pressed')==='false');
+      }
       await page.waitForFunction(()=>!!FF.Banter.launch()?.buffer);
       const calls = await page.evaluate(()=>{
         const reads=[];

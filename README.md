@@ -8,7 +8,13 @@ Open **index.html** in a current desktop Chrome browser. After the splash screen
 
 Use the arrows to browse courses or select the course picture to see the whole lineup. Your ride button opens vehicles and the collection. **Stunt Book** is beside **Scout** in Crash Arcade. **All modes** opens the same menu from all three tabs. Choose a game under Stunts & tours, Rescue, Multiplayer or Challenges. Hall of Shame and FF TV are at the bottom. Back returns to the setup you left. Escape or the controller back button closes an open panel.
 
-## New in 2.8.0 · Meet the riders
+## New in 2.8.1 · Bail Focus
+
+Turn on **Settings → Bail Focus** for more time at the edge on all five rides. The approach runs at half speed from the white warning through the orange bail window. Wait for orange, then press **Space** on a keyboard, **A** on a controller or **Bail** on touch. Normal timing resumes when you press or the window closes. Early presses still count as early. Bail Focus starts off and leaves Safety Trials and the tutorial alone.
+
+The crosswind landing guide now accounts for drag and first contact. The rider’s flight is unchanged.
+
+## 2.8.0 · Meet the riders
 
 Open **Ride & collection**, choose a rider skin and press **Hear rider**. Double Zero, Riot Ruby, Nervous Ned, Gran Slam, Pops and Disco Lou each ride all five vehicles. Each has 18 spoken lines and four extra launch reactions. Their voices share the stage with the existing witnesses, judges, medics and venue staff.
 

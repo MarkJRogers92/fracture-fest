@@ -258,8 +258,8 @@ const Aerial = (() => {
     // Discount ideal thrust for drag and first limb contact. Full steering
     // overshot both the dock and plaza by 1.53 m. Match the flight arc below.
     const drift = t => { const ts = Math.min(t, steerFor); return 0.9 * (0.5 * ts * ts + ts * (t - ts)); };
-    // a crosswind (Daily Drill, Iron Patient) is a steady sideways push, so the ring shows where it carries you
-    const wx = Wind.current() * Gear.windResist();
+    // Wind also stops at first contact. Apply the same drag and contact allowance as steering.
+    const wx = 0.9 * Wind.current() * Gear.windResist();
     for (let i = 1; i <= 28; i++) {
       let t = i * 0.10;
       const x = p.x + v.x * t + steerAx * drift(t) + 0.5 * wx * t * t, z = p.z + v.z * t + steerAz * drift(t);

@@ -31,7 +31,10 @@ const { chromium } = require('playwright');
     const quotes = new Set();
     const keyOf = text => page.evaluate(async text => (await import('data:text/javascript,' + encodeURIComponent(
       'export const k=t=>{let h=0x811c9dc5;for(let i=0;i<t.length;i++)h=Math.imul(h^t.charCodeAt(i),0x01000193)>>>0;return h.toString(16).padStart(8,"0")}'))).k(text), text);
-    assert.equal(await page.evaluate(() => document.querySelectorAll('script[id^="vo-"]').length), 260);
+    const clips = require('node:fs').readdirSync(path.resolve(__dirname, '../../assets/voice'))
+      .filter(file => file.endsWith('.mp3')).map(file => 'vo-' + path.basename(file, '.mp3')).sort();
+    assert.equal(clips.length, 392, '260 original recordings, 108 cast lines and 24 launch reactions');
+    assert.deepEqual(await page.locator('script[id^="vo-"]').evaluateAll(tags => tags.map(tag => tag.id).sort()), clips);
     for (const [pass, choice] of ['off', 'reports', 'normal', 'extra', 'extra'].entries()) {
       if (pass === 4) await page.evaluate(() => document.querySelectorAll('script[id^="vo-"]').forEach(el => el.remove()));
       const before = await page.evaluate(() => FF.Banter.voiced.length);

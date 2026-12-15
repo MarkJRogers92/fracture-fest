@@ -424,7 +424,18 @@ function updateLandHint() {
     crossed:!flightStage() && Safety.reached(activeCourse.id,RUN,G.furthestZ)});
   if (phase !== G.landPhase) { G.landPhase = phase; HUD.hint(landHint(phase)); }
 }
+function bailFocusEnabled() {
+  return settings.bailFocus && !isSafety() && !Dispatch.active && !Tutorial.active;
+}
+function showRollHint() {
+  if (bailFocusEnabled()) {
+    const cue = RUN.style ? 'Hold ' + safetyKey('Shift','LT','Load') + ' to load' : 'Watch for orange';
+    HUD.hint(`<span id="focus-hint">${cue}</span><div id="bail-meter" aria-hidden="true"><i></i></div>`);
+  }
+  else HUD.hint(`Lean the ${Vehicles.current.noun} · Bail when the ${activeCourse.lipName} turns orange<div id="bail-meter" aria-hidden="true"><i></i></div><small class="key-hint">${safetyKey('Space','A','Tap Bail')} to bail · ${RUN.style ? 'Hold ' + safetyKey('Shift','LT','Load') + ' ' + Vehicles.signatureHint() : 'Steer to kick sideways'}</small>`);
+}
 function updateBailCue() {
+  G.bailFocusActive = false;
   const rolling = G.state === 'rolling';
   const position = rolling ? cartBody.translation() : null;
   const ready = rolling && canHuck(position);
@@ -455,8 +466,16 @@ function updateBailCue() {
   const locked = rolling && G.bailQueued;
   bailCue.classList.toggle('bail-soon', soon && !locked);
   bailCue.classList.toggle('bail-locked', !!locked);
-  setHudText(bailLabel, locked ? `LOCKED IN · LAUNCHING AT THE ${activeCourse.lipName.toUpperCase()}` : soon ? 'GET READY · BAIL ON ORANGE' : 'BAIL WINDOW · HOLD + ARROW TO FLIP');
-  setHudText(bailPrompt, locked ? (G.bailQueued.perfect ? 'HOLD ON…' : 'TOO EARLY') : soon ? 'WAIT FOR IT' : 'BAIL NOW');
+  if (rolling && bailFocusEnabled()) {
+    G.bailFocusActive = !locked && (soon || ready);
+    $('focus-hint').hidden = !!locked || soon || ready;
+    setHudText(bailLabel, locked ? 'BAIL LOCKED' : soon ? 'BAIL FOCUS' : 'BAIL NOW');
+    setHudText(bailPrompt, locked ? (locked.perfect ? 'HOLD ON…' : 'TOO EARLY') :
+      soon ? 'WAIT FOR ORANGE' : safetyKey('PRESS SPACE','PRESS A','TAP BAIL'));
+  } else {
+    setHudText(bailLabel, locked ? `LOCKED IN · LAUNCHING AT THE ${activeCourse.lipName.toUpperCase()}` : soon ? 'GET READY · BAIL ON ORANGE' : 'BAIL WINDOW · HOLD + ARROW TO FLIP');
+    setHudText(bailPrompt, locked ? (G.bailQueued.perfect ? 'HOLD ON…' : 'TOO EARLY') : soon ? 'WAIT FOR IT' : 'BAIL NOW');
+  }
   if (rolling && HUD.bailMeter) {
     const meter = HUD.bailMeter;
     const distance = huckSpan().from - activeCourse.start.z;
@@ -582,11 +601,11 @@ function launch() {
   if (Dispatch.active) Dispatch.push();
   const speed = (4.5 + G.charge * 9) * (Vehicles.current.speed ?? 1) * Mutators.launch() * (RUN.odKit ? DriveKit.speed(RUN.odKit) : 1) * (RUN.bossFx?.mod.speed ?? 1);
   cartBody.setLinvel({ x: Math.sin(G.aimYaw) * speed, y: 0, z: Math.cos(G.aimYaw) * speed }, true);
-  G.state = 'rolling'; G.releaseT = 0; G.huckFrom = null; G.bailQueued = null; G.bailTicks = 0; G.bailOpenCue = false; G.approachAccel = 0; G.approachT = null; AU.whoosh(); setFace('happy'); aimArrow.visible = false; aimPips.visible = false;
+  G.state = 'rolling'; G.bailFocusActive = false; G.releaseT = 0; G.huckFrom = null; G.bailQueued = null; G.bailTicks = 0; G.bailOpenCue = false; G.approachAccel = 0; G.approachT = null; AU.whoosh(); setFace('happy'); aimArrow.visible = false; aimPips.visible = false;
   SFX.takeoff(G.charge);
   if (Dispatch.active) { Dispatch.fall(); Dispatch.guide(); }
   else if (isSafety()) { Rescue.launch(); updateSafetyRide(); }
-  else HUD.hint(`Lean the ${Vehicles.current.noun} · Bail when the ${activeCourse.lipName} turns orange<div id="bail-meter" aria-hidden="true"><i></i></div><small class="key-hint">${safetyKey('Space','A','Tap Bail')} to bail · ${RUN.style ? 'Hold ' + safetyKey('Shift','LT','Load') + ' ' + Vehicles.signatureHint() : 'Steer to kick sideways'}</small>`);
+  else showRollHint();
   updateTouchControls();
   Replay.record(0);
 }
@@ -1615,6 +1634,7 @@ const settings = {
   volume: Number.isFinite(savedSettings.volume) ? clamp(savedSettings.volume, 0, 100) : 85,
   impactDetail: savedSettings.impactDetail === 'standard' ? 'standard' : 'graphic',
   landingGuide: savedSettings.landingGuide !== false,
+  bailFocus: savedSettings.bailFocus === true,
   airSlow: savedSettings.airSlow !== false,
   music: savedSettings.music !== false,
   ghost: savedSettings.ghost !== false,
@@ -1661,6 +1681,7 @@ function applySettings() {
   $('motion').checked = settings.motion;
   $('impact-detail').value = settings.impactDetail;
   $('landing-guide').checked = settings.landingGuide;
+  $('bail-focus').checked = settings.bailFocus;
   $('air-slow').checked = settings.airSlow;
   $('ghost').checked = settings.ghost;
   $('rumble').checked = settings.rumble;
@@ -1686,6 +1707,13 @@ function changeSettings() {
   settings.motion = $('motion').checked;
   settings.impactDetail = $('impact-detail').value;
   settings.landingGuide = $('landing-guide').checked;
+  if (settings.bailFocus !== $('bail-focus').checked) {
+    settings.bailFocus = $('bail-focus').checked;
+    if (G.state === 'rolling' && !isSafety() && !Dispatch.active && !Tutorial.active) {
+      showRollHint();
+      updateBailCue();
+    }
+  }
   settings.airSlow = $('air-slow').checked;
   settings.ghost = $('ghost').checked;
   settings.rumble = $('rumble').checked;
@@ -1693,7 +1721,7 @@ function changeSettings() {
   applySettings();
   try { localStorage.setItem(settingsKey, JSON.stringify(settings)); } catch {}
 }
-for (const name of ['quality', 'tod', 'rider-style', 'volume', 'music', 'banter', 'reactions', 'motion', 'landing-guide', 'air-slow', 'ghost', 'impact-detail', 'rumble', 'captions', 'large-text']) $(name).addEventListener('input', changeSettings);
+for (const name of ['quality', 'tod', 'rider-style', 'volume', 'music', 'banter', 'reactions', 'motion', 'landing-guide', 'bail-focus', 'air-slow', 'ghost', 'impact-detail', 'rumble', 'captions', 'large-text']) $(name).addEventListener('input', changeSettings);
 function cancelInput() {
   Aftertouch.cancel();
   if (RUN?.style) RUN.style.reboundTap = null;
@@ -2495,7 +2523,10 @@ function runTick(dt) {
     pose.from.copy(p.mesh.position); pose.q0.copy(p.mesh.quaternion);
     pose.tick = poseTick;
   }
-  updateFrame(dt);
+  // Half a normal tick advances one 120 Hz physics step instead of two.
+  // Keep the bail span, load timer and rolling timeout in simulation time.
+  const focus = state === 'rolling' && G.bailFocusActive && !G.bailQueued;
+  updateFrame(focus ? dt / 2 : dt);
   smoothReady = state === G.state && (state === 'rolling' || state === 'ragdoll' || state === 'settle');
   return G.state !== 'report' && G.state !== 'title' && !Replay.active && !DoubleTake.active;
 }
