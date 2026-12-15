@@ -195,7 +195,7 @@ const Premiere=(()=>{
   #title #mode-picker #more-modes:after{display:none}
   #title[data-drawer=mode-drawer] #mode-picker button[data-mode][aria-pressed=true]{color:#d4def0;border-color:transparent}
   #title #mode-picker #more-modes[aria-expanded=true]{color:#ffda70;border-color:#ffda70}
-  #title[data-drawer=mode-drawer] :is(.menu-actions,#career-board,#tv-venue,#tonight-pill,.tv-head #overdrivebtn,.tv-head .featured){display:none!important}
+  #title[data-drawer=mode-drawer] :is(.menu-actions,#career-board,#rider-change,#tv-venue,#tonight-pill,.tv-head #overdrivebtn,.tv-head .featured){display:none!important}
   #title[data-drawer=mode-drawer] .inner{width:min(100%,clamp(665px,59vw,860px))}
   #title[data-drawer=mode-drawer] .menu-content{display:flex;flex-direction:column;overflow:hidden;min-height:0}
   #title[data-drawer=mode-drawer] .inner .tv-head{display:flex;flex:none;margin:0 0 3px}
