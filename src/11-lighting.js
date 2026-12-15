@@ -181,6 +181,10 @@ vec3 ffFogTint( vec3 fogC ) {
   }
 
   const facades = new Set();
+  function forgetFacade(event) {
+    facades.delete(event.target);
+    event.target.removeEventListener('dispose', forgetFacade);
+  }
   const CLOCK_KEY = 'ff-clock-v1';
   const RATE = 1 / 300, PER_RUN = 0.035, DUSK_HOLD = 3.4;   // one mood step per 5 minutes of play, plus a nudge per run
   let mode = 'auto', courseId = 'plaza', shadeOn = true, current = null, label = 'day';
@@ -247,23 +251,28 @@ vec3 ffFogTint( vec3 fogC ) {
   function glide(t, dur) { tween = { from: current, toT: t, k: 0, dur }; }
 
   // called every frame with real seconds; `playing` is false in menus and pauses
-  function tick(dt, playing) {
+  function tick(dt, playing, quiet) {
     updateAccents(dt);
     if (hasVenue()) return;
     if (tween) {
       tween.k = Math.min(1, tween.k + dt / tween.dur);
       const e = tween.k * tween.k * (3 - 2 * tween.k);
       clock = tween.toT; label = labelFor(clock);
-      applyP(mixP(tween.from, atClock(tween.toT), e), tween.k >= 1);
-      if (tween.k >= 1) { tween = null; bakedAt = clock; save(); }
+      // Direct light and the sky keep moving. Refresh the six reflection
+      // faces only while idle, never on the approach or during a crash.
+      applyP(mixP(tween.from, atClock(tween.toT), e), false);
+      if (tween.k >= 1) { tween = null; bakedAt = -9; if (quiet) flush(); }
       return;
     }
     if (mode !== 'auto' || !playing || clock >= DUSK_HOLD) return;
     clock = Math.min(DUSK_HOLD, clock + dt * RATE);
     if (clock >= DUSK_HOLD) newDay = true;
-    const bake = Math.abs(clock - bakedAt) > 0.05;
-    setClock(clock, bake);
-    if (bake) save();
+    setClock(clock, false);
+    if (quiet) flush();
+  }
+  function flush() {
+    if (mode !== 'auto' || hasVenue() || tween || Math.abs(clock - bakedAt) <= 0.05) return;
+    bakeEnv(); bakedAt = clock; save();
   }
   // a new run nudges the clock on; after dusk the next run starts a new day at the course's own mood
   function nextRun() {
@@ -301,13 +310,13 @@ vec3 ffFogTint( vec3 fogC ) {
     PRESETS, NAMES, cloud, lit, venueStyle,
     get active() { return label; },
     get clock() { return clock; },
-    register(m) { facades.add(m); m.emissiveIntensity = (current || PRESETS.day).glow; return m; },
+    register(m) { facades.add(m); m.addEventListener('dispose', forgetFacade); m.emissiveIntensity = (current || PRESETS.day).glow; return m; },
     registered: m => facades.has(m),
     setMode(m) { const next = PRESETS[m] ? m : 'auto'; if (next === mode && current) return; mode = next; refresh(); },
     course(id) { if (id === courseId && current) return; courseId = id; refresh(); },
     setQuality(q) { shadeOn = q !== 'performance' && q !== 'stable'; syncCloud(); syncAccentsAttached(); },
     setClock(t) { mode = 'auto'; setClock(clamp(t, 0, DUSK_HOLD), true); save(); },
-    tick, nextRun, flash, clearFlash() { flashT = 0; },
+    tick, flush, nextRun, flash, clearFlash() { flashT = 0; },
   };
 })();
 Lighting.course('plaza');

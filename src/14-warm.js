@@ -21,7 +21,7 @@ const Warm = (() => {
   function lighting(scene) {
     const lights = [];
     scene.traverseVisible(o => { if (o.isLight) lights.push(o.type + (o.castShadow ? '*' : '')); });
-    return [renderer.shadowMap.enabled, renderer.shadowMap.type, scene.fog?.type, scene.environment?.uuid, lights.sort().join()].join('|');
+    return [renderer.shadowMap.enabled, renderer.shadowMap.type, scene.fog?.type, scene.environment?.mapping, lights.sort().join()].join('|');
   }
 
   // skip(object): a subtree to leave out (another course's cached set). budget: milliseconds to spend in this call;
@@ -53,8 +53,8 @@ const Warm = (() => {
             if (drawable(o) && fresh(o) && (hidden || swapped.has(o) || (o.isInstancedMesh && o.count === 0))) draw.push(o);
             for (const c of o.children) walk(c, hidden);
           })(world, false);
-          // Prioritize first-impact effects. Yield between small batches.
-          const priority = o => o.name === 'wreckage' ? 0 : swapped.has(o) ? 1 : o.isInstancedMesh ? 2 : 3;
+          // Warm skinned spectators and responders before the long queue of hidden props.
+          const priority = o => o.name === 'wreckage' ? 0 : swapped.has(o) ? 1 : o.isSkinnedMesh ? 2 : o.isInstancedMesh ? 3 : 4;
           draw.sort((a, b) => priority(a) - priority(b));
           const batchSize = 24;
           const lit = [];

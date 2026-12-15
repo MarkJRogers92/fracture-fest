@@ -119,6 +119,9 @@ function addStatic(geo, mat, { cast = true, receive = true, uv = 0 } = {}) {
 function flushStatic() {
   for (const b of buckets.values()) {
     const m = new THREE.Mesh(mergeGeometries(b.list), b.mat);
+    // Let camera and crowd rays reject a whole static batch before testing triangles.
+    // Leave deforming garage roofs unbounded as they move during crashes and replay.
+    if (!b.list.some(g => g.userData.parked)) m.geometry.computeBoundingBox();
     if (activeCourse.id === "garage") Cascade.bindCabins(m, b.list);
     m.castShadow = b.cast; m.receiveShadow = b.receive; m.matrixAutoUpdate = false; m.updateMatrix(); m.userData.static = true;
     courseGroup.add(m);

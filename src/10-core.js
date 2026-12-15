@@ -26,9 +26,15 @@ const layoutRange = (lo, hi) => lo + layoutRandom() * (hi - lo);
 // build (dist/) serves them as files beside the page, models as glTF JSON with JPEG textures, and lists them in
 // window.__ffFiles. Every loader asks here, so the game runs the same from either build.
 const SHIPPED = window.__ffFiles ?? null;
+function decodeAsset(text) {
+  if (Uint8Array.fromBase64) return Uint8Array.fromBase64(text);
+  const raw = atob(text), bytes = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+  return bytes;
+}
 function embeddedBytes(id) {
   const text = document.getElementById(id)?.textContent.trim();
-  return text ? Uint8Array.from(atob(text), char => char.charCodeAt(0)).buffer : null;
+  return text ? decodeAsset(text).buffer : null;
 }
 const hasModel = id => !!(document.getElementById(id)?.textContent.trim() || SHIPPED?.models?.[id]);
 // parse a model with the caller's loader; null when the build left it out
@@ -48,11 +54,11 @@ async function parseModel(loader, id) {
   for (const buffer of gltf.buffers ?? []) {
     const match = buffer.uri?.match(/^data:[^;,]*;base64,/);
     if (!match) continue;
-    const bytes = Uint8Array.from(atob(buffer.uri.slice(match[0].length)), c => c.charCodeAt(0));
+    const bytes = decodeAsset(buffer.uri.slice(match[0].length));
     buffer.uri = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }));
     blobs.push(buffer.uri);
   }
-  try { return await loader.parseAsync(JSON.stringify(gltf), url.slice(0, url.lastIndexOf('/') + 1)); }
+  try { return await loader.parseAsync(gltf, url.slice(0, url.lastIndexOf('/') + 1)); }
   finally { for (const blob of blobs) URL.revokeObjectURL(blob); }
 }
 // name -> ArrayBuffer for every sound effect, each delivered as it arrives
@@ -60,7 +66,7 @@ function loadSounds(each) {
   let data = null;
   try { data = JSON.parse(document.getElementById('sfx-data')?.textContent || 'null'); } catch {}
   if (data) {
-    for (const [name, b64] of Object.entries(data)) each(name, Uint8Array.from(atob(b64), char => char.charCodeAt(0)).buffer);
+    for (const [name, b64] of Object.entries(data)) each(name, decodeAsset(b64).buffer);
     return;
   }
   for (const name of SHIPPED?.sfx ?? []) {
@@ -151,7 +157,9 @@ const skyMat = new THREE.ShaderMaterial({
     gl_FragColor=vec4(col,1.); }`,
 });
 const sky = new THREE.Mesh(new THREE.SphereGeometry(500, 48, 24), skyMat);
-sky.renderOrder = -10; sky.frustumCulled = false;
+// The dome writes far-plane depth in its vertex shader. Draw it last among
+// opaques so solid scenery rejects hidden cloud fragments before shading.
+sky.renderOrder = 1000; sky.frustumCulled = false;
 scene.add(sky);
 
 // environment lighting rendered from the sky itself (sun reflections toned down)
@@ -211,8 +219,23 @@ const GradeShader = {
     // the x-ray film: Classic Navy unless the Wardrobe picks another (59i-outfits.js)
     uXrayTint: { value: new THREE.Color(0.26, 0.5, 1.0) }, uXrayGlow: { value: new THREE.Color(0.8, 0.92, 1.0) }, uXrayFloor: { value: new THREE.Color(0.006, 0.016, 0.05) },
   },
-  vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-  fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uRes; uniform float uTime,uXray,uAber,uRadial,uFlash,uVig,uSat,uSlow,uFlare,uSpeedLines; uniform vec2 uSunUV,uImpactUV; uniform vec3 uFlareTint, uXrayTint, uXrayGlow, uXrayFloor; varying vec2 vUv;
+  // All pixels test the same patch of sun. Sample it on the fullscreen
+  // triangle's three vertices and share the result across the screen.
+  vertexShader: `uniform sampler2D tDiffuse; uniform vec2 uSunUV; uniform float uFlare, uXray;
+  varying vec2 vUv; varying float vFlare;
+  void main(){
+    vUv = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
+    float strength = uFlare * (1. - uXray);
+    float vis = 0.;
+    if (strength > 0.002) {
+      for (int i=0;i<9;i++){ vec2 o = vec2(float(i - (i/3)*3) - 1., float(i/3) - 1.)*0.0065;
+        float sun = dot(texture2D(tDiffuse, uSunUV + o).rgb, vec3(0.2126,0.7152,0.0722));
+        if (sun > 3.) vis += smoothstep(3., 14., sun); }
+    }
+    vFlare = strength * (vis / 9.);
+  }`,
+  fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uRes; uniform float uTime,uXray,uAber,uRadial,uFlash,uVig,uSat,uSlow,uSpeedLines; varying float vFlare; uniform vec2 uSunUV,uImpactUV; uniform vec3 uFlareTint, uXrayTint, uXrayGlow, uXrayFloor; varying vec2 vUv;
   float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }
   void main(){
     vec2 c = vUv-0.5; float r = length(c);
@@ -255,13 +278,8 @@ const GradeShader = {
     col = mix(col, vec3(0.7,0.0,0.0)*(0.85 + 0.15*sin(uTime*10.)), hot*uXray);   // a modest pure red: brighter, ACES drifts it to orange
     // lens flare: strength comes from how much of the sun disc is actually visible in this frame,
     // so buildings, the rider and passing clouds all block it
-    float fl = uFlare*(1.-uXray);
-    if (fl > 0.002) {
-      float vis = 0.;
-      for (int i=0;i<9;i++){ vec2 o = vec2(float(i - (i/3)*3) - 1., float(i/3) - 1.)*0.0065;
-        float sun = dot(texture2D(tDiffuse, uSunUV + o).rgb, vec3(0.2126,0.7152,0.0722));
-        if (sun > 3.) vis += smoothstep(3., 14., sun); }
-      fl *= vis/9.;
+    float fl = vFlare;
+    if (fl > 0.) {
       vec2 asp = vec2(uRes.x/uRes.y, 1.);
       vec2 d = (vUv - uSunUV)*asp; float dl = length(d);
       vec3 fc = vec3(0.);
@@ -300,11 +318,26 @@ const rt = new THREE.WebGLRenderTarget(canvas.width, canvas.height, { type: THRE
 const composer = new EffectComposer(renderer, rt);
 composer.setPixelRatio(1);
 composer.addPass(new RenderPass(scene, camera));
+// Reuse the opaque scene depth instead of drawing the entire venue, riders
+// and their shadows a second time. The composer can swap its buffers, so
+// always take depth from the same buffer as the current frame's colour.
+class SceneAO extends GTAOPass {
+  setSize(w, h) {
+    // AO is a soft lighting term. Keep the scene, depth, HUD and FXAA full size.
+    super.setSize(Math.ceil(w / 2), Math.ceil(h / 2));
+  }
+  render(renderer, write, read, dt, mask) {
+    if (this.depthTexture !== read.depthTexture) this.setGBuffer(read.depthTexture);
+    super.render(renderer, write, read, dt, mask);
+  }
+}
 let gtao = null;
 try {
-  gtao = new GTAOPass(scene, camera, innerWidth, innerHeight);
+  gtao = new SceneAO(scene, camera, innerWidth, innerHeight, { depthTexture: new THREE.DepthTexture(1, 1) });
   gtao.enabled = false;
   gtao.blendIntensity = 0.9;
+  // Four texels here span the same distance as eight full-size pixels.
+  gtao.updatePdMaterial({ radius: 4, samples: 8, radiusExponent: 1 });
   gtao.updateGtaoMaterial({ radius: 0.8, distanceExponent: 1.4, thickness: 1.0, scale: 1.0, samples: 12 });
   composer.addPass(gtao);
 } catch (e) { console.warn('GTAO unavailable', e); gtao = null; }
@@ -343,7 +376,13 @@ function applyGraphicsQuality(quality) {
   renderer.setPixelRatio(ratio);
   renderer.shadowMap.enabled = !lightweight;
   renderer.shadowMap.needsUpdate = true;
-  if (gtao) gtao.enabled = high;
+  if (gtao) {
+    gtao.enabled = high;
+    if (high) {
+      for (const target of [composer.readBuffer, composer.writeBuffer])
+        target.depthTexture ??= new THREE.DepthTexture(target.width, target.height);
+    }
+  }
   bloom.enabled = !lightweight;
   antialiasPass.enabled = !lightweight || PHONE_FXAA;
   syncRenderSize();

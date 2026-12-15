@@ -75,16 +75,24 @@ const path = require('node:path');
       const { renderer, composer, antialiasPass } = FF;
       const gl = renderer.getContext(), pixels = new Uint8Array(32 * 32 * 4);
       const select = document.getElementById('quality');
-      return ['stable', 'balanced'].map(quality => {
+      return ['stable', 'balanced', 'high', 'stable', 'high'].map(quality => {
         select.value = quality;
         select.dispatchEvent(new Event('input', { bubbles: true }));
         FF.advance(0.1, 60, true);
+        // Check a complete frame after the switch, including the current depth buffer.
+        let sceneDraws = 0;
+        const render = renderer.render;
+        renderer.render = function(scene, camera, ...args) {
+          if (scene === FF.scene && camera === FF.camera) sceneDraws++;
+          return render.call(this, scene, camera, ...args);
+        };
+        try { composer.render(1 / 60); } finally { renderer.render = render; }
         const { width, height } = renderer.domElement;
         gl.readPixels((width >> 1) - 16, (height >> 1) - 16, 32, 32, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
         const grade = composer.passes.find(p => p.uniforms?.uFlare);
         const saved = JSON.parse(localStorage.getItem('ff-settings-v1'));
         return {
-          quality: saved.quality, near: FF.camera.near, ratio: renderer.getPixelRatio(),
+          sceneDraws, quality: saved.quality, near: FF.camera.near, ratio: renderer.getPixelRatio(),
           shadow: renderer.shadowMap.enabled, bloom: FF.bloom.enabled, ao: !!FF.gtao?.enabled,
           flare: grade.uniforms.uFlare.value, cloud: FF.Lighting.cloud.x,
           matching: width === composer.readBuffer.width && height === composer.readBuffer.height &&
@@ -99,10 +107,34 @@ const path = require('node:path');
     assert.ok(stable.near > balanced.near && stable.ratio <= 1);
     assert.ok(!stable.shadow && !stable.bloom && !stable.ao && !stable.flare && !stable.cloud);
     assert.ok(balanced.shadow && balanced.bloom && balanced.cloud > 0);
+    for (const high of [modes[2], modes[4]]) {
+      assert.equal(high.quality, 'high');
+      assert.ok(high.ao && high.shadow && high.bloom && high.ratio > balanced.ratio);
+      assert.equal(high.sceneDraws, 1);
+    }
+    assert.equal(modes[3].ao, false);
     assert.ok(modes.every(m => m.matching && m.visible && m.err === 0));
     assert.equal(result.planter, 0); assert.equal(result.road, 0);
     assert.equal(result.err, 0); assert.equal(result.mural, 0); assert.equal(result.exit, 0);
     assert.deepEqual(result.size, result.canvas);
+    await page.setViewportSize({ width: 601, height: 337 });
+    await page.waitForFunction(() => FF.renderer.domElement.width === Math.floor(innerWidth * FF.renderer.getPixelRatio()));
+    const resized = await page.evaluate(() => {
+      const { renderer, Lighting, scene, composer } = FF;
+      Lighting.setClock(0);
+      const prior = scene.environment;
+      Lighting.tick(18, true, false);
+      const deferred = Lighting.clock > .05 && scene.environment === prior;
+      Lighting.flush();
+      const refreshed = prior !== scene.environment;
+      composer.render(1 / 60);
+      const depth = FF.gtao.depthTexture.image;
+      return { deferred, refreshed, width: depth.width, height: depth.height,
+        canvas: [renderer.domElement.width, renderer.domElement.height], err: renderer.getContext().getError() };
+    });
+    assert.ok(resized.deferred && resized.refreshed);
+    assert.deepEqual([resized.width, resized.height], resized.canvas);
+    assert.equal(resized.err, 0);
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

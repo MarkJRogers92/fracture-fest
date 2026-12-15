@@ -8,7 +8,13 @@ Open **index.html** in a current desktop Chrome browser. After the splash screen
 
 Use the arrows to browse courses or select the course picture to see the whole lineup. Your ride button opens vehicles and the collection. **Stunt Book** is beside **Scout** in Crash Arcade. **All modes** opens the same menu from all three tabs. Choose a game under Stunts & tours, Rescue, Multiplayer or Challenges. Hall of Shame and FF TV are at the bottom. Back returns to the setup you left. Escape or the controller back button closes an open panel.
 
-## New in 2.8.2 · Crash reactions
+## New in 2.8.3 · Smoother High graphics
+
+High keeps the same picture resolution, shadows and bloom. It now uses the depth from the first scene draw for soft contact shading. Reflections refresh between runs or while aiming, so they no longer interrupt a crash. The six new riders also load from smaller models with the same triangles, textures and poses.
+
+Safety Trials now shows the controller prompt as soon as you press a button.
+
+## 2.8.2 · Crash reactions
 
 Double Zero, Riot Ruby, Nervous Ned, Gran Slam, Pops and Disco Lou each have eight new recordings for bumps, hard hits, bails, long falls and rebounds. Try **Settings → Rider reactions → Full** with **Banter → Reports only** to hear them without launch dialogue. The three original riders keep their shared voice.
 

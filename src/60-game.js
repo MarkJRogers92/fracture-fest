@@ -2280,7 +2280,11 @@ function pollGamepad(dt) {
   }
   const pressed = pad.buttons.map(button => button.pressed);
   const just = i => pressed[i] && !previousPad[i];
-  if (pressed.some(Boolean)) G.padSeen = true;
+  if (!G.padSeen && pressed.some(Boolean)) {
+    G.padSeen = true;
+    // A display frame may poll the pad before the next 60 Hz simulation tick.
+    if (G.state === 'aim' && isSafety()) updateSafetyAim();
+  }
   // splash: any button starts
   if (G.splash) { if (pressed.some((p, i) => p && !previousPad[i])) G.splashDismiss?.(); previousPad = pressed; return; }
   if (DoubleTake.active) { DoubleTake.pad(pad,pressed,just,dt); previousPad=pressed; return; }
@@ -2547,7 +2551,7 @@ function updateFrame(dt) {
   Outfits.update(dt);
   if (Replay.active) { Replay.update(dt); Look.update(dt); return; }   // ground shadows follow the replayed pose
   if (G.state === 'report') return;
-  Lighting.tick(dt, ['aim', 'rolling', 'ragdoll', 'settle'].includes(G.state));
+  Lighting.tick(dt, ['aim', 'rolling', 'ragdoll', 'settle'].includes(G.state), G.state === 'aim');
   simClock += dt; const t = simClock;
   // time scale (hit-stop, slow motion)
   if (G.hitStop > 0) { G.hitStop -= dt; G.timeScale = 0.02; }
@@ -2691,7 +2695,7 @@ function updateFrame(dt) {
   activeCourse.update?.(dt);
   Destruction.update(); Cascade.update();
   if (['rolling', 'ragdoll', 'settle'].includes(G.state)) Replay.record(dt);
-  if (G.reportPending) { G.reportPending = false; G.state = 'report'; showReport(); }
+  if (G.reportPending) { G.reportPending = false; G.state = 'report'; showReport(); Lighting.flush(); }
 }
 requestAnimationFrame(frame);
 // ---------- splash: warm up shaders, then wait for a key so the title arrives with sound ----------

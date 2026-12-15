@@ -103,9 +103,9 @@ const _textNdc = new THREE.Vector3();
 // Is there a clear line from p along the unit direction for reach metres? Colliders other than the rider's
 // block it, and so do the drawn course and cart: buildings, walls and trim are drawn without colliders. The drawn
 // check runs from the far end back to p, since a wall is only solid from the side it is drawn on.
-function sightClear(p, direction, reach) {
+function sightClear(p, direction, reach, prepared = false) {
   if (world.castRay(new RAPIER.Ray(p, direction), reach, true, undefined, undefined, undefined, undefined, collider => !riderByHandle.has(collider.handle) && !surfByHandle.get(collider.handle)?.cameraPass)) return false;
-  cameraObstacles(true);
+  if (!prepared) cameraObstacles(true);
   _v3.set(-direction.x, -direction.y, -direction.z);
   _settleRay.set(_v.set(p.x, p.y, p.z).addScaledVector(_v3, -reach), _v3); _settleRay.far = reach - 0.1;
   return !_settleRay.intersectObjects(_settleScene, true).some(solidHit);
@@ -233,12 +233,14 @@ function settleView() {
   const from = RB.chest.translation(), start = Math.atan2(camera.position.x - from.x, camera.position.z - from.z);
   // checks reach a little past the camera, which can sit a touch further out than asked (zoom, damping)
   const reach = dist * 1.1 + 0.3;
+  // The scene stays fixed throughout this set of candidate angles.
+  cameraObstacles(true);
   const clearAt = yaw => {
     const direction = { x: Math.cos(pitch) * Math.sin(yaw), y: Math.sin(pitch), z: Math.cos(pitch) * Math.cos(yaw) };
     let clear = 0;
     for (const k of SETTLE_PARTS) {
       const p = RB[k].translation();
-      if (sightClear({ x: p.x, y: p.y + 0.05, z: p.z }, direction, reach)) clear++;
+      if (sightClear({ x: p.x, y: p.y + 0.05, z: p.z }, direction, reach, true)) clear++;
     }
     // the camera spot itself must be above the ground there
     const cx = from.x + direction.x * dist, cz = from.z + direction.z * dist;
