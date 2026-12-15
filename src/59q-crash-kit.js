@@ -124,6 +124,7 @@ const CrashKit = (() => {
   }
   const sneakers = {}, uppers = {};
   const upperColor = { meshy: new THREE.Color(0x302e30), patient: new THREE.Color(0x535d6a), classic: CM.shoe.color };
+  for (const [id, info] of Object.entries(tripoRiders)) upperColor[id] = new THREE.Color(info.shoe);
   for (const part of feet) {
     const meshes = uppers[part] = RV[part].flesh.slice();
     sneakers[part] = loose('lost-' + part, meshes.map(m => {

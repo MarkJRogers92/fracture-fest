@@ -8,14 +8,14 @@ const SFX = (() => {
   function load() {
     if (started || !AU.ctx) return;
     started = true;
+    Banter.prepare();
     loadSounds((name, bytes) => AU.ctx.decodeAudioData(bytes).then(buffer => { buffers[name] = buffer; }, () => {}));
   }
 
   // opts: gain, rate, vary (random pitch spread), delay (s), cool (per-sample cooldown, s), dry (skip the muffle)
-  function play(name, { gain = 1, rate = 1, vary = 0.06, delay = 0, cool = 0, dry = false, cut=false, offset=0, span=0, glide=0 } = {}) {
+  function play(name, { gain = 1, rate = 1, vary = 0.06, delay = 0, cool = 0, dry = false, cut=false, offset=0, span=0, glide=0, buffer=buffers[name] } = {}) {
     if (!AU.ctx) return null;
     load();
-    const buffer = buffers[name];
     if (!buffer) return null;
     const now = AU.ctx.currentTime;
     if (cool && now - (last[name] ?? -99) < cool) return null;
@@ -92,7 +92,7 @@ const SFX = (() => {
     }
     return h;
   }
-  // The three rider skins share one actor. Never substitute a bystander,
+  // Nonverbal reactions use the shared rider bank. Never substitute a bystander,
   // older stock yell or device voice. Each slot is from a Rider recording.
   // [source key, vowel start, vowel end, play length, gain, glide]
   const efforts = {
@@ -182,8 +182,25 @@ const SFX = (() => {
   } catch {}
   function launchVoice() {
     if (!talking() || settings.reactions !== 'full' || !settings.volume ||
-        !buffers.rider_v1 || AU.ctx?.state !== 'running' || AU.ctx.currentTime < voiceUntil) return false;
+        AU.ctx?.state !== 'running' || AU.ctx.currentTime < voiceUntil) return false;
+    if (riderLines[settings.rider]) {
+      const { text, key, buffer, yell } = Banter.launch();
+      if (!buffer && !settings.captions) return false;
+      cutPA();
+      if (buffer) {
+        current = lastCall = play(key, { buffer, dry:true, cut:true, vary:0, gain:yell ? .74 : .84 });
+        voiceUntil = AU.ctx.currentTime + current.length;
+      }
+      caption(text, buffer?.duration ?? 1.4);
+      Banter.reserve(key);
+      if (buffer) {
+        reactions.push(['launch',key,tripoRiders[settings.rider].name]);
+        if (reactions.length > 32) reactions.shift();
+      }
+      return true;
+    }
     if (callGap > 0) { callGap--; return false; }
+    if (!buffers.rider_v1) return false;
     // On a new cycle exclude the last line, even after a reload.
     const last = callHistory.at(-1);
     if (callHistory.length === launchCalls.length) callHistory = [];

@@ -1610,7 +1610,7 @@ const settings = {
   reactions: ['full','light','off'].includes(savedSettings.reactions)?savedSettings.reactions:'full',
   banter: ['off', 'reports', 'normal', 'mixed', 'extra'].includes(savedSettings.banter) ? savedSettings.banter : 'normal',
   quality: ['performance', 'balanced', 'high', 'stable','adaptive'].includes(savedSettings.quality) ? savedSettings.quality : defaultQuality,
-  rider: ['classic', 'patient'].includes(savedSettings.rider) ? savedSettings.rider : 'meshy',
+  rider: (savedSettings.rider === 'classic' || MeshyRider.has(savedSettings.rider)) ? savedSettings.rider : 'meshy',
   tod: ['auto', 'day', 'golden', 'sunset', 'dusk'].includes(savedSettings.tod) ? savedSettings.tod : 'auto',
   volume: Number.isFinite(savedSettings.volume) ? clamp(savedSettings.volume, 0, 100) : 85,
   impactDetail: savedSettings.impactDetail === 'standard' ? 'standard' : 'graphic',
@@ -1642,12 +1642,13 @@ function applySettings() {
   $('rider-style').value = settings.rider;
   $('ride-skin').innerHTML = $('rider-style').innerHTML;
   $('ride-skin').value = settings.rider;
+  Home.syncVoice();
   MeshyRider.enable(settings.rider !== 'classic');
   const requestedSkin = settings.rider;
   if (requestedSkin !== 'classic') initialSkin = MeshyRider.use(requestedSkin).then(loaded => {
     if (settings.rider !== requestedSkin) return;
     const option = $('rider-style').querySelector(`[value=${settings.rider}]`);
-    if (!loaded && option) { option.disabled = true; $('ride-skin').value = $('rider-style').value = 'classic'; $('ride-skin').querySelector('[value='+requestedSkin+']').disabled = true; settings.rider = 'classic'; MeshyRider.enable(false); }
+    if (!loaded && option) { option.disabled = true; $('ride-skin').value = $('rider-style').value = 'classic'; $('ride-skin').querySelector('[value='+requestedSkin+']').disabled = true; settings.rider = 'classic'; Home.syncVoice(); MeshyRider.enable(false); }
     sceneDirty = true;
   });
   $('volume').value = settings.volume;

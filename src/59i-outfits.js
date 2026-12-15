@@ -17,6 +17,12 @@ const Outfits = (() => {
     protected: { brow: 0.074, skull: { cy: 0.025, cz: 0, ax: 0.191, ay: 0.18, az: 0.199 } },
     classic: { headTop: 0.176, back: -0.112, s: 1, brow: 0.085, hair: 0, skull: { cy: 0.01, cz: -0.008, ax: 0.158, ay: 0.166, az: 0.165 }, chin: [-0.165, 0.045] },
     meshy: { headTop: 0.134, back: -0.104, s: 0.92, brow: 0.022, hair: 0.008, skull: { cy: -0.01, cz: -0.004, ax: 0.134, ay: 0.146, az: 0.138 }, chin: [-0.16, 0.07] },
+    zero: { headTop: 0.176, back: -0.19, s: 1.2, brow: 0.071, hair: 0.012, skull: { cy: 0.026, cz: -0.021, ax: 0.197, ay: 0.186, az: 0.227 }, chin: [-0.168, 0.116] },
+    gram: { headTop: 0.223, back: -0.21, s: 1.43, brow: 0.085, hair: 0.02, skull: { cy: 0.015, cz: -0.075, ax: 0.239, ay: 0.208, az: 0.234 }, chin: [-0.181, 0.1] },
+    punk: { headTop: 0.176, back: -0.135, s: 1.13, brow: 0.04, hair: 0.018, skull: { cy: 0, cz: -0.034, ax: 0.169, ay: 0.176, az: 0.165 }, chin: [-0.17, 0.085] },
+    disco: { headTop: 0.223, back: -0.162, s: 1.32, brow: 0.073, hair: 0.023, skull: { cy: 0.04, cz: -0.087, ax: 0.234, ay: 0.205, az: 0.245 }, chin: [-0.175, 0.08] },
+    crew: { headTop: 0.306, back: -0.15, s: 1.4, brow: 0.147, hair: 0.017, skull: { cy: 0.091, cz: -0.064, ax: 0.211, ay: 0.223, az: 0.224 }, chin: [-0.17, 0.115] },
+    pops: { headTop: 0.217, back: -0.165, s: 1.24, brow: 0.09, hair: 0.012, skull: { cy: 0.031, cz: 0, ax: 0.193, ay: 0.196, az: 0.22 }, chin: [-0.177, 0.118] },
     patient: { headTop: 0.125, back: -0.15, s: 0.9, brow: 0.03, hair: 0.005, skull: { cy: -0.01, cz: -0.028, ax: 0.108, ay: 0.136, az: 0.12 }, chin: [-0.14, 0.05] },
   };
   // the skull's cross-section at height y: half-widths rx (across) and rz (front to back) about z = cz

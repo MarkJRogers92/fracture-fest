@@ -6,6 +6,8 @@ import { makeBoothDeck, voices as commentators } from '../../src/modules/booth.m
 import {wisecrack, injuryTopic, boneLines, partLines} from '../../src/modules/wisecracks.mjs';
 import { banter, banterTopics, makeBanterDeck, banterKey } from '../../src/modules/banter.mjs';
 
+import { riderLines, riderLaunches, riderQuote } from '../../src/modules/rider-lines.mjs';
+const tripoRiders = JSON.parse(readFileSync(new URL('../../src/tripo-riders.json', import.meta.url)));
 const clean = { injuries: [] };
 const hit = { injuries: [{ key: 'skull' }, { part: 'pelvis' }], style: { rebounds: 1, poses: 2 }, fractures: 6 };
 
@@ -28,12 +30,20 @@ test('All recorded reads and the explicit 1.80 pickup script match the printed l
   assert.equal(new Set(keys).size, keys.length);
   assert.equal(banterKey('a'), 'e40c292c'); // FNV-1a 32-bit reference value
   const clips = readdirSync(new URL('../../assets/voice/', import.meta.url)).filter(f => f.endsWith('.mp3'));
+  const newCast = Object.values(riderLines).flatMap(bank => Object.values(bank).flat()).map(banterKey);
   const script = JSON.parse(readFileSync(new URL('../audio/overdrive-lines.json', import.meta.url)));
   const pickups = ['barn','soda','overdrive','roll'].flatMap(topic => banter[topic].map(q => ({ key: banterKey(q.text), topic, ...q })));
   assert.deepEqual(script, pickups);
   const available = new Set(clips.map(f => f.slice(0, -4)));
-  assert.ok(available.size >= 260);
-  assert.deepEqual([...new Set([...available,...script.map(q => q.key)])].sort(), [...keys].sort());
+  const yells = Object.values(riderLaunches).flat().filter(c=>c.yell).map(c=>c.key);
+  assert.equal(new Set(yells).size, 24);
+  const legacy = new Set(keys.filter(key => available.has(key)));
+  assert.equal(legacy.size, 260, 'the original recorded jokes remain in the library');
+  assert.ok(script.every(q => !available.has(q.key)), 'the 32 unrecorded pickups stay distinct from recorded jokes');
+  assert.equal(new Set(newCast).size, 108, 'the six riders each have 18 unique lines');
+  assert.ok(newCast.every(key => available.has(key)), 'every new rider line has a recording');
+  assert.equal(available.size, 392, '260 original recordings, 108 cast lines and 24 launch reactions');
+  assert.deepEqual([...new Set([...available,...script.map(q => q.key)])].sort(), [...keys,...newCast,...yells].sort());
   const choose = makeBanterDeck(() => .6);
   const backed = line => available.has(banterKey(line.text));
   for (let i = 0; i < 120; i++) {
@@ -87,7 +97,7 @@ function fixture(storage = new Map()) {
     window: { speechSynthesis: synth, addEventListener() {} },
     setTimeout: fn => { timers.add(fn); return fn; }, clearTimeout: fn => timers.delete(fn),
     localStorage: {getItem: k=>storage.get(k), setItem:(k,v)=>storage.set(k,v)},
-    wisecrack, makeBoothDeck, commentators, makeBanterDeck, banterKey, rand: () => 1, SHIPPED: { voice: [] },
+    riderLines, riderLaunches, riderQuote, tripoRiders, wisecrack, makeBoothDeck, commentators, makeBanterDeck, banterKey, rand: () => 1, SHIPPED: { voice: [] },
     fetch: async url => { fetched.push(url); return { ok: true, arrayBuffer: async () => new ArrayBuffer(8) }; },
     loadSounds: visit => ['rider_v1', 'vo_chair', 'vo_okay', 'pa_cart', 'fall','scream','oof','vo_head','vo_back','vo_arm','vo_leg','vo_ow','vo_meant','vo_breathe','vo_gurney','vo_wagon','crack2'].forEach(name => visit(name)),
   };
@@ -390,4 +400,118 @@ test('Launch clips exhaust the rider pool across reloads and respect voice, capt
   assert.ok(!f.caption.textContent);
   assert.equal(JSON.parse(storage.get('ff-launch-v1')).length, 1);
   assert.notEqual(JSON.parse(storage.get('ff-launch-v1'))[0], JSON.parse(saved).at(-1));
+});
+
+test('Six new riders have independent launch, ride and incident dialogue', () => {
+  assert.deepEqual(Object.keys(riderLines).sort(), Object.keys(tripoRiders).sort());
+  const keys = new Set(Object.values(banter).flat().map(q => banterKey(q.text)));
+  for (const [id, bank] of Object.entries(riderLines)) {
+    const lines = Object.values(bank).flat();
+    assert.equal(lines.length, 18);
+    for (const text of lines) {
+      assert.ok(text.trim() === text && text.length <= 90);
+      assert.ok(!keys.has(banterKey(text)), text);
+      keys.add(banterKey(text));
+    }
+    const fresh = () => Infinity;
+    for (const ride of ['cart','chair','wagon','gurney','wheelchair'])
+      assert.equal(riderQuote(id,ride,clean,fresh),bank[ride]);
+    assert.equal(riderQuote(id,'cart',hit,fresh),bank.pileup);
+    assert.equal(riderQuote(id,'cart',{...clean,maxAir:2},fresh),bank.highFlyer);
+    const seen = new Set();
+    for(let i=0;i<5;i++) seen.add(riderQuote(id,'chair',clean,t=>seen.has(t)?1:Infinity));
+    assert.deepEqual(seen,new Set([bank.chair,...bank.clean,...bank.any]));
+    assert.equal(riderQuote(id,'cart',clean,fresh,()=>false), null);
+  }
+  for(const id of ['classic','meshy','patient']) assert.equal(riderQuote(id,'chair',clean,()=>Infinity),null);
+});
+
+test('Cast captions, old recordings, reports only and silence coexist for all six riders', async () => {
+  for (const [id, bank] of Object.entries(riderLines)) {
+    const f = fixture();
+    Object.assign(f.settings, {rider:id,reactions:'full'});
+    const ownKeys = new Set([...Object.values(bank).flat().map(banterKey),...riderLaunches[id].map(c=>c.key)]);
+    f.SHIPPED.voice = recordings.filter(key=>!ownKeys.has(key));
+    f.SFX.load(); await tick();
+    f.SFX.takeoff(.8);
+    assert.equal(f.caption.textContent,bank.launch[0]);
+    assert.equal(f.played.length,0);
+    f.SFX.endLines();
+    f.G.state='report';
+    const old = f.report().nodes[2].textContent;
+    f.flush(); await tick();
+    assert.equal(f.Banter.voiced.at(-1),banterKey(old));
+    const note = f.report();
+    assert.equal(note.nodes[0].textContent,tripoRiders[id].name);
+    assert.equal(note.nodes[2].textContent,bank.chair);
+    f.settings.banter='reports';
+    f.report();
+    assert.equal(f.report().nodes[0].textContent,tripoRiders[id].name);
+    f.settings.banter='off';
+    assert.equal(f.report(),null);
+    assert.deepEqual(f.spoken,[]);
+  }
+});
+
+test('A matching rider clip follows its own speaker into the report', async () => {
+  const f=fixture();
+  f.settings.rider='crew';
+  f.G.state='settle';
+  const text=riderLines.crew.any[0];
+  f.SHIPPED.voice=[banterKey(text),banterKey(riderLines.zero.chair)];
+  f.SFX.settle(f.RUN,false); await tick();
+  assert.equal(f.caption.textContent,text);
+  f.G.state='report';
+  const note=f.report();
+  assert.equal(note.nodes[0].textContent,tripoRiders.crew.name);
+  assert.equal(note.nodes[2].textContent,text);
+  assert.equal(f.played.length,1);
+});
+
+test('Named riders alternate with supporting voices and never borrow the original rider’s audio', async () => {
+  const legacy = new Set(Object.values(banter).flat().filter(q=>q.speaker==='Rider').map(q=>banterKey(q.text)));
+  for (const mode of ['normal','extra']) {
+    const f=fixture();
+    Object.assign(f.settings,{rider:'punk',banter:mode});
+    f.G.state='report';
+    f.SHIPPED.voice=recordings;
+    const first=f.report();
+    assert.equal(first.nodes[0].textContent,'Riot Ruby');
+    f.flush(); await tick();
+    assert.equal(f.Banter.voiced[0],banterKey(first.nodes[2].textContent));
+    if(mode==='normal') f.report();
+    const other=f.report();
+    assert.ok(!['Riot Ruby','Rider'].includes(other.nodes[0].textContent));
+    f.flush(); await tick();
+    assert.equal(f.Banter.voiced[1],banterKey(other.nodes[2].textContent));
+    for(let i=0;i<30;i++){f.report();f.flush();await tick();}
+    assert.ok(f.Banter.voiced.every(key=>!legacy.has(key)));
+    f.SHIPPED.voice=[...legacy];
+    f.settings.banter='extra';
+    f.Banter.stop();
+    const count=f.played.length;
+    for(let i=0;i<8;i++){f.report();f.flush();await tick();}
+    assert.equal(f.played.length,count);
+  }
+});
+
+test('Every named rider cycles four personal yells and three phrases with one clip per launch', async () => {
+  for (const [id, calls] of Object.entries(riderLaunches)) {
+    const f=fixture();
+    Object.assign(f.settings,{rider:id,reactions:'full'});
+    f.SHIPPED.voice=recordings;
+    f.SFX.load();await tick();
+    assert.equal(calls.filter(c=>c.yell).length,4);
+    assert.equal(f.fetched.length,7);
+    for(const [i,call] of [...calls,calls[0]].entries()){
+      f.SFX.reset();f.AU.ctx.currentTime+=4;f.SFX.takeoff(.8);
+      assert.equal(f.caption.textContent,call.text);
+      assert.equal(f.played.length,i+1);
+      assert.equal(f.SFX.reactions.at(-1)[1],call.key);
+      assert.equal(f.SFX.reactions.at(-1)[2],tripoRiders[id].name);
+    }
+    f.SFX.reset();f.settings.reactions='off';f.SFX.takeoff(.8);
+    assert.equal(f.played.length,8);
+    assert.equal(f.caption.textContent,'');
+  }
 });

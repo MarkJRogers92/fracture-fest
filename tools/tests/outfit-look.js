@@ -17,7 +17,7 @@ const server = http.createServer((req, res) => {
 let url;
 
 const HATS = ['cap', 'cone', 'dome', 'visor', 'crown', 'bandage', 'halo'];
-const RIDERS = ['classic', 'meshy', 'patient'];
+const RIDERS = ['classic', 'meshy', 'patient', ...Object.keys(require('../../src/tripo-riders.json'))];
 const RIDES = ['cart', 'wheelchair', 'wagon', 'chair', 'gurney'];
 const BACKS = ['iv', 'wings', 'rocket', 'cape'];
 const seed = ({ rider = 'classic', wardrobe } = {}) => ({

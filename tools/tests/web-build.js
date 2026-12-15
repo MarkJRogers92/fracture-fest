@@ -7,7 +7,7 @@
 // - No model texture is over 256 KB (1.56: the rider's went from a 2048 px, 658 KB JPEG to 1024 px, 222 KB, which
 //   looks the same on screen; the title close-up is the largest the rider ever appears).
 // - A Crash Arcade run plays to the report with no console errors or failed requests.
-// - 1.71: the 260 recorded banter reads ship as voice/<key>.mp3. The report fetches only the one line it voices,
+// - The original reads, named rider lines and launch reactions ship as voice/<key>.mp3. The report fetches only the one line it voices,
 //   and plays it (Regular banter voices the first report).
 const assert = require('node:assert/strict');
 const http = require('node:http');
@@ -93,8 +93,15 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'applic
     });
     console.log('run', JSON.stringify(run));
     assert.equal(run.state, 'report');
-    assert.equal(fs.readdirSync(path.join(root, 'voice')).length, 260);
-    assert.equal(await page.evaluate(() => window.__ffFiles.voice.length), 260);
+    const voiceFiles = new Set(fs.readdirSync(path.join(root, 'voice')).map(f => f.slice(0, -4)));
+    assert.equal(voiceFiles.size, 392, 'the web build contains 260 original recordings, 108 cast lines and 24 launch reactions');
+    const { banterKey } = await import('../../src/modules/banter.mjs');
+    const { riderLines, riderLaunches } = await import('../../src/modules/rider-lines.mjs');
+    const castKeys = Object.values(riderLines).flatMap(bank => Object.values(bank).flat()).map(banterKey);
+    assert.equal(castKeys.length, 108);
+    assert.ok(Object.values(riderLaunches).flat().every(c => voiceFiles.has(c.key)));
+    assert.ok(castKeys.every(key => voiceFiles.has(key)), 'the web build includes a file for every rider line');
+    assert.deepEqual(await page.evaluate(() => window.__ffFiles.voice.slice().sort()), [...voiceFiles].sort());
     await page.waitForFunction(() => FF.Banter.voiced.length === 1, null, { timeout: 10000 });
     const voicedKey = await page.evaluate(() => FF.Banter.voiced[0]);
     assert.deepEqual(served.filter(f => f.startsWith('voice/')), [`voice/${voicedKey}.mp3`], 'the report fetches only the line it voices');

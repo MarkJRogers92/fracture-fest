@@ -1,0 +1,8 @@
+{
+  "zero":  { "name": "Double Zero", "shoe": "#e7d7b9" },
+  "punk":  { "name": "Riot Ruby", "shoe": "#29242b" },
+  "crew":  { "name": "Nervous Ned", "shoe": "#805735" },
+  "gram":  { "name": "Gran Slam", "shoe": "#eee8dd" },
+  "pops":  { "name": "Pops", "shoe": "#ec8699" },
+  "disco": { "name": "Disco Lou", "shoe": "#d79643" }
+}

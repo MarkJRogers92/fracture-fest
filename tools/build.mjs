@@ -47,10 +47,16 @@ const licenses = [
   ['Permanent Marker', '@fontsource/permanent-marker/LICENSE'],
 ];
 const notices = await Promise.all(licenses.map(async ([name, path]) => name + '\n' + await readFile('node_modules/' + path, 'utf8')));
-const head = (await readFile('src/00-head.html', 'utf8')).replace('/* OFFLINE_FONTS */', fontCSS);
+const roster = JSON.parse(await readFile('src/tripo-riders.json', 'utf8'));
+const riderOptions = Object.entries(roster).map(([id, info]) => `<option value="${id}">${info.name}</option>`).join('');
+const tripoModels = Object.keys(roster).map(id => [`tripo-${id}-glb`, id]);
+const head = (await readFile('src/00-head.html', 'utf8')).replace('/* OFFLINE_FONTS */', fontCSS)
+  .replace('<!-- TRIPO_RIDERS -->', riderOptions);
 const script = result.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 const rider = (await readFile('assets/rider.glb')).toString('base64');
 const medic = (await readFile('assets/medic.glb')).toString('base64');
+const tripoTags = (await Promise.all(tripoModels.map(async ([id, file]) =>
+  `<script type="application/octet-stream" id="${id}">${(await readFile('assets/' + file + '.glb')).toString('base64')}</script>`))).join('\n');
 const patient = (await readFile('assets/patient.glb')).toString('base64');
 // the security guard is optional: without his asset the game simply leaves him out
 const optional = (file, id) => readFile(file).then(b => `\n<script type="application/octet-stream" id="${id}">${b.toString('base64')}</script>`, () => '');
@@ -67,7 +73,7 @@ const sfx = Object.fromEntries(await Promise.all(sfxFiles.map(async file => [fil
 // recorded banter reads (assets/voice/<banterKey>.mp3): one inert block per clip, so the page decodes only the line it shows
 const voiceFiles = (await readdir('assets/voice').catch(() => [])).filter(file => /^[0-9a-f]{8}\.mp3$/.test(file)).sort();
 const voiceTags = (await Promise.all(voiceFiles.map(async file => `<script type="application/octet-stream" id="vo-${file.slice(0, 8)}">${(await readFile('assets/voice/' + file)).toString('base64')}</script>`))).join('\n');
-const html = head.replace('<!-- RIDER_ASSET -->', `<script type="application/octet-stream" id="meshy-rider-glb">${rider}</script>\n<script type="application/octet-stream" id="meshy-medic-glb">${medic}</script>\n<script type="application/octet-stream" id="meshy-patient-glb">${patient}</script>${guard}${attendant}${showpieces}\n${fans.join('\n')}\n<script type="application/json" id="sfx-data">${JSON.stringify(sfx)}</script>\n${voiceTags}`) + script + '\n</script>\n<!--\n' + notices.join('\n\n') + '\n-->\n</body>\n</html>\n';
+const html = head.replace('<!-- RIDER_ASSET -->', `<script type="application/octet-stream" id="meshy-rider-glb">${rider}</script>\n<script type="application/octet-stream" id="meshy-medic-glb">${medic}</script>\n<script type="application/octet-stream" id="meshy-patient-glb">${patient}</script>\n${tripoTags}${guard}${attendant}${showpieces}\n${fans.join('\n')}\n<script type="application/json" id="sfx-data">${JSON.stringify(sfx)}</script>\n${voiceTags}`) + script + '\n</script>\n<!--\n' + notices.join('\n\n') + '\n-->\n</body>\n</html>\n';
 await writeFile('index.html.tmp', html);
 await rename('index.html.tmp', 'index.html');
 console.log(`Built offline index.html (${(Buffer.byteLength(html) / 1024 / 1024).toFixed(1)} MB)`);
@@ -189,7 +195,7 @@ function splitGLB(glb, name) {
   gltf.buffers = [{ byteLength: packed.length, uri: 'data:application/octet-stream;base64,' + packed.toString('base64') }];
   return [[`${name}.json`, Buffer.from(JSON.stringify(gltf))], ...files];
 }
-const models = [['meshy-rider-glb', 'rider'], ['meshy-medic-glb', 'medic'], ['meshy-patient-glb', 'patient'], ['meshy-guard-glb', 'guard'], ['meshy-attendant-glb', 'attendant'], ['meshy-crown-glb', 'crown'], ['meshy-rocket-glb', 'rocket-pack'],
+const models = [['meshy-rider-glb', 'rider'], ['meshy-medic-glb', 'medic'], ['meshy-patient-glb', 'patient'], ...tripoModels, ['meshy-guard-glb', 'guard'], ['meshy-attendant-glb', 'attendant'], ['meshy-crown-glb', 'crown'], ['meshy-rocket-glb', 'rocket-pack'],
   ...['a', 'b', 'c', 'd', 'e'].map(k => [`meshy-fan-${k}-glb`, `fan-${k}`])];
 await rm('dist', { recursive: true, force: true });
 await mkdir('dist/models', { recursive: true });

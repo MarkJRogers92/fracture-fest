@@ -3,8 +3,31 @@ const Home = (() => {
   const panes = new Map([['venue-change','venue-drawer'],['ride-change','ride-drawer'],['practice-open','practice-drawer'],['more-modes','mode-drawer']]);
   let open = '';
   const menu = $('title').querySelector('.menu-content');
+  const hear = $('hear-rider'), sample = $('voice-sample');
+  function syncVoice() {
+    Banter.stopPreview();
+    hear.hidden = !riderLines[settings.rider];
+    hear.setAttribute('aria-pressed','false');
+    sample.textContent = '';
+  }
+  hear.onclick = () => {
+    if (hear.getAttribute('aria-pressed') === 'true') { syncVoice(); return; }
+    if (!settings.volume || ['off','reports'].includes(settings.banter)) {
+      sample.textContent = !settings.volume ? 'Turn up game volume in Settings to listen.' : 'Turn on spoken banter in Settings to listen.';
+      return;
+    }
+    enableGameAudio();
+    if (!AU.ctx) { sample.textContent = 'Audio unavailable.'; return; }
+    hear.setAttribute('aria-pressed','true');
+    sample.textContent = riderLines[settings.rider].any[0];
+    Banter.preview(ok => {
+      hear.setAttribute('aria-pressed','false');
+      sample.textContent = ok === false ? 'Couldn’t play the sample. Try again.' : '';
+    });
+  };
   function close(refocus=false) {
     if (!open) return false;
+    if (open === 'ride-change') syncVoice();
     const old = $(open);
     $(panes.get(open)).hidden = true;
     old.setAttribute('aria-expanded','false');
@@ -87,5 +110,5 @@ const Home = (() => {
     if(Career.viewing || mode!==target)chooseMode(target);
   }
   // Career previews borrow a vehicle and venue. A free run gets the player's actual setup.
-  return {refresh,close,route,get course(){return Career.viewing && beforeCareer ? COURSES[beforeCareer.course] : activeCourse},get catalog(){return open==='more-modes'}};
+  return {refresh,close,route,syncVoice,get course(){return Career.viewing && beforeCareer ? COURSES[beforeCareer.course] : activeCourse},get catalog(){return open==='more-modes'}};
 })();

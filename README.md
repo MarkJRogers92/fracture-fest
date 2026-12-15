@@ -1,6 +1,6 @@
 # Fracture Fest
 
-[Play Fracture Fest](https://fracture-fest.markjrogers92.chatgpt.site) · [2.7.0 release notes](HANDOFF-2.7.0.md)
+[Play Fracture Fest](https://fracture-fest.markjrogers92.chatgpt.site) · [2.8.0 release notes](HANDOFF-2.8.0.md)
 
 To play online, use the link above. For an offline copy from GitHub, run `npm ci` and `npm run build` in the project folder. This creates **index.html** at the root. The ready-to-host build is in **dist/**.
 
@@ -8,7 +8,11 @@ Open **index.html** in a current desktop Chrome browser. After the splash screen
 
 Use the arrows to browse courses or select the course picture to see the whole lineup. Your ride button opens vehicles and the collection. **Stunt Book** is beside **Scout** in Crash Arcade. **All modes** opens the same menu from all three tabs. Choose a game under Stunts & tours, Rescue, Multiplayer or Challenges. Hall of Shame and FF TV are at the bottom. Back returns to the setup you left. Escape or the controller back button closes an open panel.
 
-## New in 2.7.0 · The Big Impact
+## New in 2.8.0 · Meet the riders
+
+Open **Ride & collection**, choose a rider skin and press **Hear rider**. Double Zero, Riot Ruby, Nervous Ned, Gran Slam, Pops and Disco Lou each ride all five vehicles. Each has 18 spoken lines and four extra launch reactions. Their voices share the stage with the existing witnesses, judges, medics and venue staff.
+
+## 2.7.0 · The Big Impact
 
 Pick **Cruise Ship** and aim for the buffet. Watch the rider lean into the turn, then bail on orange. Hit a trolley hard enough and the serving covers fly off. Try the mall shelves and car wash brushes next.
 

@@ -1,4 +1,5 @@
 // The imported skin follows the original collision rig, which still drives injuries and X-rays.
+import tripoRiders from './tripo-riders.json';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const MeshyRider = (() => {
@@ -36,10 +37,10 @@ const MeshyRider = (() => {
     attribute vec3 ffOpen;
     uniform vec4 ffActing;
     uniform vec4 ffExpression;
-    uniform vec4 ffFeatures; // eye y, lip y, face width scale, patient
+    uniform vec4 ffFeatures; // eye y, lip y, face width scale, portrait (0/1 originals, -1 painted, -2 glasses)
     vec3 ffAct(vec3 p) {
       p += ffOpen * ffActing.z;
-      if (p.y < 1.39 || p.z < .025 || abs(p.x) > .12) return p;
+      if (ffFeatures.w < 0. || p.y < 1.39 || p.z < .025 || abs(p.x) > .12) return p;
       float front = smoothstep(.025,.081,p.z) * (1. - smoothstep(.057,.12,abs(p.x)));
       float brow = smoothstep(.008,.026,p.y-ffFeatures.x) * (1. - smoothstep(.038,.074,p.y-ffFeatures.x));
       float inner = 1. - smoothstep(.015,.068,abs(p.x));
@@ -54,11 +55,36 @@ const MeshyRider = (() => {
   const faceColor = `
     uniform vec4 ffExpression, ffFeatures;
     varying vec3 vFFBind;
+    // Ned's lenses are opaque in the GLB. Draw the eye in bind space on
+    // each lens, preserving the original rim and moving with the head.
+    void ffGlasses(vec3 p, float aa, inout vec3 c, inout float gloss) {
+      vec2 eye = vec2(abs(p.x)-.063, p.y-1.577);
+      if (p.z < .122 || abs(eye.x) > .044 || abs(eye.y) > .039) return;
+      float shut = max(ffExpression.w, max(ffExpression.z, ffExpression.y*.85));
+      vec2 lid = eye / vec2(.036, .028 + .004*ffExpression.x);
+      float outline = length(lid);
+      float mask = 1.-smoothstep(.87,1.04,outline);
+      vec2 q = (eye + vec2(.004,.001)) / .017;
+      float r = length(q), edge = aa/.017;
+      float streak = sin(atan(q.y,q.x)*23.+r*6.);
+      vec3 iris = mix(vec3(.075,.30,.32),vec3(.008,.027,.046),smoothstep(.55,.91,r));
+      iris *= 1.+.14*streak-.25*q.y;
+      iris *= smoothstep(.43-edge,.5+edge,r);
+      vec3 white = vec3(.91,.90,.82) * (1.-.33*outline*outline-.18*lid.y);
+      vec3 color = mix(iris, white, smoothstep(.94-edge,1.+edge,r));
+      color += vec3(.98)*(1.-smoothstep(.13,.21+edge,length(q-vec2(-.28*sign(p.x),.33))));
+      float lash = abs(lid.y+.13-.21*lid.x*lid.x);
+      float close = smoothstep(1.-shut,1.1-shut,lash+.06);
+      vec3 skin = mix(vec3(.12,.046,.025),vec3(.73,.35,.19),smoothstep(.02,.14,lash));
+      c = mix(c, mix(color,skin,close), mask);
+      gloss = mix(gloss,.23,mask);
+    }
     // Anti-alias on the actual skin. No coplanar decals or floating cards.
     void ffPortrait(inout vec3 c, inout float gloss) {
       vec3 p = vFFBind;
       float aa = clamp(fwidth(p.y)+.4*fwidth(p.x),.0006,.006);
-      if (p.y < 1.45 || p.y > 1.67 || p.z < .048 || abs(p.x) > .091) return;
+      if (ffFeatures.w == -2.) ffGlasses(p, aa, c, gloss);
+      if (ffFeatures.w < 0. || p.y < 1.45 || p.y > 1.67 || p.z < .048 || abs(p.x) > .091) return;
       float patient = ffFeatures.w;
       vec2 eye = (vec2(abs(p.x)-.043,p.y-ffFeatures.x)) / mix(vec2(.028,.022), vec2(.024,.022),patient);
       float socket = 1. - smoothstep(.83,1.18,length(eye));
@@ -121,8 +147,9 @@ const MeshyRider = (() => {
       vV = normalize(-mv.xyz);
       gl_Position = projectionMatrix * mv;
     }`;
-  // skins: the Meshy riders you can pick. Each binds to the same collision rig; one is shown at a time.
+  // Selectable skinned models. Each binds to the same collision rig; one is shown at a time.
   const SKINS = { meshy: { id: 'meshy-rider-glb', name: 'Shaggy rider' }, patient: { id: 'meshy-patient-glb', name: 'Patient rider' } };
+  for (const [key, info] of Object.entries(tripoRiders)) SKINS[key] = { id: `tripo-${key}-glb`, name: info.name + ' rider' };
   const loaded = {}, loads = {};
   let model, mesh, shell, bindings, standard, ghost, skin = 'meshy';
   let enabled = true, xray = false;
@@ -184,7 +211,10 @@ const MeshyRider = (() => {
       return { bone, part, offset: anchor.sub(PARTS[part].bind), restRotation };
     });
     standard = Look.rim(mesh.material, { strength: 0.3 });
+    // Only the original two UV layouts match the animated portrait shader.
+    const portrait = name === SKINS.meshy.name || name === SKINS.patient.name;
     const features = rigFace(standard, name === SKINS.patient.name);
+    if (!portrait) features.value.w = name === SKINS.crew.name ? -2 : -1;
     CrashKit.bind(mesh, bindings);
     mesh.frustumCulled = false;
     mesh.castShadow = true;
@@ -228,6 +258,13 @@ const MeshyRider = (() => {
     for (const node of outlines) hideProxy(node, on);
   }
 
+  // Tuck the high-tops inside the wagon. Use the rendered seat distance so
+  // recorded poses blend out on ejection just as they do during live play.
+  const tuck = {
+    shinL: [V3(.14,.62,.015), qE(-.46,0,0)], shinR: [V3(-.14,.62,.015), qE(-.46,0,0)],
+    footL: [V3(.10,.32,.16), qE(-.08,0,0)], footR: [V3(-.10,.32,.16), qE(-.08,0,0)],
+  };
+  const seatPoint = V3(), seatRotation = new THREE.Quaternion();
   function sync() {
     if (!model || !enabled) return;
     const t = Replay.sim ?? (G.state === 'aim' || G.state === 'title' ? simClock : G.simT);
@@ -235,12 +272,20 @@ const MeshyRider = (() => {
     const blink = settings.motion || currentFace !== 'happy' ? 0 : Math.max(0,1-Math.abs(t%3.7-3.5)*14);
     const tension = currentFace === 'happy' ? .32 * act.x : 0;
     expression.value.set(currentFace === 'scared' ? 1 : 0, currentFace === 'pain' ? 1 : tension, currentFace === 'ko' ? 1 : 0, Math.max(blink, act.y));
+    const seated = tripoRiders[skin] && Vehicles.current.id === 'wagon'
+      ? 1 - THREE.MathUtils.smoothstep(seatPoint.copy(RIDER_IN_CART).applyQuaternion(cartGroup.quaternion)
+          .add(cartGroup.position).distanceTo(RV.pelvis.g.position), .025, .25) : 0;
     for (const entry of bindings) {
       const { part, bone, offset, restRotation } = entry;
       const joint = RV[part].g;
       const parent = bone.parent;
       targetPosition.copy(offset).applyQuaternion(joint.quaternion).add(joint.position);
       targetRotation.copy(joint.quaternion).multiply(restRotation);
+      if (seated && tuck[part]) {
+        const [point, rotation] = tuck[part];
+        targetPosition.lerp(seatPoint.copy(point).applyQuaternion(cartGroup.quaternion).add(cartGroup.position), seated);
+        targetRotation.slerp(seatRotation.copy(cartGroup.quaternion).multiply(rotation).multiply(restRotation), seated);
+      }
       bone.position.copy(parent.worldToLocal(targetPosition));
       bone.quaternion.copy(parent.getWorldQuaternion(parentRotation).invert().multiply(targetRotation));
       if (part === 'head') bone.scale.setScalar(Mutators.headScale());

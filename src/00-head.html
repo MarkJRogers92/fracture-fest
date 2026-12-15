@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fracture Fest</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2315233a'/%3E%3Cpath fill='%23ffca32' d='M15 3h11l-9 11h8L7 30l5-12H5z'/%3E%3C/svg%3E">
-<meta name="application-version" content="2.7.0">
+<meta name="application-version" content="2.8.0">
 <meta name="claude:search" content="Fracture Fest is a 3D ragdoll physics crash game: launch a shopping cart or a hospital wheelchair down stairs, ramps, a parking garage and a car wash, bail at the edge and score points for every bruise and broken bone. It has a Crash Arcade with combos, air tricks, mutators and a daily challenge, and Safety Trials where you brake and brace to land softly. Cartoon city courses with an X-ray hit camera and an ER report card. Similar to stair-dismount and ragdoll stunt games.">
 <script>
   let reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1365,7 +1365,14 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
 #pause{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;scroll-padding-bottom:74px;padding-bottom:0}
 #pause-settings .pause-controls{position:sticky;bottom:0;margin-top:12px;padding:11px 0 18px;border-top:1px solid #2b3a52;background:#141d2c;z-index:2}
 #pause-settings label>*{min-width:0;max-width:54%}
-.skin-pick{display:flex;justify-content:space-between;align-items:center;padding:9px 0;font-weight:800}
+.skin-pick{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:9px 0;font-weight:800}
+.skin-pick label{margin-right:auto}
+.skin-pick select{min-width:0;max-width:100%;flex:1 1 148px}
+#title #hear-rider{min-height:44px;padding:8px 12px;border:1px solid #e6ac41;background:#ffd36b;color:#202031;border-radius:6px;font:800 13px/1.2 Inter,sans-serif;cursor:pointer}
+#hear-rider:before{content:'▶';margin-right:6px}
+#hear-rider[aria-pressed=true]:before{content:'■'}
+#voice-sample:not(:empty){display:block;font:600 14px/1.4 Inter,sans-serif;color:#ffdc93;margin:0 0 10px}
+@media(max-width:520px){.skin-pick label{width:100%}.skin-pick select{flex-basis:110px}}
 .skin-pick select{background:#13233a;color:#fff;padding:9px 14px;font:inherit;border:1px solid #738698;border-radius:6px}
 @media(max-width:1120px){
   #hud #feed{width:clamp(176px,25vw,246px);top:96px;right:10px}
@@ -1702,7 +1709,12 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
         </section>
         <section id="ride-drawer" hidden aria-label="Ride and collection">
           <button class="drawer-back" type="button">‹ Back</button>
-          <label class="skin-pick">Rider skin <select id="ride-skin" aria-label="Rider skin"></select></label>
+          <div class="skin-pick">
+            <label for="ride-skin">Rider skin</label>
+            <select id="ride-skin" aria-label="Rider skin"></select>
+            <button type="button" id="hear-rider" aria-pressed="false" hidden>Hear rider</button>
+          </div>
+          <span id="voice-sample" role="status"></span>
           <div id="ride-picker" role="group" aria-label="Ride">
         <button type="button" data-ride="cart" aria-pressed="true">Cart</button>
         <button type="button" data-ride="wheelchair" aria-pressed="false">Wheelchair</button>
@@ -1771,7 +1783,7 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
   <div class="pause-pane" id="pause-settings" hidden>
     <label>Graphics <select id="quality"><option value="adaptive">Adaptive · adjusts between runs</option><option value="stable">Stable · reduced effects</option><option value="performance">Performance</option><option value="balanced">Balanced</option><option value="high">High</option></select></label>
     <label>Time of day <select id="tod"><option value="auto">Course default · sun sets as you play</option><option value="day">Midday</option><option value="golden">Golden hour</option><option value="sunset">Sunset</option><option value="dusk">Dusk</option></select></label>
-    <label>Rider <select id="rider-style"><option value="meshy">Shaggy</option><option value="patient">The Patient</option><option value="classic">Classic</option></select></label>
+    <label>Rider <select id="rider-style"><option value="meshy">Shaggy</option><!-- TRIPO_RIDERS --><option value="patient">The Patient</option><option value="classic">Classic</option></select></label>
     <label>Banter <select id="banter"><option value="off">Off</option><option value="reports">Reports only</option><option value="normal">Regular</option><option value="mixed">More written injury jokes</option><option value="extra">Every report voiced</option></select></label>
     <label>Rider reactions <select id="reactions"><option value="full">Full</option><option value="light">Occasional</option><option value="off">Off</option></select></label>
     <label>Sound <input id="volume" type="range" min="0" max="100" step="5"></label>
