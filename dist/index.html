@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fracture Fest</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2315233a'/%3E%3Cpath fill='%23ffca32' d='M15 3h11l-9 11h8L7 30l5-12H5z'/%3E%3C/svg%3E">
-<meta name="application-version" content="2.8.3">
+<meta name="application-version" content="2.9.0">
 <meta name="claude:search" content="Fracture Fest is a 3D ragdoll physics crash game: launch a shopping cart or a hospital wheelchair down stairs, ramps, a parking garage and a car wash, bail at the edge and score points for every bruise and broken bone. It has a Crash Arcade with combos, air tricks, mutators and a daily challenge, and Safety Trials where you brake and brace to land softly. Cartoon city courses with an X-ray hit camera and an ER report card. Similar to stair-dismount and ragdoll stunt games.">
 <script>
   let reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1423,6 +1423,184 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
 .large-text #pause label,.large-text #pause select,.large-text #title .quiet,.large-text #report p,.large-text #hud #voice-caption,.large-text #hud #hint{font-size:17px;line-height:1.3}
 .large-text #title :is(.daily-main strong,.daily-main small,.course strong,.ctrls),.large-text #hud :is(#called-chip,#hint small,#feed .card b,#feed .card em),.large-text #report :is(small,.row){font-size:14px;line-height:1.28}
 .large-text #title :is(.daily-main strong,.daily-main small,.ctrls){white-space:normal}
+/* Home keeps the chosen rider visible even when the ride menu is closed. */
+#title #rider-change {
+  display:inline-flex;align-items:center;gap:9px;flex:0 1 auto;min-height:44px;
+  padding:3px 13px 3px 4px;min-width:0;background:#13223b;border:1px solid #627a9e;
+  border-radius:8px;font:800 14px/1.12 Inter,sans-serif;color:#fff;text-align:left;
+}
+#rider-change img{width:36px;height:36px;background:linear-gradient(135deg,var(--ink),#21314b);border-radius:5px}
+#rider-change small{display:block;color:#c4d3e7;font:600 12px/1.2 Inter,sans-serif;white-space:nowrap}
+#title #rider-change i{width:6px;height:6px;margin:0 1px 3px 5px;transform:rotate(45deg);border:solid currentColor;border-width:0 2px 2px 0}
+#title #rider-change:hover{border-color:#ffd65d;background:#233651}
+#title .menu-content>#rider-change{margin:4px 0 10px}
+@media(max-width:800px){
+  #title .venue-line:has(#rider-change){display:grid;grid-template-columns:auto minmax(0,1fr) auto}
+  #title #rider-change,#title .venue-line #ride-change,#title .venue-line #practice-open{gap:5px;padding-inline:6px;font-size:clamp(11px,3.15vw,14px)}
+  #title #rider-change small,#title #rider-change i,#title #ride-change i{display:none}
+  #title #rider-change img{width:31px;height:31px}
+  #title .venue-line #ride-change{justify-content:center}
+}
+@media(max-width:365px){
+  #title #rider-change img{width:27px;height:27px}
+  #title .venue-line #ride-change svg{display:none}
+}
+
+/* The broadcast lineup. All nine photos are static cutouts, with one live camera. */
+#roster {
+  --gold:#ffdb43;--paper:#fff9e8;--navy:#101b30;
+  --gap:clamp(12px,2.3vmin,24px);--pad:clamp(16px,3.1vmin,32px);
+  --face:clamp(124px,min(15.4vw,21.2dvh),185px);
+  -webkit-user-select:none;user-select:none;box-sizing:border-box;isolation:isolate;max-width:calc(100vw - 28px);max-height:calc(100dvh - 24px);
+  width:min(1120px,calc(var(--face)*6 + 80px + 2*var(--pad)));padding:0;margin:auto;
+  color:var(--paper);font:600 16px/1.35 Inter,sans-serif;
+  border:2px solid #59708e;border-radius:18px;overflow:auto;overscroll-behavior:contain;
+  background:radial-gradient(ellipse at 30% -20%,#293a5a,transparent 64%),#101b30;
+  box-shadow:0 16px 0 #060d1a,0 26px 80px #000b;
+}
+#roster::backdrop{background:#030813d9}
+#roster *,#roster *::before,#roster *::after{box-sizing:border-box}
+#roster [hidden]{display:none!important}
+#roster button{cursor:pointer;touch-action:manipulation;color:inherit;margin:0;display:flex;align-items:center;justify-content:center;gap:9px;
+  font:800 16px/1.1 Inter,sans-serif;background:#203550;border:1.5px solid #607a9d;border-radius:9px;padding:8px 14px;min-height:44px}
+#roster button:focus-visible,.pad-nav #roster button:focus{outline:3px solid white;outline-offset:2px}
+#roster button:not(:disabled):hover{border-color:#fff}
+#roster button:not(:disabled):active{transform:translateY(2px)}
+#roster button:disabled{cursor:default;opacity:.57}
+#roster header,#roster footer{display:flex;align-items:center;gap:var(--gap);padding:calc(var(--pad)*.77) var(--pad)}
+#roster h2{margin:0;font:400 clamp(28px,5.2vmin,52px)/1 Bungee,sans-serif;letter-spacing:-.035em;transform:skew(-7deg);text-shadow:0 4px 0 #070f1e}
+#roster h2 em{font-style:normal;color:var(--gold)}
+#roster .race-stripe{flex:1;height:17px;transform:skewX(-20deg);background:repeating-conic-gradient(#adc2dc 0 25%,transparent 0 50%) 0 0/17px 17px;mask-image:linear-gradient(95deg,#0008,transparent)}
+#roster-back{width:44px;flex:none}
+#roster-back .ico{width:22px;height:22px}
+#roster .cast-body{display:grid;grid-template-columns:1fr 1.08fr;align-items:stretch;gap:var(--gap);padding:2px var(--pad) 0}
+#cast-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,1fr);gap:clamp(8px,1.35vmin,14px)}
+#cast-grid button {
+  min-width:0;min-height:var(--face);padding:0;position:relative;isolation:isolate;overflow:hidden;
+  border:2px solid #788da6;border-radius:11px;background:radial-gradient(ellipse at 34% 15%,color-mix(in srgb,var(--ink),#fff 24%),var(--ink) 42%,color-mix(in srgb,var(--ink),#172034 65%));
+  box-shadow:0 4px 0 #070e1d;transition:transform .14s,border-color .14s
+}
+#cast-grid button:before,#cast-profile .cast-burst:before{content:"";position:absolute;inset:0;background:radial-gradient(#101b3047 1px,transparent 1.5px) 0 0/6px 6px;mask-image:linear-gradient(135deg,#000,transparent 42%,#000)}
+#cast-grid img{position:absolute;bottom:7%;height:94%;width:100%;object-fit:contain;object-position:50% 100%;filter:drop-shadow(3px 2px 0 #12162888);transition:transform .18s;transform-origin:50% 70%;pointer-events:none}
+#cast-grid button span{position:absolute;inset:auto -1px -1px;display:block;padding:9px 2px 7px;background:#0c1429f5;
+  color:#fff;font:400 clamp(12px,1.95vmin,17px)/1.14 Bungee,sans-serif;letter-spacing:-.025em;clip-path:polygon(0 10%,100% 0,100% 100%,0 100%)}
+#cast-grid button b{display:none}
+#cast-grid .locked{background:#536784}
+#cast-grid .locked img{filter:grayscale(.85) brightness(.72)}
+#cast-grid .locked b{display:grid;place-items:center;position:absolute;right:6px;top:6px;background:#101c31de;width:27px;height:27px;border-radius:6px}
+#cast-grid button[aria-pressed=true]{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold),0 5px 0 #9b510a,0 0 24px #ffcf413b;z-index:1}
+#cast-grid button[aria-pressed=true] span{background:var(--gold);color:#151b2c}
+#cast-grid button[aria-pressed=true] img{transform:scale(1.055)}
+@media(hover:hover){#cast-grid button:hover img{transform:scale(1.085)}}
+#cast-profile{border-radius:12px;background:#0a1325;display:flex;flex-direction:column;min-width:0;box-shadow:0 0 0 1px #3a4e69,0 4px 0 #070e1d}
+#cast-profile .cast-poster{touch-action:pan-y;cursor:grab;position:relative;isolation:isolate;overflow:hidden;flex:1 1 0;min-height:176px;border-radius:12px 12px 0 0;background:linear-gradient(116deg,#152444 0%,#263459 45%,var(--ink) 105%)}
+#cast-profile .cast-burst{position:absolute;inset:0;z-index:-1;background:repeating-conic-gradient(from 8deg at 72% 55%,#fff1 0 8deg,transparent 8deg 19deg),radial-gradient(circle at 72% 55%,#fffbeb,var(--ink) 33%,transparent 75%)}
+#cast-profile .cast-burst:before{background-size:8px 8px}
+#cast-profile .cast-poster:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0a1325a6 0%,transparent 65%),linear-gradient(0deg,#0a1325,transparent 16%);pointer-events:none}
+#cast-model,#cast-fallback{position:absolute;right:-7%;top:0;width:70%;height:100%;object-fit:contain;object-position:50% 100%;filter:drop-shadow(3px 0px 0 #fff8dccc) drop-shadow(6px 6px 0 #101b3055)}
+#cast-model{transform:scaleY(-1);object-position:50% 0%}
+#cast-profile:has(#cast-model:not([hidden])) #cast-fallback{visibility:hidden}
+#cast-profile .cast-mark{position:absolute;z-index:1;left:5%;width:53%;top:50%;transform:translateY(-50%) rotate(-4deg)}
+#cast-name{font:400 clamp(28px,min(4.1vw,5.6dvh),53px)/.98 Bungee,sans-serif;text-shadow:0 4px 0 #091123,2px 0 0 #091123,-2px 0 0 #091123;letter-spacing:-.04em;margin:0;width:min-content}
+#cast-alias{display:inline-block;margin:10px 0 0 -3px;padding:3px 9px;background:var(--gold);font:400 clamp(15px,2.35vmin,21px)/1.12 'Permanent Marker',cursive;color:#0d1728;box-shadow:3px 3px 0 #070e1d;transform:rotate(1deg)}
+#cast-profile .cast-notes{display:grid;gap:12px;padding:8px 5% 4%}
+#cast-bio{margin:0;font-size:clamp(14px,2.1vmin,17px);line-height:1.36;min-height:2.72em;color:#eef2fd}
+#cast-stars{display:grid;grid-template-columns:1fr auto;align-items:center;margin:0;gap:3px 8px;font-size:15px;line-height:1.25;color:#bbcee6}
+#cast-stars dd{display:flex;gap:5px;margin:0}
+#cast-stars i{display:block;color:#334560;font-size:17px;line-height:0}
+#cast-stars i.lit{color:var(--gold)}
+#roster #cast-hear{min-height:54px;gap:12px;color:#f4f7ff;text-align:left;font:600 14px/1.32 Inter,sans-serif;justify-content:flex-start;border-color:#415577;background:#182844}
+#cast-hear .ico{color:var(--gold);width:24px;height:24px}
+#roster #cast-hear[aria-pressed=true]{background:#233753;border-color:var(--gold)}
+#roster #cast-hear[aria-pressed=true] .ico{animation:cast-beat .45s alternate infinite}
+@keyframes cast-beat{to{transform:scale(1.18)}}
+#cast-status{margin:0;color:var(--gold);font-size:14px}
+#cast-status:empty{display:none}
+#roster footer{position:sticky;bottom:0;z-index:3;padding-top:14px;margin-top:8px;gap:12px;background:linear-gradient(transparent,#101b30 14px);padding-bottom:max(18px,env(safe-area-inset-bottom))}
+#roster footer button{min-height:49px;padding:10px 20px}
+#roster #cast-random{margin-right:auto}
+#roster #cast-select{padding-inline:clamp(22px,4vw,56px);border-color:var(--gold);background:var(--gold);color:#101b30;box-shadow:0 4px 0 #c36d10;font:400 18px/1.15 Bungee,sans-serif}
+#roster #cast-select:not(:disabled):hover{background:#ffed90;box-shadow:0 4px 0 #e2902b}
+@media(max-height:680px),(max-width:900px){
+  #roster{--pad:14px;--gap:14px}
+  #roster .cast-notes{gap:7px}
+  #cast-grid button span{font-size:12px;padding:7px 1px 5px}
+  #roster #cast-hear{min-height:44px;padding:6px 9px;font-size:13px}
+  #cast-alias{font-size:15px}
+  #roster #cast-stars{font-size:14px}
+  #cast-stars i{font-size:14px}
+  #cast-bio{font-size:14px}
+  #roster header,#roster footer{padding-block:10px}
+  #roster footer button{min-height:42px}
+}
+@media(max-width:720px) and (orientation:portrait),(max-width:580px){
+  #roster{width:min(100vw,500px);max-width:100vw;max-height:100dvh;border-width:0;border-radius:0;--pad:clamp(10px,3.4vw,17px);--gap:12px;--face:clamp(77px,12.1dvh,119px)}
+  #roster header{padding-top:max(8px,env(safe-area-inset-top));padding-bottom:8px}
+  #roster h2{font-size:clamp(19px,5.7vw,29px)}
+  #roster #roster-back{min-height:38px;width:38px}
+  #roster .race-stripe{height:12px;background-size:12px 12px}
+  #roster .cast-body{grid-template-columns:minmax(0,1fr)}
+  #cast-grid{gap:8px}
+  #cast-grid button{border-radius:8px}
+  #cast-grid button span{font-size:clamp(11px,3.1vw,14px);padding-block:6px 4px}
+  #cast-grid img{bottom:8%;object-fit:cover;object-position:50% 0}
+  #cast-profile .cast-poster{min-height:clamp(122px,19.5dvh,182px)}
+  #cast-profile .cast-mark{width:50%}
+  #cast-name{font-size:clamp(25px,7.8vw,38px)}
+  #cast-profile .cast-notes{gap:7px;padding:5px 4% 9px}
+  #cast-stars{gap:2px;font-size:14px}
+  #roster footer{gap:6px;justify-content:space-between;margin-top:5px;padding:9px var(--pad) max(13px,env(safe-area-inset-bottom))}
+  #roster footer button,#roster #cast-select{font-size:clamp(12px,3.4vw,16px);padding:7px;gap:5px;min-height:44px}
+  #roster #cast-select{flex:1;white-space:nowrap;letter-spacing:-.02em}
+  #roster #cast-random{margin-right:0}
+  #roster footer .ico{width:18px;height:18px}
+}
+@media(max-width:369px){#roster footer .ico{display:none}}
+@media(orientation:landscape) and (max-height:525px) and (min-width:581px){
+  #roster{--pad:10px;--gap:10px;--face:clamp(76px,23.4dvh,113px);max-height:100dvh;max-width:100vw;width:100%;border:none;border-radius:0}
+  #roster header{padding-block:4px}
+  #roster h2{font-size:21px}
+  #roster #roster-back{width:40px;min-height:34px;padding:4px}
+  #cast-grid{gap:6px}
+  #cast-grid img{object-fit:cover;object-position:50% 0}
+  #cast-grid button span{font-size:11px;padding:5px 0 3px}
+  #cast-profile .cast-poster{min-height:94px}
+  #cast-name{font-size:23px}
+  #cast-alias{margin-top:4px;font-size:13px}
+  #cast-profile .cast-notes{gap:5px;padding:3px 4% 6px}
+  #cast-stars{grid-template-columns:repeat(3,1fr);text-align:center}
+  #cast-stars dt{grid-row:1;font-size:12px}
+  #cast-stars dd{justify-content:center;gap:2px}
+  #cast-stars i{font-size:12px}
+  #cast-bio{font-size:13px}
+  #roster footer{padding:5px 10px 9px}
+  #roster footer button,#roster #cast-select{min-height:36px;font-size:14px;padding:4px 10px}
+}
+
+#roster{scroll-padding-bottom:82px}
+#cast-profile .cast-poster:active{cursor:grabbing}
+#cast-fallback{pointer-events:none}
+#roster #cast-grid button:focus-visible,.pad-nav #roster #cast-grid button:focus{outline-offset:3px}
+@media(max-width:580px) and (max-height:735px){
+  #roster{--face:clamp(63px,11.7dvh,86px);--gap:8px;--pad:10px}
+  #roster header{padding-block:5px}
+  #roster #roster-back{min-height:35px;width:35px}
+  #cast-grid{gap:6px}
+  #cast-grid img{object-fit:contain;bottom:10%;height:98%;transform:scale(1.09)}
+  #cast-grid button span{font-size:11px;padding-block:4px 3px}
+  #cast-profile .cast-poster{min-height:clamp(94px,17dvh,124px)}
+  #cast-profile .cast-notes{padding-block:3px 6px;gap:5px}
+  #cast-name{font-size:24px}
+  #cast-alias{margin-top:5px;font-size:13px;padding:3px 5px}
+  #cast-bio{font-size:13px;line-height:1.22;min-height:2.44em}
+  #cast-stars{grid-template-columns:repeat(3,1fr);text-align:center;gap:2px}
+  #cast-stars dt{grid-row:1;font-size:12px}
+  #cast-stars dd{justify-content:center;gap:2px}
+  #cast-stars i{font-size:12px}
+  #roster #cast-hear{font-size:13px;padding-block:4px;min-height:41px}
+  #roster footer{padding-block:7px max(10px,env(safe-area-inset-bottom))}
+}
+
 </style>
 </head>
 <body>
@@ -1704,6 +1882,7 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
           <div id="venue-medals"></div>
         </section>
         <div class="venue-line">
+          <button type="button" id="rider-change" aria-haspopup="dialog" aria-controls="roster"><img alt=""><span>Rider<small></small></span><i></i></button>
           <button id="ride-change" type="button" aria-controls="ride-drawer" aria-expanded="false"><span>Ride</span><i></i></button>
           <button id="practice-open" type="button" aria-controls="practice-drawer" aria-expanded="false">Practice &amp; tips</button>
         </div>
@@ -1761,6 +1940,38 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
     <div id="tv-record"></div>
   </aside>
 </main>
+<dialog id="roster" aria-labelledby="roster-title">
+  <header>
+    <h2 id="roster-title">Choose your <em>rider</em></h2>
+    <span class="race-stripe" aria-hidden="true"></span>
+    <button type="button" id="roster-back" data-back aria-label="Back without changing rider"><svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M5 5l14 14M5 19L19 5"/></svg></button>
+  </header>
+  <div class="cast-body">
+    <div id="cast-grid" role="group" aria-label="Riders"></div>
+    <section id="cast-profile" aria-labelledby="cast-name">
+      <div class="cast-poster">
+        <div class="cast-burst"></div>
+        <img alt="" id="cast-fallback">
+        <canvas aria-hidden="true" width="512" height="512" id="cast-model"></canvas>
+        <div class="cast-mark"><h3 id="cast-name"></h3><span id="cast-alias"></span></div>
+      </div>
+      <div class="cast-notes">
+        <p id="cast-bio"></p>
+        <dl id="cast-stars" aria-label="Personality ratings, just for fun"></dl>
+        <button type="button" id="cast-hear" aria-pressed="false">
+          <svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></svg>
+          <span id="cast-quote"></span>
+        </button>
+        <p id="cast-status" role="status"></p>
+      </div>
+    </section>
+  </div>
+  <footer>
+    <button type="button" id="cast-random"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(-12 12 12)"><rect x="3" y="3" width="18" height="18" rx="4"/><path stroke-width="3" d="M8 8h.1m7.9 0h.1M12 12h.1M8 16h.1m7.9 0h.1"/></g></svg>Random</button>
+    <button type="button" id="cast-customize"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3a4 4 0 0 0 8 0l6 3-2 6-3-1v10H7V11l-3 1-2-6z"/></svg>Customize</button>
+    <button type="button" id="cast-select">Select rider</button>
+  </footer>
+</dialog>
 <dialog id="circuit" aria-labelledby="tour-name"></dialog>
 <dialog id="scout" aria-labelledby="scout-title">
   <header><div><small id="scout-count"></small><h2 id="scout-title"></h2></div><button type="button" id="scout-close" autofocus>Back</button></header>

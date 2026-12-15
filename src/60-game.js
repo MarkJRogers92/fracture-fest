@@ -1662,13 +1662,13 @@ function applySettings() {
   $('rider-style').value = settings.rider;
   $('ride-skin').innerHTML = $('rider-style').innerHTML;
   $('ride-skin').value = settings.rider;
-  Home.syncVoice();
+  Home.syncVoice(); Roster.sync();
   MeshyRider.enable(settings.rider !== 'classic');
   const requestedSkin = settings.rider;
   if (requestedSkin !== 'classic') initialSkin = MeshyRider.use(requestedSkin).then(loaded => {
     if (settings.rider !== requestedSkin) return;
     const option = $('rider-style').querySelector(`[value=${settings.rider}]`);
-    if (!loaded && option) { option.disabled = true; $('ride-skin').value = $('rider-style').value = 'classic'; $('ride-skin').querySelector('[value='+requestedSkin+']').disabled = true; settings.rider = 'classic'; Home.syncVoice(); MeshyRider.enable(false); }
+    if (!loaded && option) { option.disabled = true; $('ride-skin').value = $('rider-style').value = 'classic'; $('ride-skin').querySelector('[value='+requestedSkin+']').disabled = true; settings.rider = 'classic'; Home.syncVoice(); Roster.sync(); MeshyRider.enable(false); }
     sceneDirty = true;
   });
   $('volume').value = settings.volume;
@@ -2175,7 +2175,7 @@ addEventListener('keydown', e => {
     }
     return;
   }
-  if (DoubleTake.active || Replay.key(e) || Gear.isOpen() || Stats.isOpen() || pauseDialog.open || e.altKey || e.metaKey || e.ctrlKey) return;
+  if (Roster.visible || DoubleTake.active || Replay.key(e) || Gear.isOpen() || Stats.isOpen() || pauseDialog.open || e.altKey || e.metaKey || e.ctrlKey) return;
   if (Premiere.visible) return;
   if (G.state==='title' && Home.catalog && !document.querySelector('dialog[open]')) {
     if(e.code.startsWith('Arrow')){
@@ -2287,6 +2287,7 @@ function pollGamepad(dt) {
   }
   // splash: any button starts
   if (G.splash) { if (pressed.some((p, i) => p && !previousPad[i])) G.splashDismiss?.(); previousPad = pressed; return; }
+  if (Roster.visible) { Roster.pad(pad, pressed, just); previousPad = pressed; return; }
   if (DoubleTake.active) { DoubleTake.pad(pad,pressed,just,dt); previousPad=pressed; return; }
   if (BadTV.visible) { BadTV.pad(pad,pressed,just); previousPad=pressed; return; }
   if(typeof Studio!=='undefined'&&Studio.visible){Studio.pad(pad,pressed,just);previousPad=pressed;return;}
@@ -2485,11 +2486,12 @@ function frame(now) {
   requestAnimationFrame(frame);
   // A slow boot can leave the first RAF stamped before initialization.
   // Negative time would turn a zero X-ray timer on and overdrive the grade.
-  if(!window.FF?.manualFrames&&!pauseDialog.open)AutoVideo.sample(now-last);
+  if(!window.FF?.manualFrames&&!pauseDialog.open&&!Roster.visible)AutoVideo.sample(now-last);
   const dt = clamp((now - last) / 1000, 0, 0.05);
   last = Math.max(last, now);
   if (window.FF?.manualFrames) return;
   pollGamepad(dt);
+  if (Roster.visible) { Roster.frame(now); return; }
   if (!pauseDialog.open) Tutorial.update(dt);
   // the report freezes the scene, except while the medic is still on her way over or checking on the rider
   // (and the car wash attendant, still jogging over to make his call, and the guard with his ticket)
@@ -2764,6 +2766,6 @@ window.__boot?.(1, 'Ready');
 const RIDE_CONTACT = { cart: 0.55, wheelchair: 0.45, wagon: 0.6, chair: 0.42, gurney: 0.8 };
 Look.contact.add(cartGroup, () => RIDE_CONTACT[Vehicles.current.id] ?? 0.55, 'ride');
 Look.contact.add(RV.pelvis.g, 0.34, 'rider', { rest: 0.12, when: () => !(Replay.active ? Replay.riderAttached : G.riderAttached) });
-window.FF = { RiderMotion, get cachedCourses(){ return [...courseCache.keys()]; }, THREE, Wreck, PressClub, AutoVideo, get Studio(){return Studio}, get Party(){return Party}, Hall, BadTV, Freestyle, Cascade, Dispatch, Themes, DoubleTake, Rescue, Bowling, Barn, CrashKit, Aftertouch, TrialSkills, StuntSchool, Banter, Style, Airport, Destruction, Circuit, Warm, courseChallenges, Look, Ambient, MAT, macroVar, antialiasPass, icon, RV, Wardrobe, Outfits, chooseRide, Stats, Toast, setXray, setRiderStyle: rider => { settings.rider = rider; applySettings(); }, Rank, SaveFile, Friends, refreshTitle: () => updateCoursePicker(), get courseGroup() { return courseGroup; }, get STATIC() { return STATIC; }, setFace, get face() { return currentFace; }, CalledShot, Dressing, SafetyMat, Medic, Guard, Attendant, Fans, Drill, Wind, Scars, get texts() { return FX.texts; }, Tutorial, UI, Career, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails, Mall, Glass, MALL: { TOP: MALL_TOP, LIP: MALL_LIP, LIP_Y: MALL_LIP_Y, HALF: MALL_HALF, FOUNTAIN: MALL_FOUNTAIN, FOOD: MALL_FOOD, WINDOW_Z: MALL_WINDOW_Z } };
+window.FF = { RiderStudio, RiderMotion, get cachedCourses(){ return [...courseCache.keys()]; }, THREE, Wreck, PressClub, AutoVideo, get Studio(){return Studio}, get Party(){return Party}, Hall, BadTV, Freestyle, Cascade, Dispatch, Themes, DoubleTake, Rescue, Bowling, Barn, CrashKit, Aftertouch, TrialSkills, StuntSchool, Banter, Style, Airport, Destruction, Circuit, Warm, courseChallenges, Look, Ambient, MAT, macroVar, antialiasPass, icon, RV, Wardrobe, Outfits, chooseRide, Stats, Toast, setXray, setRiderStyle: rider => { settings.rider = rider; applySettings(); }, Rank, SaveFile, Friends, refreshTitle: () => updateCoursePicker(), get courseGroup() { return courseGroup; }, get STATIC() { return STATIC; }, setFace, get face() { return currentFace; }, CalledShot, Dressing, SafetyMat, Medic, Guard, Attendant, Fans, Drill, Wind, Scars, get texts() { return FX.texts; }, Tutorial, UI, Career, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails, Mall, Glass, MALL: { TOP: MALL_TOP, LIP: MALL_LIP, LIP_Y: MALL_LIP_Y, HALF: MALL_HALF, FOUNTAIN: MALL_FOUNTAIN, FOOD: MALL_FOOD, WINDOW_Z: MALL_WINDOW_Z } };
 FF.advance = (sec, fps = 60, render = true) => { for (let i = 0; i < sec * fps; i++) { if (G.state === 'report' && !Replay.active) { if (Medic.busy) Medic.update(1 / fps); if (Attendant.busy) Attendant.update(1 / fps); if (Guard.busy) Guard.update(1 / fps); } update(1 / fps); } if (render) { composer.render(1 / fps); Guard.drawFeed(); } };
 FF.key = (code, type = 'keydown') => dispatchEvent(new KeyboardEvent(type, { code }));

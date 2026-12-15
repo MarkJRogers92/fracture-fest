@@ -8,7 +8,13 @@ Open **index.html** in a current desktop Chrome browser. After the splash screen
 
 Use the arrows to browse courses or select the course picture to see the whole lineup. Your ride button opens vehicles and the collection. **Stunt Book** is beside **Scout** in Crash Arcade. **All modes** opens the same menu from all three tabs. Choose a game under Stunts & tours, Rescue, Multiplayer or Challenges. Hall of Shame and FF TV are at the bottom. Back returns to the setup you left. Escape or the controller back button closes an open panel.
 
-## New in 2.8.3 · Smoother High graphics
+## New in 2.9.0 · Choose your rider
+
+Open **Rider** beside the vehicle on the title screen. Pick a portrait to hear a line, drag the 3D rider to turn them around, or use **Random** to try another unlocked rider. **Customize** opens the Wardrobe. Clothing changes stay equipped even if you back out of the rider picker.
+
+Press **Select rider** to keep your choice. Escape or controller B cancels. Arrow keys and the D-pad move between riders. The star ratings are just for fun. All nine riders share the same physics on all five rides. Meet a Daily Drill target to unlock The Patient.
+
+## 2.8.3 · Smoother High graphics
 
 High keeps the same picture resolution, shadows and bloom. It now uses the depth from the first scene draw for soft contact shading. Reflections refresh between runs or while aiming, so they no longer interrupt a crash. The six new riders also load from smaller models with the same triangles, textures and poses.
 

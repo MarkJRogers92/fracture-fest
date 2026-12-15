@@ -81,7 +81,13 @@ const Home = (() => {
     $('practice-open').textContent = safe ? 'Scout course' : 'Practice & tips';
     if (safe || career) $('startbtn').after(learn);
     else $('practice-links').prepend(learn);
-    if (career) return;
+    // Career has a contract board instead of the free ride controls.
+    const rider = $('rider-change');
+    if (career) {
+      if (rider.previousElementSibling !== $('career-board')) $('career-board').after(rider);
+      return;
+    }
+    if (rider.nextElementSibling !== $('ride-change')) $('ride-change').before(rider);
     const choices = courseButtons.filter(b=>!b.hidden);
     const index = choices.findIndex(b=>b.dataset.course === id);
     if (index<0) return;

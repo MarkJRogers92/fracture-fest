@@ -88,11 +88,12 @@ const Banter = (() => {
     return loadClip(key).then(bytes => bytes && AU.ctx.decodeAudioData(bytes)).catch(() => null);
   }
   // A menu listen never counts as a gameplay turn or consumes a joke.
-  async function preview(done) {
+  async function preview(done, line = riderLines[settings.rider]?.any[0]) {
     stop();
     const id = settings.rider, mine = serial;
     previewDone = done;
-    const key = banterKey(riderLines[id].any[0]);
+    if (!line) { previewDone = null; done(false); return; }
+    const key = banterKey(line);
     const buffer = await decode(key);
     if (serial !== mine) return;
     if (!buffer || id !== settings.rider || document.hidden || !talking() || AU.ctx?.state !== 'running') {

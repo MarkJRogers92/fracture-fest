@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fracture Fest</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2315233a'/%3E%3Cpath fill='%23ffca32' d='M15 3h11l-9 11h8L7 30l5-12H5z'/%3E%3C/svg%3E">
-<meta name="application-version" content="2.8.3">
+<meta name="application-version" content="2.9.0">
 <meta name="claude:search" content="Fracture Fest is a 3D ragdoll physics crash game: launch a shopping cart or a hospital wheelchair down stairs, ramps, a parking garage and a car wash, bail at the edge and score points for every bruise and broken bone. It has a Crash Arcade with combos, air tricks, mutators and a daily challenge, and Safety Trials where you brake and brace to land softly. Cartoon city courses with an X-ray hit camera and an ER report card. Similar to stair-dismount and ragdoll stunt games.">
 <script>
   let reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1416,6 +1416,7 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
 .large-text #pause label,.large-text #pause select,.large-text #title .quiet,.large-text #report p,.large-text #hud #voice-caption,.large-text #hud #hint{font-size:17px;line-height:1.3}
 .large-text #title :is(.daily-main strong,.daily-main small,.course strong,.ctrls),.large-text #hud :is(#called-chip,#hint small,#feed .card b,#feed .card em),.large-text #report :is(small,.row){font-size:14px;line-height:1.28}
 .large-text #title :is(.daily-main strong,.daily-main small,.ctrls){white-space:normal}
+/* RIDER_CSS */
 </style>
 </head>
 <body>
@@ -1697,6 +1698,7 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
           <div id="venue-medals"></div>
         </section>
         <div class="venue-line">
+          <button type="button" id="rider-change" aria-haspopup="dialog" aria-controls="roster"><img alt=""><span>Rider<small></small></span><i></i></button>
           <button id="ride-change" type="button" aria-controls="ride-drawer" aria-expanded="false"><span>Ride</span><i></i></button>
           <button id="practice-open" type="button" aria-controls="practice-drawer" aria-expanded="false">Practice &amp; tips</button>
         </div>
@@ -1754,6 +1756,38 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
     <div id="tv-record"></div>
   </aside>
 </main>
+<dialog id="roster" aria-labelledby="roster-title">
+  <header>
+    <h2 id="roster-title">Choose your <em>rider</em></h2>
+    <span class="race-stripe" aria-hidden="true"></span>
+    <button type="button" id="roster-back" data-back aria-label="Back without changing rider"><svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M5 5l14 14M5 19L19 5"/></svg></button>
+  </header>
+  <div class="cast-body">
+    <div id="cast-grid" role="group" aria-label="Riders"></div>
+    <section id="cast-profile" aria-labelledby="cast-name">
+      <div class="cast-poster">
+        <div class="cast-burst"></div>
+        <img alt="" id="cast-fallback">
+        <canvas aria-hidden="true" width="512" height="512" id="cast-model"></canvas>
+        <div class="cast-mark"><h3 id="cast-name"></h3><span id="cast-alias"></span></div>
+      </div>
+      <div class="cast-notes">
+        <p id="cast-bio"></p>
+        <dl id="cast-stars" aria-label="Personality ratings, just for fun"></dl>
+        <button type="button" id="cast-hear" aria-pressed="false">
+          <svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></svg>
+          <span id="cast-quote"></span>
+        </button>
+        <p id="cast-status" role="status"></p>
+      </div>
+    </section>
+  </div>
+  <footer>
+    <button type="button" id="cast-random"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(-12 12 12)"><rect x="3" y="3" width="18" height="18" rx="4"/><path stroke-width="3" d="M8 8h.1m7.9 0h.1M12 12h.1M8 16h.1m7.9 0h.1"/></g></svg>Random</button>
+    <button type="button" id="cast-customize"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3a4 4 0 0 0 8 0l6 3-2 6-3-1v10H7V11l-3 1-2-6z"/></svg>Customize</button>
+    <button type="button" id="cast-select">Select rider</button>
+  </footer>
+</dialog>
 <dialog id="circuit" aria-labelledby="tour-name"></dialog>
 <dialog id="scout" aria-labelledby="scout-title">
   <header><div><small id="scout-count"></small><h2 id="scout-title"></h2></div><button type="button" id="scout-close" autofocus>Back</button></header>

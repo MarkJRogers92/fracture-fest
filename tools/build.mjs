@@ -14,7 +14,12 @@ const bootLabels = {
 const texts = await Promise.all(files.map(file => readFile('src/' + file, 'utf8')));
 const bootPrelude = 'const __bootStep = (p, label) => { try { window.__boot?.(p, label); } catch {} return new Promise(r => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 60); }); };\n';
 const usedLabels = new Set();
-const source = bootPrelude + texts.map((text, i) => {
+// The same small cutouts are available immediately offline and online.
+const portraits = {};
+for (const file of (await readdir('assets/portraits')).sort()) {
+  if (file.endsWith('.webp')) portraits[file.slice(0, -5)] = 'data:image/webp;base64,' + (await readFile('assets/portraits/' + file)).toString('base64');
+}
+const source = bootPrelude + 'const riderPortraits = ' + JSON.stringify(portraits) + ';\n' + texts.map((text, i) => {
   const label = bootLabels[files[i].slice(0, 2)];
   const fresh = label && !usedLabels.has(label) && usedLabels.add(label);
   return (fresh && i ? `await __bootStep(${(0.08 + 0.8 * i / files.length).toFixed(3)}, ${JSON.stringify(label + '…')});\n` : '') + text;
@@ -51,6 +56,7 @@ const roster = JSON.parse(await readFile('src/tripo-riders.json', 'utf8'));
 const riderOptions = Object.entries(roster).map(([id, info]) => `<option value="${id}">${info.name}</option>`).join('');
 const tripoModels = Object.keys(roster).map(id => [`tripo-${id}-glb`, id]);
 const head = (await readFile('src/00-head.html', 'utf8')).replace('/* OFFLINE_FONTS */', fontCSS)
+  .replace('/* RIDER_CSS */', await readFile('src/roster.css', 'utf8'))
   .replace('<!-- TRIPO_RIDERS -->', riderOptions);
 const script = result.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 const rider = (await readFile('assets/rider.glb')).toString('base64');

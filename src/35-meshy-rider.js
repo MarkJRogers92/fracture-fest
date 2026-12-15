@@ -320,12 +320,19 @@ const MeshyRider = (() => {
       }
     })();
     // a skin that finishes loading after you picked another must not take over
-    return loads[id].then(ok => { show(loaded[wanted] ? wanted : null); return ok; });
+    const request = loads[id];
+    return request.then(ok => {
+      // A temporary fetch failure should be retryable from the lineup.
+      if (!ok && loads[id] === request) delete loads[id];
+      show(loaded[wanted] ? wanted : null);
+      return ok;
+    });
   }
   let wanted = 'meshy';
 
   return {
     load, sync,
+    get figure() { return model; },
     get available() { return Boolean(model); },
     get skin() { return model ? skin : null; },
     has: id => Boolean(SKINS[id] && hasModel(SKINS[id].id)),
