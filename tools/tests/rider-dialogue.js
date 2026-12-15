@@ -20,7 +20,7 @@ const { chromium } = require('playwright');
       document.getElementById('startbtn').click();
       FF.AU.init();FF.SFX.load();
     });
-    await page.waitForFunction(()=>FF.SFX.loaded()===52 && FF.AU.ctx.state==='running');
+    await page.waitForFunction(()=>FF.SFX.loaded()===53 && FF.AU.ctx.state==='running');
     const result=await page.evaluate(async()=>{
       const {AU,SFX,Banter,G}=FF;
       const step=()=>FF.advance(1/60,60,false);

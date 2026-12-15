@@ -82,9 +82,9 @@ function fixture(storage = new Map()) {
   };
   const ctx = {
     currentTime: 0, state: 'running',
-    decodeAudioData: async () => ({ duration: 34 }),
+    decodeAudioData: async () => ({ duration: 43.2 }),
     createGain: () => ({ gain: { cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime() {}, setTargetAtTime() {} }, connect(to) { this.to = to; } }),
-    createBufferSource: () => ({ playbackRate: { setValueAtTime() {}, linearRampToValueAtTime() {} }, start() { played.push(this); }, stop() { this.stopped = true; }, connect(to) { this.to = to; } }),
+    createBufferSource: () => ({ playbackRate: { setValueAtTime() {}, linearRampToValueAtTime() {} }, start(at,offset) { this.offset=offset; played.push(this); }, stop() { this.stopped = true; }, connect(to) { this.to = to; } }),
   };
   const globals = {
     settings: { volume: 40, banter: 'normal', captions: true }, AU: { ctx, dry: { bus: 'dry' } }, Vehicles: { current: { id: 'chair' } },
@@ -99,7 +99,7 @@ function fixture(storage = new Map()) {
     localStorage: {getItem: k=>storage.get(k), setItem:(k,v)=>storage.set(k,v)},
     riderLines, riderLaunches, riderQuote, tripoRiders, wisecrack, makeBoothDeck, commentators, makeBanterDeck, banterKey, rand: () => 1, SHIPPED: { voice: [] },
     fetch: async url => { fetched.push(url); return { ok: true, arrayBuffer: async () => new ArrayBuffer(8) }; },
-    loadSounds: visit => ['rider_v1', 'vo_chair', 'vo_okay', 'pa_cart', 'fall','scream','oof','vo_head','vo_back','vo_arm','vo_leg','vo_ow','vo_meant','vo_breathe','vo_gurney','vo_wagon','crack2'].forEach(name => visit(name)),
+    loadSounds: visit => ['rider_v1', 'cast_reactions', 'vo_chair', 'vo_okay', 'pa_cart', 'fall','scream','oof','vo_head','vo_back','vo_arm','vo_leg','vo_ow','vo_meant','vo_breathe','vo_gurney','vo_wagon','crack2'].forEach(name => visit(name)),
   };
   const api = runInNewContext(source('50b-sfx.js') + '\n' +
     source('50c-banter.js').replace(/^import .*$/gm, '') + '\n({ SFX, Banter })', globals);
@@ -168,6 +168,49 @@ test('All rider skins use only rider sources for every launch and nonverbal reac
       assert.ok(f.SFX.recent.filter(id=>id.startsWith('effort_')).every(id=>id==='effort_rider_v1'));
     }
     assert.ok(JSON.parse(storage.get('ff-launch-v1')).every(k=>rider.has(k)));
+  }
+});
+
+test('Each new rider uses their own eight crash sounds with dialogue off', async()=>{
+  const {SFX,settings,AU,played}=fixture();
+  SFX.load();await Promise.resolve();
+  settings.banter='off';
+  for(const [row,rider] of ['zero','punk','crew','gram','pops','disco'].entries()){
+    settings.rider=rider;
+    settings.reactions='full';
+    const slots=new Set();
+    function check(kind,expected){
+      const [event,slot,key]=SFX.reactions.at(-1);
+      assert.equal(event,kind);
+      assert.ok(expected.includes(slot));
+      assert.equal(key,rider+'-'+slot);
+      assert.equal(SFX.recent.at(-1),'effort_cast_reactions');
+      assert.equal(played.at(-1).offset,(row*8+slot)*.9);
+      assert.equal(played.at(-1).to.to,AU.dry);
+      slots.add(slot);
+    }
+    for(let i=0;i<8;i++){
+      SFX.reset(); AU.ctx.currentTime+=6;
+      SFX.takeoff(.8);check('launch',[0,2,7]);
+      AU.ctx.currentTime+=1;SFX.fall();check('bail',[5,6]);
+      const bail=SFX.reactions.at(-1)[1];
+      AU.ctx.currentTime+=1.25;SFX.descend(.9,-8);check('drop',[5,6]);
+      assert.notEqual(SFX.reactions.at(-1)[1],bail);
+      SFX.land(9);SFX.rebound();check('rebound',[7,0]);
+      AU.ctx.currentTime+=1;SFX.fracture('shin',9,true,false);check('impact',[3,4]);
+      AU.ctx.currentTime+=1;SFX.fracture('shin',9,true,false);check('bump',[0,1,2]);
+    }
+    assert.equal(slots.size,8);
+    settings.reactions='light'; SFX.reset(); SFX.reactions.length=0;
+    AU.ctx.currentTime+=6;
+    SFX.takeoff(.8);SFX.fall();
+    AU.ctx.currentTime+=1.25;SFX.descend(.9,-8);SFX.land(9);SFX.rebound();
+    AU.ctx.currentTime+=1;SFX.fracture('shin',9,true,false);
+    AU.ctx.currentTime+=1;SFX.fracture('shin',9,true,false);
+    assert.deepEqual(Array.from(SFX.reactions,r=>r[0]),['bail','rebound','impact']);
+    settings.reactions='off'; SFX.reset(); SFX.reactions.length=0;
+    SFX.fall();SFX.rebound();SFX.fracture('shin',9,true,false);
+    assert.equal(SFX.reactions.length,0);
   }
 });
 

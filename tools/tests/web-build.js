@@ -105,7 +105,7 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'applic
     await page.waitForFunction(() => FF.Banter.voiced.length === 1, null, { timeout: 10000 });
     const voicedKey = await page.evaluate(() => FF.Banter.voiced[0]);
     assert.deepEqual(served.filter(f => f.startsWith('voice/')), [`voice/${voicedKey}.mp3`], 'the report fetches only the line it voices');
-    for (const kind of ['game.js', 'rapier.wasm', 'models/rider.json', 'models/rider-0.jpg', 'models/fan-e-0.jpg', 'sfx/whoosh.mp3']) assert.ok(served.includes(kind), `${kind} was never requested`);
+    for (const kind of ['game.js', 'rapier.wasm', 'models/rider.json', 'models/rider-0.jpg', 'models/fan-e-0.jpg', 'sfx/whoosh.mp3', 'sfx/cast_reactions.mp3']) assert.ok(served.includes(kind), `${kind} was never requested`);
     assert.deepEqual(errors, []);
 
     // Each scenario owns a separate WebGL context. Stop the previous scene before

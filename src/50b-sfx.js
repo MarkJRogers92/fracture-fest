@@ -92,7 +92,7 @@ const SFX = (() => {
     }
     return h;
   }
-  // Nonverbal reactions use the shared rider bank. Never substitute a bystander,
+  // The original riders share one bank. Never substitute a bystander,
   // older stock yell or device voice. Each slot is from a Rider recording.
   // [source key, vowel start, vowel end, play length, gain, glide]
   const efforts = {
@@ -120,6 +120,14 @@ const SFX = (() => {
     bump:['grunt','groan','moan','yelp'],
     impact:['howl','yelp','groan','wobble']
   };
+  // cast_reactions.mp3 holds eight 0.9 s slots per rider in this fixed order.
+  // Three bumps, two heavy hits, a bail, a long fall and a rebound.
+  const castIndex = ['zero','punk','crew','gram','pops','disco'];
+  const castSpans = [.40,.45,.42,.61,.67,.65,.81,.47];
+  const castPools = {
+    launch:[0,2,7], bail:[5,6], drop:[6,5], rebound:[7,0],
+    bump:[0,1,2], impact:[3,4]
+  };
   // Least recently heard first, with random tie breaks. Retry resets the
   // flight but retains these histories. Sound variation never uses runRandom.
   const used={}, prior={}, reactions=[];
@@ -130,24 +138,29 @@ const SFX = (() => {
        (settings.reactions==='light'&&['launch','drop','bump'].includes(kind)))return;
     const now=ctx.currentTime;
     if(now<voiceUntil||kind==='bump'&&now-lastBump<.85)return;
-    if(!buffers.rider_v1)return;
-    const pool=pools[kind];
-    const valid=pool.filter(id=>efforts[id][0]!==prior[kind]&&efforts[id][0]!==latest);
-    const choices=valid.length?valid:pool.filter(id=>efforts[id][0]!==prior[kind]);
+    const row=castIndex.indexOf(settings.rider), cast=row>=0;
+    const bank=cast?'cast_reactions':'rider_v1';
+    if(!buffers[bank])return;
+    const pool=(cast?castPools:pools)[kind];
+    const source=id=>cast ? settings.rider+'-'+id : efforts[id][0];
+    // Prefer a fresh sound across events, even if that means using the same
+    // bail as last run after a completely different falling yell.
+    const valid=pool.filter(id=>source(id)!==prior[kind]&&source(id)!==latest);
+    const choices=valid.length?valid:pool.filter(id=>source(id)!==latest);
     if(!choices.length)return;
-    // A yelp at bail and a yelp at impact can share the same take. Prefer
-    // two intervening source recordings, even across different events.
-    const spaced=choices.filter(id=>serial-(used[efforts[id][0]]??-9)>=2);
+    const spaced=choices.filter(id=>serial-(used[source(id)]??-9)>=2);
     const available=spaced.length?spaced:choices;
-    const age=id=>used[kind+id]||0, oldest=Math.min(...available.map(age));
+    const age=id=>used[kind+source(id)]||0, oldest=Math.min(...available.map(age));
     const fresh=available.filter(id=>age(id)===oldest);
-    const id=fresh[Math.floor(Math.random()*fresh.length)];
-    const [name,,,span,level,glide]=efforts[id];
-    const offset=launchCalls.length*1.6+effortIds.indexOf(id)*.6;
-    const h=effortClip('rider_v1',{offset,span,glide,delay,
+    const id=fresh[Math.floor(Math.random()*fresh.length)], name=source(id);
+    const span=cast?castSpans[id]:efforts[id][3];
+    const offset=cast?(row*8+id)*.9:launchCalls.length*1.6+effortIds.indexOf(id)*.6;
+    if (cast && offset + span > buffers[bank].duration) return;
+    const level = cast ? (kind === 'bump' ? .78 : .94) : efforts[id][4];
+    const h=effortClip(bank,{offset,span,glide:cast?0:efforts[id][5],delay,
       rate:pitch,gain:level*strength,vary:.018});
     if(!h)return;
-    used[name]=used[kind+id]=++serial;prior[kind]=latest=name;
+    used[name]=used[kind+name]=++serial;prior[kind]=latest=name;
     if(kind==='impact')lastBig=now;
     if(kind==='bump')lastBump=now;
     if(['launch','bail','drop','rebound'].includes(kind))falling=h;

@@ -8,7 +8,11 @@ Open **index.html** in a current desktop Chrome browser. After the splash screen
 
 Use the arrows to browse courses or select the course picture to see the whole lineup. Your ride button opens vehicles and the collection. **Stunt Book** is beside **Scout** in Crash Arcade. **All modes** opens the same menu from all three tabs. Choose a game under Stunts & tours, Rescue, Multiplayer or Challenges. Hall of Shame and FF TV are at the bottom. Back returns to the setup you left. Escape or the controller back button closes an open panel.
 
-## New in 2.8.1 · Bail Focus
+## New in 2.8.2 · Crash reactions
+
+Double Zero, Riot Ruby, Nervous Ned, Gran Slam, Pops and Disco Lou each have eight new recordings for bumps, hard hits, bails, long falls and rebounds. Try **Settings → Rider reactions → Full** with **Banter → Reports only** to hear them without launch dialogue. The three original riders keep their shared voice.
+
+## 2.8.1 · Bail Focus
 
 Turn on **Settings → Bail Focus** for more time at the edge on all five rides. The approach runs at half speed from the white warning through the orange bail window. Wait for orange, then press **Space** on a keyboard, **A** on a controller or **Bail** on touch. Normal timing resumes when you press or the window closes. Early presses still count as early. Bail Focus starts off and leaves Safety Trials and the tutorial alone.
 
@@ -100,7 +104,7 @@ On other courses, break props and panes less than 1.4 seconds apart to build a *
 
 ## Sound and graphics
 
-**Settings → Rider reactions** controls the rider’s sounds during play. With Full and spoken banter enabled, the rider rotates through 16 short lines. Shaggy, Classic and The Patient share one voice for dialogue and all 14 wordless reactions. You’ll hear one to three wordless starts between lines. Pick **Reports only** in Banter to keep the effort sounds without dialogue. Full varies the push, bail, descent, rebound and impacts. Occasional keeps bails, rebounds and hard hits. Off silences these reactions. Banter controls the spoken lines separately.
+**Settings → Rider reactions** controls the rider’s sounds during play. With Full and spoken banter enabled, Shaggy, Classic and The Patient share 16 launch lines and 14 wordless reactions. You’ll hear one to three wordless starts between their lines. The six new riders each use their own voice for dialogue, launch yells and crashes. Pick **Reports only** in Banter to keep the effort sounds without dialogue. Full varies the push, bail, descent, rebound and impacts. Occasional keeps bails, rebounds and hard hits. Off silences these reactions. Banter controls the spoken lines separately.
 
 **Settings → Banter** controls dialogue. The old limb and vehicle shouts are retired. A rider can start a joke on landing and finish it over the same printed line. Retry cuts it short. A hard crash gets at most one punchline, even when the chart runs out of room.
 

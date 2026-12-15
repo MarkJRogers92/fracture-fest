@@ -1,8 +1,6 @@
 // Exercise the same rider selection and recorded motion in both builds.
 const roster = require('../../src/tripo-riders.json');
 const assert = require('node:assert/strict');
-const path = require('node:path');
-const { pathToFileURL } = require('node:url');
 const { chromium } = require('playwright');
 
 (async () => {
@@ -20,7 +18,8 @@ const { chromium } = require('playwright');
         mall:{best:1, cleared:Array.from({length:16}, (_,i) => 'test'+i)}
       }));
     });
-    const url = process.env.FF_TEST_URL || pathToFileURL(path.resolve(__dirname,'../../index.html')).href;
+    // Serve the self-contained HTML on a stable origin when testing persistence across reloads.
+    const url = process.env.FF_TEST_URL || await require('./game-origin.cjs')();
     await page.goto(url+'?nointro&balanceSeed=riders', { timeout:150000 });
     const ready = async () => {
       await page.waitForFunction(() => window.FF && !FF.G.splash, null, {timeout:120000});
@@ -31,10 +30,14 @@ const { chromium } = require('playwright');
     await page.locator('#ride-skin').selectOption('zero', {force:true});
     await waitForSkin('zero');
     assert.equal(await page.inputValue('#rider-style'), 'zero');
+    const savedRider = () => page.evaluate(() => JSON.parse(localStorage.getItem('ff-settings-v1')).rider);
+    assert.equal(await savedRider(), 'zero', 'selection saved before reload');
     await page.reload({ timeout:150000 });
     await ready();
-    assert.equal(await page.inputValue('#rider-style'), 'zero', 'reload kept the selected rider');
+    assert.equal(await savedRider(), 'zero', 'saved selection persisted after reload');
     await waitForSkin('zero');
+    assert.equal(await page.inputValue('#rider-style'), 'zero', 'reload kept the selected rider');
+    assert.equal(await page.inputValue('#ride-skin'), 'zero', 'picker and Settings agree');
     for (const [id, {name}] of Object.entries(roster)) {
       await page.locator('#ride-skin').selectOption(id, {force:true});
       await waitForSkin(id);

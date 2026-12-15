@@ -14,7 +14,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   await p.goto(await require('./game-origin.cjs')()+'?nointro&balanceSeed=effort',{timeout:160000});
   await p.waitForFunction(()=>window.FF&&!FF.G.splash,null,{timeout:150000});
   await p.evaluate(()=>{FF.manualFrames=true;document.getElementById('startbtn').click()});
-  await p.waitForFunction(()=>FF.SFX.loaded()===52&&FF.AU.ctx.state==='running',null,{timeout:60000});
+  await p.waitForFunction(()=>FF.SFX.loaded()===53&&FF.AU.ctx.state==='running',null,{timeout:60000});
   const result=await p.evaluate(async()=>{
     const {AU,SFX}=FF,step=s=>FF.advance(s,60,false);
     const meter=AU.ctx.createAnalyser();meter.fftSize=2048;AU.dry.connect(meter);
