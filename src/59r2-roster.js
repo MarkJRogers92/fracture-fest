@@ -78,7 +78,8 @@ const Roster = (() => {
     card.type = 'button';
     card.dataset.rider = id;
     card.style.setProperty('--ink', profiles[id].color);
-    card.innerHTML = '<img alt=""><span></span><b>'+icon('lock')+'</b>';
+    // lazy: in the web build each portrait is its own file, fetched only once the lineup opens
+    card.innerHTML = '<img alt="" loading="lazy"><span></span><b>'+icon('lock')+'</b>';
     card.querySelector('img').src = riderPortraits[id];
     card.querySelector('span').textContent = name(id);
     card.onfocus = () => { if (dialog.open && (UI.padMode || card.matches(':focus-visible'))) choose(id); };

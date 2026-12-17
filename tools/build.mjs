@@ -207,13 +207,20 @@ await rm('dist', { recursive: true, force: true });
 await mkdir('dist/models', { recursive: true });
 await mkdir('dist/sfx', { recursive: true });
 await mkdir('dist/voice', { recursive: true });
+let riderTextures = [];
 const shipped = { rapier: 'rapier.wasm', models: {}, sfx: sfxFiles.map(file => file.slice(0, -4)), voice: voiceFiles.map(file => file.slice(0, 8)) };
 for (const [id, name] of models) {
   let glb;
   try { glb = await readFile(`assets/${name}.glb`); } catch { continue; }
-  for (const [file, bytes] of splitGLB(glb, name)) await writeFile(`dist/models/${file}`, bytes);
+  const parts = splitGLB(glb, name);
+  for (const [file, bytes] of parts) await writeFile(`dist/models/${file}`, bytes);
   shipped.models[id] = `models/${name}.json`;
+  if (id === 'meshy-rider-glb') riderTextures = parts.slice(1).map(([file]) => `models/${file}`);
 }
+// Rider portraits: the offline build keeps them inside the script; the web build serves them as image files, so the
+// first download is smaller and the lineup's other portraits load only when it opens.
+await mkdir('dist/portraits', { recursive: true });
+for (const id of Object.keys(portraits)) await writeFile(`dist/portraits/${id}.webp`, await readFile(`assets/portraits/${id}.webp`));
 for (const file of sfxFiles) await writeFile(`dist/sfx/${file}`, await readFile('assets/sfx/' + file));
 for (const file of voiceFiles) await writeFile(`dist/voice/${file}`, await readFile('assets/voice/' + file));
 const moduleTag = '<script type="module">';
@@ -221,7 +228,10 @@ if (!head.trimEnd().endsWith(moduleTag)) throw new Error('src/00-head.html shoul
 // Start every file the title screen needs at once: otherwise the physics engine only starts downloading after
 // game.js has arrived and run, and the rider's model after that.
 const preload = ['<link rel="modulepreload" href="game.js">', `<link rel="preload" href="${shipped.rapier}" as="fetch" crossorigin>`,
-  ...(shipped.models['meshy-rider-glb'] ? [`<link rel="preload" href="${shipped.models['meshy-rider-glb']}" as="fetch" crossorigin>`] : [])].join('\n');
+  ...(shipped.models['meshy-rider-glb'] ? [`<link rel="preload" href="${shipped.models['meshy-rider-glb']}" as="fetch" crossorigin>`] : []),
+  // The rider's texture too: the model loader only asks for it after the script has run, and the title waits for it.
+  // GLTFLoader fetches textures the same way (fetch, same-origin credentials), so the preloaded copy is reused.
+  ...riderTextures.map(file => `<link rel="preload" href="${file}" as="fetch" crossorigin>`)].join('\n');
 if (!/<meta charset="utf-8">/i.test(head)) throw new Error('src/00-head.html has no <meta charset="utf-8"> to put the web build preloads after');
 const webHTML = head.trimEnd().slice(0, -moduleTag.length).replace(/<meta charset="utf-8">/i, m => m + '\n' + preload).replace('<!-- RIDER_ASSET -->', `<script>window.__ffFiles = ${JSON.stringify(shipped)};</script>`)
   + '<script type="module" src="game.js"></script>\n<!--\n' + notices.join('\n\n') + '\n-->\n</body>\n</html>\n';
@@ -232,6 +242,10 @@ const rapierCall = /module_or_path:([\w$]+)\.toByteArray\("([A-Za-z0-9+/=]{10000
 const rapierMatch = result.outputFiles[0].text.match(rapierCall);
 if (!rapierMatch) throw new Error('Rapier wasm not found in the bundle: update the pattern in tools/build.mjs');
 await writeFile('dist/rapier.wasm', Buffer.from(rapierMatch[2], 'base64'));
-const webGame = result.outputFiles[0].text.replace(rapierCall, 'module_or_path:globalThis.__ffFiles.rapier');
+let webGame = result.outputFiles[0].text.replace(rapierCall, 'module_or_path:globalThis.__ffFiles.rapier');
+for (const [id, uri] of Object.entries(portraits)) {
+  if (!webGame.includes(uri)) throw new Error(`Rider portrait ${id} not found in the bundle: update the portrait step in tools/build.mjs`);
+  webGame = webGame.split(uri).join(`portraits/${id}.webp`);
+}
 await writeFile('dist/game.js', webGame);
 console.log(`Built web dist/ (index.html ${(Buffer.byteLength(webHTML) / 1024).toFixed(0)} KB, game.js ${(webGame.length / 1024 / 1024).toFixed(1)} MB, rapier.wasm ${(rapierMatch[2].length * 3 / 4 / 1024 / 1024).toFixed(1)} MB, ${Object.keys(shipped.models).length} models, ${shipped.sfx.length} sounds, ${shipped.voice.length} voice lines)`);
