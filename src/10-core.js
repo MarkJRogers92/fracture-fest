@@ -6,7 +6,6 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -212,7 +211,7 @@ scene.add(hemi);
 // ---------- post-processing ----------
 const GradeShader = {
   uniforms: {
-    tDiffuse: { value: null }, uRes: { value: new THREE.Vector2(innerWidth, innerHeight) }, uTime: { value: 0 },
+    tDiffuse: { value: null }, toneMappingExposure: { value: 1.0 }, uRes: { value: new THREE.Vector2(innerWidth, innerHeight) }, uTime: { value: 0 },
     uXray: { value: 0 }, uAber: { value: 0 }, uRadial: { value: 0 }, uFlash: { value: 0 }, uVig: { value: 0.32 }, uSat: { value: 1.06 }, uSlow: { value: 0 },
     uImpactUV: { value: new THREE.Vector2(0.5, 0.5) }, uSpeedLines: { value: 0 },
     uSunUV: { value: new THREE.Vector2(0.5, 0.5) }, uFlare: { value: 0 }, uFlareTint: { value: new THREE.Color(1, 0.8, 0.6) },
@@ -235,7 +234,8 @@ const GradeShader = {
     }
     vFlare = strength * (vis / 9.);
   }`,
-  fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uRes; uniform float uTime,uXray,uAber,uRadial,uFlash,uVig,uSat,uSlow,uSpeedLines; varying float vFlare; uniform vec2 uSunUV,uImpactUV; uniform vec3 uFlareTint, uXrayTint, uXrayGlow, uXrayFloor; varying vec2 vUv;
+  fragmentShader: `#include <tonemapping_pars_fragment>
+  uniform sampler2D tDiffuse; uniform vec2 uRes; uniform float uTime,uXray,uAber,uRadial,uFlash,uVig,uSat,uSlow,uSpeedLines; varying float vFlare; uniform vec2 uSunUV,uImpactUV; uniform vec3 uFlareTint, uXrayTint, uXrayGlow, uXrayFloor; varying vec2 vUv;
   float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }
   void main(){
     vec2 c = vUv-0.5; float r = length(c);
@@ -309,7 +309,8 @@ const GradeShader = {
       col += vec3(0.95, 0.97, 1.0) * streak * edgeMask * uSpeedLines * 0.24;
     }
     col += uFlash*vec3(0.8,0.9,1.0);
-    gl_FragColor = vec4(col,1.);
+    gl_FragColor = vec4( ACESFilmicToneMapping( col ), 1.0 );
+    gl_FragColor = sRGBTransferOETF( gl_FragColor );
   }`,
 };
 // Match the physical drawing buffer exactly. At fractional Retina scales
@@ -324,7 +325,7 @@ composer.addPass(new RenderPass(scene, camera));
 class SceneAO extends GTAOPass {
   setSize(w, h) {
     // AO is a soft lighting term. Keep the scene, depth, HUD and FXAA full size.
-    super.setSize(Math.ceil(w / 2), Math.ceil(h / 2));
+    super.setSize(Math.max(1, Math.ceil(w * 0.4)), Math.max(1, Math.ceil(h * 0.4)));
   }
   render(renderer, write, read, dt, mask) {
     if (this.depthTexture !== read.depthTexture) this.setGBuffer(read.depthTexture);
@@ -336,12 +337,16 @@ try {
   gtao = new SceneAO(scene, camera, innerWidth, innerHeight, { depthTexture: new THREE.DepthTexture(1, 1) });
   gtao.enabled = false;
   gtao.blendIntensity = 0.9;
-  // Four texels here span the same distance as eight full-size pixels.
-  gtao.updatePdMaterial({ radius: 4, samples: 8, radiusExponent: 1 });
-  gtao.updateGtaoMaterial({ radius: 0.8, distanceExponent: 1.4, thickness: 1.0, scale: 1.0, samples: 12 });
+  gtao.updatePdMaterial({ radius: 4, samples: 4, rings: 1, radiusExponent: 1 });
+  gtao.updateGtaoMaterial({ radius: 0.8, distanceExponent: 1.4, thickness: 1.0, scale: 1.0, samples: 8 });
   composer.addPass(gtao);
 } catch (e) { console.warn('GTAO unavailable', e); gtao = null; }
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.32, 0.55, 0.95);
+class SoftBloom extends UnrealBloomPass {
+  setSize(w, h) {
+    super.setSize(Math.max(2, Math.ceil(w / 2)), Math.max(2, Math.ceil(h / 2)));
+  }
+}
+const bloom = new SoftBloom(new THREE.Vector2(Math.ceil(innerWidth / 2), Math.ceil(innerHeight / 2)), 0.32, 0.55, 0.95);
 // Do this before the first downsample. One invalid HDR sample can contaminate all
 // five blur levels and black out the frame. Keep the normal highlight curve intact.
 const bright = bloom.materialHighPassFilter;
@@ -353,11 +358,18 @@ const grade = new ShaderPass(GradeShader);
 composer.addPass(grade);
 // comic text is drawn after the grade so x-ray / slow-mo colour effects don't muddy it
 const overlayScene = new THREE.Scene();
-const overlayPass = new RenderPass(overlayScene, camera); overlayPass.clear = false; overlayPass.clearDepth = true;
-composer.addPass(overlayPass);
-composer.addPass(new OutputPass());
 const antialiasPass = new ShaderPass(FXAAShader);
 composer.addPass(antialiasPass);
+const _composerRender = composer.render.bind(composer);
+composer.render = function (deltaTime) {
+  _composerRender(deltaTime);
+  if (this.renderToScreen && overlayScene.children.some(c => c.visible)) {
+    const auto = renderer.autoClear;
+    renderer.autoClear = false;
+    renderer.render(overlayScene, camera);
+    renderer.autoClear = auto;
+  }
+};
 function syncRenderSize() {
   composer.setSize(canvas.width, canvas.height);
   antialiasPass.uniforms.resolution.value.set(1 / composer.readBuffer.width, 1 / composer.readBuffer.height);
@@ -366,15 +378,31 @@ function syncRenderSize() {
 let currentQuality;
 // anti-aliasing on the phone setting: kept because the iPhone 13 measurement showed it within the 1.49 budget
 const PHONE_FXAA = true;
+function targetPixelRatio(quality) {
+  const area = Math.max(1, innerWidth * innerHeight);
+  if (quality === 'high') {
+    const cap = Math.min(devicePixelRatio, 1.5, Math.sqrt(2.2e6 / area));
+    return Math.max(cap, Math.min(devicePixelRatio, 1.25));
+  }
+  if (quality === 'stable') return Math.min(devicePixelRatio, 1);
+  if (quality === 'performance') return Math.min(devicePixelRatio, 0.9);
+  const cap = Math.min(devicePixelRatio, 1.15, Math.sqrt(1.35e6 / area));
+  return Math.max(cap, Math.min(devicePixelRatio, 0.95));
+}
 function applyGraphicsQuality(quality) {
   if (currentQuality === quality) return;
   currentQuality = quality;
   const stable = quality === 'stable', high = quality === 'high', lightweight = stable || quality === 'performance';
   camera.near = stable ? 0.3 : CAMERA_NEAR;
   camera.updateProjectionMatrix();
-  const ratio = Math.min(devicePixelRatio, high ? 1.65 : stable ? 1 : lightweight ? 0.9 : 1.2);
-  renderer.setPixelRatio(ratio);
+  renderer.setPixelRatio(targetPixelRatio(quality));
   renderer.shadowMap.enabled = !lightweight;
+  const shadowRes = high ? 2048 : 1024;
+  if (sun.shadow.mapSize.x !== shadowRes) {
+    sun.shadow.mapSize.set(shadowRes, shadowRes);
+    sun.shadow.map?.dispose();
+    sun.shadow.map = null;
+  }
   renderer.shadowMap.needsUpdate = true;
   if (gtao) {
     gtao.enabled = high;
@@ -389,6 +417,7 @@ function applyGraphicsQuality(quality) {
 }
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  if (currentQuality && currentQuality !== 'adaptive') renderer.setPixelRatio(targetPixelRatio(currentQuality));
   renderer.setSize(innerWidth, innerHeight);
   syncRenderSize();
   grade.uniforms.uRes.value.set(innerWidth, innerHeight);

@@ -1,12 +1,16 @@
 # Fracture Fest
 
-[Play Fracture Fest](https://fracture-fest.markjrogers92.chatgpt.site) · [2.9.1 release notes](HANDOFF-2.9.1.md)
+[Play Fracture Fest](https://fracture-fest.markjrogers92.chatgpt.site) · [2.9.2 release notes](HANDOFF-2.9.2.md)
 
 To play online, use the link above. For an offline copy from GitHub, run `npm ci` and `npm run build` in the project folder. This creates **index.html** at the root. The ready-to-host build is in **dist/**.
 
 Open **index.html** in a current desktop Chrome browser. After the splash screen, press any key (or tap, or press a controller button) to start. Choose **Crash Arcade**, **Safety Trials** or **Career**, select a course or contract and start your run. The built game runs offline with no installation or local server.
 
 Use the arrows to browse courses or select the course picture to see the whole lineup. Your ride button opens vehicles and the collection. **Stunt Book** is beside **Scout** in Crash Arcade. **All modes** opens the same menu from all three tabs. Choose a game under Stunts & tours, Rescue, Multiplayer or Challenges. Hall of Shame and FF TV are at the bottom. Back returns to the setup you left. Escape or the controller back button closes an open panel.
+
+## New in 2.9.2 · Faster frame rates
+
+Balanced and High graphics now run over twice as fast with fewer dropped frames and faster camera checks during crashes. Shadows, bloom, ambient occlusion, cloud shading, and distant scenery are lighter while keeping the same look and full-resolution depth shading.
 
 ## New in 2.9.1 · Clearer runs
 

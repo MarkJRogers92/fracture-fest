@@ -21,16 +21,16 @@ const Crowd = (() => {
       [new THREE.BoxGeometry(.14,.093,.25).translate(0,-.766,.04),.3],
       [new THREE.BoxGeometry(.144,.024,.255).translate(0,-.808,.04),1.65],
     ]),
-    torso: merged([[new THREE.CapsuleGeometry(0.19, 0.34, 3, 10).scale(1.08, 1, 0.74).translate(0, 1.13, 0), 1]]),
+    torso: merged([[new THREE.CapsuleGeometry(0.19, 0.34, 2, 6).scale(1.08, 1, 0.74).translate(0, 1.13, 0), 1]]),
     head: merged([
-      [new THREE.SphereGeometry(0.135, 12, 9).scale(1, 1.08, 1).translate(0, 1.6, 0), 1],
+      [new THREE.SphereGeometry(0.135, 8, 6).scale(1, 1.08, 1).translate(0, 1.6, 0), 1],
       ...[-1,1].map(s=>[new THREE.BoxGeometry(.019,.026,.018).translate(s*.049,1.613,.123),.052]),
       [new THREE.BoxGeometry(.06,.009,.016).translate(0,1.55,.121),.13],
       [new THREE.BoxGeometry(0.04, 0.05, 0.05).translate(0, 1.59, 0.135), 0.9],   // a nose shows which way they face
     ]),
-    hair: merged([[new THREE.SphereGeometry(0.148, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.56).scale(1, 1.06, 1.04).translate(0, 1.62, -0.014), 1]]),
+    hair: merged([[new THREE.SphereGeometry(0.148, 8, 5, 0, Math.PI * 2, 0, Math.PI * 0.56).scale(1, 1.06, 1.04).translate(0, 1.62, -0.014), 1]]),
     arm: merged([[new THREE.CapsuleGeometry(0.055, 0.42, 3, 6).translate(0, -0.25, 0), 1]]),   // pivots at the shoulder
-    hand: merged([[new THREE.SphereGeometry(0.058, 8, 6).translate(0, -0.53, 0), 1]]),
+    hand: merged([[new THREE.SphereGeometry(0.058, 6, 4).translate(0, -0.53, 0), 1]]),
   };
   // A handful of opt-in spectators record the run. One merged phone
   // geometry includes the camera pod, case, lens ring and glowing screen.
@@ -182,7 +182,7 @@ const Crowd = (() => {
     }
     const n = out.length;
     if (!n) return { people: out, meshes: [] };
-    const mk = (g, count, name) => { const im = new THREE.InstancedMesh(g, mat, count); im.name = 'crowd-' + name; im.castShadow = true; im.frustumCulled = false; group.add(im); return im; };
+    const mk = (g, count, name) => { const im = new THREE.InstancedMesh(g, mat, count); im.name = 'crowd-' + name; im.castShadow = false; im.frustumCulled = false; group.add(im); return im; };
     const legs = mk(geo.legs, n * 2, 'legs'), torso = mk(geo.torso, n, 'torso'), head = mk(geo.head, n, 'head'), hair = mk(geo.hair, n, 'hair');
     const arms = mk(geo.arm, n * 2, 'arms'), hands = mk(geo.hand, n * 2, 'hands');
     const c = new THREE.Color();
@@ -205,7 +205,7 @@ const Crowd = (() => {
     holders.forEach((s, k) => {
       const n = (first + k) % SIGNS.length;   // no two alike on a course
       s.sign = new THREE.Mesh(signGeometry(n), mat2); s.signText = SIGNS[n];
-      s.sign.matrixAutoUpdate = false; s.sign.castShadow = true; group.add(s.sign);
+      s.sign.matrixAutoUpdate = false; s.sign.castShadow = false; group.add(s.sign);
     });
     const operators=out.filter(s=>!s.sign&&s.row>0).filter((s,i)=>i%3===0);
     const phones=new THREE.InstancedMesh(phoneGeo,phoneMat,Math.max(1,operators.length));

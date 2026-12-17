@@ -9,17 +9,44 @@ const Fans = (() => {
   const SOURCES = [['meshy-fan-a-glb', 1.74], ['meshy-fan-b-glb', 1.66], ['meshy-fan-c-glb', 1.72], ['meshy-fan-d-glb', 1.66], ['meshy-fan-e-glb', 1.6]];
   const kinds = [];
   let loading = null, done = false;
+  const _fanSphere = new THREE.Sphere(), _fanInv = new THREE.Matrix4(), _fanRay = new THREE.Ray(), _fanHit = new THREE.Vector3();
+  function fanRaycast(raycaster, intersects) {
+    if (this.material === undefined || !this.boundingSphere || !this.boundingBox) return;
+    _fanSphere.copy(this.boundingSphere).applyMatrix4(this.matrixWorld);
+    if (!raycaster.ray.intersectsSphere(_fanSphere)) return;
+    _fanInv.copy(this.matrixWorld).invert();
+    _fanRay.copy(raycaster.ray).applyMatrix4(_fanInv);
+    if (!_fanRay.intersectBox(this.boundingBox, _fanHit)) return;
+    const pt = _fanHit.clone().applyMatrix4(this.matrixWorld);
+    const distance = raycaster.ray.origin.distanceTo(pt);
+    if (distance < raycaster.near || distance > raycaster.far) return;
+    intersects.push({ distance, point: pt, object: this });
+  }
 
   async function unpack([id, height]) {
     if (!hasModel(id)) return null;
     const gltf = await loadModel(new FanLoader(), id);
     const model = gltf.scene;
-    model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
     // a person's height with their feet on the ground, whatever units the export used
     const box = new THREE.Box3().setFromObject(model), size = box.getSize(V3());
-    model.scale.setScalar(height / Math.max(0.01, size.y));
+    const scale = height / Math.max(0.01, size.y);
+    model.scale.setScalar(scale);
     box.setFromObject(model);
     model.position.y -= box.min.y;
+    const padXZ = 0.32 / scale, padY = 0.28 / scale;
+    model.traverse(o => {
+      if (!o.isMesh) return;
+      o.geometry.computeBoundingBox();
+      const bb = o.geometry.boundingBox.clone();
+      bb.min.x -= padXZ; bb.max.x += padXZ;
+      bb.min.z -= padXZ; bb.max.z += padXZ;
+      bb.max.y += padY;
+      const bs = new THREE.Sphere();
+      bb.getBoundingSphere(bs);
+      o.boundingBox = bb; o.boundingSphere = bs;
+      o.frustumCulled = true; o.castShadow = false;
+      o.raycast = fanRaycast;
+    });
     const base = new THREE.Group(); base.add(model);
     // fans are cloned into the front row as the rider lands: warm the original now so the clones draw at once
     Warm.keep(base);
@@ -43,6 +70,9 @@ const Fans = (() => {
   function make(n) {
     const kind = kinds[n % kinds.length];
     const root = cloneSkinned(kind.base);
+    root.traverse(o => {
+      if (o.isMesh) { o.frustumCulled = true; o.castShadow = false; o.raycast = fanRaycast; }
+    });
     const mixer = new THREE.AnimationMixer(root), actions = {};
     for (const [name, clip] of Object.entries(kind.clips)) {
       const a = mixer.clipAction(clip);

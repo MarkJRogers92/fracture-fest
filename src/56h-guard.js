@@ -129,8 +129,12 @@ const Guard = (() => {
   // On every screen it also steps aside for the x-ray hit, so the skeleton and its break label have the screen alone,
   // and while the rider flies behind it.
   const narrow = matchMedia('(max-width:620px)'), airPanel = $('air-panel');
+  let feedRect = null;
+  addEventListener('resize', () => { feedRect = null; });
   function drawFeed() {
-    const active = feeding(), r = active ? frame.getBoundingClientRect() : null;
+    const active = feeding();
+    if (!active) feedRect = null;
+    const r = active ? (feedRect ??= frame.getBoundingClientRect()) : null;
     const aside = (narrow.matches && !airPanel.hidden) || G.xray > 0.05 ||
       (active && G.state === 'ragdoll' && Dodge.over(frame, r));
     const on = active && !aside;

@@ -116,12 +116,93 @@ function addStatic(geo, mat, { cast = true, receive = true, uv = 0 } = {}) {
   if (!buckets.has(key)) buckets.set(key, { mat, cast, receive, list: [] });
   buckets.get(key).list.push(g);
 }
+const _bvhSphere = new THREE.Sphere(), _bvhInv = new THREE.Matrix4(), _bvhRay = new THREE.Ray();
+const _bvhHit = new THREE.Vector3(), _bvhA = new THREE.Vector3(), _bvhB = new THREE.Vector3(), _bvhC = new THREE.Vector3();
+const _bvhStack = [];
+function buildStaticBVH(items, depth = 0) {
+  const box = new THREE.Box3();
+  for (let i = 0; i < items.length; i++) box.union(items[i].box);
+  if (items.length <= 2 || depth >= 16) return { box, items };
+  const sx = box.max.x - box.min.x, sy = box.max.y - box.min.y, sz = box.max.z - box.min.z;
+  const axis = sx >= sy && sx >= sz ? 'x' : sy >= sz ? 'y' : 'z';
+  const sorted = items.slice().sort((a, b) => (a.box.min[axis] + a.box.max[axis]) - (b.box.min[axis] + b.box.max[axis]));
+  const mid = sorted.length >> 1;
+  return { box, left: buildStaticBVH(sorted.slice(0, mid), depth + 1), right: buildStaticBVH(sorted.slice(mid), depth + 1) };
+}
+function staticBVHRaycast(raycaster, intersects) {
+  if (this.material === undefined) return;
+  const geometry = this.geometry, bvh = this.userData.bvh;
+  if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+  _bvhSphere.copy(geometry.boundingSphere).applyMatrix4(this.matrixWorld);
+  if (!raycaster.ray.intersectsSphere(_bvhSphere)) return;
+  _bvhInv.copy(this.matrixWorld).invert();
+  _bvhRay.copy(raycaster.ray).applyMatrix4(_bvhInv);
+  const pos = geometry.attributes.position, arr = pos.array;
+  const side = this.material.side;
+  const backface = side === THREE.FrontSide;
+  const rev = side === THREE.BackSide;
+  _bvhStack.length = 0;
+  _bvhStack.push(bvh);
+  while (_bvhStack.length) {
+    const node = _bvhStack.pop();
+    if (!_bvhRay.intersectsBox(node.box)) continue;
+    if (node.items) {
+      for (let k = 0; k < node.items.length; k++) {
+        const item = node.items[k];
+        if (!_bvhRay.intersectsBox(item.box)) continue;
+        const end = item.start + item.count;
+        for (let i = item.start; i < end; i += 3) {
+          const i0 = i * 3, i1 = i0 + 3, i2 = i0 + 6;
+          if (rev) {
+            _bvhA.set(arr[i0], arr[i0 + 1], arr[i0 + 2]);
+            _bvhB.set(arr[i2], arr[i2 + 1], arr[i2 + 2]);
+            _bvhC.set(arr[i1], arr[i1 + 1], arr[i1 + 2]);
+          } else {
+            _bvhA.set(arr[i0], arr[i0 + 1], arr[i0 + 2]);
+            _bvhB.set(arr[i1], arr[i1 + 1], arr[i1 + 2]);
+            _bvhC.set(arr[i2], arr[i2 + 1], arr[i2 + 2]);
+          }
+          if (!_bvhRay.intersectTriangle(_bvhA, _bvhB, _bvhC, backface, _bvhHit)) continue;
+          const pt = _bvhHit.clone().applyMatrix4(this.matrixWorld);
+          const distance = raycaster.ray.origin.distanceTo(pt);
+          if (distance < raycaster.near || distance > raycaster.far) continue;
+          const normal = new THREE.Vector3();
+          if (rev) THREE.Triangle.getNormal(_bvhA, _bvhC, _bvhB, normal);
+          else THREE.Triangle.getNormal(_bvhA, _bvhB, _bvhC, normal);
+          intersects.push({
+            distance, point: pt,
+            face: { a: i, b: i + 1, c: i + 2, normal, materialIndex: 0 },
+            faceIndex: i / 3, object: this,
+          });
+        }
+      }
+    } else {
+      if (node.left) _bvhStack.push(node.left);
+      if (node.right) _bvhStack.push(node.right);
+    }
+  }
+}
 function flushStatic() {
   for (const b of buckets.values()) {
+    const parked = b.list.some(g => g.userData.parked);
     const m = new THREE.Mesh(mergeGeometries(b.list), b.mat);
     // Let camera and crowd rays reject a whole static batch before testing triangles.
     // Leave deforming garage roofs unbounded as they move during crashes and replay.
-    if (!b.list.some(g => g.userData.parked)) m.geometry.computeBoundingBox();
+    if (!parked) {
+      m.geometry.computeBoundingBox();
+      if (b.list.length > 1 && m.geometry.attributes.position.count > 384) {
+        const items = [];
+        let start = 0;
+        for (let i = 0; i < b.list.length; i++) {
+          const g = b.list[i], count = g.attributes.position.count;
+          if (!g.boundingBox) g.computeBoundingBox();
+          items.push({ start, count, box: g.boundingBox.clone() });
+          start += count;
+        }
+        m.userData.bvh = buildStaticBVH(items);
+        m.raycast = staticBVHRaycast;
+      }
+    }
     if (activeCourse.id === "garage") Cascade.bindCabins(m, b.list);
     m.castShadow = b.cast; m.receiveShadow = b.receive; m.matrixAutoUpdate = false; m.updateMatrix(); m.userData.static = true;
     courseGroup.add(m);
@@ -252,7 +333,7 @@ function tree(x, y, z, s = 1) {
 }
 const LEAF_COLS = [0x5f9e3a, 0x4c8a35, 0x7aa83f, 0x6a9a34, 0x548f3e].map(c => new THREE.Color(c));
 function leafBlob(r, s) {
-  const g = blob(r, 2, 0.16), p = g.attributes.position, col = new Float32Array(p.count * 3);
+  const g = blob(r, 1, 0.16), p = g.attributes.position, col = new Float32Array(p.count * 3);
   const base = pick(LEAF_COLS).clone().offsetHSL(rand(-0.02, 0.02), 0, 0).multiplyScalar(rand(0.85, 1.15)), c = new THREE.Color();
   for (let i = 0; i < p.count; i++) {
     const t = clamp(p.getY(i) / r * 0.5 + 0.5, 0, 1); // 0 = underside, 1 = top
@@ -320,7 +401,7 @@ function flowers() {
     _m.makeTranslation(f.x + rand(-f.w / 2, f.w / 2), f.y + rand(-0.15, 0.12), f.z + rand(-f.d / 2, f.d / 2));
     im.setMatrixAt(k, _m); im.setColorAt(k, new THREE.Color(pick(cols))); k++;
   }
-  im.castShadow = true; courseGroup.add(im);
+  im.castShadow = false; courseGroup.add(im);
 }
 
 function buildPlaza() {

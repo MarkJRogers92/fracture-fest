@@ -2426,6 +2426,11 @@ const smoothNodes = [camera, cartGroup, ...ORDER.map(k => RV[k].g)].map(node => 
 let smoothReady = false, fastFrames = 0, poseTick = 0;
 function renderRun(dt) {
   const alpha = runClock.alpha;
+  if (alpha < 0.001 || alpha > 0.999) {
+    composer.render(dt);
+    Guard.drawFeed();
+    return;
+  }
   for (const {node, from, to, q0, q1} of smoothNodes) {
     to.copy(node.position); q1.copy(node.quaternion);
     node.position.lerpVectors(from, to, alpha);

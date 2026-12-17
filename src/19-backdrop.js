@@ -68,7 +68,7 @@ const Backdrop = (() => {
   }
 
   function terrain(cfg, pal, boxes, cx, cz, baseY) {
-    const SEG_A = 220, SEG_R = 60, H = heightFn(cfg, pal);
+    const SEG_A = 140, SEG_R = 36, H = heightFn(cfg, pal);
     const pos = new Float32Array((SEG_A + 1) * (SEG_R + 1) * 3), col = new Float32Array(pos.length);
     const C = k => new THREE.Color(pal[k]);
     const low = C('low'), hill = C('hill'), hill2 = C('hill2'), forest = C('forest'), rock = C('rock'), snow = pal.snow ? C('snow') : null, c = new THREE.Color();
@@ -120,8 +120,8 @@ const Backdrop = (() => {
   }
   function trees(pal, H, rins, cx, cz, baseY, count) {
     const ni = list => mergeGeometries(list.map(g => g.index ? g.toNonIndexed() : g));
-    const pine = ni([new THREE.ConeGeometry(1.5, 4.6, 7).translate(0, 3.5, 0), new THREE.CylinderGeometry(0.22, 0.3, 1.4, 5).translate(0, 0.7, 0)]);
-    const round = ni([new THREE.IcosahedronGeometry(1.9, 1).translate(0, 3.4, 0), new THREE.CylinderGeometry(0.25, 0.32, 1.8, 5).translate(0, 0.9, 0)]);
+    const pine = ni([new THREE.ConeGeometry(1.5, 4.6, 5).translate(0, 3.5, 0), new THREE.CylinderGeometry(0.22, 0.3, 1.4, 5).translate(0, 0.7, 0)]);
+    const round = ni([new THREE.IcosahedronGeometry(1.9, 0).translate(0, 3.4, 0), new THREE.CylinderGeometry(0.25, 0.32, 1.8, 5).translate(0, 0.9, 0)]);
     // Both geometries are non-indexed. Bake one face normal per triangle once.
     // Screen-space flat shading can get a zero cross product on subpixel foliage,
     // producing invalid HDR values at the top of the mall bail view.

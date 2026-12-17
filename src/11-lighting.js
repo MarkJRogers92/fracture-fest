@@ -74,8 +74,35 @@ const Lighting = (() => {
   const cloud = { x: 0, y: 0, z: 0, w: 0 };   // shadow strength, wind time, sunDir.xz / sunDir.y
   const fogSun = { r: 1, g: 1, b: 1 };
   const lit = { x: 0.07, y: 0, z: 0, w: 0 };   // share of city windows switched on
+  const cloudTex = (() => {
+    const N = 128, data = new Uint8Array(N * N);
+    const h = (ix, iy) => {
+      const p = Math.sin((ix * 123.34 + iy * 456.21) + Math.sin(ix * 12.9898 + iy * 78.233) * 45.32) * 43758.5453;
+      return p - Math.floor(p);
+    };
+    const vn = (x, y, p) => {
+      const ix = Math.floor(x), iy = Math.floor(y);
+      let fx = x - ix, fy = y - iy;
+      fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+      const x0 = ((ix % p) + p) % p, x1 = (x0 + 1) % p;
+      const y0 = ((iy % p) + p) % p, y1 = (y0 + 1) % p;
+      const a = h(x0, y0), b = h(x1, y0), c = h(x0, y1), d = h(x1, y1);
+      return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+    };
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const u = x / N, v = y / N;
+      const n = 0.5 * vn(u * 8, v * 8, 8) + 0.25 * vn(u * 16, v * 16, 16) + 0.125 * vn(u * 32, v * 32, 32) + 0.0625 * vn(u * 64, v * 64, 64);
+      data[y * N + x] = Math.round(Math.max(0, Math.min(1, n)) * 255);
+    }
+    const t = new THREE.DataTexture(data, N, N, THREE.RedFormat, THREE.UnsignedByteType);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.minFilter = t.magFilter = THREE.LinearFilter;
+    t.generateMipmaps = false;
+    t.needsUpdate = true;
+    return t;
+  })();
   for (const id of ['lambert', 'phong', 'standard', 'physical', 'toon', 'shadow']) {
-    Object.assign(THREE.ShaderLib[id].uniforms, { ffCloud: { value: cloud }, ffFogSun: { value: fogSun }, ffLit: { value: lit } });
+    Object.assign(THREE.ShaderLib[id].uniforms, { ffCloud: { value: cloud }, ffCloudMap: { value: cloudTex }, ffFogSun: { value: fogSun }, ffLit: { value: lit } });
   }
   const CH = THREE.ShaderChunk;
   CH.shadowmap_pars_vertex = 'varying vec3 vFFWorld;\n' + CH.shadowmap_pars_vertex;
@@ -88,15 +115,13 @@ const Lighting = (() => {
   #endif
   vFFWorld = ( modelMatrix * ffW ).xyz; }
 ` + CH.shadowmap_vertex;
-  CH.lights_pars_begin = `uniform vec4 ffCloud, ffLit; uniform vec3 ffFogSun; varying vec3 vFFWorld;
+  CH.lights_pars_begin = `uniform vec4 ffCloud, ffLit; uniform sampler2D ffCloudMap; uniform vec3 ffFogSun; varying vec3 vFFWorld;
 float ffH( vec2 p ) { p = fract( p * vec2( 123.34, 456.21 ) ); p += dot( p, p + 45.32 ); return fract( p.x * p.y ); }
-float ffN( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f );
-  return mix( mix( ffH( i ), ffH( i + vec2( 1, 0 ) ), f.x ), mix( ffH( i + vec2( 0, 1 ) ), ffH( i + vec2( 1, 1 ) ), f.x ), f.y ); }
 // cloud cover sampled where the ray toward the sun leaves this point, drifting with the wind
 float ffCloudShade() {
   if ( ffCloud.x <= 0.0 ) return 1.0;
-  vec2 q = ( vFFWorld.xz - ffCloud.zw * vFFWorld.y ) * 0.017 + vec2( 0.048, 0.017 ) * ffCloud.y;
-  float n = 0.5 * ffN( q ) + 0.25 * ffN( q * 2.03 + vec2( 17.1, 9.3 ) ) + 0.125 * ffN( q * 4.1 + vec2( 3.7, 41.2 ) ) + 0.0625 * ffN( q * 8.3 + vec2( 29.0, 5.0 ) );
+  vec2 q = ( vFFWorld.xz - ffCloud.zw * vFFWorld.y ) * 0.002125 + vec2( 0.006, 0.002125 ) * ffCloud.y;
+  float n = texture2D( ffCloudMap, q ).r;
   return 1.0 - ffCloud.x * smoothstep( 0.44, 0.6, n );
 }
 // fog colour leans toward the sunset glow when looking toward the sun (matches the sky's horizon)
@@ -188,7 +213,7 @@ vec3 ffFogTint( vec3 fogC ) {
   const CLOCK_KEY = 'ff-clock-v1';
   const RATE = 1 / 300, PER_RUN = 0.035, DUSK_HOLD = 3.4;   // one mood step per 5 minutes of play, plus a nudge per run
   let mode = 'auto', courseId = 'plaza', shadeOn = true, current = null, label = 'day';
-  let clock = 0, bakedAt = -9, tween = null, newDay = false;
+  let clock = 0, appliedClock = -9, bakedAt = -9, tween = null, newDay = false;
   const sunScreen = new THREE.Vector3(), camDir = new THREE.Vector3();
 
   // A visual variant can borrow the lighting while preserving the user's sun clock.
@@ -237,7 +262,7 @@ vec3 ffFogTint( vec3 fogC ) {
   }
   const startClock = () => CYCLE.indexOf(AUTO[courseId] || 'day');
   function labelFor(t) { return CYCLE[Math.min(3, Math.round(t))]; }
-  function setClock(t, bake) { clock = t; label = labelFor(t); applyP(atClock(t), bake); if (bake) bakedAt = t; }
+  function setClock(t, bake) { clock = t; appliedClock = t; label = labelFor(t); applyP(atClock(t), bake); if (bake) bakedAt = t; }
   function save() { try { localStorage.setItem(CLOCK_KEY, JSON.stringify({ course: courseId, clock })); } catch {} }
   function refresh() {
     tween = null; newDay = false;
@@ -266,8 +291,9 @@ vec3 ffFogTint( vec3 fogC ) {
     }
     if (mode !== 'auto' || !playing || clock >= DUSK_HOLD) return;
     clock = Math.min(DUSK_HOLD, clock + dt * RATE);
+    label = labelFor(clock);
     if (clock >= DUSK_HOLD) newDay = true;
-    setClock(clock, false);
+    if (Math.abs(clock - appliedClock) >= 0.0008 || clock >= DUSK_HOLD) setClock(clock, false);
     if (quiet) flush();
   }
   function flush() {
@@ -287,6 +313,7 @@ vec3 ffFogTint( vec3 fogC ) {
   function beforeGrade() {
     cloud.y = skyUniforms.uTime.value;
     const U = grade.uniforms, P = current || PRESETS.day;
+    U.toneMappingExposure.value = renderer.toneMappingExposure;
     // Never let a stale simulation or replay value extrapolate the X-ray
     // blend. A negative weight can turn a dim scene into a white frame.
     U.uXray.value = clamp(U.uXray.value, 0, 1);

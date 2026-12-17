@@ -73,6 +73,10 @@ const Warm = (() => {
             }
             const previous = renderer.getRenderTarget();
             try {
+              if (world === overlayScene && renderer.compile) {
+                renderer.setRenderTarget(null);
+                renderer.compile(world, eye);
+              }
               renderer.setRenderTarget(target);
               renderer.render(world, eye);
               drew = true;
