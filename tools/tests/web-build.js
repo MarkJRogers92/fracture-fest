@@ -16,7 +16,7 @@ const path = require('node:path');
 const { chromium } = require('playwright');
 
 const root = path.resolve(__dirname, '../../dist');
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png', '.mp3': 'audio/mpeg', '.wasm': 'application/wasm' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.wasm': 'application/wasm' };
 
 (async () => {
   const served = [];
@@ -68,6 +68,17 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'applic
     });
     await page.goto(`http://127.0.0.1:${port}/?nointro&balanceSeed=web-build`, { waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForFunction(() => window.FF, null, { timeout: 120000 });
+    // The web build serves separate WebP portraits. Match the lineup to the files
+    // and make sure the selected portrait decodes without opening the lineup.
+    const portraits = await page.evaluate(async () => {
+      const title = document.querySelector('#rider-change img');
+      await title.decode();
+      return {width:title.naturalWidth, src:title.getAttribute('src'),
+        cards:Array.from(document.querySelectorAll('#cast-grid img'), img=>img.getAttribute('src')).sort()};
+    });
+    assert.ok(portraits.width > 0 && portraits.src === 'portraits/classic.webp');
+    assert.equal(portraits.cards.length, 9);
+    assert.deepEqual(portraits.cards, fs.readdirSync(path.join(root,'portraits')).map(f=>'portraits/'+f).sort());
     const loads = await page.evaluate(async () => {
       FF.manualFrames = true;
       const rider = await FF.MeshyRider.use('meshy'), patient = await FF.MeshyRider.load('patient');

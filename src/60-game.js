@@ -438,15 +438,26 @@ function showRollHint() {
   const extra = load ? ' · ' + load + ' ' + Vehicles.signatureHint() : RUN.style ? '' : ' · Steer to kick sideways';
   HUD.hint(`Lean the ${Vehicles.current.noun} · Bail when the ${activeCourse.lipName} turns orange${meter}<small class="key-hint">${safetyKey('Space','A','Tap Bail')} to bail${extra}</small>`);
 }
-// The air card labels the flip controls. The prompt below it only adds the next action.
-function airHint() {
+// Keep the next action in the existing hint, even when the air card fades over the rider.
+function airHint(action) {
+  const flail = safetyKey('Space','A','Flail'), pose = safetyKey('Shift','LT','Pose');
+  if (action === 'spent') return '';
+  if (action === 'free') return `<span class="air-sub">Hold ${pose} for a free pose</span>`;
+  if (action === 'both') return `<span class="air-sub">Release ${flail} to pose</span>`;
+  if (action === 'flail') {
+    const next = Coach.show('pose') ? safetyKey('Release Space, then hold Shift to pose', 'Release A, then hold LT to pose', 'Release Flail, then hold Pose') : `Release ${flail} to steer`;
+    return `<span class="air-sub">${next}</span>`;
+  }
+  if (action === 'pose') return `<span class="air-sub">Release ${pose} before impact</span>`;
   const tricks = RUN.style ? [
     Coach.show('pose') && safetyKey('Hold Shift to pose', 'Hold LT to pose', 'Hold Pose') + ' · Release before impact',
     Coach.show('rebound') && `Tap ${safetyKey('Shift','LT','Bounce')} on the rebound cue`,
   ].filter(Boolean) : [];
   // A + stick is a flip. Steering on a controller uses the stick by itself.
   const steer = G.padSeen ? 'Use the left stick to steer your landing' : 'Arrows alone steer your landing';
-  return `<span class="air-sub">${tricks.join('<br>') || steer}</span>`;
+  // Touch has less room and a separate Bounce cue at impact.
+  const tip = coarsePointer.matches && !G.padSeen ? tricks[0] : tricks.join('<br>');
+  return `<span class="air-sub">${tip || steer}</span>`;
 }
 function updateBailCue() {
   G.bailFocusActive = false;
@@ -2275,6 +2286,7 @@ function updateTouchControls() {
   $('touch-report').hidden = !settling;
   const style=!!RUN?.style, directions=falling || (style && G.state==='rolling');
   $('touch-controls').classList.toggle('airborne', directions);
+  $('touch-controls').classList.toggle('flight-style', falling && style);
   $('touch-forward').hidden = !directions;
   $('touch-back').hidden = !directions;
   const downhill = isSafety() && G.state === 'rolling' && ['garage','ramp'].includes(activeCourse.id);

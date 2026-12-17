@@ -88,6 +88,7 @@ const Aerial = (() => {
     marker.visible = false; arc.visible = false;
     steerAx = steerAz = steerFor = 0;
     airPanel.hidden = true;
+    keysFor = '';
     airPanel.classList.remove('dodge'); Dodge.reset(airPanel); invalidatePanel();
     spotted = false;
   }
@@ -285,24 +286,52 @@ const Aerial = (() => {
     return null;
   }
 
-  // The in-air key card: what each input does, lit while it is held.
-  function drawKeys() {
-    const touch = matchMedia('(pointer: coarse)').matches;
-    const mode = (isSafety() ? 'safety' : 'arcade') + (G.padSeen ? '-pad' : touch ? '-touch' : '');
+  // Use the move the simulation actually accepted. Flail wins when both are held.
+  function flightAction() {
+    if (isSafety()) return 'safety';
+    if (!RUN.style) return 'arcade';
+    if (RUN.style.pose) return 'pose';
+    if (air.reserve <= 0) return RUN.odKit?.model === 2 ? 'free' : 'spent';
+    if (air.flail) return RUN.style.held ? 'both' : 'flail';
+    return 'choose';
+  }
+
+  // Only rebuild the key row and its matching hint on a change of move or input device.
+  function drawKeys(action) {
+    const mode = action + (G.padSeen ? '-pad' : coarsePointer.matches ? '-touch' : '');
     if (mode !== keysFor) {
       keysFor = mode;
-      const act = G.padSeen ? 'A' : touch ? (isSafety() ? 'Brace' : 'Flail') : 'Space';
-      const rows = isSafety()
-        ? [['steer', G.padSeen ? '<kbd>Left stick</kbd>' : '<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd>', 'steer'], ['act', `<kbd>${act}</kbd>`, 'brace']]
-        : [['act', `hold <kbd>${act}</kbd> +${G.padSeen ? ' left stick' : ''}`, ''], ['up', '<kbd>↑</kbd>', 'front flip'], ['down', '<kbd>↓</kbd>', 'back flip'], ['side', '<kbd>←</kbd><kbd>→</kbd>', 'roll']];
+      const flail = safetyKey('Space','A','Flail'), pose = safetyKey('Shift','LT','Pose');
+      const flips = [['up', '<kbd>↑</kbd>', 'front flip'], ['down', '<kbd>↓</kbd>', 'back flip'], ['side', '<kbd>←</kbd><kbd>→</kbd>', 'roll']];
+      let rows;
+      if (action === 'safety') {
+        rows = [['steer', G.padSeen ? '<kbd>Left stick</kbd>' : '<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd>', 'steer'],
+          ['act', `<kbd>${safetyKey('Space','A','Brace')}</kbd>`, 'brace']];
+      } else if (action === 'choose') {
+        const touch = coarsePointer.matches && !G.padSeen;
+        rows = [['act', `<kbd>${flail}</kbd>`, touch ? 'to flip' : 'Flail to flip'],
+          ['pose', `<kbd>${pose}</kbd>`, touch ? 'for style' : 'Pose for style']];
+      } else if (action === 'pose' || action === 'free') {
+        rows = [['pose', `<kbd>${pose}</kbd>`, pose === 'Pose' ? '' : 'Pose'],
+          ['up','<kbd>↑</kbd>', 'dive'], ['down','<kbd>↓</kbd>', 'tuck'], ['side','<kbd>←</kbd><kbd>→</kbd>', 'kick']];
+      } else if (action === 'spent') {
+        rows = [];
+      } else {
+        const label = action === 'arcade' ? `hold <kbd>${flail}</kbd> +${G.padSeen ? ' left stick' : ''}` : `<kbd>${flail}</kbd>`;
+        rows = [['act', label, action !== 'arcade' && flail !== 'Flail' ? 'Flail' : ''], ...flips];
+      }
+      airPanel.dataset.action = action;
       airKeys.innerHTML = rows.map(([id, keys, label]) => `<span data-k="${id}">${keys}${label ? ` <b>${label}</b>` : ''}</span>`).join('');
       for (const el of airKeys.children) keyChips[el.dataset.k] = el;
       for (const id of Object.keys(keyChips)) if (!airKeys.contains(keyChips[id])) delete keyChips[id];
+      if (RUN.style && G.flightHint && !isSafety()) HUD.hint(airHint(action));
+      invalidatePanel();
     }
-    // the trick chips light only while the action is held too: an arrow alone steers, it doesn't flip or roll
-    const trick = air.inAction && !isSafety();
-    const lit = { act: air.inAction, up: trick && air.inLean > 0.3, down: trick && air.inLean < -0.3, side: trick && Math.abs(air.inSide) > 0.3, steer: Math.abs(air.inSide) > 0.3 || Math.abs(air.inLean) > 0.3 };
-    for (const [id, el] of Object.entries(keyChips)) el.classList.toggle('on', !!lit[id] && air.reserve > 0);
+    const trick = air.flail, pose = RUN.style?.pose;
+    const lit = { act: air.inAction, pose: !!pose, up: pose === 'reach' || trick && air.inLean > 0.3,
+      down: pose === 'tuck' || trick && air.inLean < -0.3, side: pose === 'kick' || trick && Math.abs(air.inSide) > 0.3,
+      steer: Math.abs(air.inSide) > 0.3 || Math.abs(air.inLean) > 0.3 };
+    for (const [id, el] of Object.entries(keyChips)) el.classList.toggle('on', !!lit[id] && (air.reserve > 0 || !!pose));
   }
 
   function draw(dt, showGuide, xray) {
@@ -315,9 +344,12 @@ const Aerial = (() => {
     }
     if (live) {
       airMeter.style.setProperty('--air', air.reserve.toFixed(3));
-      setHudText(airMode, air.flail ? (air.lean > 0.3 ? 'Front flip!' : air.lean < -0.3 ? 'Back flip!' : Math.abs(air.side) > 0.3 ? 'Barrel roll!' : 'Flailing') :
-        air.tip ? (air.lean < 0 ? 'Tipping back' : 'Tipping forward') : air.brace ? 'Braced' : air.steer ? 'Steering' : air.reserve > 0 ? (isSafety() ? 'Air control' : 'Air time') : 'Air control spent');
-      drawKeys();
+      const action = flightAction();
+      setHudText(airMode, action === 'spent' ? 'Air control spent' : action === 'free' ? 'Free poses' :
+        RUN.style?.pose ? 'Pose · ' + Style.entries[RUN.style.pose][0] :
+        air.flail ? (air.lean > 0.3 ? 'Front flip!' : air.lean < -0.3 ? 'Back flip!' : Math.abs(air.side) > 0.3 ? 'Barrel roll!' : 'Flailing') :
+        air.tip ? (air.lean < 0 ? 'Tipping back' : 'Tipping forward') : air.brace ? 'Braced' : air.steer ? 'Steering' : air.reserve > 0 ? (isSafety() ? 'Air control' : RUN.style ? 'Hold one button' : 'Air time') : 'Air control spent');
+      drawKeys(action);
     }
     const point = live ? predict() : null;
     // Safety: call out which part of the body is about to hit, so you can turn away from a head-first landing

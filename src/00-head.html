@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fracture Fest</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2315233a'/%3E%3Cpath fill='%23ffca32' d='M15 3h11l-9 11h8L7 30l5-12H5z'/%3E%3C/svg%3E">
-<meta name="application-version" content="2.9.3">
+<meta name="application-version" content="2.9.4">
 <meta name="claude:search" content="Fracture Fest is a 3D ragdoll physics crash game: launch a shopping cart or a hospital wheelchair down stairs, ramps, a parking garage and a car wash, bail at the edge and score points for every bruise and broken bone. It has a Crash Arcade with combos, air tricks, mutators and a daily challenge, and Safety Trials where you brake and brace to land softly. Cartoon city courses with an X-ray hit camera and an ER report card. Similar to stair-dismount and ragdoll stunt games.">
 <script>
   let reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -522,6 +522,18 @@ body.fitting #title,body.fitting #settingsbtn{opacity:0;transition:opacity .25s}
 @keyframes aircall{50%{background:#ff6a4f}}
 #air-keys span.on{background:#ffd45d;color:#1a2230}
 #air-keys span.on kbd{background:#1a2230;border-color:#1a2230}
+/* Same card and meter for both moves. Keep the row steady as the key labels switch. */
+#air-panel:is([data-action=choose],[data-action=flail],[data-action=both],[data-action=pose]){width:min(var(--air-width,358px),calc(100vw - 28px))}
+@media(max-width:620px) and (pointer:coarse){#air-panel{--air-width:298px}}
+#touch-controls.flight-style #touch-action{border-color:#ffd45d;color:#ffe298}
+#touch-controls.flight-style #touch-brake:not(.bounce-lit){background:#132f40ee;border-color:#80efff;color:#aef6ff}
+#touch-controls.flight-style #touch-action:active{background:#ffd45d;color:#142135}
+#touch-controls.flight-style #touch-brake:not(.bounce-lit):active{background:#80efff;color:#142135}
+#air-panel[data-action=choose] #air-keys span{gap:5px;padding-inline:7px}
+#air-panel[data-action=choose] [data-k=act],#air-panel:is([data-action=flail],[data-action=both]) #air-mode{color:#ffd45d}
+#air-panel[data-action=choose] [data-k=pose],#air-panel[data-action=pose] #air-mode{color:#80efff}
+#air-panel[data-action=pose] #air-keys span.on,#air-panel[data-action=pose] #air-meter i{background:#80efff}
+#hud #air-panel[data-action=spent] #air-keys{display:none}
 .safety-hud #air-keys span.on{background:#90edc6}
 #air-meter i{display:block;height:100%;background:#ffd45d;transform:scaleX(var(--air,1));transform-origin:left}
 .safety-hud #air-meter i{background:#90edc6}
@@ -1354,6 +1366,7 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
   }
   #hud #air-keys{display:grid;grid-template-columns:1fr 1fr;gap:2px 4px;margin-top:3px}
   #hud #air-keys span{justify-content:center;padding:1px 2px}
+  #hud #air-panel[data-action=choose] #air-keys{grid-template-columns:1fr}
   #hud #air-keys kbd{min-width:15px;padding:0 3px}
   /* Leave room for two lines even when the landing call is short. */
   #hud #air-call{min-height:calc(2.4em + 4px);margin-top:3px;padding:2px 4px;display:flex;align-items:center;justify-content:center}
@@ -1880,12 +1893,12 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
         <tr><td>Start rolling</td><td><kbd>Space</kbd> hold, release</td><td><kbd>A</kbd> hold, release</td></tr>
         <tr><td>Steer, guide</td><td><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></td><td>Left stick, d-pad</td></tr>
         <tr class="style-key"><td>Load before bailing</td><td>Hold <kbd>Shift</kbd> until loaded</td><td>Hold <kbd>LT</kbd></td></tr>
-        <tr class="style-key"><td>Pose in the air</td><td>Hold <kbd>Shift</kbd> + arrow</td><td>Hold <kbd>LT</kbd> + left stick</td></tr>
+        <tr class="arcade-key"><td>Bail</td><td>Tap <kbd>Space</kbd></td><td>Tap <kbd>A</kbd></td></tr>
+        <tr class="arcade-key"><td>Flail in the air</td><td>Hold <kbd>Space</kbd>. Add an arrow to flip or roll.</td><td>Hold <kbd>A</kbd>. Move the left stick to flip or roll.</td></tr>
+        <tr class="style-key"><td>Pose for style</td><td>Release <kbd>Space</kbd>, then hold <kbd>Shift</kbd>. Arrows change the pose.</td><td>Release <kbd>A</kbd>, then hold <kbd>LT</kbd>. The left stick changes the pose.</td></tr>
         <tr class="style-key" id="help-roll"><td>Aftertouch · 2 rolls</td><td>Tap an arrow after impact. Hit again for +250, or hit a different surface for +500.</td><td>Flick the left stick</td></tr>
         <tr class="style-key"><td>Rebound after impact</td><td>Release, then tap <kbd>Shift</kbd> on cue</td><td>Tap <kbd>LT</kbd> again</td></tr>
         <tr class="trial-key"><td>Brake</td><td><kbd>Shift</kbd></td><td><kbd>LT</kbd></td></tr>
-        <tr class="arcade-key"><td>Bail</td><td><kbd>Space</kbd></td><td><kbd>A</kbd></td></tr>
-        <tr class="arcade-key"><td>Flip, twist</td><td>Hold <kbd>Space</kbd> + arrow</td><td>Hold <kbd>A</kbd> + left stick</td></tr>
         <tr class="trial-key"><td>Safety: line up in the air</td><td><kbd>←</kbd> <kbd>→</kbd></td><td>Left stick ← →</td></tr>
         <tr class="trial-key"><td>Safety: tip your body</td><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Left stick ↑ ↓</td></tr>
         <tr class="trial-key"><td>Safety · brace on green ring</td><td>Hold <kbd>Space</kbd></td><td>Hold <kbd>A</kbd></td></tr>
