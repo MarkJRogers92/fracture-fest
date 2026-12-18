@@ -1,8 +1,8 @@
 # Fracture Fest 2.0.0 · The Big Break
 
-[Play Fracture Fest](https://fracture-fest.markjrogers92.chatgpt.site) · [Player guide](README.md) · [Development instructions](START-HERE-CLAUDE.md)
+[Play Fracture Fest](https://markjrogers92.github.io/fracture-fest/) · [Player guide](README.md) · [Development instructions](START-HERE-CLAUDE.md)
 
-This is the editable release candidate for the owner's existing ChatGPT Site. See the deployment record for publication status. Use this whole tree for development. It includes 1.90.0 at local source `7655540468b513a6469fe6ac3c49b97c8c361c30`, the 1.81 recovery, Overdrive and the 1.71.1 work through `0a82809`. Please return changes for review without publishing or pushing.
+This is the editable release candidate for the original hosting platform. See the deployment record for publication status. Use this whole tree for development. It includes 1.90.0 at local source `7655540468b513a6469fe6ac3c49b97c8c361c30`, the 1.81 recovery, Overdrive and the 1.71.1 work through `0a82809`. Please return changes for review without publishing or pushing.
 
 ## Where to start
 

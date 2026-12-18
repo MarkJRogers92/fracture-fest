@@ -1,3 +1,5 @@
+> **Archived review.** Use [the shared project instructions](AGENTS.md) for the current source and release process.
+
 # Fracture Fest 2.2.2 | Outside review
 
 This is a briefing for another AI model or developer picking up Fracture Fest. It covers:
@@ -15,7 +17,7 @@ This is a briefing for another AI model or developer picking up Fracture Fest. I
 
 | | |
 |---|---|
-| Version | [2.2.2](https://fracture-fest.markjrogers92.chatgpt.site) · See owner’s deployment record for live status. |
+| Version | 2.2.2 · See owner’s deployment record for live status. |
 | Earlier development source | `github.com/MarkJRogers92/fracture-fest`, development branch `claude/brave-babbage-ivkq4f`. |
 | Base for your work | Reconcile this complete 2.2.2 project with any later development changes before starting. Record the base and resulting tree. |
 | Tests | See the [2.2.2 verification notes](HANDOFF-2.2.2.md#verification) for coverage and remaining checks. |
@@ -146,7 +148,7 @@ Always rebuild before committing. A reviewer will check that rebuilding your sou
 3. Update the version link at the top of `README.md` and any player-facing text. Update the range in the header of `HANDOFF-REVIEW.md`. Update the "Where things stand", open ideas and history sections of `HANDOFF.md`.
 4. Rebuild, run the full suite (0 failed), check speed and screenshots.
 
-The owner publishes through ChatGPT Sites. Return development changes only. Do not deploy to either platform or change sharing.
+See [the current release process](AGENTS.md).
 
 ## 8. Recent releases (read these notes before touching these areas)
 

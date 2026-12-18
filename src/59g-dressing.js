@@ -719,8 +719,9 @@ const Dressing = (() => {
       if (action === 'code' || action === 'link') {
         let value = encodeFull();
         if (action === 'link') {
-          if (!/^https?:$/.test(location.protocol)) { say('Use Copy code in the offline game.'); return; }
-          const url = new URL(location.href); url.search = ''; url.hash = ''; url.searchParams.set('setup', value); value = url.href;
+          const url = new URL(gameHome);
+          url.searchParams.set('setup', value);
+          value = url.href;
         }
         code.value = value; code.focus(); code.select();
         try { await navigator.clipboard.writeText(value); say(action === 'link' ? 'Link copied.' : 'Code copied.'); }

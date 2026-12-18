@@ -1,6 +1,6 @@
 # Fracture Fest 2.9.3 · Faster first load
 
-[Play Fracture Fest](https://fracture-fest.markjrogers92.chatgpt.site) · [Previous release](HANDOFF-2.9.2.md)
+[Play Fracture Fest](https://markjrogers92.github.io/fracture-fest/) · [Previous release](HANDOFF-2.9.2.md)
 
 ## For players
 

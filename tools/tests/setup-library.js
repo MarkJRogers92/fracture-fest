@@ -56,7 +56,10 @@ const origin = require('./game-origin.cjs');
     assert.equal(code,'FFSET2:plaza:cart:moon:spring,barrel,wet');
     await page.locator('[data-sl=link]').click();
     const link = await page.evaluate(() => window.copiedSetup);
-    assert.equal(new URL(link).searchParams.get('setup'),code);
+    const shared = new URL(link);
+    assert.equal(shared.origin+shared.pathname,'https://markjrogers92.github.io/fracture-fest/');
+    assert.deepEqual([...shared.searchParams], [['setup',code]]);
+    assert.equal(shared.hash,'');
     await page.evaluate(() => {
       FF.Dressing.loadSetup('FFSET2:garage:cart:rocket:none,none,none');
     });

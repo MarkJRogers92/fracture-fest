@@ -50,7 +50,7 @@ const path=require('node:path'),{pathToFileURL}=require('node:url');
   const first=await launch();console.log(first);assert.equal(first.state,'report');assert.ok(first.steps.includes('wheelie'));assert.ok(first.steps.includes('vault'));assert.ok(first.steps.includes('grab'));
   await shot('result');await click('#hh-read');assert.ok(await p.locator('.hh-news').count());assert.match(await p.innerText('#ff-hall main'),/1 run ·/);assert.match(await p.innerText('#ff-hall main'),/Checkered Scarf/);await shot('gazette');await click('#hh-close');
   await click('#hh-share');await shot('challenge');
-  const url2=new URL(await p.inputValue('#hh-url'));assert.equal(url2.hostname,'fracture-fest.markjrogers92.chatgpt.site');
+  const url2=new URL(await p.inputValue('#hh-url'));assert.equal(url2.origin+url2.pathname,'https://markjrogers92.github.io/fracture-fest/');
   const {hash}=url2;
   assert.ok(await p.evaluate(h=>FF.Hall.parse(h).goal>0,hash));
   await click('#hh-kind');

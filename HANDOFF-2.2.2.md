@@ -1,6 +1,6 @@
 # Fracture Fest 2.2.2 · Right stick camera
 
-Based on 2.2.1 (`d280882`). The owner manages publication on [ChatGPT Sites](https://fracture-fest.markjrogers92.chatgpt.site). See [START-HERE-CLAUDE.md](START-HERE-CLAUDE.md) for development instructions.
+Based on 2.2.1 (`d280882`). See [the current release process](AGENTS.md). See [START-HERE-CLAUDE.md](START-HERE-CLAUDE.md) for development instructions.
 
 ## Controls
 

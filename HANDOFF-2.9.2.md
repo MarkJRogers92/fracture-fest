@@ -1,6 +1,6 @@
 # Fracture Fest 2.9.2 · Faster frame rates
 
-[Play Fracture Fest](https://fracture-fest.markjrogers92.chatgpt.site)
+[Play Fracture Fest](https://markjrogers92.github.io/fracture-fest/)
 
 ## For players
 

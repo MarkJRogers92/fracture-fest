@@ -1,6 +1,6 @@
 # Fracture Fest · Project guide
 
-**Current build** · [2.11.0](HANDOFF-2.11.0.md) on `gpt/2.11.0` · [Player guide](README.md) · [Play](https://fracture-fest.markjrogers92.chatgpt.site)
+**Release branch** · [main](https://github.com/MarkJRogers92/fracture-fest/tree/main) · [Shared instructions](AGENTS.md) · [2.11.1](HANDOFF-2.11.1.md) · [Player guide](README.md) · [Play](https://markjrogers92.github.io/fracture-fest/)
 
 ### Build and check
 
@@ -29,7 +29,9 @@ Run `bash tools/run-tests.sh` for the full browser suite. `FF_CHROMIUM_PATH` can
 
 Edit source under `src/`. The builder reads top-level JavaScript files in filename order, bundles them, and combines the HTML and styles. It produces a self-contained offline `index.html` of about 33 MiB and a separate web `dist/` with 493 files. The web build includes nine WebP portraits, 53 sound effects and 392 voice files. Keep every subdirectory.
 
-After an intentional rebuild, regenerate the manifest with `find dist -type f | LC_ALL=C sort | xargs shasum -a 256 > WEB-SHA256.txt` and verify it. Commit the web output with the matching source when authorized. Update the existing site in place only with the owner's publishing approval. The URL matters for browser saves.
+After an intentional rebuild, regenerate the manifest with `find dist -type f | LC_ALL=C sort | xargs shasum -a 256 > WEB-SHA256.txt` and verify it. Commit the web output with the matching source when authorized. The [shared release instructions](AGENTS.md) govern all current changes. GitHub Pages publishes from `main` after the release checks pass. The previous site supports save migration.
+
+For a new version, update `package.json`, both package versions in `package-lock.json` and the application version in `src/00-head.html`. Update the release links and player notes. On macOS use `shasum -a 256 -c WEB-SHA256.txt` to verify the manifest.
 
 ### Current code map
 
@@ -52,7 +54,7 @@ Previous release notes keep their existing links. The detailed 2.3.1 notes below
 | Archived version | **2.3.1** · See [release notes](HANDOFF-2.3.1.md). |
 | Development base | `claude/brave-babbage-ivkq4f` through `0a82809` (1.71.1), the 1.80 package and 1.81 and Bad Decisions 1.90 at `7655540`, then 2.0 at `7491a92` and 2.1 at `969e736`, 2.1.1 at `729c4dd`, 2.2.0 at `0a52aff` and 2.2.1 at `d280882`, followed by 2.2.2 at `3a18304` and 2.3.0 at `3bba669`. Preserve later work. |
 | Last publication before this build | **2.3.0**, ChatGPT Sites version 10. |
-| Public link | https://fracture-fest.markjrogers92.chatgpt.site |
+| Public link | https://markjrogers92.github.io/fracture-fest/ |
 | Contributor role | Development and testing only. The owner controls publishing. This supersedes instructions in older handoffs. |
 | Tests | See the [2.3.1 verification notes](HANDOFF-2.3.1.md#verification) for coverage and remaining checks. |
 | Audio | 195 written injury lines with [a recording script](tools/audio/rider-lines.json). 260 recorded report lines from 1.71.1. Kit and June now have 1,200 written combinations. The 32 additions in 1.80 have a [pickup script](tools/audio/overdrive-lines.json). No new paid generation. |
@@ -188,14 +190,7 @@ A course descriptor is an entry in `COURSES`. It holds `id`, `name`, `start`, `l
 
 ## 7. Releasing and publishing
 
-For each release:
-1. Bump the version in `src/00-head.html` (meta `application-version`), `package.json` line 3, and `package-lock.json` lines 3 and 9.
-2. `README.md`: update the top link `[Version X release notes](HANDOFF-X.md)` and describe any player-facing change. The test list near the end describes each test.
-3. `HANDOFF-REVIEW.md`: "… to `HANDOFF-1.xx.md`".
-4. Write `HANDOFF-1.xx.md`. Follow the existing ones: what the player gets, how it is built, decisions, checks (speed, suite), cost, published.
-5. Build, run the full suite (0 failed), check speed and screenshots.
-6. Return a patch or Git bundle, the base commit, verification details and remaining risks. Keep changes to the editable source and regenerated outputs together. Make no live changes.
-7. The owner manages releases on the existing ChatGPT Site. Retain its URL for local saves. The deployed content is the complete `dist/` directory. Keep the standalone HTML for offline play. Leave the previous artifact and its access settings alone.
+Current [release instructions](AGENTS.md) replace the original procedure for this archived version.
 
 ## 8. Standing rules
 

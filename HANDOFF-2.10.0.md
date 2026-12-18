@@ -1,6 +1,6 @@
 # Fracture Fest 2.10.0 · Pick your next stunt
 
-[Play Fracture Fest](https://fracture-fest.markjrogers92.chatgpt.site) · [Previous release](HANDOFF-2.9.4.md)
+[Play Fracture Fest](https://markjrogers92.github.io/fracture-fest/) · [Previous release](HANDOFF-2.9.4.md)
 
 ## Where to start
 

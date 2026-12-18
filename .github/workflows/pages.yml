@@ -16,12 +16,28 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Verify the committed web build before publishing
+        run: |
+          npm run build
+          sha256sum --check --quiet WEB-SHA256.txt
+          if [ -n "$(git status --porcelain --untracked-files=all -- dist)" ]; then
+            git status --short -- dist
+            echo "::error::Commit the rebuilt dist/ and WEB-SHA256.txt with the source."
+            exit 1
+          fi
+      - run: node --test tools/tests/*.test.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

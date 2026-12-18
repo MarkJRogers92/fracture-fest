@@ -1,3 +1,5 @@
+> **Archived review.** Use [the shared project instructions](AGENTS.md) for the current source and release process.
+
 # Fracture Fest 1.2 — Claude handoff
 
 **This document describes the historical 1.2 build.** For the current project, start with [HANDOFF.md](HANDOFF.md).

@@ -1,6 +1,6 @@
 # Fracture Fest 2.2.0 · Crash reports and launch voices
 
-Built from 2.1.1 (`729c4dd`). The owner manages [the public Site](https://fracture-fest.markjrogers92.chatgpt.site). See [START-HERE-CLAUDE.md](START-HERE-CLAUDE.md) for development instructions.
+Built from 2.1.1 (`729c4dd`). The owner manages [the public game](https://markjrogers92.github.io/fracture-fest/). See [START-HERE-CLAUDE.md](START-HERE-CLAUDE.md) for development instructions.
 
 ## Crash Arcade
 

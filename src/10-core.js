@@ -1,3 +1,4 @@
+import { homepage as gameHome } from '../package.json';
 import { createRunClock } from './modules/run-clock.mjs';
 import * as THREE from 'three';
 import { seededRandom } from './modules/seeded-random.mjs';

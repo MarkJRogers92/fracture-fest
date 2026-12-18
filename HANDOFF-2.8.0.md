@@ -1,6 +1,6 @@
 # Fracture Fest 2.8.0 · Meet the riders
 
-[Play Fracture Fest](https://fracture-fest.markjrogers92.chatgpt.site) · [Controls and build instructions](README.md) · [Previous release](HANDOFF-2.7.0.md)
+[Play Fracture Fest](https://markjrogers92.github.io/fracture-fest/) · [Controls and build instructions](README.md) · [Previous release](HANDOFF-2.7.0.md)
 
 In Crash Arcade, open the current ride, choose a **Rider skin** and press **Hear rider**. Press again to stop. The preview leaves the in-game joke rotation alone. You can also change your rider in Settings.
 

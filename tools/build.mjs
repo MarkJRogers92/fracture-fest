@@ -2,6 +2,7 @@ import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promise
 import { resolve } from 'node:path';
 import { build } from 'esbuild';
 
+const { homepage, version } = JSON.parse(await readFile('package.json', 'utf8'));
 const files = (await readdir('src')).filter(file => file.endsWith('.js')).sort();
 // Loading progress: between source files the module yields to the page so the splash screen can paint its
 // progress bar. Each step names what the next file builds; files without a label share the previous step.
@@ -225,6 +226,7 @@ for (const id of Object.keys(portraits)) await writeFile(`dist/portraits/${id}.w
 for (const file of sfxFiles) await writeFile(`dist/sfx/${file}`, await readFile('assets/sfx/' + file));
 for (const file of voiceFiles) await writeFile(`dist/voice/${file}`, await readFile('assets/voice/' + file));
 const moduleTag = '<script type="module">';
+if (!head.includes(`<meta name="application-version" content="${version}">`)) throw new Error('Match the application version to package.json');
 if (!head.trimEnd().endsWith(moduleTag)) throw new Error('src/00-head.html should end with the module script tag');
 // Start every file the title screen needs at once: otherwise the physics engine only starts downloading after
 // game.js has arrived and run, and the rider's model after that.
@@ -234,7 +236,7 @@ const preload = ['<link rel="modulepreload" href="game.js">', `<link rel="preloa
   // GLTFLoader fetches textures the same way (fetch, same-origin credentials), so the preloaded copy is reused.
   ...riderTextures.map(file => `<link rel="preload" href="${file}" as="fetch" crossorigin>`)].join('\n');
 if (!/<meta charset="utf-8">/i.test(head)) throw new Error('src/00-head.html has no <meta charset="utf-8"> to put the web build preloads after');
-const webHTML = head.trimEnd().slice(0, -moduleTag.length).replace(/<meta charset="utf-8">/i, m => m + '\n' + preload).replace('<!-- RIDER_ASSET -->', `<script>window.__ffFiles = ${JSON.stringify(shipped)};</script>`)
+const webHTML = head.trimEnd().slice(0, -moduleTag.length).replace(/<meta charset="utf-8">/i, m => m + '\n' + preload + `\n<link rel="canonical" href="${homepage}">`).replace('<!-- RIDER_ASSET -->', `<script>window.__ffFiles = ${JSON.stringify(shipped)};</script>`)
   + '<script type="module" src="game.js"></script>\n<!--\n' + notices.join('\n\n') + '\n-->\n</body>\n</html>\n';
 await writeFile('dist/index.html', webHTML);
 // Rapier ships its WebAssembly as base64 text inside the bundle; the web build fetches the real binary instead

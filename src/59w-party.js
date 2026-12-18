@@ -69,7 +69,6 @@ const Party=(()=>{
     grab:['Grab','After a Vault, hold Pose and ↓.'],cork:['Corkscrew','Release a Grab and flip with Flail and ↑.'],
     slide:['Floor Burn','Hold Flail through a roll after impact.']
   };
-  const host='https://fracture-fest.markjrogers92.chatgpt.site/';
   const pickOne=list=>list[Math.floor(Math.random()*list.length)];
   const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
   const name=id=>'Player '+(id+1);
@@ -320,7 +319,7 @@ const Party=(()=>{
       <button type="button" class="pn-extra" id="coursesbtn">${last?'Courses':'End match'}</button>
       </div></div></div></div>`;
     showReportLayer();
-    if(raceCode)action('send',()=>share(host+raceCode));
+    if(raceCode)action('send',()=>share(gameHome+raceCode));
     $('againbtn').focus({preventScroll:true});
   }
 

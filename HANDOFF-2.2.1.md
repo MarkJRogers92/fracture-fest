@@ -1,6 +1,6 @@
 # Fracture Fest 2.2.1 · Rider voice continuity
 
-Source base 2.2.0 (`0a52aff`). The public game stays on the [existing Site](https://fracture-fest.markjrogers92.chatgpt.site). The owner handles publication.
+Source base 2.2.0 (`0a52aff`). [Play the current game](https://markjrogers92.github.io/fracture-fest/). The owner handles publication.
 
 All three current rider appearances share the original recorded Rider role, Callum. The 16 launch lines now come entirely from that role. The eight guest clips have been replaced. Fourteen wordless reactions use short vowel cuts from the same performer, lengthened by waveform overlap. Playback varies slightly with the event and charge. There is no longer an extreme low shift on X-ray impact. Other actors can still speak their own credited lines on the report, and the mall announcer and crowd remain separate.
 

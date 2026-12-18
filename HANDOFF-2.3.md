@@ -1,6 +1,6 @@
 # Fracture Fest 2.3.0 · Chain Reactions
 
-Built from 2.2.2 (`3a18304`). [Play on the existing site](https://fracture-fest.markjrogers92.chatgpt.site). For source work, read [START-HERE-CLAUDE.md](START-HERE-CLAUDE.md). The owner manages publication.
+Built from 2.2.2 (`3a18304`). [Play on the existing site](https://markjrogers92.github.io/fracture-fest/). For source work, read [START-HERE-CLAUDE.md](START-HERE-CLAUDE.md). The owner manages publication.
 
 ## Where to play
 

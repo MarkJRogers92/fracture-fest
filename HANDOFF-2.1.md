@@ -1,6 +1,6 @@
 # Fracture Fest 2.1.0 · All Modes
 
-Based on the complete 2.0.0 project at `7491a92`. The owner publishes to the [existing ChatGPT Site](https://fracture-fest.markjrogers92.chatgpt.site). Keep the public URL and local saves intact. No save migration or asset changes.
+Based on the complete 2.0.0 project at `7491a92`. See [the current release process](AGENTS.md). No save migration or asset changes.
 
 ## What changed
 

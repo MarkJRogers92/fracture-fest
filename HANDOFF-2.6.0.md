@@ -1,6 +1,6 @@
 # Fracture Fest 2.6.0
 
-[Play online](https://fracture-fest.markjrogers92.chatgpt.site) · [Controls and build instructions](README.md)
+[Play online](https://markjrogers92.github.io/fracture-fest/) · [Controls and build instructions](README.md)
 
 ## Crash Arcade
 

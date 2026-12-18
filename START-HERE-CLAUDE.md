@@ -1,10 +1,10 @@
-# Fracture Fest 2.3.1 · Development handoff
+# Fracture Fest · Start here
 
-This is the complete standalone project. The owner manages publication on [ChatGPT Sites](https://fracture-fest.markjrogers92.chatgpt.site). Work locally, review and test, then return a source patch and notes. Do not publish, deploy, push to GitHub, change access or replace the Claude artifact. These instructions supersede historical release directions.
+Read [AGENTS.md](AGENTS.md) first. Start from the current `origin/main` in [the shared repository](https://github.com/MarkJRogers92/fracture-fest). [GitHub Pages](https://markjrogers92.github.io/fracture-fest/) is the official game. Old standalone packages and rider patches are historical.
 
-Read [the release notes](HANDOFF-2.3.1.md), [the project guide](HANDOFF.md) and [the player guide](README.md). This update starts from 2.3.0 (`3bba669`), built on 2.2.2 (`3a18304`), built on 2.2.1 (`d280882`), built on 2.2.0 (`0a52aff`), built on 2.1.1 (`729c4dd`), which builds on 2.1 All Modes (`969e736`), which builds on 2.0 The Big Break (local source `7491a92`), which integrates Bad Decisions 1.90 (local source `7655540`) and 1.81, which includes 1.80 Overdrive and the final 1.71.1 audio and timing work. Do not stack older patches. Preserve any later development separately and reconcile by source file.
+See the [project guide](HANDOFF.md) and [player guide](README.md) for the current release.
 
-In the GitHub checkout, build before opening the root `index.html` for an offline playtest. Run `npm ci`, `npm ci --prefix tools/tests` and `npm run build` before testing source changes. Compare generated files with `WEB-SHA256.txt` using `sha256sum -c WEB-SHA256.txt` before editing. Run `node --test tools/tests/*.test.mjs`. Use Playwright Chromium or set FF_CHROMIUM_PATH for browser tests. Run the full suite with `FF_TEST_JOBS=2 bash tools/run-tests.sh` and confirm the renderer and the two character models with the [render checks](HANDOFF-2.3.1.md#verification). The following commands are for isolating failures.
+## Historical browser test references
 
 - `node tools/tests/all-modes.js` and `node tools/tests/menus.js title`
 - `node tools/tests/web-build.js` and `node tools/tests/premiere.js`

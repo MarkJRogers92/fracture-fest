@@ -1,6 +1,6 @@
 # Fracture Fest 2.7.0 · The Big Impact
 
-[Play online](https://fracture-fest.markjrogers92.chatgpt.site) · [Controls and build instructions](README.md) · [Previous release](HANDOFF-2.6.0.md)
+[Play online](https://markjrogers92.github.io/fracture-fest/) · [Controls and build instructions](README.md) · [Previous release](HANDOFF-2.6.0.md)
 
 ## Three crashes to try
 

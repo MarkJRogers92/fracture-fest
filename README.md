@@ -1,12 +1,16 @@
 # Fracture Fest
 
-[Play Fracture Fest](https://fracture-fest.markjrogers92.chatgpt.site) · [2.11.0 build notes](HANDOFF-2.11.0.md)
+[Play Fracture Fest](https://markjrogers92.github.io/fracture-fest/) · [2.11.1 build notes](HANDOFF-2.11.1.md) · [Development guide](AGENTS.md)
 
-To play online, use the link above. For an offline copy from GitHub, run `npm ci` and `npm run build` in the project folder. This creates **index.html** at the root. The ready-to-host build is in **dist/**.
+GitHub Pages is the official home of Fracture Fest. Challenges, ghost races and setups all open here. For an offline copy from GitHub, run `npm ci` and `npm run build` in the project folder. This creates **index.html** at the root. The ready-to-host build is in **dist/**.
 
 Open **index.html** in a current desktop Chrome browser. After the splash screen, press any key (or tap, or press a controller button) to start. Choose **Crash Arcade**, **Safety Trials** or **Career**, select a course or contract and start your run. The built game runs offline with no installation or local server.
 
 Use the arrows to browse courses or select the course picture to see the whole lineup. Your ride button opens vehicles and the collection. **Stunt Book** is beside **Scout** in Crash Arcade. **All modes** opens the same menu from all three tabs. Choose a game under Stunts & tours, Rescue, Multiplayer or Challenges. Hall of Shame and FF TV are at the bottom. Back returns to the setup you left. Escape or the controller back button closes an open panel.
+
+## Move an existing save
+
+Already playing on GitHub Pages? Your progress stays in this browser. If you played at the [previous address](https://fracture-fest.markjrogers92.chatgpt.site/), open it in the browser and profile you used before and save your progress to a file. On GitHub Pages, open **Settings → Your save → Load save → Choose file**. Review the summary before replacing the current save. Saves do not merge. If you have progress on both sites, use **Save to file** on GitHub Pages first to keep both copies.
 
 ## New in 2.11.0 · The Perfect Crash
 
@@ -20,7 +24,7 @@ Use the arrows to browse courses or select the course picture to see the whole l
 
 - **Next up** suggests a lesson or an unfinished challenge for your current ride and course. Pick one to see the target at launch. Career and Safety Trials offer their own goals.
 - **Settings → Keyboard controls** lets you change charge, pose, movement and retry. Select an action, press the new key, or press Escape to cancel. Pick an occupied key to swap. Arrows always steer. The guide below uses the default keys.
-- **Set Dressing → Setup library** saves up to 12 named layouts. While aiming, select **Share or import** in the library to send your course, ride, props and mutators together. [Try a springboard with Moon Day](https://fracture-fest.markjrogers92.chatgpt.site/?setup=FFSET2%3Aplaza%3Acart%3Amoon%3Aspring%2Cbarrel%2Cwet).
+- **Set Dressing → Setup library** saves up to 12 named layouts. While aiming, select **Share or import** in the library to send your course, ride, props and mutators together. [Try a springboard with Moon Day](https://markjrogers92.github.io/fracture-fest/?setup=FFSET2%3Aplaza%3Acart%3Amoon%3Aspring%2Cbarrel%2Cwet).
 - Sound effects load in stages, starting with the sounds for your run. Saves keep recent ghosts first to leave room for progress.
 
 ## New in 2.9.4 · Flail or pose?
@@ -79,7 +83,7 @@ Choose **Watch replay → Crash reel** at the report. The director can follow th
 
 In Crash Arcade, hold **Shift** (controller **LT**, touch **Load**) as you bail to send the empty cart flying, lift off in the Wheelchair or spin from the Office Chair. Hold left or right too for the Wagon whip. The Gurney rams as soon as you load it at speed.
 
-Try a springboard and a stunt barrel on Civic Center Steps. While aiming, use **Copy setup** to share your layout and **Load code** to paste a friend's code. [Play a sample setup](https://fracture-fest.markjrogers92.chatgpt.site/?setup=FFSET1%3Aplaza%3Abarrel%2Cspring%2Cwet).
+Try a springboard and a stunt barrel on Civic Center Steps. While aiming, use **Copy setup** to share your layout and **Load code** to paste a friend's code. [Play a sample setup](https://markjrogers92.github.io/fracture-fest/?setup=FFSET1%3Aplaza%3Abarrel%2Cspring%2Cwet).
 
 **Tonight on FF TV** highlights a different event each day for 50% extra Gear credits. In **Overdrive**, rent a ride from Stage 3 and check the boss modifier before you launch. Turn the procedural soundtrack on or off under **Settings → Music**.
 

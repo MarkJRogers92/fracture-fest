@@ -74,7 +74,7 @@ const Hall=(()=>{
       [kind,c,Vehicles.current.id,Mutators.active(),slots(c).map(s=>Dressing.PROPS.indexOf(Dressing.layout()[s.id])),Themes.on?1:0,kind==='bill'?RUN.property.total:RUN.shareScore];
     const fragment=encodeDare(fields);
     if(!parse(fragment))return '';
-    return 'https://fracture-fest.markjrogers92.chatgpt.site/'+fragment;
+    return gameHome+fragment;
  }
  function invite(hash=location.hash){
    if(!hash.startsWith('#ff190='))return;

@@ -1,6 +1,7 @@
 {
   "name": "fracture-fest",
-  "version": "2.11.0",
+  "version": "2.11.1",
+  "homepage": "https://markjrogers92.github.io/fracture-fest/",
   "description": "Offline browser crash arcade",
   "scripts": {
     "build": "node tools/build.mjs"

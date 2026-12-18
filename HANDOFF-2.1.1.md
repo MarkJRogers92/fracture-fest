@@ -1,6 +1,6 @@
 # Fracture Fest 2.1.1 · Rider dialogue
 
-Built from 2.1 All Modes (`969e736`). The owner manages [publication](https://fracture-fest.markjrogers92.chatgpt.site). The development archive includes the editable project, offline build, hosted files, tests and a recording script.
+Built from 2.1 All Modes (`969e736`). The owner manages [publication](AGENTS.md). The development archive includes the editable project, offline build, hosted files, tests and a recording script.
 
 ## What changed
 

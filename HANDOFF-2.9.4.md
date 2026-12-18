@@ -1,6 +1,6 @@
 # Fracture Fest 2.9.4 · Flail or pose?
 
-[Play Fracture Fest](https://fracture-fest.markjrogers92.chatgpt.site) · [Previous release](HANDOFF-2.9.3.md)
+[Play Fracture Fest](https://markjrogers92.github.io/fracture-fest/) · [Previous release](HANDOFF-2.9.3.md)
 
 ## After the bail
 

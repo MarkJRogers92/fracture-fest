@@ -1,6 +1,6 @@
 # Fracture Fest 1.80 | Overdrive
 
-**Public on [ChatGPT Sites](https://fracture-fest.markjrogers92.chatgpt.site) · December 12, 2026.** This work builds on Claude’s 1.71.1 commit `8eba79b` on `claude/brave-babbage-ivkq4f`. It retains the recorded banter, revised approach timing on steep ramps and priority for early/late bail feedback. The owner manages publication through ChatGPT Sites. Contributors deliver development changes only. The previous artifact is separate and stays untouched.
+**Originally published on ChatGPT Sites · December 12, 2026.** This work builds on Claude’s 1.71.1 commit `8eba79b` on `claude/brave-babbage-ivkq4f`. It retains the recorded banter, revised approach timing on steep ramps and priority for early/late bail feedback. See [the current release process](AGENTS.md). Contributors deliver development changes only. The previous artifact is separate and stays untouched.
 
 ## Playing the update
 

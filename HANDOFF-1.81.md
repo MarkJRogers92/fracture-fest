@@ -16,7 +16,7 @@ Cached course groups leave the scene while inactive. Camera obstruction checks s
 
 ## Source and release ownership
 
-The build was reconstructed from the saved 1.80 source package after a workspace outage. This package contains source and both builds. The 1.71.1 reference is `MarkJRogers92/fracture-fest` at `0a828098edaefc4ecfed57d8a980af51dd46f07a` on `claude/brave-babbage-ivkq4f`. See [1.71.1](HANDOFF-1.71.1.md) for the December 12 publication record of Claude artifact `1797116244-31be`. The standalone project includes [1.80](HANDOFF-1.80.md). Do not stack older patches. The owner publishes through [the existing ChatGPT Site](https://fracture-fest.markjrogers92.chatgpt.site). Development handoffs confer no publication rights.
+The build was reconstructed from the saved 1.80 source package after a workspace outage. This package contains source and both builds. The 1.71.1 reference is `MarkJRogers92/fracture-fest` at `0a828098edaefc4ecfed57d8a980af51dd46f07a` on `claude/brave-babbage-ivkq4f`. See [1.71.1](HANDOFF-1.71.1.md) for the December 12 publication record of Claude artifact `1797116244-31be`. The standalone project includes [1.80](HANDOFF-1.80.md). Do not stack older patches. See the [current release process](AGENTS.md). Development handoffs confer no publication rights.
 
 Of the final 337 web files in 1.71.1, 335 carry over byte for byte, including all 260 voice clips and the Gutterball recording. The two regenerated outputs are `game.js` and `index.html`. Bulk Barn adds `sfx/amb_barn.mp3`. The 32 additional 1.80 lines still use the established text and local speech fallback. The earlier Gutterball audio generator would overwrite the recording if rerun.
 
