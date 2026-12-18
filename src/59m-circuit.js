@@ -285,7 +285,7 @@ const Circuit = (() => {
     modal.innerHTML=header(safe?'Critical Condition':'Stunt Circuit',safe?'Safety Trials / Emergency transfer':'Crash Circuit / Freestyle')+
       `<div class="risk-hero ${kind}"><svg viewBox="0 0 52 52" aria-hidden="true" fill="currentColor">${art}</svg>
       <div><b>${safe?'100 HP':'6× Style'}</b>${safe?'5 stops · 4 perks · Airport finale':'5 stops · 4 perks · Tricks only'}</div></div>
-      <ol class="risk-rules">${tips.map(([title,copy])=>`<li><b>${title}</b>${copy}</li>`).join('')}</ol>
+      <ol class="risk-rules">${tips.map(([title,copy])=>`<li><b>${title}</b>${Bindings.text(copy)}</li>`).join('')}</ol>
       <footer><div><small>${record?'Tour best':'Start at'}</small><strong>${record?fmt(record.best)+' '+ '★'.repeat(record.stars):'Civic Center Steps'}</strong></div>
       <button class="btn" id="risk-start" data-kind="${kind}" data-pad-default>Start tour</button></footer>`;
     show();

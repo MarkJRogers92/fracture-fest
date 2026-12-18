@@ -1,12 +1,19 @@
 # Fracture Fest
 
-[Play Fracture Fest](https://fracture-fest.markjrogers92.chatgpt.site) · [2.9.4 release notes](HANDOFF-2.9.4.md)
+[Play Fracture Fest](https://fracture-fest.markjrogers92.chatgpt.site) · [2.10.0 release notes](HANDOFF-2.10.0.md)
 
 To play online, use the link above. For an offline copy from GitHub, run `npm ci` and `npm run build` in the project folder. This creates **index.html** at the root. The ready-to-host build is in **dist/**.
 
 Open **index.html** in a current desktop Chrome browser. After the splash screen, press any key (or tap, or press a controller button) to start. Choose **Crash Arcade**, **Safety Trials** or **Career**, select a course or contract and start your run. The built game runs offline with no installation or local server.
 
 Use the arrows to browse courses or select the course picture to see the whole lineup. Your ride button opens vehicles and the collection. **Stunt Book** is beside **Scout** in Crash Arcade. **All modes** opens the same menu from all three tabs. Choose a game under Stunts & tours, Rescue, Multiplayer or Challenges. Hall of Shame and FF TV are at the bottom. Back returns to the setup you left. Escape or the controller back button closes an open panel.
+
+## New in 2.10.0 · Pick your next stunt
+
+- **Next up** suggests a lesson or an unfinished challenge for your current ride and course. Pick one to see the target at launch. Career and Safety Trials offer their own goals.
+- **Settings → Keyboard controls** lets you change charge, pose, movement and retry. Select an action, press the new key, or press Escape to cancel. Pick an occupied key to swap. Arrows always steer. The guide below uses the default keys.
+- **Set Dressing → Setup library** saves up to 12 named layouts. While aiming, select **Share or import** in the library to send your course, ride, props and mutators together. [Try a springboard with Moon Day](https://fracture-fest.markjrogers92.chatgpt.site/?setup=FFSET2%3Aplaza%3Acart%3Amoon%3Aspring%2Cbarrel%2Cwet).
+- Sound effects load in stages, starting with the sounds for your run. Saves keep recent ghosts first to leave room for progress.
 
 ## New in 2.9.4 · Flail or pose?
 
@@ -64,7 +71,7 @@ Choose **Watch replay → Crash reel** at the report. The director can follow th
 
 In Crash Arcade, hold **Shift** (controller **LT**, touch **Load**) as you bail to send the empty cart flying, lift off in the Wheelchair or spin from the Office Chair. Hold left or right too for the Wagon whip. The Gurney rams as soon as you load it at speed.
 
-Try a springboard and a stunt barrel on Civic Center Steps. While aiming, use **Copy setup** to share your layout and **Load setup** to paste a friend's code. [Play a sample setup](https://fracture-fest.markjrogers92.chatgpt.site/?setup=FFSET1%3Aplaza%3Abarrel%2Cspring%2Cwet).
+Try a springboard and a stunt barrel on Civic Center Steps. While aiming, use **Copy setup** to share your layout and **Load code** to paste a friend's code. [Play a sample setup](https://fracture-fest.markjrogers92.chatgpt.site/?setup=FFSET1%3Aplaza%3Abarrel%2Cspring%2Cwet).
 
 **Tonight on FF TV** highlights a different event each day for 50% extra Gear credits. In **Overdrive**, rent a ride from Stage 3 and check the boss modifier before you launch. Turn the procedural soundtrack on or off under **Settings → Music**.
 
@@ -372,7 +379,7 @@ Pick a stunt contract on the course menu for optional goals and a payout. Course
 
 The ER report includes your score, diagnoses, challenges, **Watch replay**, and **Best trick** when you landed one: it replays your highest-scoring trick at half speed with an orbiting close-up camera. After a manual Arcade bail, **Bail timing** replays your approach, the button press and the moment the rider leaves the cart. The report's bail tip links straight to it (**Watch your bail ▸**). Scrub or slow it down to see what to change on the next attempt. The replay can show the full run, jump to the biggest hit, or play the best attempt this session for the same course, mode, ride and mutators. Use the slider to scrub. Its colored ticks show hits. Tap **Bail** or **Lift**, **Apex**, **Hit** or **X-ray** to pause at an event that happened in your recording. Step one recorded frame at a time with the arrow buttons beside Play or the comma and period keys. On narrow screens, **More** opens the camera, speed and export controls. The Wide camera frames the cart and rider from farther out. Replay supports normal, half, and quarter speed. **● Save clip** records the part of the replay you are watching, from the start, at the chosen speed, and downloads it as a video file with sound and a Fracture Fest watermark. The file is MP4 where the browser can make one, otherwise WebM. **Cancel preparation** discards the export before recording begins. During recording, **Stop & save** downloads the portion captured so far. Keep the tab visible until the download starts. **Postcard** (or **C**) saves the moment on screen as a PNG, framed like a get-well card from the ER, with the course, your score and the worst diagnosis. Scrub to the frame you want first. Scores, completed challenges, and settings save in the browser when storage is available.
 
-To take your progress to another device or browser, open **Settings → Your save**. **Save to file** downloads it as a small file. **Copy save code** gives a code to paste, which helps where files are awkward, such as a phone. On the other device, use **Load save**: paste the code or choose the file. You see what the save holds (Career stars, Rider Rank, credits and the date) before you confirm. Loading replaces that device's progress and keeps its own settings. A damaged, cut-short or newer-version save is refused, and nothing changes.
+To take your progress to another device or browser, open **Settings → Your save**. **Save to file** downloads it as a file. Large saves prioritize progress and recent ghosts. A notice tells you when older recordings are left out. **Copy save code** gives a code to paste, which helps where files are awkward, such as a phone. On the other device, use **Load save**: paste the code or choose the file. You see what the save holds (Career stars, Rider Rank, credits and the date) before you confirm. Loading replaces that device's progress and keeps its own settings. A damaged, cut-short or newer-version save is refused, and nothing changes.
 
 Each course has its own **time of day**: midday on Civic Center Steps, Skyline Parkade and Final Sale Mall, golden hour on Freight Yard, Airport Baggage Claim and Mercy General Ramp, sunset at Drainpipe Skatepark and Suds City. The sun then keeps setting while you play (about five minutes per step, plus a nudge every run), through sunset into dusk, while the city windows switch on one by one. After dusk, the next run starts a new day. **Settings → Time of day** can pin Midday, Golden hour, Sunset or Dusk instead. Cloud shadows drift across the course and the hills, and looking toward the sun gives a lens flare that dims when a building, the rider or a cloud covers the sun.
 

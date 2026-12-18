@@ -16,6 +16,7 @@ const starsFixture = n => JSON.stringify({ plaza: { best: 1, cleared: Array.from
 
 const open = async (browser, init) => {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  if (process.env.CI) page.setDefaultTimeout(90000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
@@ -108,7 +109,7 @@ const run = (page, { charge = 0.9, bail = false } = {}) => page.evaluate(([charg
           console.log('run', JSON.stringify(r));
           assert.equal(r.state, 'report', `${ride} on ${course} reaches the report`);
           assert.equal(r.ride, ride);
-          await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+          await page.keyboard.press('Escape'); await page.waitForFunction(() => FF.G.state === 'title' && !document.getElementById('title').inert);
         }
         // a perfect bail on the Steps
         await page.click('#venue-change'); await page.click('[data-course="plaza"]');
@@ -116,17 +117,17 @@ const run = (page, { charge = 0.9, bail = false } = {}) => page.evaluate(([charg
         console.log('bail', ride, JSON.stringify(b));
         peaks[ride] = b.peak;
         if (ride === 'chair' && b.huck) assert.ok(b.yaw > 3, `chair bail adds a flat spin (yaw ${b.yaw.toFixed(2)})`);
-        await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+        await page.keyboard.press('Escape'); await page.waitForFunction(() => FF.G.state === 'title' && !document.getElementById('title').inert);
       }
       if (only.includes('gurney')) {
         await page.click('#ride-change'); await page.click('[data-ride="cart"]'); await page.click('#venue-change'); await page.click('[data-course="plaza"]');
         const c = await run(page, { charge: 0.95, bail: true });
         console.log('bail cart', JSON.stringify(c));
         assert.ok(peaks.gurney > c.peak, `gurney bail travels further than the cart's (${peaks.gurney.toFixed(2)} vs ${c.peak.toFixed(2)})`);
-        await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+        await page.keyboard.press('Escape'); await page.waitForFunction(() => FF.G.state === 'title' && !document.getElementById('title').inert);
       }
       assert.deepEqual(errors, []);
-      await page.screenshot({ timeout: 120000, animations: 'disabled', path: path.resolve(__dirname, 'rides-title.png') });
+      await page.screenshot({ timeout: 120000, animations: 'disabled', path: path.resolve(__dirname, 'rides-title'+(process.env.FF_RIDES ? '-'+only.join('-') : '')+'.png') });
       await page.close();
     }
     console.log('PASS rides');

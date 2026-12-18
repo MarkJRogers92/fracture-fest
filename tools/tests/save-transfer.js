@@ -49,6 +49,30 @@ const storage = page => page.evaluate(() => Object.fromEntries(Object.keys(local
       localStorage.setItem('ff-rank-v1', JSON.stringify({ xp: 980, trail: 'ember' }));
       localStorage.setItem('ff-safety-gear-v1', JSON.stringify({ credits: 1240, equipped: { helmet: 1 }, kit: 'balanced', milestoneClaims: [], careerPaid: {} }));
     });
+    // Legacy recordings can fill more than the transfer ceiling. Test both
+    // formats on a real origin without deleting anything from the source.
+    const large = await a.evaluate(()=>{
+      const key='ff-ghost-v1', frames=btoa('\0'.repeat(160*14*7*2)), records={};
+      for(let i=0;i<105;i++) records['course'+i+':arcade']={
+        v:1,course:'course'+i,mode:'arcade',rate:20,bodies:14,n:160,score:i+1,savedAt:i,frames
+      };
+      const raw=JSON.stringify(records), previous=localStorage.getItem(key);
+      localStorage.setItem(key,raw);
+      try {
+        const file=FF.SaveFile.collect(), code=FF.SaveFile.encode(file);
+        const old={...file,keys:{...file.keys,[key]:raw}};
+        delete old.trimmedGhosts;
+        const saves=[JSON.stringify(file),code,JSON.stringify(old),FF.SaveFile.encode(old)];
+        return {oversize:raw.length>4*1024*1024,source:localStorage.getItem(key)===raw,
+          valid:saves.every(text=>{
+            const {save}=FF.SaveFile.decode(text);
+            const kept=JSON.parse(save.keys[key]);
+            return save.trimmedGhosts && save.keys[key].length<=1536*1024 && !kept['course0:arcade'] &&
+              kept['course104:arcade'].frames===frames && JSON.parse(save.keys['ff-rank-v1']).xp===980;
+          })};
+      } finally { if(previous===null)localStorage.removeItem(key);else localStorage.setItem(key,previous); }
+    });
+    assert.deepEqual(large,{oversize:true,source:true,valid:true});
     const saveA = await storage(a);
     await a.click('#settingsbtn');
     await a.click('#save-copy');

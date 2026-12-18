@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fracture Fest</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2315233a'/%3E%3Cpath fill='%23ffca32' d='M15 3h11l-9 11h8L7 30l5-12H5z'/%3E%3C/svg%3E">
-<meta name="application-version" content="2.9.4">
+<meta name="application-version" content="2.10.0">
 <meta name="claude:search" content="Fracture Fest is a 3D ragdoll physics crash game: launch a shopping cart or a hospital wheelchair down stairs, ramps, a parking garage and a car wash, bail at the edge and score points for every bruise and broken bone. It has a Crash Arcade with combos, air tricks, mutators and a daily challenge, and Safety Trials where you brake and brace to land softly. Cartoon city courses with an X-ray hit camera and an ER report card. Similar to stair-dismount and ragdoll stunt games.">
 <script>
   let reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1459,6 +1459,7 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
 .large-text #title :is(.daily-main strong,.daily-main small,.course strong,.ctrls),.large-text #hud :is(#called-chip,#hint small,#feed .card b,#feed .card em),.large-text #report :is(small,.row){font-size:14px;line-height:1.28}
 .large-text #title :is(.daily-main strong,.daily-main small,.ctrls){white-space:normal}
 /* RIDER_CSS */
+/* POLISH_CSS */
 </style>
 </head>
 <body>
@@ -1873,6 +1874,12 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
     <label>Controller rumble <input id="rumble" type="checkbox"></label>
     <label>Large text <input id="large-text" type="checkbox"></label>
     <label>Reduce motion and flashes <input id="motion" type="checkbox"></label>
+    <details id="bindings">
+      <summary>Keyboard controls</summary>
+      <p id="bind-note" role="status"></p>
+      <div id="bind-grid"></div>
+      <button type="button" id="bind-reset">Restore default keys</button>
+    </details>
     <div class="save-row"><span>Your save</span><div><button class="btn" id="save-file" type="button">Save to file</button><button class="btn" id="save-copy" type="button">Copy save code</button><button class="btn" id="save-load" type="button">Load save</button><button class="btn" id="save-recover" type="button" hidden>Undo last import</button></div></div>
     <div id="save-panel" hidden>
       <textarea id="save-code" data-view="code" readonly rows="3" aria-label="Your save code" spellcheck="false"></textarea>

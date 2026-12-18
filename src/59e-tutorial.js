@@ -19,7 +19,11 @@ const Tutorial = (() => {
   const prompts = {
     pad: { charge: 'A', push: 'A', bail: 'A', flail: 'A', brace: 'A', brake: 'LT', steer: 'move the left stick', tip: 'Pull the left stick back' },
     touch: { charge: 'Charge', push: 'Push', bail: 'Bail', flail: 'Flail', brace: 'Brace', brake: 'Brake', steer: 'press a direction button', tip: 'Hold ↓' },
-    keys: { charge: 'Space', push: 'Space', bail: 'Space', flail: 'Space', brace: 'Space', brake: 'Shift', steer: 'press an arrow key or WASD', tip: 'Hold <kbd>↓</kbd>' },
+    get keys() {
+      const action=Bindings.label('Space');
+      return { charge:action, push:action, bail:action, flail:action, brace:action, brake:Bindings.label('ShiftLeft'),
+        steer:'press an arrow key or '+['KeyW','KeyA','KeyS','KeyD'].map(Bindings.label).join(''), tip:'Hold <kbd>↓</kbd>' };
+    },
   };
   let tipShown = false, active = false, step = '', device = '', scale = 1, shownT = 0, hideT = 0, card = null;
   let normalSpeed = false, trainingRules = false, returnTo = null;

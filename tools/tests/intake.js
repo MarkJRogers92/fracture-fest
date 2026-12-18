@@ -24,7 +24,7 @@ const { chromium } = require('playwright');
     document.getElementById('startbtn').click();
     FF.AU.init();FF.SFX.load();
   });
-  await page.waitForFunction(()=>FF.SFX.loaded()>=52 && FF.AU.ctx.state==='running');
+  await page.waitForFunction(()=>FF.SFX.ready() && FF.AU.ctx.state==='running');
   const starts=await page.evaluate(async()=>{
     const {SFX,AU}=FF, meter=AU.ctx.createAnalyser(), samples=new Float32Array(2048);
     meter.fftSize=samples.length;AU.dry.connect(meter);
@@ -34,7 +34,7 @@ const { chromium } = require('playwright');
     const caption=document.getElementById('voice-caption');
     for(let i=0;i<74 && calls.length<17;i++){
       SFX.reset(); SFX.takeoff(.85);
-      const [event,key]=SFX.reactions.at(-1);
+      const [event,key]=SFX.reactions.at(-1) || [];
       if(event!=='launch')throw Error('missing launch');
       if(!caption.hidden){
         calls.push({start:i,key,text:caption.textContent});

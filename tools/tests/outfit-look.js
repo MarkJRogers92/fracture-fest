@@ -18,6 +18,10 @@ let url;
 
 const HATS = ['cap', 'cone', 'dome', 'visor', 'crown', 'bandage', 'halo'];
 const RIDERS = ['classic', 'meshy', 'patient', ...Object.keys(require('../../src/tripo-riders.json'))];
+// Split slow software rendering across workers while retaining every rider and item.
+const part = process.env.FF_OUTFIT_GROUP || 'all';
+assert.ok(['all','motion','0','1','2'].includes(part));
+const group = RIDERS.filter((_,i)=>part==='all'||i%3===Number(part));
 const RIDES = ['cart', 'wheelchair', 'wagon', 'chair', 'gurney'];
 const BACKS = ['iv', 'wings', 'rocket', 'cape'];
 const seed = ({ rider = 'classic', wardrobe } = {}) => ({
@@ -45,7 +49,7 @@ const save = (name, data) => { if (shots) fs.writeFileSync(path.join(shots, name
 
 // every hat on every rider: visible, merged, fitted, and the classic cap out of the way
 async function hats(browser, errors) {
-  for (const rider of RIDERS) {
+  for (const rider of group) {
     const page = await open(browser, seed({ rider }), errors);
     await page.waitForFunction(rider => FF.Outfits.rider() === rider, rider, { timeout: 60000 });
     for (const id of HATS) {
@@ -78,7 +82,7 @@ async function hats(browser, errors) {
 // every back item on every rider and ride: at least 40% of it shows above the ride behind (or under) the rider's
 // back, merged to a few meshes
 async function backs(browser, errors) {
-  for (const rider of RIDERS) {
+  for (const rider of group) {
     const page = await open(browser, seed({ rider }), errors);
     await page.waitForFunction(rider => FF.Outfits.rider() === rider, rider, { timeout: 60000 });
     for (const ride of RIDES) {
@@ -305,10 +309,14 @@ async function hatFlies(browser, errors) {
   const browser = await chromium.launch({ executablePath: process.env.FF_CHROMIUM_PATH || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const errors = [];
   try {
-    await hats(browser, errors);
-    await backs(browser, errors);
-    await motion(browser, errors);
-    await hatFlies(browser, errors);
+    if(group.length) {
+      await hats(browser, errors);
+      await backs(browser, errors);
+    }
+    if(part==='all'||part==='motion') {
+      await motion(browser, errors);
+      await hatFlies(browser, errors);
+    }
     assert.deepEqual(errors, [], 'no page errors');
     console.log('outfit-look: PASS');
   } finally {

@@ -55,7 +55,18 @@ const Warm = (() => {
           })(world, false);
           // Warm skinned spectators and responders before the long queue of hidden props.
           const priority = o => o.name === 'wreckage' ? 0 : swapped.has(o) ? 1 : o.isSkinnedMesh ? 2 : o.isInstancedMesh ? 3 : 4;
-          draw.sort((a, b) => priority(a) - priority(b));
+          // On slow renderers dozens of copies of one prop can fill entire
+          // slices. Warm distinct materials first, then the remaining geometry.
+          const queued = new Set(), first = [], repeat = [];
+          for (const o of draw) {
+            const list = materials(o);
+            const freshMaterial = list.some(m => !done.has(m) && !queued.has(m));
+            (freshMaterial || o.isSkinnedMesh || swapped.has(o) ? first : repeat).push(o);
+            for (const m of list) queued.add(m);
+          }
+          first.sort((a,b) => priority(a)-priority(b));
+          draw.length = 0;
+          draw.push(...first,...repeat);
           const batchSize = 24;
           const lit = [];
           if (draw.length) world.traverse(o => { if (o.isLight) lit.push(o); });

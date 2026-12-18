@@ -135,10 +135,12 @@ const Career = (() => {
           <b>${x.name}</b>${starRow(starsOf(x.id))}</button>`).join('')}</div></section>`;
     }).join('');
     const next = CHAPTERS.find(ch => ch.stars > total);
+    const pick = CONTRACTS.find(x=>open(x) && !starsOf(x.id)) || CONTRACTS.find(x=>open(x) && starsOf(x.id)<3);
     const ride = Vehicles.list().find(ride => ride.id === c.ride).name;
     const mut = c.mutators?.length ? ` · ${c.mutators.map(id => Mutators.LIST[id].name).join(' · ')}` : '';
     return `<div class="career-head"><strong>Career · Season 1</strong><span>★ ${total} / ${CONTRACTS.length * 3}</span></div>
       ${next ? `<p class="career-next">Next chapter at ★ ${next.stars}: ${next.name}</p>` : '<p class="career-next">Every chapter open.</p>'}
+      ${pick ? `<button type="button" class="next-up" data-suggest="${pick.id}"><span>Next up</span> <b>${pick.name}</b><i aria-hidden="true">›</i></button>` : ''}
       <div class="career-chapters">${chapters}</div>
       <article class="cbrief"><header><b>${c.name}</b>${modeTag(c)}</header>
         <p class="cwhere">${COURSES[c.course].name} · ${ride}${mut}</p>
@@ -156,13 +158,14 @@ const Career = (() => {
   }
   function render(root) {
     root.innerHTML = boardHTML();
-    for (const button of root.querySelectorAll('[data-contract]')) button.onclick = () => {
-      select(button.dataset.contract);
+    for (const button of root.querySelectorAll('[data-contract], [data-suggest]')) button.onclick = () => {
+      const suggested = button.dataset.suggest;
+      select(suggested || button.dataset.contract);
       preview();
       render(root);
       const startBtn = $('startbtn');
       if (startBtn && byId[selected]) startBtn.setAttribute('aria-label', `Start contract: ${byId[selected].name}`);
-      root.querySelector(`[data-contract="${selected}"]`)?.focus({ preventScroll: true });
+      (suggested ? startBtn : root.querySelector(`[data-contract="${selected}"]`))?.focus({ preventScroll: true });
     };
   }
   // show the contract's course and ride behind the menu

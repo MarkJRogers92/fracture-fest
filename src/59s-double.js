@@ -357,11 +357,11 @@ const DoubleTake = (() => {
   }
   function guide() {
     const b=branch;
-    const brace=G.padSeen?'A':coarsePointer.matches?'Brace':'Space';
+    const brace=G.padSeen?'A':coarsePointer.matches?'Brace':Bindings.label('Space');
     let cue,info,hint;
     if(b.phase==='ready') {
       cue='ready'; info=saved.items.length?'Aim for your gear':'Beat the red crash';
-      hint=G.padSeen?'Left stick or A to start · X for gear':coarsePointer.matches?'Touch an arrow or Brace to start':'Press an arrow or Space to start';
+      hint=G.padSeen?'Left stick or A to start · X for gear':coarsePointer.matches?'Touch an arrow or Brace to start':Bindings.text('Press an arrow or Space to start');
     } else if(b.contact!==undefined) {
       cue='hit'; info=b.grade;
       hint=b.damage<saved.damage?'Less damage so far':'Try a different path on your next take';
@@ -580,17 +580,18 @@ const DoubleTake = (() => {
       if(e.code==='Escape'){e.preventDefault();e.stopImmediatePropagation();exit();}
       return;
     }
-    if(e.code==='Escape'||e.code==='KeyR') {
+    const code=Bindings.code(e.code);
+    if(code==='Escape'||code==='KeyR') {
       e.preventDefault();e.stopImmediatePropagation();
-      if(!e.repeat){if(e.code==='Escape')exit();else begin(false);}
+      if(!e.repeat){if(code==='Escape')exit();else begin(false);}
       return;
     }
-    if(branch.phase!=='done'&&['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD','Space'].includes(e.code)){
-      if(e.code==='Space'&&e.target?.matches?.('#dt-top button'))return;
-      e.preventDefault();e.stopImmediatePropagation(); branch.pressed.add(e.code);
+    if(branch.phase!=='done'&&['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD','Space'].includes(code)){
+      if(code==='Space'&&e.target?.matches?.('#dt-top button'))return;
+      e.preventDefault();e.stopImmediatePropagation(); branch.pressed.add(code);
     }
   },true);
-  addEventListener('keyup',e=>{if(branch)branch.pressed.delete(e.code);},true);
+  addEventListener('keyup',e=>{if(branch)branch.pressed.delete(Bindings.code(e.code));},true);
   addEventListener('blur',()=>{if(branch){branch.pressed.clear();branch.side=branch.tilt=0;branch.padBrace=false;}});
   function pad(pad,pressed,just,dt){
     if(just(1)||just(9)){exit();return;}

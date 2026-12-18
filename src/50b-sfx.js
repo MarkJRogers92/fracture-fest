@@ -4,19 +4,43 @@
 // so the game sounds exactly as it did with the synth alone.
 const SFX = (() => {
   const buffers = {}, last = {}, recent = [];   // recent: the last few samples played, for tests
-  let started = false;
+  let started = false, loadedRider, loadedRide, loadedBed;
+  const decoding = new Set(), requested = new Map();
+  function deliver(name, bytes) {
+    if (buffers[name]) return Promise.resolve(true);
+    if (decoding.has(name)) return Promise.resolve(false);
+    decoding.add(name);
+    return AU.ctx.decodeAudioData(bytes).then(buffer => {
+      buffers[name] = buffer; requested.delete(name); return true;
+    }, () => { requested.delete(name); return false; }).finally(() => decoding.delete(name));
+  }
+  function firstSounds() {
+    const ride = Vehicles.current.id, bed = activeCourse.bed || '';
+    const bank = castIndex.includes(settings.rider) ? 'cast_reactions' : 'rider_v1';
+    return [bank, bed, 'roll_' + ride, 'hit_' + ride, 'cart', 'slam', 'crack1', 'crack2', 'ribs', 'whoosh'];
+  }
   function load() {
-    if (started || !AU.ctx) return;
-    started = true;
-    Banter.prepare();
-    loadSounds((name, bytes) => AU.ctx.decodeAudioData(bytes).then(buffer => { buffers[name] = buffer; }, () => {}));
+    if (!AU.ctx) return;
+    const rider = settings.rider, ride = Vehicles.current.id, bed = activeCourse.bed || '';
+    if (started && rider === loadedRider && ride === loadedRide && bed === loadedBed) return;
+    if (!started) { started = true; Banter.prepare(); }
+    loadedRider = rider; loadedRide = ride; loadedBed = bed;
+    loadSounds(deliver, [...firstSounds(), ...requested.keys()]);
+  }
+  function request(name) {
+    if (!name || buffers[name] || Date.now() - (requested.get(name) ?? -Infinity) < 10000) return;
+    requested.set(name, Date.now());
+    loadSounds(deliver, [name, ...firstSounds()]);
+  }
+  function ready() {
+    return !!AU.ctx && firstSounds().every(name => !soundList().includes(name) || !!buffers[name]);
   }
 
   // opts: gain, rate, vary (random pitch spread), delay (s), cool (per-sample cooldown, s), dry (skip the muffle)
   function play(name, { gain = 1, rate = 1, vary = 0.06, delay = 0, cool = 0, dry = false, cut=false, offset=0, span=0, glide=0, buffer=buffers[name] } = {}) {
     if (!AU.ctx) return null;
     load();
-    if (!buffer) return null;
+    if (!buffer) { request(name); return null; }
     const now = AU.ctx.currentTime;
     if (cool && now - (last[name] ?? -99) < cool) return null;
     if(!cut)last[name] = now;
@@ -140,7 +164,7 @@ const SFX = (() => {
     if(now<voiceUntil||kind==='bump'&&now-lastBump<.85)return;
     const row=castIndex.indexOf(settings.rider), cast=row>=0;
     const bank=cast?'cast_reactions':'rider_v1';
-    if(!buffers[bank])return;
+    if(!buffers[bank]){request(bank);return;}
     const pool=(cast?castPools:pools)[kind];
     const source=id=>cast ? settings.rider+'-'+id : efforts[id][0];
     // Prefer a fresh sound across events, even if that means using the same
@@ -213,7 +237,7 @@ const SFX = (() => {
       return true;
     }
     if (callGap > 0) { callGap--; return false; }
-    if (!buffers.rider_v1) return false;
+    if (!buffers.rider_v1) { request('rider_v1'); return false; }
     // On a new cycle exclude the last line, even after a reload.
     const last = callHistory.at(-1);
     if (callHistory.length === launchCalls.length) callHistory = [];
@@ -285,7 +309,7 @@ const SFX = (() => {
   return {
     takeoff,descend,rebound,reactions,landingCaption,stopCall,
     voiceBusy: () => AU.ctx && AU.ctx.currentTime < voiceUntil,
-    load, play, clearCaption, endLines, recent, loaded: () => Object.keys(buffers).length,
+    load, ready, play, clearCaption, endLines, recent, loaded: () => Object.keys(buffers).length,
     banterChanged() {
       if (!talking()) endLines();
       if(settings.reactions!=='full'||!settings.volume)stopCall();
@@ -319,6 +343,7 @@ const SFX = (() => {
     hasRoll: id => Boolean(buffers['roll_' + id]),
     rideRoll(id, level, rate = 1) {
       if (!AU.ctx) return;
+      load();
       const name = 'roll_' + id;
       if (roll && (roll.name !== name || level <= 0.001)) {
         const t = AU.ctx.currentTime, old = roll; roll = null;
@@ -327,7 +352,7 @@ const SFX = (() => {
       }
       if (level <= 0.001) return;
       load();
-      if (!buffers[name]) return;
+      if (!buffers[name]) { request(name); return; }
       const t = AU.ctx.currentTime;
       if (!roll) {
         const src = AU.ctx.createBufferSource(), g = AU.ctx.createGain();
@@ -353,7 +378,7 @@ const SFX = (() => {
       }
       if (!name) return;
       load();
-      if (!buffers[name]) return;
+      if (!buffers[name]) { request(name); return; }
       const t = AU.ctx.currentTime;
       if (!bed) {
         const src = AU.ctx.createBufferSource(), g = AU.ctx.createGain();

@@ -412,6 +412,7 @@ const Aerial = (() => {
 
   return {
     reset, begin, contact, step, draw, end, timeTarget,
+    refreshKeys() { keysFor = ''; },
     read: () => ({ ...air }),
     airborne: () => air.airborne,
     tipping: () => air.tip,

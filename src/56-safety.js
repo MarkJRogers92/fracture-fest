@@ -90,6 +90,8 @@ const Safety = (() => {
     const stage = stages[id];
     if (!isUnlocked(id)) return `<section class="safety-trial"><h3>${stage.bonus ? 'Wheelchair stage' : `Stage ${stage.number}`} · Locked</h3><p>Earn a medal at ${COURSES[stage.previous].name} to unlock this trial.</p></section>`;
     const record = best(id);
+    const target = !record ? 'First medal' : record.medal==='Bronze' ? 'Silver · ≤5 damage, no concussion' :
+      record.medal==='Silver' ? 'Gold · ≤2 damage, no concussion' : 'Gold earned ✓';
     const mat = SafetyMat.has(id), judged = mat ? SafetyAir.judgesBest(id) : null;
     const labels = steps(id);
     const instructions = [
@@ -101,7 +103,7 @@ const Safety = (() => {
     return `<section class="safety-trial"><h3>${stage.label} · ${Rescue.streak ? 'Streak ×' + Rescue.streak : 'Gold push earns a shield'}</h3>
       <p class="trial-goal"><b>Goal</b>${stage.goal}${mat ? ' with your rider' : ''}</p>
       <ol class="trial-steps">${instructions.map((text, i) => `<li><b>${labels[i]}</b><span>${text}</span></li>`).join('')}</ol>
-      <ul class="trial-rules">${mat ? '<li>Mat or green line counts</li>' : ''}<li>${stage.budget} damage max</li><li>No severe injuries</li></ul>
+      <ul class="trial-rules"><li class="trial-target">${record?.medal==='Gold'?target:'Next up · '+target}</li>${mat ? '<li>Mat or green line counts</li>' : ''}<li>${stage.budget} damage max</li><li>No severe injuries</li></ul>
       ${record || judged != null ? `<p class="trial-record">${record ? `Best: <b>${record.medal}</b> · ${record.burden} damage` : ''}${record && judged != null ? ' · ' : ''}${judged != null ? `Judges <b>${String(judged).replace('.0', '')}</b> / 30` : ''}</p>` : ''}
     </section>`;
   }

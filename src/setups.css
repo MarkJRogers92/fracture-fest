@@ -1,0 +1,56 @@
+/* Set Dressing keeps the main controls compact. The library opens only on request. */
+#dress-panel .dp-library {
+  width:100%; margin-top:5px; padding:6px 8px; border:1px solid #617798; border-radius:7px;
+  background:#23334b; color:#edf5ff; font:800 11px/1.2 Inter,system-ui,sans-serif; cursor:pointer;
+}
+#dress-panel .dp-library:hover,#dress-panel .dp-library:focus-visible { border-color:#ffd23f; color:#ffda70; }
+#setup-library {
+  box-sizing:border-box; width:min(480px,calc(100vw - 24px)); max-height:min(680px,calc(100dvh - 24px));
+  overflow:auto; padding:20px; border:1px solid #627696; border-radius:16px;
+  background:#132136; color:#edf5ff; box-shadow:0 16px 70px #0009; font:500 14px/1.4 Inter,system-ui,sans-serif;
+}
+#setup-library::backdrop { background:#071120b8; }
+#setup-library .sl-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+#setup-library h2 { margin:1px 0 0; font:900 25px/1.1 Inter,system-ui,sans-serif; }
+#setup-library .sl-heading small { color:#ffd23f; font-weight:800; letter-spacing:.14em; }
+#setup-library p { margin:8px 0; }
+#setup-library button,#setup-library input,#setup-library textarea {
+  box-sizing:border-box; color:inherit; font:inherit;
+}
+#setup-library button {
+  padding:7px 10px; border:1px solid #627696; border-radius:7px; background:#22344e; font-weight:750; cursor:pointer;
+}
+#setup-library button:hover,#setup-library button:focus-visible,#setup-library input:focus-visible,#setup-library textarea:focus-visible {
+  outline:2px solid #ffd23f; outline-offset:2px;
+}
+#setup-library [data-sl=close] { font-size:22px; line-height:1; min-width:36px; }
+#setup-library .sl-save { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px; margin:16px 0 10px; }
+#setup-library label { display:block; font-weight:750; }
+#setup-library .sl-save label { grid-column:1 / -1; }
+#setup-library input,#setup-library textarea {
+  min-width:0; width:100%; padding:8px; border:1px solid #627696; border-radius:7px; background:#0b1728;
+}
+#setup-library [data-sl=save] { background:#ffd23f; color:#182137; border-color:#ffd23f; }
+#setup-library .sl-list { display:grid; gap:5px; }
+#setup-library .sl-list > div { display:flex; align-items:center; gap:5px; padding:6px; background:#1b2b42; border-radius:7px; }
+#setup-library .sl-list span { flex:1; min-width:0; overflow-wrap:anywhere; font-weight:750; }
+#setup-library .sl-share { margin-top:12px; border-top:1px solid #40536e; padding-top:10px; }
+#setup-library summary { color:#a6e8ff; cursor:pointer; font-weight:800; margin-bottom:7px; }
+#setup-library .sl-share > div { display:flex; flex-wrap:wrap; gap:6px; margin-top:5px; }
+#setup-library .sl-status { color:#ffdc6d; font-weight:700; min-height:1.4em; }
+@media(pointer:coarse) {
+  #dress-panel .dp-library,#setup-library button { min-height:42px; }
+  #setup-library { padding:14px; }
+}
+@media(max-width:360px) {
+  #setup-library .sl-save { grid-template-columns:1fr; }
+}
+#setup-link-notice {
+  position:fixed; z-index:30; bottom:12px; left:50%; transform:translateX(-50%);
+  display:flex; align-items:center; gap:12px; width:max-content; max-width:calc(100vw - 24px);
+  box-sizing:border-box; padding:10px 12px; border:1px solid #e3b843; border-radius:9px;
+  background:#18263c; color:#fff3bf; font:700 14px/1.3 Inter,system-ui,sans-serif;
+}
+#setup-link-notice button { border:1px solid #7185a2; border-radius:6px; background:#26374f; color:white; padding:5px 8px; cursor:pointer; }
+PY
+node --check src/59g-dressing.js

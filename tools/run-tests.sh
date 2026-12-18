@@ -25,6 +25,10 @@ for file in "$tests"/*.js "$tests"/*.test.mjs; do
   if [[ ${file##*/} == first-crash-warm.js ]]; then
     # Keep the timeout per group. Every venue still starts with a cold page.
     for i in {0..12}; do cases+=("$file#$i"); done
+  elif [[ ${file##*/} == outfit-look.js ]]; then
+    for i in 0 1 2 motion; do cases+=("$file#$i"); done
+  elif [[ ${file##*/} == rides.js ]]; then
+    for ride in wagon chair gurney; do cases+=("$file#$ride"); done
   else
     cases+=("$file")
   fi
@@ -47,6 +51,12 @@ printf '%s\0' "${cases[@]}" | xargs -0 -n 1 -P "$parallel" bash -c '
   name=${file##*/}
   if [[ $name == first-crash-warm.js#* ]]; then
     export FF_WARM_GROUP="${name##*#}/13"
+    file=${file%#*}
+  elif [[ $name == outfit-look.js#* ]]; then
+    export FF_OUTFIT_GROUP="${name##*#}"
+    file=${file%#*}
+  elif [[ $name == rides.js#* ]]; then
+    export FF_RIDES="${name##*#}"
     file=${file%#*}
   fi
   args=()

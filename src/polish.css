@@ -1,0 +1,23 @@
+#bindings{margin:10px 0;border:1px solid #506381;border-radius:8px;background:#101b2c;color:white}
+#bindings summary{padding:12px;font:800 14px Inter,system-ui;cursor:pointer}
+#bindings summary::marker{color:#ffd45d}
+#bind-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:0 10px}
+#bindings button{font:700 13px/1.3 Inter,system-ui;color:white;background:#22334c;border:1px solid #59718d;border-radius:6px;min-height:44px;padding:6px 9px}
+#bind-grid button{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:8px}
+#bind-grid button:nth-child(-n+2),#bind-grid button:last-child{grid-column:1/-1}
+#bind-grid kbd{background:#edf5ff;color:#112139;padding:4px 7px;border-radius:4px;font:900 13px Inter,system-ui;min-width:24px;text-align:center;white-space:nowrap}
+#bind-grid [aria-pressed=true]{border-color:#ffd45d;background:#443b20}
+#bind-grid [aria-pressed=true] kbd{background:#ffd45d}
+#bind-note{font:600 13px/1.4 Inter,system-ui;color:#bcd4eb;margin:0 12px 10px}
+#bind-reset{margin:8px 10px}
+#air-panel[data-action=choose] [data-k=act] b:before,#air-panel:is([data-action=flail],[data-action=both]) #air-mode:before{content:'↻ '}
+#air-panel[data-action=choose] [data-k=pose] b:before,#air-panel[data-action=pose] #air-mode:before{content:'★ '}
+#huckCue:not(.bail-soon):not(.bail-locked) strong:before{content:'› '}
+#huckCue:not(.bail-soon):not(.bail-locked) strong:after{content:' ‹'}
+#title .next-up{display:inline-flex;align-items:center;gap:9px;min-width:0;max-width:100%;min-height:34px;padding:5px 10px;border:1px solid #6d858f;border-radius:7px;background:linear-gradient(105deg,#123e43,#14253b);color:#fff;font:700 14px/1.25 Inter,system-ui;text-align:left}
+#title .next-up span{flex:none;color:#92ffdc;font:900 11px Inter,system-ui;letter-spacing:.06em;text-transform:uppercase}
+#title .next-up i{margin-left:auto;color:#92ffdc;font:900 20px/1 Inter}
+#title .next-up:is(:hover,:focus-visible){border-color:#92ffdc;background:#15565b}
+#title .trial-target{color:#92ffdc}
+#career-board .next-up{margin-bottom:8px}
+@media(max-width:620px){#title .chip-row{gap:6px}#title .next-up{gap:6px;font-size:12px;padding:6px 8px;min-height:38px}#title .next-up span{font-size:10px}#title .chip-row .course-best{order:3}}

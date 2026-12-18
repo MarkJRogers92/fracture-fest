@@ -8,13 +8,30 @@ const SaveFile = (() => {
   const transferable = key => key.startsWith('ff-') && key !== SETTINGS;
   const appVersion = () => document.querySelector('meta[name="application-version"]')?.content || '';
 
+  // Shrink only the exported copy, never the source save. Use the same
+  // accounting as decode() and reserve space for all non-ghost progress first.
+  const GHOST = 'ff-ghost-v1';
+  function pack(keys) {
+    const save = { game: GAME, version: VERSION, exported: new Date().toISOString(), app: appVersion(), keys };
+    if (!keys[GHOST]) return save;
+    const other = Object.entries(keys).reduce((n,[k,v])=>n+k.length+(k===GHOST?0:v.length),0);
+    const limit = Math.min(Ghost.BUDGET, MAX_TOTAL-other-1);
+    if (keys[GHOST].length <= limit) return save;
+    let records;
+    try { records=JSON.parse(keys[GHOST]); } catch {}
+    if (records && typeof records==='object' && !Array.isArray(records) && limit>=2)
+      keys[GHOST]=JSON.stringify(Ghost.compact(records,limit));
+    else delete keys[GHOST];
+    save.trimmedGhosts = true;
+    return save;
+  }
   function collect() {
     const keys = {};
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
       if (key && transferable(key)) keys[key] = localStorage.getItem(key);
     }
-    return { game: GAME, version: VERSION, exported: new Date().toISOString(), app: appVersion(), keys };
+    return pack(keys);
   }
 
   // base64 of the UTF-8 bytes, in chunks so a big save does not overflow the argument list
@@ -54,6 +71,20 @@ const SaveFile = (() => {
       if (key !== 'ff-ghost-v1' && value.length >= MAX_VALUE) return bad('That save is too large to load.');
       total += key.length + value.length;
     }
+    // Some old exports exceeded the limit. Recover only recognizable ghost
+    // collections and still enforce the original cap on the result.
+    if (total >= MAX_TOTAL && total < MAX_TOTAL * 2 && keys[GHOST]) {
+      try {
+        const records = JSON.parse(keys[GHOST]);
+        if (records && typeof records === 'object' && !Array.isArray(records) &&
+            Object.values(records).every(r=>r && typeof r.frames==='string' && (r.v===1 || r.v===2))) {
+          const original = keys[GHOST].length;
+          pack(keys);
+          total -= original - (keys[GHOST]?.length || 0);
+          save.trimmedGhosts = true;
+        }
+      } catch {}
+    }
     if (total >= MAX_TOTAL) return bad('That save is too large to load.');
     return { ok: true, save };
   }
@@ -91,7 +122,7 @@ const SaveFile = (() => {
       throw error;
     }
     try{
-      if(Object.keys(backup).length)sessionStorage.setItem(UNDO,JSON.stringify({game:GAME,version:VERSION,keys:backup,app:appVersion(),exported:new Date().toISOString()}));
+      if(Object.keys(backup).length)sessionStorage.setItem(UNDO,JSON.stringify(pack({...backup})));
       else sessionStorage.removeItem(UNDO);
     }catch{try{sessionStorage.removeItem(UNDO)}catch{}}
     return new Promise(resolve => setTimeout(() => { location.reload(); resolve(); }, 600));
@@ -108,24 +139,33 @@ const SaveFile = (() => {
     for (const el of panel.querySelectorAll('[data-view]')) el.hidden = el.dataset.view !== view;
     say(''); pending = null; replace.disabled = true; summaryBox.textContent = '';
   }
-  function showCode(note) {
+  const trimmed = save => save.trimmedGhosts ? ' Older ghosts were left out to keep this save portable.' : '';
+  function exportSave() {
+    const save = collect();
+    const result = decode(JSON.stringify(save));
+    if (!result.ok) { show('none'); say(result.reason); return null; }
+    return save;
+  }
+  function showCode(note,save) {
     show('code');
-    codeBox.value = encode(collect());
+    codeBox.value = encode(save);
     codeBox.focus({ preventScroll: true }); codeBox.select();
     say(note);
   }
   $id('save-copy').onclick = async () => {
-    showCode('');
-    try { await navigator.clipboard.writeText(codeBox.value); say('Copied. Paste it into Load save on your other device.'); }
-    catch { say('Select the code and copy it, then paste it into Load save on your other device.'); }
+    const save = exportSave(); if (!save) return;
+    showCode('',save);
+    try { await navigator.clipboard.writeText(codeBox.value); say('Copied. Paste it into Load save on your other device.' + trimmed(save)); }
+    catch { say('Select the code and copy it, then paste it into Load save on your other device.' + trimmed(save)); }
     UI.sound?.('open');
   };
   $id('save-file').onclick = async () => {
-    const save = collect(), name = `fracture-fest-save-${save.exported.slice(0, 10)}.json`;
+    const save = exportSave(); if (!save) return;
+    const name = `fracture-fest-save-${save.exported.slice(0, 10)}.json`;
     try {
       await Replay.deliverFile(new Blob([JSON.stringify(save, null, 1)], { type: 'application/json' }), name);
-      show('none'); say(`Saved ${name}.`);
-    } catch { showCode("Files can't be saved here, so here is your save as a code instead. Copy it to keep it."); }
+      show('none'); say(`Saved ${name}.` + trimmed(save));
+    } catch { showCode("Files can't be saved here, so here is your save as a code instead. Copy it to keep it." + trimmed(save),save); }
   };
   const recover=$id('save-recover');
   if(recover){
@@ -142,7 +182,7 @@ const SaveFile = (() => {
     const result = decode(text);
     pending = result.ok ? result.save : null;
     replace.disabled = !result.ok;
-    summaryBox.textContent = result.ok ? summary(result.save) : '';
+    summaryBox.textContent = result.ok ? summary(result.save) + trimmed(result.save) : '';
     say(result.ok ? 'Loading replaces the progress on this device. Your settings here stay as they are.' : (text.trim() ? result.reason : ''));
   }
   pasteBox.addEventListener('input', () => check(pasteBox.value));

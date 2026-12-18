@@ -36,6 +36,13 @@ const Mutators = (() => {
     selected: id => on.has(id) && !locked(id),
     locked,
     toggle(id) { if (!Object.hasOwn(LIST, id) || locked(id)) return; on.has(id) ? on.delete(id) : on.add(id); invalidate(); save(); },
+    // Apply a validated setup in one step. Forced Daily rules remain isolated.
+    set(ids, persist = true) {
+      if (forced || !Array.isArray(ids) || new Set(ids).size !== ids.length ||
+          ids.some(id => !Object.hasOwn(LIST, id) || locked(id))) return false;
+      on = new Set(ids); invalidate(); if (persist) save();
+      return true;
+    },
     clear() { on.clear(); invalidate(); save(); },
     force(ids) { forced = Array.isArray(ids) ? ORDER_IDS.filter(id => ids.includes(id)) : null; },
     gravity: () => -9.81 * (has('moon') ? LIST.moon.gravity : Circuit.has('flyer') ? 0.73 : 1),

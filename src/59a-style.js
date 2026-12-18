@@ -170,14 +170,14 @@ const Style=(()=>{
   function heldHint(t){
     if(t.load>0)return 'LOADING…';
     if(!Coach.show('load'))return '';
-    return coarsePointer.matches?'HOLD LOAD FOR TRICKS':'HOLD SHIFT / LT TO LOAD';
+    return coarsePointer.matches?'HOLD LOAD FOR TRICKS':`HOLD ${Bindings.label('ShiftLeft').toUpperCase()} / LT TO LOAD`;
   }
   function label(){
     const t=RUN.style;
     if(!t)return '';
     if(StuntSchool.current&&!(t.window>0))return StuntSchool.coach(t);
     if(G.state==='rolling')return t.load>=.2?'LOADED · BAIL + ARROW':heldHint(t);
-    if(t.window>0)return coarsePointer.matches?'BOUNCE NOW!':'REBOUND · SHIFT / LT';
+    if(t.window>0)return coarsePointer.matches?'BOUNCE NOW!':`REBOUND · ${Bindings.label('ShiftLeft').toUpperCase()} / LT`;
     const id=t.pose||t.moves.at(-1);
     return id?moves[id][0]+' · '+t.mult+'× Style':'';
   }

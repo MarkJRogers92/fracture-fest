@@ -57,6 +57,7 @@ const riderOptions = Object.entries(roster).map(([id, info]) => `<option value="
 const tripoModels = Object.keys(roster).map(id => [`tripo-${id}-glb`, id]);
 const head = (await readFile('src/00-head.html', 'utf8')).replace('/* OFFLINE_FONTS */', fontCSS)
   .replace('/* RIDER_CSS */', await readFile('src/roster.css', 'utf8'))
+  .replace('/* POLISH_CSS */', (await Promise.all(['polish','setups'].map(name => readFile('src/' + name + '.css','utf8')))).join('\n'))
   .replace('<!-- TRIPO_RIDERS -->', riderOptions);
 const script = result.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 const rider = (await readFile('assets/rider.glb')).toString('base64');

@@ -60,17 +60,63 @@ async function parseModel(loader, id) {
   try { return await loader.parseAsync(gltf, url.slice(0, url.lastIndexOf('/') + 1)); }
   finally { for (const blob of blobs) URL.revokeObjectURL(blob); }
 }
-// name -> ArrayBuffer for every sound effect, each delivered as it arrives
-function loadSounds(each) {
-  let data = null;
-  try { data = JSON.parse(document.getElementById('sfx-data')?.textContent || 'null'); } catch {}
-  if (data) {
-    for (const [name, b64] of Object.entries(data)) each(name, decodeAsset(b64).buffer);
-    return;
+// Fetch and decode the sounds needed now first. The remaining effects are
+// spread across idle turns so a course change never starts a second download.
+let soundFiles = null, soundData = null, soundConsumer = null;
+const soundQueue = [], soundUrgent = [], soundPending = new Set(), soundDone = new Set(), soundFailed = new Set();
+let soundActive = 0, soundTimer = 0, soundIdle = false;
+function soundList() {
+  if (soundFiles) return soundFiles;
+  const inline = document.getElementById('sfx-data')?.textContent;
+  if (inline) {
+    try { soundData = JSON.parse(inline); } catch {}
   }
-  for (const name of SHIPPED?.sfx ?? []) {
-    fetch(`sfx/${name}.mp3`).then(r => r.ok ? r.arrayBuffer() : null).then(buffer => buffer && each(name, buffer), () => {});
+  return soundFiles = soundData ? Object.keys(soundData) : (SHIPPED?.sfx ?? []);
+}
+async function soundBytes(name) {
+  if (soundData) return decodeAsset(soundData[name]).buffer;
+  const response = await fetch(`sfx/${name}.mp3`);
+  if (!response.ok) throw new Error('Sound unavailable');
+  return response.arrayBuffer();
+}
+function scheduleSounds(delay = 90) {
+  if (soundTimer) return;
+  soundTimer = setTimeout(() => {
+    soundTimer = 0;
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(pumpSounds, { timeout: 2000 });
+    else pumpSounds();
+  }, delay);
+}
+function pumpSounds() {
+  // Urgent work can use three slots. Background work gets one slot and
+  // pauses between sounds to leave the main thread free for rendering.
+  while (soundActive < (soundUrgent.length ? 3 : 1)) {
+    const name = soundUrgent.shift() || (soundIdle && soundQueue.shift());
+    if (!name) break;
+    if (soundDone.has(name) || soundPending.has(name) || soundFailed.has(name)) continue;
+    soundPending.add(name); soundActive++;
+    soundBytes(name).then(bytes => soundConsumer(name, bytes)).then(ok => {
+      if (ok) soundDone.add(name); else soundFailed.add(name);
+    }, () => soundFailed.add(name)).finally(() => {
+      soundPending.delete(name); soundActive--;
+      if (soundUrgent.length) pumpSounds();
+      else if (soundIdle) scheduleSounds();
+    });
   }
+}
+function loadSounds(each, priority = []) {
+  soundConsumer = each;
+  const files = soundList();
+  for (const name of priority) {
+    if (!files.includes(name) || soundDone.has(name) || soundPending.has(name) || soundUrgent.includes(name)) continue;
+    soundFailed.delete(name);
+    soundUrgent.push(name);
+  }
+  if (!soundIdle && !soundTimer) {
+    soundQueue.push(...files);
+    soundTimer = setTimeout(() => { soundTimer = 0; soundIdle = true; pumpSounds(); }, 2000);
+  }
+  pumpSounds();
 }
 
 // ---------- small helpers ----------

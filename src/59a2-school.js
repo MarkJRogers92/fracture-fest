@@ -22,7 +22,10 @@ const StuntSchool=(()=>{
   const keyboard={charge:'Space',bail:'Space',flail:'Space',load:'Shift',pose:'Shift',bounce:'Shift',retry:'R'};
   const gamepad={charge:'A',bail:'A',flail:'A',load:'LT',pose:'LT',bounce:'LT',retry:'Y'};
   const touch={charge:'Charge',bail:'Bail',flail:'Flail',load:'Load',pose:'Pose',bounce:'Bounce',retry:'Restart'};
-  const keys=()=>UI.padMode||G.padSeen?gamepad:coarsePointer.matches?touch:keyboard;
+  const keys=()=>UI.padMode||G.padSeen?gamepad:coarsePointer.matches?touch:bindingsForSchool();
+  function bindingsForSchool(){
+    return Object.fromEntries(Object.entries(keyboard).map(([id,key])=>[id,key==='R'?Bindings.label('KeyR'):Bindings.text(key)]));
+  }
   // Route cards and in-flight prompts describe the same inputs, including the release
   // between holding a pose and tapping the rebound button on a hard landing.
   function steps(id,k){

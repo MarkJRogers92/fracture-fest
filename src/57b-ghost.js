@@ -10,9 +10,48 @@ const Ghost = (() => {
   const STRIDE = BODIES * 7;             // position xyz + quaternion xyzw per body
   const POS_SCALE = 100;                 // centimetre precision, ±327 m range in an Int16
 
-  let store = {};
-  try { store = JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch {}
-  const save = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); return true; } catch { return false; } };
+  // Frame payloads are ASCII. Bound the complete serialized value, including
+  // metadata, so recordings leave space for progress on smaller devices.
+  const BUDGET = 1536 * 1024;
+  let store = {}, notice = '';
+  try {
+    const records = JSON.parse(localStorage.getItem(STORE_KEY));
+    if (records && typeof records === 'object' && !Array.isArray(records)) store = records;
+  } catch {}
+  function compact(records, limit = BUDGET, keep = null) {
+    const entries = Object.entries(records);
+    const recent = ([key, item]) => key === keep ? Infinity : Number(item?.savedAt) || 0;
+    entries.sort((a,b)=>recent(b)-recent(a));
+    let used = 2;
+    const kept = Object.create(null);
+    for (const [key, entry] of entries) {
+      const size = JSON.stringify(key).length + JSON.stringify(entry).length + (used === 2 ? 1 : 2);
+      if (used + size > limit) break;
+      kept[key] = entry;
+      used += size;
+    }
+    return kept;
+  }
+  function persist(k, entry) {
+    let candidate = { ...store, [k]:entry };
+    for (const cap of [BUDGET, BUDGET/2, BUDGET/4]) {
+      let raw = JSON.stringify(candidate);
+      if (raw.length > cap) {
+        candidate = compact(candidate, cap, k);
+        if (!Object.hasOwn(candidate,k)) break;
+        raw = JSON.stringify(candidate);
+      }
+      try {
+        localStorage.setItem(STORE_KEY,raw);
+        store = candidate;
+        return true;
+      } catch (e) {
+        if (e.name !== 'QuotaExceededError') break;
+      }
+    }
+    notice = 'Ghost not saved · Check browser storage';
+    return false;
+  }
 
   // ---------- encoding ----------
   const toB64 = bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
@@ -207,6 +246,7 @@ const Ghost = (() => {
 
   // Called from both report paths with a score where higher is better. Returns true when this run became the new ghost.
   function finish(score) {
+    notice = '';
     setVisible(false);
     const run = rec; rec = null;
     if (!run || run.frames.length < 2 || !(score > 0) || savedThisRun) return false;
@@ -214,8 +254,7 @@ const Ghost = (() => {
     if (old && old.score >= score && active) return false;
     const entry = { v: FORMAT_V2, build: '2.6', course: activeCourse.id, mode: isSafety() ? 'safety' : 'arcade', rate: RATE_V2, bodies: BODIES,
       n: run.frames.length, score, peak: run.peak, scores: isSafety() ? undefined : run.scores, savedAt: Date.now(), frames: encodeV2(run.frames) };
-    const previous = store[k]; store[k] = entry;
-    if (!save()) { if (previous) store[k] = previous; else delete store[k]; return false; }
+    if (!persist(k,entry)) return false;
     savedThisRun = true; active = decode(entry); buildTrail(); setVisible(false);
     return true;
   }
@@ -228,8 +267,8 @@ const Ghost = (() => {
     return { now, final: active.score, t };
   }
 
-  function clear() { store = {}; save(); active = null; buildTrail(); setVisible(false); }
+  function clear() { store = {}; try { localStorage.removeItem(STORE_KEY); } catch {} active = null; buildTrail(); setVisible(false); }
 
-  return { reset, update, impact, finish, clear, pace, encode, encodeV2, decode, hide: () => setVisible(false),
+  return { reset, update, impact, finish, clear, pace, compact, BUDGET, get notice(){return notice;}, encode, encodeV2, decode, hide: () => setVisible(false),
     get best() { return active ? { score: active.score, frames: active.n, seconds: (active.n - 1) / (active.rate || RATE), peak: active.peak } : null; } };
 })();

@@ -347,7 +347,7 @@ function safetyGuide(step, body) {
   const bonus = step === 0 && Circuit.care ? `<small class="sg-detail">Bonus · ${Circuit.goalText()}</small>` : '';
   return `${goal ? `<div class="sg-goal"><b>Goal</b>${goal}</div>` : ''}<div class="sg-steps" data-step="${step}">${pills}</div>${body}${bonus}`;
 }
-function safetyKey(key, pad, touch) { return G.padSeen ? pad : coarsePointer.matches ? touch : key; }
+function safetyKey(key, pad, touch) { return G.padSeen ? pad : coarsePointer.matches ? touch : Bindings.text(key); }
 function braceKey() { return safetyKey('Space', 'A', 'Brace'); }
 function pushKey() { return safetyKey('Space', 'A', 'Push'); }
 function brakeKey() { return safetyKey('Shift', 'LT', 'Brake'); }
@@ -617,7 +617,12 @@ function startRun() {
   PressClub.aim();
   if (Dispatch.active) Dispatch.reset();
   else if (isSafety()) updateSafetyAim();
-  else HUD.hint(`${LaneParty.active ? LaneParty.hint() : Circuit.active ? '<span class="tour-objective">'+Circuit.goalText()+'</span>' : 'Aim the '+Vehicles.current.noun} · Release to launch<div class="power-track"><div id="meter" aria-hidden="true"><i></i><b></b></div><span class="power-value" aria-hidden="true">0%</span></div><small class="key-hint">${Wreck.tip() || (activeCourse.trip ? activeCourse.tip+' · Try 75% and bail on orange' : activeCourse.aimTip || (activeCourse.id === 'barn' ? 'Try 75% power · Aim down the aisle · Bail on orange' : activeCourse.id === 'bowling' ? 'Hold ' + safetyKey('Space','A','Charge') + ' · Try 90% power · Aim just off center' : G.padSeen ? 'Hold A to charge · Left stick to aim · Right stick to look · R3 to center' : 'The meter swings while you hold &nbsp; · &nbsp; ← / → aim &nbsp; · &nbsp; Space or A'))}</small>`);
+  else updateArcadeAim();
+}
+function updateArcadeAim() {
+  const objective = pinnedGoal && !Tutorial.active && !Circuit.active && !Career.active && !Daily.active
+    ? '<strong>'+pinnedGoal.name+'</strong> · '+pinnedGoal.detail : '';
+  HUD.hint(`${LaneParty.active ? LaneParty.hint() : Circuit.active ? '<span class="tour-objective">'+Circuit.goalText()+'</span>' : 'Aim the '+Vehicles.current.noun} · Release to launch<div class="power-track"><div id="meter" aria-hidden="true"><i></i><b></b></div><span class="power-value" aria-hidden="true">0%</span></div><small class="key-hint">${objective || Wreck.tip() || (activeCourse.trip ? activeCourse.tip+' · Try 75% and bail on orange' : activeCourse.aimTip || (activeCourse.id === 'barn' ? 'Try 75% power · Aim down the aisle · Bail on orange' : activeCourse.id === 'bowling' ? 'Hold ' + safetyKey('Space','A','Charge') + ' · Try 90% power · Aim just off center' : G.padSeen ? 'Hold A to charge · Left stick to aim · Right stick to look · R3 to center' : Bindings.text('The meter swings while you hold &nbsp; · &nbsp; ← / → aim &nbsp; · &nbsp; Space or A')))}</small>`);
 }
 
 function launch() {
@@ -1389,7 +1394,7 @@ function showSafetyReport() {
     ${landingHTML}
     ${withAchievements(rank.html, achieved)}
     ${result.claimedMilestones?.map(award => `<p class="trial-tip"><strong>${award.name}</strong> · +${fmt(award.credits)} credits</p>`).join('') ?? ''}
-    ${tip || ghostSaved ? `<p class="trial-tip report-note">${[ghostSaved ? tip.replace(/\.$/, '') : tip, ghostSaved && 'New ghost saved'].filter(Boolean).join(' · ')}</p>` : ''}
+    ${tip || ghostSaved || Ghost.notice ? `<p class="trial-tip report-note">${[ghostSaved ? tip.replace(/\.$/, '') : tip, ghostSaved ? 'New ghost saved' : Ghost.notice].filter(Boolean).join(' · ')}</p>` : ''}
     <div class="cols"><div class="xray">${skeletonSVG()}</div>
     <div class="inj"><h4>DIAGNOSES (${injuries.length})</h4>${rows || '<p>No injuries recorded.</p>'}</div></div>
     </div></div>`;
@@ -1486,7 +1491,7 @@ function showReport() {
   const bestLabel = Wreck.active?'Event total':Circuit.terminal ? 'Tour total' : newBest ? 'New course best' : 'Course best';
   const actualBest = Circuit.terminal || Wreck.active ? Circuit.result.sum : best;
   const repeated = !Wreck.active && !Circuit.terminal && headlineScore === actualBest;
-  const status = [ghostNote, ghostSaved && 'New ghost saved'].filter(Boolean).join(' · ');
+  const status = [ghostNote, ghostSaved ? 'New ghost saved' : Ghost.notice].filter(Boolean).join(' · ');
   const payout = contract.bonus ? (courseFirst ? `Stunt payout +${fmt(contract.bonus[2])} · Total ${fmt(total)}` :
     repeated || best === baseTotal ? 'Includes stunt payout +' + fmt(contract.bonus[2]) : 'Course score ' + fmt(baseTotal)) : '';
   const when = RUN.admitted.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
@@ -1663,6 +1668,7 @@ const defaultQuality = coarsePointer.matches ? 'performance' : 'balanced';
 let savedSettings = {};
 try { savedSettings = JSON.parse(localStorage.getItem(settingsKey)) || {}; } catch {}
 const settings = {
+  bindings: Bindings.read(savedSettings.bindings),
   reactions: ['full','light','off'].includes(savedSettings.reactions)?savedSettings.reactions:'full',
   banter: ['off', 'reports', 'normal', 'mixed', 'extra'].includes(savedSettings.banter) ? savedSettings.banter : 'normal',
   quality: ['performance', 'balanced', 'high', 'stable','adaptive'].includes(savedSettings.quality) ? savedSettings.quality : defaultQuality,
@@ -1682,6 +1688,7 @@ const settings = {
 };
 let padSteer = 0, padForward = 0, padBrake = false, previousPad = [], padOwnsCharge = false;
 const pauseDialog = $('pause');
+Bindings.init();
 const isDriving = () => ['aim', 'rolling', 'ragdoll'].includes(G.state);
 function applySettings() {
   document.documentElement.classList.toggle('reduce-motion', settings.motion);
@@ -1805,7 +1812,7 @@ function openSettings(pane) {
   const booked=(typeof Studio!=='undefined'&&Studio.active)||(typeof Party!=='undefined'&&Party.active);
   $('pm-restart').hidden = booked || !!Circuit.overdrive;
   $('pm-tutorial').hidden = booked || !!Dispatch.active || LaneParty.active || !!Circuit.overdrive;
-  $('pm-restart').innerHTML = (LaneParty.active ? 'Restart this turn' : 'Restart run') + ' <small>R</small>';
+  $('pm-restart').innerHTML = (LaneParty.active ? 'Restart this turn' : 'Restart run') + ' <small>'+Bindings.label('KeyR')+'</small>';
   cancelInput(); quietBeds();
   pauseFromTitle = G.state === 'title';
   showPausePane(typeof pane === 'string' ? pane : pauseFromTitle ? 'settings' : 'main');
@@ -1964,9 +1971,27 @@ function showLayer(id, visible) {
 }
 // the course's challenges as one chip; the list, the stunt contract and the mutator note open from it
 let challengesOpen = false;
+let pinnedGoal = null;
+function arcadeSuggestion(goals, cleared) {
+  if (Tutorial.unseen && !Stats.runs()) return { name:'Learn to bail', action:'lesson' };
+  if (Tutorial.pendingSafety()) return { name:'Safety lesson', action:'lesson' };
+  const goal = goals.find(item=>!cleared.includes(item.id));
+  return goal ? { ...goal, action:'goal' } : { name:'Daily Shift', action:'daily' };
+}
+function startSuggestion(button) {
+  const goals = courseChallenges[activeCourse.id];
+  const next = arcadeSuggestion(goals,courseRecord(activeCourse.id).cleared);
+  if (button.dataset.next !== next.action) { updateCoursePicker(); return; }
+  if (next.action === 'lesson') { $('learnbtn').click(); return; }
+  if (next.action === 'daily') { Premiere.play('arcade', startDailyShift); return; }
+  pinnedGoal = next;
+  begin();
+}
 function challengesChipHTML(id, best) {
   const goals = courseChallenges[id], { cleared } = courseRecord(id), mut = Mutators.label();
-  return `<div class="chip-row"><button type="button" class="chip" data-chip="challenges" aria-expanded="${challengesOpen}" aria-controls="course-goals-list">${icon('trophy')}Challenges ${cleared.length}/${goals.length}</button>${best ? `<span class="course-best">Best${mut ? ` with ${mut}` : ''} ${fmt(best)}</span>` : ''}</div>
+  const next = arcadeSuggestion(goals, cleared);
+  return `<div class="chip-row"><button type="button" class="chip" data-chip="challenges" aria-expanded="${challengesOpen}" aria-controls="course-goals-list">${icon('trophy')}Challenges ${cleared.length}/${goals.length}</button>${best ? `<span class="course-best">Best${mut ? ` with ${mut}` : ''} ${fmt(best)}</span>` : ''}
+    <button type="button" class="next-up" data-next="${next.action}" title="${next.detail || next.name}"><span>Next up</span> <b>${next.name}</b><i aria-hidden="true">›</i></button></div>
     <div id="course-goals-list"${challengesOpen ? '' : ' hidden'}>${courseGoalsHTML(id)}${Contracts.previewHTML(id)}${!best && mut ? '<p class="course-best">Mutator runs keep their own best, challenges and ghost.</p>' : ''}</div>`;
 }
 function setChallengesOpen(open, focusChip = false) {
@@ -1976,7 +2001,11 @@ function setChallengesOpen(open, focusChip = false) {
   if (list) list.hidden = !open;
   if (focusChip) chip?.focus();
 }
-$('course-goals').addEventListener('click', event => { if (event.target.closest('.chip[data-chip="challenges"]')) setChallengesOpen(!challengesOpen); });
+$('course-goals').addEventListener('click', event => {
+  const next = event.target.closest('[data-next]');
+  if (next) startSuggestion(next);
+  else if (event.target.closest('.chip[data-chip="challenges"]')) setChallengesOpen(!challengesOpen);
+});
 // Escape inside the open list closes it and returns to the chip, before Escape would open Settings
 addEventListener('keydown', event => {
   if (event.code !== 'Escape' || !challengesOpen || !$('course-goals').contains(document.activeElement)) return;
@@ -2081,6 +2110,7 @@ $('course-picker').addEventListener('keydown', event => {
   cycleCourse(event.code === 'ArrowRight' ? 1 : -1).focus();
 });
 function openCoursePicker(focus = false) {
+  pinnedGoal = null;
   if(typeof Studio!=='undefined') Studio.leave();
   if(typeof Party!=='undefined') Party.leave();
   DoubleTake.leave?.();
@@ -2201,6 +2231,7 @@ function actionUp() {
   if (G.state === 'aim' && G.charging) { G.charging = false; launch(); }
 }
 addEventListener('keydown', e => {
+  if ($('setup-library')?.open) return;
   if ((typeof Studio!=='undefined'&&Studio.visible)||(typeof Party!=='undefined'&&Party.visible)||DoubleTake.menuOpen||Hall.visible || BadTV.visible || Dispatch.visible || G.splash || Scout.active || Circuit.open || StuntSchool.visible) return;
   if (Tutorial.blocking()) {
     if (e.code === 'Escape') { e.preventDefault(); $('tut-later')?.click(); }
@@ -2226,24 +2257,28 @@ addEventListener('keydown', e => {
     return;
   }
   const editing = e.target instanceof Element && e.target.matches('button,input,select,textarea,summary');
-  if (editing && (e.code === 'Space' || e.code.startsWith('Arrow'))) return;
-  if (isDriving() && e.code.startsWith('Arrow')) e.preventDefault();
+  if (editing && (e.target.matches('input,textarea,select') || e.code==='Space' || e.code.startsWith('Arrow'))) return;
+  const code = Bindings.code(e.code);
+  if (!code) { if (e.code==='Space' && isDriving()) e.preventDefault(); return; }
+  if (isDriving() && code.startsWith('Arrow')) e.preventDefault();
   G.padSeen = false;
   if (Dressing.key(e)) return;
-  if (!e.repeat && (e.code === 'ShiftLeft' || e.code === 'ShiftRight')) Rebound.press();
-  if (!e.repeat) Aftertouch.press(e.code);
-  G.keys[e.code] = true;
+  if (!e.repeat && (code === 'ShiftLeft' || code === 'ShiftRight')) Rebound.press();
+  if (!e.repeat) Aftertouch.press(code);
+  G.keys[code] = true;
   if (e.repeat) return;
-  if (e.code === 'Space') { e.preventDefault(); actionDown(); }
-  if (e.code === 'KeyR') {
+  if (code === 'Space') { e.preventDefault(); actionDown(); }
+  if (code === 'KeyR') {
     if (G.state === 'report') retryFromReport();
     else if (G.state !== 'title' && !Circuit.overdrive) startRun();
   }
 });
 addEventListener('keyup', e => {
-  const wasPressed = G.keys[e.code];
-  G.keys[e.code] = false;
-  if (e.code === 'Space' && wasPressed && !pauseDialog.open && !Replay.active) actionUp();
+  const code = Bindings.code(e.code);
+  if (!code) return;
+  const wasPressed = G.keys[code];
+  G.keys[code] = false;
+  if (code === 'Space' && wasPressed && !pauseDialog.open && !Replay.active) actionUp();
 });
 addEventListener('blur', () => {
   cancelInput();
@@ -2300,7 +2335,7 @@ function updateTouchControls() {
     return;
   }
   $('title-controls').innerHTML = coarsePointer.matches ? 'Hold <kbd>Charge</kbd>, then release. Tap <kbd>Bail</kbd> on orange. Hold it with an arrow to flip.' :
-    'Hold <kbd>Space</kbd> to charge. Release to roll. Press again on orange to bail. Hold with an arrow to flip.';
+    Bindings.text('Hold <kbd>Space</kbd> to charge. Release to roll. Press again on orange to bail. Hold with an arrow to flip.');
 }
 $('touch-report').onclick = () => {
   if (G.state === 'settle' && G.endT > 0.35 && !pauseDialog.open) G.reportPending = true;
@@ -2318,6 +2353,7 @@ function pollGamepad(dt) {
   }
   const pressed = pad.buttons.map(button => button.pressed);
   const just = i => pressed[i] && !previousPad[i];
+  if ($('setup-library')?.open) { Dressing.setupPad(just); previousPad=pressed; return; }
   if (!G.padSeen && pressed.some(Boolean)) {
     G.padSeen = true;
     // A display frame may poll the pad before the next 60 Hz simulation tick.

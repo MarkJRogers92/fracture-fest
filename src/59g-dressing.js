@@ -83,11 +83,12 @@ const Dressing = (() => {
     }
     return daily.get(key);
   }
-  let fixed = null;
+  let fixed = null, sharedLayout = null;
   function layout(id = activeCourse.id) {
     if(fixed?.id===id)return fixed.layout;
     const slots = slotsFor(id); if (!slots) return null;
     if (Daily.active && Daily.active.course === id) return dailyLayout(Daily.active.date, id);
+    if (sharedLayout?.id === id) return sharedLayout.layout;
     const l = layouts[id] ||= {};
     for (const s of slots) if (!PROPS_ORDER.includes(l[s.id])) l[s.id] = 'none';
     return l;
@@ -335,10 +336,12 @@ const Dressing = (() => {
   }
   function pickProp(step, slotIndex = selected) {
     const slots = slotsFor(activeCourse.id), l = layout(); if (!slots) return;
-    const slot = slots[slotIndex], i = PROPS_ORDER.indexOf(l[slot.id]);
-    l[slot.id] = PROPS_ORDER[(i + step + PROPS_ORDER.length) % PROPS_ORDER.length];
+    if (sharedLayout?.id === activeCourse.id) { layouts[activeCourse.id] = { ...l }; sharedLayout = null; }
+    const edit = layout();
+    const slot = slots[slotIndex], i = PROPS_ORDER.indexOf(edit[slot.id]);
+    edit[slot.id] = PROPS_ORDER[(i + step + PROPS_ORDER.length) % PROPS_ORDER.length];
     save(); apply(); focusUntil = performance.now() + FOCUS_MS;
-    if (AU.ctx) l[slot.id] === 'none' ? AU.tone('sine', 300, 200, 0.05, 0.1) : AU.tone('triangle', 440, 880, 0.07, 0.12);
+    if (AU.ctx) edit[slot.id] === 'none' ? AU.tone('sine', 300, 200, 0.05, 0.1) : AU.tone('triangle', 440, 880, 0.07, 0.12);
     start(); updateHudCourse(); Ghost.reset();
     draw(true);
   }
@@ -377,7 +380,7 @@ const Dressing = (() => {
     const slots = slotsFor(activeCourse.id), show = G.state === 'aim' && available() && slots;
     const l = show ? layout() : null;
     const hint = fixed ? 'challenge set' : Daily.active ? 'fixed for the shift' : G.padSeen ? 'LB / RB · d-pad' : coarsePointer.matches ? 'tap to change' : 'Tab · ↑ ↓';
-    const share = (!Daily.active && !fixed) ? `<div class="dp-share"><button type="button" data-share="copy">Copy setup</button><button type="button" data-share="load">Load setup</button></div><div class="dp-status" role="status"></div>` : '';
+    const share = (!Daily.active && !fixed) ? `<div class="dp-share"><button type="button" data-share="copy">Copy setup</button><button type="button" data-share="load">Load code</button></div><button type="button" class="dp-library" data-share="library">Setup library</button><div class="dp-status" role="status"></div>` : '';
     const html = !show ? '' : `<div class="dp-h">${Daily.active ? "TODAY'S SET" : 'SET DRESSING'}<small>${hint}</small></div>` + slots.map((s, i) =>
       `<button type="button" class="dp-slot" data-slot="${i}" aria-pressed="${i === selected}" data-prop="${l[s.id]}"><span>${i + 1} · ${s.name}</span><b>${NAMES[l[s.id]]}</b></button>`).join('') + share;
     if (html === shown && !force) return;
@@ -571,57 +574,203 @@ const Dressing = (() => {
     const l = layout(id);
     return `FFSET1:${id}:${slots.map(s => l[s.id] || 'none').join(',')}`;
   }
+  // FFSET1 carries props only. FFSET2 also carries the ride and unlocked rule changes.
+  function encodeFull(id = activeCourse.id, ride = Vehicles.current.id, mods = Mutators.active()) {
+    const slots = slotsFor(id);
+    if (!slots) return '';
+    const props = layout(id);
+    const ordered = Mutators.ORDER.filter(m => mods.includes(m));
+    return `FFSET2:${id}:${ride}:${ordered.join(',') || '-'}:${slots.map(s => props[s.id] || 'none').join(',')}`;
+  }
   function decode(code) {
-    const raw = String(code ?? '').trim();
-    const parts = raw.split(':');
-    if (parts.length !== 3 || parts[0] !== 'FFSET1') return { ok: false, reason: 'Invalid setup code format.' };
-    const [, course, list] = parts;
-    const slots = slotsFor(course);
+    const parts = String(code ?? '').trim().split(':');
+    const v2 = parts[0] === 'FFSET2';
+    if ((!v2 && parts[0] !== 'FFSET1') || parts.length !== (v2 ? 5 : 3)) return { ok: false, reason: 'Invalid setup code format.' };
+    const course = parts[1], slots = slotsFor(course);
     if (!slots) return { ok: false, reason: 'Unknown course in setup code.' };
-    const props = list.split(',');
+    const props = parts[v2 ? 4 : 2].split(',');
     if (props.length !== slots.length || props.some(p => !PROPS_ORDER.includes(p))) return { ok: false, reason: 'Invalid prop in setup code.' };
     const out = {};
     slots.forEach((s, i) => { out[s.id] = props[i]; });
-    return { ok: true, course, layout: out };
+    if (!v2) return { ok: true, course, layout: out };
+    const ride = parts[2], mods = parts[3] === '-' ? [] : parts[3].split(',');
+    if (!Vehicles.list().some(r => r.id === ride) || (COURSES[course].ride && COURSES[course].ride !== ride))
+      return { ok: false, reason: 'Invalid ride for this course.' };
+    if (new Set(mods).size !== mods.length || mods.some(m => !Object.hasOwn(Mutators.LIST, m)))
+      return { ok: false, reason: 'Invalid mutator in setup code.' };
+    return { ok: true, course, layout: out, ride, mods: Mutators.ORDER.filter(m => mods.includes(m)) };
   }
   function feedback(message) {
     const status = panel.querySelector('.dp-status');
     if (status) status.textContent = message;
   }
+  // Shared setups never override fixed rules, locked rides, or locked mutators.
+  function setupAllowed(fromLink = false) {
+    return (G.state === 'aim' || (fromLink && G.state === 'title')) && !G.charging &&
+      !isSafety() && !Daily.active && !Career.active && !Career.viewing && !Iron.active &&
+      !Tutorial.active && !Circuit.active && !fixed &&
+      !(typeof Studio !== 'undefined' && Studio.active) &&
+      !(typeof Party !== 'undefined' && Party.active) &&
+      !(typeof LaneParty !== 'undefined' && LaneParty.active) &&
+      !(typeof Dispatch !== 'undefined' && Dispatch.active) &&
+      !(typeof Drill !== 'undefined' && Drill.active);
+  }
   function loadSetup(code, fromLink = false) {
     const res = decode(code);
-    if (!res.ok) { feedback(res.reason); return; }
-    layouts[res.course] = res.layout;
-    if (!fromLink) save();
+    if (!res.ok) { feedback(res.reason); return res; }
+    if (!setupAllowed(fromLink)) return { ok: false, reason: 'Setups are available in free Crash Arcade.' };
+    if (res.ride && Vehicles.locked(res.ride, Unlocks.stars(), false))
+      return { ok: false, reason: 'This ride is still locked.' };
+    if (res.mods?.some(m => Mutators.locked(m))) return { ok: false, reason: 'This setup uses a locked mutator.' };
+    if (res.mods && !Mutators.set(res.mods, !fromLink)) return { ok: false, reason: 'These rules cannot be changed right now.' };
+    if (fromLink) sharedLayout = { id: res.course, layout: res.layout };
+    else { sharedLayout = null; layouts[res.course] = res.layout; save(); }
     selected = 0;
-    if (res.course !== activeCourse.id) {
-      chooseCourse(res.course, true, false);
-      // Re-seed the run and rebuild venue-specific goals, spawns and replay data.
-      if (G.state === 'aim') startRun();
-    } else {
-      apply(true);
-      if (G.state === 'aim') start();
-      updateHudCourse(); Ghost.reset();
-    }
+    chooseCourse(res.course, true, false);
+    if (res.ride) chooseRide(res.ride, !fromLink);
+    // Rebuild from the complete setup, even when the course and ride did not change.
+    if (G.state === 'aim') startRun();
+    else { buildPhysics(); positionIdleRider(); apply(true); Ghost.reset(); updateHudCourse(); }
     draw(true);
     feedback('Setup loaded');
+    return res;
+  }
+
+  // Named setups are small codes, kept separately from the active layout.
+  const LIBRARY = 'ff-setups-v1', MAX_SETUPS = 12;
+  let dialog = null;
+  function readLibrary() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(LIBRARY) || '[]');
+      return Array.isArray(raw) ? raw.filter(e => e && typeof e.name === 'string' && e.name.length <= 36 &&
+        typeof e.code === 'string' && decode(e.code).ok).slice(0, MAX_SETUPS) : [];
+    } catch { return []; }
+  }
+  function writeLibrary(items) {
+    try { localStorage.setItem(LIBRARY, JSON.stringify(items)); return true; }
+    catch { return false; }
+  }
+  function libraryDialog() {
+    if (dialog) return dialog;
+    dialog = document.createElement('dialog');
+    dialog.id = 'setup-library';
+    dialog.setAttribute('aria-labelledby', 'setup-library-title');
+    dialog.innerHTML = `<div class="sl-heading"><div><small>SET DRESSING</small><h2 id="setup-library-title">Setup library</h2></div>
+      <button type="button" data-sl="close" aria-label="Close setup library">×</button></div>
+      <p>Save your course, ride, rules and props together.</p>
+      <div class="sl-save"><label for="setup-name">Setup name</label><input id="setup-name" maxlength="36" placeholder="e.g. Plaza spring run">
+      <button type="button" data-sl="save">Save current setup</button></div>
+      <div class="sl-list" aria-label="Saved setups"></div>
+      <details class="sl-share"><summary>Share or import</summary>
+        <label for="setup-code">Setup code or link</label><textarea id="setup-code" rows="2" maxlength="512" spellcheck="false"></textarea>
+        <div><button type="button" data-sl="code">Copy code</button><button type="button" data-sl="link">Copy link</button>
+        <button type="button" data-sl="load">Load code</button></div>
+      </details><p class="sl-status" role="status"></p>`;
+    document.body.append(dialog);
+    const name = dialog.querySelector('#setup-name'), code = dialog.querySelector('#setup-code');
+    const list = dialog.querySelector('.sl-list'), status = dialog.querySelector('.sl-status');
+    const say = msg => { status.textContent = msg; };
+    function render() {
+      const items = readLibrary();
+      list.replaceChildren();
+      if (!items.length) { const p = document.createElement('p'); p.textContent = 'No saved setups yet.'; list.append(p); }
+      for (const item of items) {
+        const row = document.createElement('div'), text = document.createElement('span');
+        text.textContent = item.name;
+        row.append(text);
+        for (const [action, label] of [['use', 'Load'], ['delete', 'Delete']]) {
+          const button = document.createElement('button'); button.type = 'button'; button.textContent = label;
+          button.setAttribute('aria-label', label + ' ' + item.name);
+          button.onclick = () => {
+            if (action === 'use') {
+              const result = loadSetup(item.code);
+              if (!result.ok) say(result.reason); else { dialog.close(); feedback('Setup loaded'); }
+            } else if (writeLibrary(readLibrary().filter(e => e.name !== item.name))) { render(); say('Setup deleted.'); }
+            else say('Storage is unavailable.');
+          };
+          row.append(button);
+        }
+        list.append(row);
+      }
+    }
+    dialog.addEventListener('keydown', e => e.stopPropagation());
+    dialog.addEventListener('keyup', e => e.stopPropagation());
+    dialog.addEventListener('click', async e => {
+      const action = e.target.closest('[data-sl]')?.dataset.sl;
+      if (!action) return;
+      if (action === 'close') { dialog.close(); return; }
+      if (action === 'save') {
+        const label = name.value.trim().replace(/[\u0000-\u001f\u007f]/g, '');
+        if (!label) { say('Enter a setup name.'); name.focus(); return; }
+        const items = readLibrary(), existing = items.findIndex(e => e.name === label);
+        if (existing < 0 && items.length >= MAX_SETUPS) { say('Delete a setup to make room.'); return; }
+        const item = { name: label, code: encodeFull() };
+        if (existing < 0) items.push(item); else items[existing] = item;
+        if (!writeLibrary(items)) { say('Storage is unavailable.'); return; }
+        name.value = ''; render(); say('Setup saved.'); return;
+      }
+      if (action === 'load') {
+        let value = code.value.trim();
+        try { if (/^https?:\/\//i.test(value)) value = new URL(value).searchParams.get('setup') || ''; } catch { value = ''; }
+        const result = loadSetup(value);
+        if (!result.ok) say(result.reason); else { dialog.close(); feedback('Setup loaded'); }
+        return;
+      }
+      if (action === 'code' || action === 'link') {
+        let value = encodeFull();
+        if (action === 'link') {
+          if (!/^https?:$/.test(location.protocol)) { say('Use Copy code in the offline game.'); return; }
+          const url = new URL(location.href); url.search = ''; url.hash = ''; url.searchParams.set('setup', value); value = url.href;
+        }
+        code.value = value; code.focus(); code.select();
+        try { await navigator.clipboard.writeText(value); say(action === 'link' ? 'Link copied.' : 'Code copied.'); }
+        catch { say('Copy the selected text to share it.'); }
+      }
+    });
+    dialog.addEventListener('close', () => { panel.querySelector('[data-share="library"]')?.focus({ preventScroll: true }); });
+    dialog.renderSetups = () => { name.value = ''; code.value = ''; say(''); render(); };
+    return dialog;
+  }
+  function setupPad(just) {
+    if (!dialog?.open) return false;
+    if (just(1)) { dialog.close(); return true; }
+    const focusable = [...dialog.querySelectorAll('button, input, textarea, summary')].filter(e => !e.disabled && e.getClientRects().length);
+    const i = focusable.indexOf(document.activeElement);
+    if (just(12) || just(14)) focusable[(i - 1 + focusable.length) % focusable.length]?.focus();
+    else if (just(13) || just(15)) focusable[(i + 1) % focusable.length]?.focus();
+    else if (just(0)) document.activeElement?.click();
+    return true;
   }
   panel.addEventListener('click', async e => {
-    const shareBtn = e.target.closest?.('[data-share]');
-    if (!shareBtn || !canChoose()) return;
+    const shareBtn = e.target.closest?.('[data-share]'); if (!shareBtn || !canChoose()) return;
+    if (shareBtn.dataset.share === 'library') {
+      const d = libraryDialog(); d.renderSetups(); d.showModal(); d.querySelector('#setup-name').focus(); return;
+    }
     if (shareBtn.dataset.share === 'copy') {
-      const code = encode();
+      const code = encodeFull();
       try { await navigator.clipboard.writeText(code); feedback('Setup code copied'); }
-      catch { prompt('Copy Set Dressing code', code); }
+      catch { prompt('Copy setup code', code); }
     } else {
-      const code = prompt('Paste a Set Dressing code (FFSET1:…)');
-      if (code && canChoose()) loadSetup(code);
+      const code = prompt('Paste a setup code (FFSET1 or FFSET2)');
+      if (code && canChoose()) {
+        let value = code.trim();
+        try { if (/^https?:\/\//i.test(value)) value = new URL(value).searchParams.get('setup') || ''; } catch { value = ''; }
+        const result = loadSetup(value); if (!result.ok) feedback(result.reason);
+      }
     }
     canvas.focus({ preventScroll: true });
   });
   function openShared() {
     const code = new URLSearchParams(location.search).get('setup');
-    if (code && !location.hash && !isSafety() && !Career.viewing) loadSetup(code, true);
+    if (!code || location.hash) return;
+    const result = loadSetup(code, true);
+    if (result.ok) return;
+    const notice = document.createElement('div');
+    notice.id = 'setup-link-notice'; notice.setAttribute('role', 'status');
+    const label = document.createElement('span'); label.textContent = result.reason;
+    const close = document.createElement('button'); close.type = 'button'; close.textContent = 'Dismiss';
+    close.onclick = () => notice.remove();
+    notice.append(label, close); document.body.append(notice);
   }
 
   install('plaza');
@@ -630,7 +779,7 @@ const Dressing = (() => {
       markerSets.delete(id);
       for (let i = entries.length - 1; i >= 0; i--) if (entries[i].course === id) entries.splice(i, 1);
     },
-    DAILY_PROPS, encode, decode, openShared, name: prop => NAMES[prop],
+    DAILY_PROPS, encode, encodeFull, decode, loadSetup, setupPad, openShared, name: prop => NAMES[prop],
     describe, dailyLayout,fixSet(value){fixed=value;},
     SLOTS, PROPS: PROPS_ORDER, available, dressed, suffix, layout, view, wants, attach, apply, start, hit, update, key, pad, draw, reportRows,
     pickSlot, pickProp, get selected() { return selected; }, entries, get markers() { return markersFor(activeCourse.id); }, ensure,
