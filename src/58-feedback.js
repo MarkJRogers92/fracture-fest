@@ -58,6 +58,18 @@ const Feedback = (() => {
     return 'prop';
   }
 
+  // Keep sound separate from the particle profile. A suitcase and a wooden
+  // bench share the same prop flecks but should never make the same sound.
+  function impactMaterial(s) {
+    if(s.glass || s.name==='Windshield') return 'glass';
+    if(s.water || s.name==='Wet floor') return 'water';
+    if(s.metal) return 'metal';
+    if(s.brush || /foam|suitcase|padding|mattress/i.test(s.name)) return 'cloth';
+    if(/cardboard|case file/i.test(s.name)) return 'paper';
+    if(/bench|wood|pallet|food court table|bookcase|crate/i.test(s.name)) return 'wood';
+    if(/tile|marble/i.test(s.name)) return 'tile';
+  }
+
   function playImpact(effect, time = null) {
     if (!ImpactSound.hit(effect, time)) return;
     const { kind, speed, tier = 0 } = effect;
@@ -128,8 +140,8 @@ const Feedback = (() => {
   }
 
   function impact(point, direction, surface, speed, time, braced, tier = 0, part = '') {
-    const kind = kindOf(surface, braced);
-    if (speed >= 2.3) playImpact({ kind, speed, tier, position: point, direction }, time);
+    const kind = kindOf(surface, braced), material = braced ? kind : impactMaterial(surface);
+    if (speed >= 2.3) playImpact({ kind, material, speed, tier, position: point, direction }, time);
     const exposedSkin = part === 'head' || part === 'forearmL' || part === 'forearmR';
     const canAccent = !braced && !surface.grass && speed >= 7.5 && time - lastAccent > 0.24 &&
       (tier >= 4 || (tier >= 3 && exposedSkin && speed > 9.8 && kind === 'masonry'));
@@ -159,7 +171,7 @@ const Feedback = (() => {
         color: new THREE.Color(profile.color).multiplyScalar(profile.glow * (0.64 + random() * 0.60)),
       };
     });
-    const effect = { kind, speed, tier, origin, pieces, position: point.clone(), direction: direction.clone(),
+    const effect = { kind, material, speed, tier, origin, pieces, position: point.clone(), direction: direction.clone(),
       accent: canAccent ? accentFor(point, direction, surface, kind, speed, tier, part, random) : null };
     liveEffects.push({ time: clock, effect });
     if (liveEffects.length > 32) liveEffects.shift();

@@ -1,4 +1,4 @@
-// ================= RIDES (shopping cart, wheelchair, kids' wagon, office chair, hospital gurney) =================
+// ================= RIDES (shopping cart, wheelchair, kids' wagon, office chair, hospital gurney, mobility scooter) =================
 // The shopping cart is built in 30-rider.js. The wheelchair shares the same physics body, injury
 // pipeline, replay and report; it swaps the visuals inside cartGroup, the colliders, the seat pose
 // and the handling numbers below.
@@ -238,6 +238,86 @@ const Vehicles = (() => {
     ];
   }
 
+  // ---------- mobility scooter: three-wheel chassis and a powered tiller ----------
+  const SCOOT_R = 0.145, SCOOT_REAR = -0.47, SCOOT_FRONT = 0.68;
+  const scooter = new THREE.Group(); scooter.visible = false; cartGroup.add(scooter);
+  const tiller = new THREE.Group(), scooterWheels = [];
+  tiller.position.z = SCOOT_FRONT; scooter.add(tiller);
+  {
+    const shell = std(0x267b91, 0.29, 0.46), stripe = std(0xffbd42, 0.4, 0.23);
+    const steel = std(0xb7c5cb, 0.28, 0.91), rubber = std(0x191e24, 0.83);
+    const seat = std(0x283340, 0.86), lamps = new THREE.MeshStandardMaterial({
+      color: 0xffe3a2, emissive: 0xffb84a, emissiveIntensity: 0.4, roughness: 0.32
+    });
+    scooter.userData.paint = { frame: shell, accent: stripe, stock: [[0x267b91,0.29,0.46],[0xffbd42,0.4,0.23]] };
+    // Battery pack, running boards, step-through footwell and padded swivel seat.
+    scooter.add(box(0.49,0.18,1.11,0.055,shell,0,0.23,0.08));
+    scooter.add(box(0.53,0.035,1.10,0.018,rubber,0,0.337,0.08));
+    for (let i=0;i<10;i++) scooter.add(box(0.43,0.009,0.018,0.004,steel,0,0.359,-0.36+i*0.1));
+    for (const side of [-1,1]) {
+      scooter.add(box(0.015,0.04,0.92,0.006,stripe,side*0.25,0.25,0.06));
+      scooter.add(box(0.08,0.11,0.39,0.035,shell,side*0.23,0.245,SCOOT_REAR));
+    }
+    scooter.add(tubeMesh([[V3(0,0.32,-0.24),V3(0,0.53,-0.24),0.045]],steel));
+    scooter.add(box(0.46,0.10,0.41,0.045,seat,0,0.565,-0.25));
+    const back=box(0.43,0.34,0.09,0.042,seat,0,0.78,-0.445);
+    back.rotation.x=-0.12; scooter.add(back);
+    for (const side of [-1,1]) {
+      scooter.add(tubeMesh([[V3(side*0.21,0.52,-0.34),V3(side*0.25,0.71,-0.32),0.014]],steel));
+      scooter.add(box(0.06,0.04,0.26,0.017,rubber,side*0.25,0.73,-0.23));
+    }
+    // Steering column and handlebars rotate around the front axle.
+    tiller.add(tubeMesh([
+      [V3(0,0.16,0),V3(0,0.4,-0.05),0.035],
+      [V3(0,0.4,-0.05),V3(0,0.94,-0.26),0.028],
+      [V3(-0.27,0.97,-0.25),V3(0.27,0.97,-0.25),0.018]
+    ],steel));
+    const dash=box(0.20,0.085,0.14,0.03,shell,0,0.94,-0.25);
+    dash.rotation.x=-0.16; tiller.add(dash);
+    tiller.add(box(0.095,0.008,0.058,0.004,lamps,0,0.988,-0.25));
+    for (const side of [-1,1]) {
+      tiller.add(box(0.105,0.048,0.052,0.018,rubber,side*0.255,0.97,-0.25));
+      tiller.add(tubeMesh([[V3(side*0.235,0.97,-0.24),V3(side*0.29,0.94,-0.19),0.008]],steel));
+    }
+    // A wire shopping basket with open sides and a front headlamp.
+    const basket=[];
+    for (const y of [0.59,0.67,0.76]) {
+      const x=0.16+(y-0.59)*0.13, a=0.07, b=0.27;
+      basket.push([V3(-x,y,a),V3(x,y,a),0.006],[V3(x,y,a),V3(x,y,b),0.006],
+        [V3(x,y,b),V3(-x,y,b),0.006],[V3(-x,y,b),V3(-x,y,a),0.006]);
+    }
+    for (let j=0;j<=5;j++) {
+      const x=-0.16+j*0.064;
+      basket.push([V3(x,0.59,0.07),V3(x*1.13,0.76,0.07),0.004],
+        [V3(x,0.59,0.27),V3(x*1.13,0.76,0.27),0.004]);
+    }
+    for (const side of [-1,1]) for (let j=1;j<4;j++)
+      basket.push([V3(side*0.16,0.59,0.07+j*0.05),V3(side*0.18,0.76,0.07+j*0.05),0.004]);
+    tiller.add(tubeMesh(basket,steel,0.006,6));
+    tiller.add(box(0.16,0.095,0.065,0.028,lamps,0,0.49,0.055));
+    const front=wheelGroup(SCOOT_R,0.068,rubber,steel);
+    front.position.set(0,SCOOT_R,0); tiller.add(front); scooterWheels.push(front);
+    for (const side of [-1,1]) {
+      const wheel=wheelGroup(SCOOT_R,0.07,rubber,steel);
+      wheel.position.set(side*0.22,SCOOT_R,SCOOT_REAR);
+      scooter.add(wheel); scooterWheels.push(wheel);
+    }
+  }
+  const scooterSeat={ ...chairSeat,
+    pelvis:qE(-0.08,0,0), chest:qE(-0.18,0,0), head:qE(0.08,0,0),
+    upperArmL:qE(-1.02,0,0.15), forearmL:qE(-1.38,0,-0.12),
+    upperArmR:qE(-1.02,0,-0.15), forearmR:qE(-1.38,0,0.12),
+    thighL:qE(-1.80,0,0.06), shinL:qE(-0.95,0,0.02), footL:qE(0,0,0),
+    thighR:qE(-1.80,0,-0.06), shinR:qE(-0.95,0,-0.02), footR:qE(0,0,0)
+  };
+  function scooterColliders() {
+    const wheel=(x,z)=>[RAPIER.ColliderDesc.ball(SCOOT_R).setTranslation(x,SCOOT_R,z),1];
+    return [wheel(-0.22,SCOOT_REAR),wheel(0.22,SCOOT_REAR),wheel(0,SCOOT_FRONT),
+      [RAPIER.ColliderDesc.cuboid(0.245,0.09,0.555).setTranslation(0,0.23,0.08),9],
+      [RAPIER.ColliderDesc.cuboid(0.23,0.05,0.20).setTranslation(0,0.565,-0.25),2],
+      [RAPIER.ColliderDesc.cuboid(0.215,0.17,0.045).setTranslation(0,0.78,-0.445),1]];
+  }
+
   // ---------- definitions ----------
   // steer: multiplier on the existing sideways lean impulse. yaw: extra turning torque (N·m) so the
   // chair pivots like a real wheelchair. grip: how fast its big wheels cancel sideways sliding (per
@@ -258,6 +338,9 @@ const Vehicles = (() => {
     gurney: { id: 'gurney', name: 'Hospital gurney', label: 'Gurney', noun: 'gurney', tagline: 'Hospital gurney. Discharged at speed.', stars: 12, arcadeOnly: true,
       speed: 0.92, steer: 0.7, yaw: 0.9, grip: 5, angularDamping: 0.25, huckSpin: 1.5, huckLiftScale: 1.25, rider: gurneyRider, seat: gurneySeat, show: [gurneyRide], colliders: gurneyColliders,
       wheels: gurneyWheels.map(obj => ({ obj, r: GURNEY_R })) },
+    scooter: { id: 'scooter', name: 'Mobility scooter', label: 'Scooter', noun: 'scooter', tagline: 'Electric mobility scooter. Full charge, poor judgment.', stars: 0, arcadeOnly: true,
+      speed: 1.02, steer: 1.18, yaw: 1.3, grip: 5.5, angularDamping: 0.12, huckSpin: 2.0, rider: V3(0,0.675,-0.24), seat: scooterSeat, show: [scooter], colliders: scooterColliders,
+      wheels: scooterWheels.map(obj=>({obj,r:SCOOT_R})) },
   };
   // false when the ride can be used now; otherwise why not: 'stars' (not enough Arcade stars) or 'safety' (Arcade only)
   function locked(id, stars, safety) {
@@ -314,6 +397,8 @@ const Vehicles = (() => {
   // Contact points in ride space. The wagon's grip follows the pivot, even
   // while changing direction. These never touch the seat's physical pose.
   function handhold(side, out) {
+    if (current.id === 'scooter') return out.set(side*0.255,0.97,-0.25)
+      .applyQuaternion(tiller.quaternion).add(tiller.position);
     if (current.id === 'gurney') return out.set(side * .32, DECK + .076, -.155);
     if (current.id === 'wheelchair') return out.set(side * .255, .737, .094);
     if (current.id === 'wagon') return out.set(side * .067, .5, -.36)
@@ -322,12 +407,17 @@ const Vehicles = (() => {
   }
   function resetMotion() {
     swivel = swivelV = 0;
-    officeSeat.rotation.y = wagonHandle.rotation.y = 0;
+    officeSeat.rotation.y = wagonHandle.rotation.y = tiller.rotation.y = 0;
   }
-  const pivot = () => current.id === 'wagon' ? wagonHandle : current.id === 'chair' ? officeSeat : null;
+  const pivot = () => current.id === 'wagon' ? wagonHandle : current.id === 'chair' ? officeSeat : current.id === 'scooter' ? tiller : null;
   // Visual life on the move: the wagon's handle swings into the turn, the office chair's seat swivels after it.
   let swivel = 0, swivelV = 0;
   function animate(h) {
+    if (current.id === 'scooter') {
+      const yaw = G.state === 'rolling' ? cartBody.angvel().y : 0;
+      tiller.rotation.y += (clamp(yaw*0.22,-0.5,0.5)-tiller.rotation.y)*Math.min(1,h*7);
+      return;
+    }
     if (current.id !== 'wagon' && current.id !== 'chair') return;
     const yawRate = G.state === 'rolling' ? cartBody.angvel().y : 0;
     if (current.id === 'wagon') wagonHandle.rotation.y += (clamp(yawRate * 0.35, -0.5, 0.5) - wagonHandle.rotation.y) * Math.min(1, h * 6);
@@ -350,7 +440,7 @@ const Vehicles = (() => {
 
   apply();
   // a sun rim on every ride's paint, and an outline on its chunky painted parts (seat, tub, mattress), not the thin tubes
-  for (const ride of [chair, wagon, office, gurneyRide]) {
+  for (const ride of [chair, wagon, office, gurneyRide, scooter]) {
     const { frame, accent } = ride.userData.paint;
     Look.shadeGroup(ride, [frame]);   // the frame darkens toward the wheels, as the cart's does
     Look.rim(frame); Look.rim(accent);
@@ -360,6 +450,7 @@ const Vehicles = (() => {
   }
   // Use the same Load control as Style, except in the scored Stunt challenges.
   const moves = {
+    scooter: ['ELECTRIC SURGE', 'battery boost', '#77e6fa', 800],
     cart: ['CART TORPEDO', 'empty cart launched', '#ffda53', 750],
     wheelchair: ['WHEELIE TURBO', 'extra ramp lift', '#85ffce', 750],
     chair: ['SWIVEL HELICOPTER', '360° launch spin', '#ffab90', 850],
@@ -369,7 +460,7 @@ const Vehicles = (() => {
   const canLoad = () => RUN.style && !RUN.rideMove && !Circuit.stunt && !Dispatch.active;
   function signatureHint() {
     if (!canLoad()) return 'to load a trick';
-    const action = current.id === 'gurney' ? 'to ram' : current.id === 'wagon' ? '+ side bail' : '+ bail';
+    const action = current.id === 'scooter' ? 'to boost' : current.id === 'gurney' ? 'to ram' : current.id === 'wagon' ? '+ side bail' : '+ bail';
     return action + ' · ' + moves[current.id][0];
   }
   function creditMove() {
@@ -382,6 +473,13 @@ const Vehicles = (() => {
     if (G.state !== 'rolling' || !G.riderAttached || G.bailQueued || !canLoad() || !brakeInput()) return;
     if (current.id === 'chair') {
       cartBody.applyTorqueImpulse({ x: 0, y: 18 * h, z: 0 }, true);
+    } else if (current.id === 'scooter') {
+      const v = cartBody.linvel();
+      if (Math.hypot(v.x,v.z)<2.8) return;
+      const f = cartBody.mass()*3.6;
+      cartBody.applyImpulse({x:Math.sin(G.aimYaw)*f,y:0.15*cartBody.mass(),z:Math.cos(G.aimYaw)*f},true);
+      creditMove();
+      if (AU.ctx) AU.tone('triangle',220,880,0.19,0.2);
     } else if (current.id === 'gurney') {
       const v = cartBody.linvel();
       if (Math.hypot(v.x, v.z) < 3.5) return;

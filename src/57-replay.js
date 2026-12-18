@@ -5,9 +5,22 @@ const Replay = (() => {
   const gradeKeys = ['uTime', 'uXray', 'uFlash', 'uAber', 'uRadial', 'uSat', 'uSlow', 'uSpeedLines'];
   const motionKeys = new Set(['uFlash', 'uAber', 'uRadial', 'uSpeedLines']);
   const bestRuns = new Map();
+  // A full replay holds live mesh references. Release it with its venue
+  // and bound the number of alternate ride and set combinations retained.
+  function retire(course) {
+    for (const [k,run] of bestRuns) if (run.course===course) bestRuns.delete(k);
+  }
+  function rememberBest(run) {
+    const old = bestRuns.get(run.key);
+    if (!old && run.safety && run.total<=0) return;
+    bestRuns.delete(run.key);
+    bestRuns.set(run.key,old && old.total>=run.total ? old : run);
+    if (bestRuns.size>8) bestRuns.delete(bestRuns.keys().next().value);
+  }
   const nextRotation = new THREE.Quaternion();
   const scratchTarget = V3(), nextTarget = V3(), clipRider = V3();
   const wideOffset = V3(6.7, 3.6, 4.5);
+  let practiceSound = null;
   let recording = null, latest = null, playback = null, controls = null;
   let tvGraphics = true;
 
@@ -34,7 +47,8 @@ const Replay = (() => {
     });
     const air = typeof Aerial === 'undefined' ? null : Aerial.read();
     return {
-      time, sim: G.simT, transforms, marks, face: currentFace, acting: RiderMotion.acting.toArray(), fov: camera.fov, wheelPhase: cartGroup.userData.wheelPhase,
+      time, sim: G.simT, transforms, marks, face: currentFace, acting: RiderMotion.acting.toArray(),
+      expression: MeshyRider.active ? MeshyRider.facialPose.slice() : null, fov: camera.fov, wheelPhase: cartGroup.userData.wheelPhase,
       pivot: Vehicles.pivot()?.rotation.y,
       tripTime: RUN.trip?.t, seaTime: activeCourse.id === 'cruise' ? Backdrop.seaTime : undefined,
       target: G.cam.tgt.toArray(), grade: gradeKeys.map(key => grade.uniforms[key].value), impactUV: grade.uniforms.uImpactUV.value.toArray(),
@@ -49,12 +63,19 @@ const Replay = (() => {
 
   function reset() {
     if (playback) close();
-    recording = null;
+    recording = practiceSound = null;
     latest = null;
   }
 
   // Real elapsed time is recorded, so slow motion and hit-stop play back at their original timing.
   function record(dt) {
+    const glass = activeCourse.id === 'mall' ? Glass.sprays : activeCourse.id === 'airport' ? Airport.glass.sprays : null;
+    if (Retake.practice) {
+      practiceSound ??= {time:0};
+      practiceSound.time += dt;
+      ImpactSound.record(practiceSound, G.simT, Destruction.events, glass);
+      return;
+    }
     recording ??= {
       course: activeCourse.id, safety: isSafety(), key: JSON.stringify([activeCourse.id, isSafety(), LaneParty.active ? 'lane-party' : (typeof Party!=='undefined'&&Party.active)?'party':(typeof Studio!=='undefined'&&Studio.active)?'studio':Circuit.variant || Circuit.terminal, Vehicles.current.id, Mutators.suffix() + Dressing.suffix() + (RUN.odKit?.bogo ? ':bogo' : '') + (RUN.odKit?.timeshare ? ':twins' : '') + (RUN.odKit?.violation ? ':hazards' : '')]),
       heading: G.aimYaw, time: 0, nodes: objects(), frames: [], impacts: [], peak: null, pendingHit: null, tricks: [],
@@ -62,7 +83,7 @@ const Replay = (() => {
     };
     const run = recording;
     run.time += dt;
-    ImpactSound.record(run, G.simT, Destruction.events, activeCourse.id === 'mall' ? Glass.sprays : activeCourse.id === 'airport' ? Airport.glass.sprays : null);
+    ImpactSound.record(run, G.simT, Destruction.events, glass);
     // Remember the best scoring roll once, at payout. A later charge can
     // replace RUN.aftertouch.roll before the recording ends.
     const roll = RUN.aftertouch?.roll;
@@ -144,8 +165,7 @@ const Replay = (() => {
     BadTV.take(run);
     delete run.nodes;
     latest = run;
-    const key = run.key;
-    if ((!isSafety() || total > 0) && (!bestRuns.has(key) || total > bestRuns.get(key).total)) bestRuns.set(key, run);
+    rememberBest(run);
   }
 
   function paintBone(material, tier, isRib) {
@@ -270,7 +290,11 @@ const Replay = (() => {
     const xray = grade.uniforms.uXray.value;
     setXray(xray > 0.35);
     animateExpression(playback.sim);
-    MeshyRider.sync();
+    const pose = MeshyRider.facialPose;
+    if (a.expression && b.expression) {
+      for (let i=0; i<pose.length; i++) pose[i]=mix(a.expression[i],b.expression[i]);
+    }
+    MeshyRider.sync(undefined,pose);
     const hot = xray * (8 + 2 * Math.sin(grade.uniforms.uTime.value * 10));
     for (const material of Object.values(boneMats)) material.emissiveIntensity = material.userData.broken ? hot : xray * 3.4;
     for (const mesh of playback.ribs) mesh.material.emissiveIntensity = mesh.material.userData.broken ? hot : xray * 3.4;
@@ -800,7 +824,7 @@ const Replay = (() => {
     controls ??= createControls();
     $('replay-camera').value = playback.wide ? 'wide' : 'director';
     $('replay-speed').value = String(playback.speed);
-    $('replay-best').hidden = bestRuns.get(latest.key) === latest;
+    $('replay-best').hidden = !bestRuns.has(latest.key) || bestRuns.get(latest.key) === latest;
     $('replay-highlight').hidden = !latest.peak && !latest.injuries.length;
     controls.hidden = false;
     select(latest, mode === 'trick' && latest.bestTrick ? 'trick' : mode === 'bail' && latest.bail?.release != null ? 'bail' : 'full');
@@ -1357,6 +1381,7 @@ const Replay = (() => {
     orbit, get orbiting() { return !!(playback?.manualView || playback?.editing) && !clip; },
     get active() { return Boolean(playback); },
     get sim() { return playback?.sim ?? null; },
+    retire, get cachedBests(){return bestRuns.size;},
     get tripTime() { return playback?.tripTime; },
     get riderAttached() { return playback ? playback.attached !== false : G.riderAttached; },
     get playing() { return Boolean(playback?.playing); },

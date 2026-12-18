@@ -532,7 +532,7 @@ const Outfits = (() => {
   };
   // where each upright ride puts the back props, in chest space, so they clear its handle or backrest; the gurney
   // lays the rider down, and the props are rebuilt for that
-  const RIDE_BACK = { cart: { y: 0.05, z: 0 }, wheelchair: { y: 0.03, z: 0 }, wagon: { y: 0, z: 0 }, chair: { y: 0.08, z: -0.05 }, gurney: { supine: true } };
+  const RIDE_BACK = { cart: { y: 0.05, z: 0 }, wheelchair: { y: 0.03, z: 0 }, wagon: { y: 0, z: 0 }, chair: { y: 0.08, z: -0.05 }, gurney: { supine: true }, scooter: { y: .09, z: -.075 } };
   const SUPINE_TILT = 1.3;   // the gurney seat's chest pitch (36-vehicles.js gurneySeat): undone so props stand in the ride's frame
 
   // ---------- build ----------

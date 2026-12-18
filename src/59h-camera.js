@@ -11,7 +11,9 @@ function cameraObstacles(withCart) {
   for (const child of courseGroup.children) {
     if (child.visible && child.name !== 'backdrop' && !child.userData.seeThrough) _settleScene.push(child);
   }
-  if (withCart) _settleScene.push(cartGroup);
+  // The five parked rides stay in the group but never block a camera ray.
+  if (withCart && cartGroup.visible) for (const child of cartGroup.children)
+    if (child.visible) _settleScene.push(child);
 }
 function solidHit(h) {
   for (let o = h.object; o; o = o.parent) if (!o.visible || o.userData.seeThrough) return false;
@@ -32,7 +34,7 @@ function blocksRider(root, height) {
   root.getWorldPosition(_ghostAt);
   for (const k of [0.3, 0.55, 0.8]) {
     _ghostP.copy(_ghostAt); _ghostP.y += height * k;
-    const along = _ghostP.clone().sub(_ghostEye).dot(_ghostSeg);
+    const along = _v.copy(_ghostP).sub(_ghostEye).dot(_ghostSeg);
     if (along < 0.4 || along > reach - 0.35) continue;
     if (_ghostP.distanceTo(_v.copy(_ghostEye).addScaledVector(_ghostSeg, along)) < 0.42) return true;
   }
@@ -103,12 +105,17 @@ const _textNdc = new THREE.Vector3(), _textView = new THREE.Vector3();
 // Is there a clear line from p along the unit direction for reach metres? Colliders other than the rider's
 // block it, and so do the drawn course and cart: buildings, walls and trim are drawn without colliders. The drawn
 // check runs from the far end back to p, since a wall is only solid from the side it is drawn on.
+const cameraHits = [];
+function visibleHits() {
+  cameraHits.length=0;
+  return _settleRay.intersectObjects(_settleScene,true,cameraHits);
+}
 function sightClear(p, direction, reach, prepared = false) {
   if (world.castRay(new RAPIER.Ray(p, direction), reach, true, undefined, undefined, undefined, undefined, collider => !riderByHandle.has(collider.handle) && !surfByHandle.get(collider.handle)?.cameraPass)) return false;
   if (!prepared) cameraObstacles(true);
   _v3.set(-direction.x, -direction.y, -direction.z);
   _settleRay.set(_v.set(p.x, p.y, p.z).addScaledVector(_v3, -reach), _v3); _settleRay.far = reach - 0.1;
-  return !_settleRay.intersectObjects(_settleScene, true).some(solidHit);
+  return !visibleHits().some(solidHit);
 }
 // How far the chase camera can sit from p along the unit direction before something solid is in the way: colliders
 // (not the rider's or the cart's, which is see-through wire) and the drawn course, checked from the far end back.
@@ -122,7 +129,7 @@ function chaseReach(p, direction, reach, replay = false) {
   cameraObstacles(false);
   _v3.set(-direction.x, -direction.y, -direction.z);
   _settleRay.set(_v.set(p.x, p.y, p.z).addScaledVector(_v3, -reach), _v3); _settleRay.far = reach - 0.1;
-  for (const h of _settleRay.intersectObjects(_settleScene, true)) if (solidHit(h)) free = Math.min(free, reach - h.distance);
+  for (const h of visibleHits()) if (solidHit(h)) free = Math.min(free, reach - h.distance);
   return free;
 }
 const CHASE_GAP = 0.3, CHASE_EVERY = 0.08;
@@ -348,6 +355,9 @@ const cameraPulse = (() => {
 function updateCamera(dt) {
   if (Scout.active) { Scout.view(dt); return; }
   const C = G.cam; let target = _v2, yaw, pitch, dist, fov = 50;
+  const follow = G.state==='ragdoll' && !settings.motion && !C.manualView && !(G.cut?.t>0) && G.focusT<=0 && !isSafety();
+  const wall = follow && Aerial.airborne() ? 1-THREE.MathUtils.smoothstep(RiderMotion.interceptTime,.035,.3) : 0;
+  C.interceptMix = follow ? damp(C.interceptMix||0,wall,wall?16:10,dt) : 0;
   const manual = G.state !== 'title' && C.manualView;
   if (manual) {
     if (manual.follow) manual.yaw = G.aimYaw + Math.PI;
@@ -458,6 +468,21 @@ function updateCamera(dt) {
       fov -= 3.2 * room;
       dist *= 1 - .105 * room;
     }
+    // A shop window, gate or stack can interrupt the forecast landing.
+    // Frame the near collision first, then follow a fast skid without
+    // swinging the camera around every time the ragdoll changes direction.
+    if (follow && C.interceptMix>.001) {
+      const mix=C.interceptMix;
+      target.lerp(RiderMotion.intercept,mix*.57);
+      dist=lerp(dist,Math.min(dist,camera.aspect<.85?7.4:6.3),mix*.65);
+      pitch+=.085*mix;
+    }
+    if (follow && !Aerial.airborne()) {
+      const skid=THREE.MathUtils.smoothstep(Math.hypot(v.x,v.z),3,12);
+      pitch+=skid*.12;
+      dist+=skid*.7;
+      fov+=skid*2;
+    }
     // keep-in-frame safety net (measured after the camera moves, below): a fast flight can outrun the camera's
     // swing out to the side view, so while the rider sits near an edge the aim leans back toward them and the
     // camera pulls back a little. It eases off once they are comfortably inside the shot.
@@ -480,7 +505,10 @@ function updateCamera(dt) {
   if (!manual && !settings.motion && G.focusT > 0 && G.focus) {
     // the punch-in only happens if the camera's line to the hit is clear (not through the cart or a wall)
     const t = RB[G.focus].translation();
-    if (G.focusClear == null) {
+    // Previously a clear close-up could fly behind a door or prop while
+    // the rider rolled. Recheck moving occluders at most 12 times a second.
+    if (G.focusClear == null || (G.focusCheckT??0)<=G.simT) {
+      G.focusCheckT=G.simT+.085;
       _v.set(camera.position.x - t.x, camera.position.y - t.y, camera.position.z - t.z);
       const reach = _v.length(); _v.normalize();
       G.focusClear = sightClear({ x: t.x, y: t.y, z: t.z }, { x: _v.x, y: _v.y, z: _v.z }, reach);
@@ -502,7 +530,7 @@ function updateCamera(dt) {
   // the spectator the long way around the rider.
   if (!manual && !C.snap && !cut?.fresh) yaw = C.yaw + Math.atan2(Math.sin(yaw - C.yaw), Math.cos(yaw - C.yaw));
   // the chase camera trails a falling rider a little, so big tumbles have weight
-  const k = manual ? 16 : cut ? 12 : G.state === 'title' ? 1.5 : G.state === 'ragdoll' ? 3.4 : 5;
+  const k = manual ? 16 : cut ? 12 : G.state === 'title' ? 1.5 : G.state === 'ragdoll' ? 3.4 + (follow ? 2*C.interceptMix + (Aerial.airborne()?0:1.1) : 0) : 5;
   // Cut to a newly loaded course instead of flying through its architecture.
   if (C.snap || (G.state === 'title' && settings.motion)) {
     C.snap = false;

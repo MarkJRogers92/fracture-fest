@@ -1,3 +1,4 @@
+import { FollowThrough } from './modules/rider-performance.mjs';
 // Small, joint-connected offsets on the visible skeleton. Rapier owns the
 // actual release, collisions and scores. Replay samples the resulting poses.
 const RiderMotion = (() => {
@@ -8,6 +9,7 @@ const RiderMotion = (() => {
     wagon:      { pitch: .13, shock: .14, lean: .23, peek: .24 },
     chair:      { pitch: .08, shock: .12, lean: .20, peek: .17 },
     gurney:     { pitch: .14, shock: .06, lean: .07, peek: .32 },
+    scooter:    { pitch: .11, shock: .09, lean: .15, peek: .25 },
   };
   const acting = new THREE.Vector4(); // effort, protective wince, finger extension, gaze
   const identity = new THREE.Quaternion(), delta = identity.clone(), turn = identity.clone();
@@ -20,11 +22,12 @@ const RiderMotion = (() => {
   const offsets = Object.fromEntries(seated.map(k => [k, identity.clone()]));
   let transition = false, bank = 0, bump = 0, prevY = 0, prevT = 0, peek = 0, guard = 0;
   let lastHit = -1, recoil = 0;
-  const impulse = V3();
+  const impulse = V3(), follow = new FollowThrough();
   const solid = c => !riderByHandle.has(c.handle) && !cartHandles.has(c.handle) && !c.isSensor();
 
   function reset() {
     bank = bump = prevY = prevT = peek = guard = recoil = 0;
+    follow.reset();
     lastHit = -1;
     transition = false;
     Vehicles.resetMotion();
@@ -36,6 +39,8 @@ const RiderMotion = (() => {
     if (strength <= recoil * Math.max(0, 1 - (G.simT - lastHit) * 7)) return;
     lastHit = G.simT; recoil = strength;
     impulse.copy(dir);
+    v.copy(dir).applyQuaternion(turn.copy(RV.head.g.quaternion).invert());
+    follow.kick(-v.x*strength,(-v.y+.5*v.z)*strength);
   }
   function hands(spread) {
     for (const part of sleeve) {
@@ -112,6 +117,9 @@ const RiderMotion = (() => {
     peek = damp(peek, lead > -.06 ? 1 - THREE.MathUtils.smoothstep(lead, .02, .62) : 0, 14, dt);
     const strain = clamp(charge + speed * .27 + peek * .44 + .4 * load, 0, 1);
     const fidget = motion && aiming && !G.charging ? Math.sin(t * 1.85) : 0;
+    // Let the head lead the initial lean. Keep hands on the handlebar.
+    const nervous = settings.rider==='crew', rhythm = settings.rider==='disco';
+    const tic = motion && (aiming || rolling) ? (nervous ? .014*Math.sin(t*19) : rhythm ? .046*Math.sin(t*6.3) : 0) : 0;
     const glance = motion && (aiming || title) ? .18 * Math.sin(t * 1.26) * Math.max(0, Math.sin(t * .96)) ** 3 : 0;
     const gaze = clamp(-bank * .55 + glance + G.aimYaw * .36, -.7, .7);
     acting.set(strain, 0, id === 'chair' ? .55 : (1 - strain) * .24, gaze);
@@ -126,7 +134,7 @@ const RiderMotion = (() => {
     const roll = motion ? bank * profile.lean : 0;
     const lean = profile.pitch * (squeeze * (id === 'gurney' ? .75 : 1.2) + peek + .4 * load) + profile.shock * buzz;
     seat('chest', lean + .031 * fidget, -.24 * roll, roll);
-    seat('head', lean * .6 + profile.peek * peek + .015 * fidget, gaze, -.31 * roll);
+    seat('head', lean * .6 + profile.peek * peek + .015 * fidget + tic, gaze, -.31 * roll + .65*tic);
     for (let i = 0; i < 2; i++) {
       if (id === 'chair') {
         const side = i ? -1 : 1;
@@ -136,6 +144,10 @@ const RiderMotion = (() => {
     }
   }
 
+  // Share the existing arm-bracing sweep with the live camera. Never run
+  // another physics query or predict through the face of a vertical object.
+  const intercept = V3();
+  let interceptTime = Infinity;
   function fall(dt) {
     const live = G.state === 'ragdoll', air = live && Aerial.airborne();
     const t = G.simT, free = !G.xrayOn && currentFace !== 'ko';
@@ -152,6 +164,10 @@ const RiderMotion = (() => {
         if (hit && (hit.timeOfImpact - .2) / speed < eta) {
           eta = Math.max(0, (hit.timeOfImpact - .2) / speed);
           approach.copy(hit.normal).negate();
+          if (Math.abs(hit.normal.y)<.65 && approach.dot(ray.dir)>.22) {
+            intercept.copy(ray.origin).addScaledVector(ray.dir,hit.timeOfImpact);
+            interceptTime=eta;
+          }
         }
       }
     }
@@ -159,21 +175,34 @@ const RiderMotion = (() => {
     guard = damp(guard, warn, air ? 25 : 40, dt);
     const age = t - lastHit, shock = recoil * Math.exp(-age * 14);
     const ready = free && live ? guard : 0;
-    acting.set(0, free ? clamp(ready * .82 + shock, 0, 1) : 0, air && free ? .94 : .39, 0);
+    // Look at the impending surface in head space before flinching.
+    const look = ready > 0 && !settings.motion ? v.copy(approach)
+      .applyQuaternion(turn.copy(RV.head.g.quaternion).invert()).x * Math.sqrt(ready) : 0;
+    acting.set(0, free ? clamp(ready * .82 + shock, 0, 1) : 0, air && free ? .94 : .39, look);
     if (!free || settings.motion || G.braced || !live) return;
     const launch = Math.max(0, 1 - G.releaseT / .26);
+    // A hard hit folds the visible torso briefly toward the impulse. The
+    // solver remains authoritative and the offsets decay on simulation time.
+    const settle = recoil * Math.exp(-Math.max(0, age) * 5.5);
+    if (settle > .002) {
+      w.copy(impulse).applyQuaternion(turn.copy(RV.chest.g.quaternion).invert());
+      seat('chest', clamp(w.z, -1, 1) * settle * .16,
+        clamp(w.x, -1, 1) * settle * .10, -clamp(w.x, -1, 1) * settle * .12);
+    }
     // Leave the last few centimetres to the actual collider. Aim the hands
     // independently toward the incoming surface without moving a rigid body.
     const protect = ready * THREE.MathUtils.smoothstep(eta, .015, .085);
     const panic = air && !G.wantsFlail && !RUN?.style?.pose ? .10 * (1 - ready) * Math.sin(G.releaseT * 11) : 0;
     seat('head', launch * .12 + protect * .18 + shock * impulse.y * .09, panic, shock * impulse.x * .12);
-    if (!air || G.wantsFlail || RUN?.style?.pose) return;
+    if (G.wantsFlail || RUN?.style?.pose || (!air && settle <= .002)) return;
     for (let i = 0; i < 2; i++) {
       const k = arm[i], f = sleeve[i], side = i ? -1 : 1;
       const under = RV[f].g.position;
       const room = THREE.MathUtils.smoothstep(under.y - groundAt(under.x, under.z), .13, .44);
-      const reach = protect * room;
+      const reach = air ? protect * room : 0;
       seat(k, -.12 * launch * room, 0, side * (.17 * launch + panic) * room);
+      // Let the arms absorb some of the hit, then return to the solver pose.
+      if (settle > .002) seat(k, -.13 * settle * room, 0, side * .09 * settle * room);
       if (reach > .01) {
         v.set(0, -1, 0).applyQuaternion(RV[f].g.quaternion);
         u.copy(approach).addScaledVector(w.set(side, 0, .32).applyQuaternion(RV.chest.g.quaternion), .36).normalize();
@@ -185,6 +214,7 @@ const RiderMotion = (() => {
     }
   }
   function update(dt, time) {
+    interceptTime=Infinity;
     if (G.riderAttached) {
       transition = G.state === 'rolling' && !G.braced && !settings.motion;
       if (transition) for (const k of seated) offsets[k].copy(RV[k].g.quaternion).invert();
@@ -202,7 +232,9 @@ const RiderMotion = (() => {
       }
       fall(dt);
     }
+    if (settings.motion) follow.reset();
+    else follow.step(dt,G.riderAttached?bank:0,G.riderAttached?bump:0);
     hands(acting.z);
   }
-  return { reset, update, impact, acting, restore };
+  return { follow, reset, update, impact, acting, restore, intercept, get interceptTime(){return interceptTime;} };
 })();

@@ -1,12 +1,20 @@
 # Fracture Fest
 
-[Play Fracture Fest](https://fracture-fest.markjrogers92.chatgpt.site) · [2.10.0 release notes](HANDOFF-2.10.0.md)
+[Play Fracture Fest](https://fracture-fest.markjrogers92.chatgpt.site) · [2.11.0 build notes](HANDOFF-2.11.0.md)
 
 To play online, use the link above. For an offline copy from GitHub, run `npm ci` and `npm run build` in the project folder. This creates **index.html** at the root. The ready-to-host build is in **dist/**.
 
 Open **index.html** in a current desktop Chrome browser. After the splash screen, press any key (or tap, or press a controller button) to start. Choose **Crash Arcade**, **Safety Trials** or **Career**, select a course or contract and start your run. The built game runs offline with no installation or local server.
 
 Use the arrows to browse courses or select the course picture to see the whole lineup. Your ride button opens vehicles and the collection. **Stunt Book** is beside **Scout** in Crash Arcade. **All modes** opens the same menu from all three tabs. Choose a game under Stunts & tours, Rescue, Multiplayer or Challenges. Hall of Shame and FF TV are at the bottom. Back returns to the setup you left. Escape or the controller back button closes an open panel.
+
+## New in 2.11.0 · The Perfect Crash
+
+- After a regular **Crash Arcade** run, **Retake bail** gives you another try at the edge in slow motion. Practice as often as you like. Only the original result counts.
+- Choose **Match launch** to try for a new score with the same aim and power. Tap Charge to launch or hold to adjust. **Retry** still starts fresh.
+- Open **Rider → Goals** to see three stunts for that rider. Finish all three to earn a gold star and the Legend title.
+- Pick the **Mobility scooter** for an electric boost. Hold Load (Shift by default) as you roll. It's available from the start in Arcade.
+- At **Tilt County Fair**, try 55% power, aim a little left and bail right on orange. The empty cart can ring one bell while you hit the other.
 
 ## New in 2.10.0 · Pick your next stunt
 
@@ -39,7 +47,7 @@ Turn your phone sideways to put the air card on the left. It fades when the ride
 
 Open **Rider** beside the vehicle on the title screen. Pick a portrait to hear a line, drag the 3D rider to turn them around, or use **Random** to try another unlocked rider. **Customize** opens the Wardrobe. Clothing changes stay equipped even if you back out of the rider picker.
 
-Press **Select rider** to keep your choice. Escape or controller B cancels. Arrow keys and the D-pad move between riders. The star ratings are just for fun. All nine riders share the same physics on all five rides. Meet a Daily Drill target to unlock The Patient.
+Press **Select rider** to keep your choice. Escape or controller B cancels. Arrow keys and the D-pad move between riders. The star ratings are just for fun. All nine riders share the same physics on all six rides. Meet a Daily Drill target to unlock The Patient.
 
 ## 2.8.3 · Smoother High graphics
 
@@ -53,7 +61,7 @@ Double Zero, Riot Ruby, Nervous Ned, Gran Slam, Pops and Disco Lou each have eig
 
 ## 2.8.1 · Bail Focus
 
-Turn on **Settings → Bail Focus** for more time at the edge on all five rides. The approach runs at half speed from the white warning through the orange bail window. Wait for orange, then press **Space** on a keyboard, **A** on a controller or **Bail** on touch. Normal timing resumes when you press or the window closes. Early presses still count as early. Bail Focus starts off and leaves Safety Trials and the tutorial alone.
+Turn on **Settings → Bail Focus** for more time at the edge on all six rides. The approach runs at half speed from the white warning through the orange bail window. Wait for orange, then press **Space** on a keyboard, **A** on a controller or **Bail** on touch. Normal timing resumes when you press or the window closes. Early presses still count as early. Bail Focus starts off and leaves Safety Trials and the tutorial alone.
 
 The crosswind landing guide now accounts for drag and first contact. The rider’s flight is unchanged.
 

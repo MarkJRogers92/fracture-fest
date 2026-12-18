@@ -23,7 +23,7 @@ const WORDS_148 = Number(process.env.FF_WORDS_148 || 203);
 // visible words between the report's totals and its diagnoses (notes, rank, challenges, contract) after the seeded run
 const REPORT_WORDS_148 = Number(process.env.FF_REPORT_WORDS_148 || 74);
 const ICONS = ['coin', 'lock', 'star', 'check', 'cross', 'trophy', 'info', 'calendar', 'flame',
-  'ride-cart', 'ride-wheelchair', 'ride-wagon', 'ride-chair', 'ride-gurney',
+  'ride-cart', 'ride-wheelchair', 'ride-wagon', 'ride-chair', 'ride-gurney', 'ride-scooter',
   'course-plaza', 'course-loading-dock', 'course-skatepark', 'course-garage', 'course-carwash', 'course-mall', 'course-airport', 'course-bowling', 'course-barn', 'course-trampoline', 'course-furniture', 'course-ramp'];
 // a played save: two stars (so the wagon is locked at 4), a Daily Shift best, credits to show
 const SEED = {

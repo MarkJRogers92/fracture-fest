@@ -1,6 +1,6 @@
 # Fracture Fest · Project guide
 
-**Current release** · [2.10.0](HANDOFF-2.10.0.md) on `gpt/2.10.0` · [Player guide](README.md) · [Play](https://fracture-fest.markjrogers92.chatgpt.site)
+**Current build** · [2.11.0](HANDOFF-2.11.0.md) on `gpt/2.11.0` · [Player guide](README.md) · [Play](https://fracture-fest.markjrogers92.chatgpt.site)
 
 ### Build and check
 
@@ -13,6 +13,11 @@ npm run build
 sha256sum -c WEB-SHA256.txt
 node --test tools/tests/*.test.mjs
 npx --prefix tools/tests playwright install chromium
+node tools/tests/perfect-crash.js
+node tools/tests/scooter.js
+node tools/tests/fair.js
+node tools/tests/spills.js
+node tools/tests/acting.js
 node tools/tests/polish.js
 node tools/tests/setup-library.js
 node tools/tests/save-transfer.js
@@ -28,8 +33,9 @@ After an intentional rebuild, regenerate the manifest with `find dist -type f | 
 
 ### Current code map
 
-- `src/00-head.html`, `src/roster.css`, `src/polish.css` and `src/setups.css` contain the interface and styles.
+- `src/00-head.html`, `src/roster.css`, `src/polish.css`, `src/setups.css` and `src/perfect.css` contain the interface and styles.
 - `src/10-core.js`, `src/14-warm.js` and `src/50b-sfx.js` handle assets, shader warm-up and sampled sound.
+- `src/59z-retake.js` handles practice and matched starts. `src/59r15-mastery.js` tracks rider goals.
 - `src/57b-ghost.js` and `src/58d-save.js` handle ghost playback and portable saves.
 - `src/59g-dressing.js`, `src/37-mutators.js` and `src/59z-bindings.js` handle setups, rules and keyboard actions.
 - `src/60-game.js` ties together the run, controls, HUD and title. `src/55d-career.js` and `src/56-safety.js` own their respective goals.

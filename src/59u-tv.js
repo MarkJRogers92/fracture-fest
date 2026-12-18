@@ -3,7 +3,7 @@
 const BadTV=(()=>{
   const KEY='ff-tv-v1', WEEK=7*24*60*60*1000, LIMIT=12, TICKS=55;
   const STRIDE=7+ORDER.length*3, N=TICKS*STRIDE, SIZE=Math.ceil(N*2/3)*4;
-  const rides=['cart','wheelchair','chair','wagon','gurney'];
+  const rides=['cart','wheelchair','chair','wagon','gurney','scooter'];
   const sponsors=[
     ['DENTAL EXPRESS','Two minutes to closing. Plenty of time.','#97ecdd','DE'],
     ['FLEXI CAST','Now available in his and hers.','#ffc54a','FX'],
@@ -110,6 +110,9 @@ const BadTV=(()=>{
         line([[side,.96,-.52],[side,.46,-.43],[side,.46,.43],[side,.94,.46],[side,.94,-.52]],c,.041);
         for(let j=0;j<5;j++)line([[side,.46,-.36+j*.18],[side,.94,-.4+j*.19]],c,.014);
         line([[side,.65,-.46],[side,.65,.43]],c,.017);
+      } else if(id==='scooter'){
+        line([[side,.16,-.42],[side,.16,.45],[0,.95,.32],[side,.95,.32]],'#2ddbd0',.07);
+        line([[side,.18,-.26],[side,.56,-.26],[side,.56,-.45],[side,.93,-.5]],c,.09);
       } else if(long){
         line([[side,.12,caster],[side,.78,-caster]],c,.04);
         line([[side,.8,-.92],[side,.8,.92]],gold,.14);

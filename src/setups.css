@@ -52,5 +52,3 @@
   background:#18263c; color:#fff3bf; font:700 14px/1.3 Inter,system-ui,sans-serif;
 }
 #setup-link-notice button { border:1px solid #7185a2; border-radius:6px; background:#26374f; color:white; padding:5px 8px; cursor:pointer; }
-PY
-node --check src/59g-dressing.js

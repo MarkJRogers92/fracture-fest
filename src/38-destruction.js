@@ -185,6 +185,18 @@ const Destruction = (() => {
         }
         add(x,.37,.18,.235,.009,.22,0xfff9ed,'sheet',delay);
       }
+    } else if (kind === 'screen') {
+      // Shear the TV from the point of contact out to its bezel.
+      for (let i=-2;i<=2;i++) for(let j=-1;j<=1;j++){
+        const x=i*w/5,y=j*h/3, delay=.09*Math.hypot(local.x-x,local.y-y);
+        add(x,y,-.39,w/5,.022,h/3,(i+j)%3?color:0xbcecf9,'block',delay,1);
+      }
+    } else if (kind === 'files') {
+      add(0,.25,0,w,h,d,color);
+      for(let i=0;i<11;i++) add(range(-.35,.35),.25,range(-.25,.25),.23,.006,.30,i%4?0xfff5d5:0xffb548,'sheet',.022*i);
+    } else if (kind === 'hardware') {
+      add(0,.655,0,w,h,d,color,'round');
+      for(let i=0;i<8;i++) add(range(-.32,.32),.64,range(-.32,.32),.11,.06,.11,i%2?0x445064:0xe6e8de,'round',.02*i);
     } else if (kind === 'table') {
       add(0,.38,0,w,.05,d,color,'round');
       add(0,0,0,.1,.1,.72,0x414851,'block',0,1);
@@ -249,7 +261,7 @@ const Destruction = (() => {
 
   function reset() {
     kicked.clear();
-    events = []; pending.clear(); fragile.clear(); loose.clear();
+    resting = null; events = []; pending.clear(); fragile.clear(); loose.clear();
     deck = activeCourse.id === 'cruise' ? propBodies.find(p=>p.pr.kinematic==='Promenade deck')?.mesh : null;
     Backlot.reset(events);
     SurfaceFX.reset(events);
@@ -370,6 +382,7 @@ const Destruction = (() => {
 
   // Playback uses the same clock as the live run, including slow motion, so
   // seeking backwards heals the cart and puts a broken prop back in view.
+  let resting = null;
   function update(t = G.simT, log = events) {
     Backlot.draw(log,t);
     SurfaceFX.draw(log,t);
@@ -385,7 +398,6 @@ const Destruction = (() => {
     if (!log.length && !shown && !blocks.count && !clothes.count && !sheets.count && !rounds.count) return;
     let current = null;
     const light = settings.quality === 'performance' || settings.quality === 'stable';
-    for (const mesh of pools) mesh.count = 0;
     for (const event of log) {
       const age = t - event.t;
       if (event.partial) {
@@ -404,16 +416,27 @@ const Destruction = (() => {
       if (age < 0) continue;
       if (!event.mesh) current = event;
     }
+    // Keep the last GPU instance data once everything settles. A reverse
+    // seek, new event, graphics change or tilting deck invalidates it.
+    if (resting?.log===log && resting.count===log.length && t>=resting.t &&
+        resting.light===light && resting.motion===settings.motion) {
+      deform(current); return;
+    }
+    resting=null;
+    let still=true;
+    for (const mesh of pools) mesh.count = 0;
     // Keep recent action visible in a long chain. Resolve damage and shell
     // visibility chronologically above, then fill each pool newest first.
     for (let i = log.length - 1; i >= 0; i--) {
       const event = log[i], age = t - event.t;
-      if (age < 0 || !event.pieces) continue;
+      if (!event.pieces) continue;
+      if (age < 0) { still=false; continue; }
       for (const p of event.pieces) {
         if ((settings.motion || light) && p.type === 'chip') continue;
         const mesh = p.type === 'cloth' ? clothes : p.type === 'sheet' ? sheets : p.type === 'round' ? rounds : blocks;
         if (mesh.count === mesh.instanceMatrix.count) continue;
         const elapsed = settings.motion ? p.land + .4 : Math.max(0, age - p.delay);
+        if (elapsed < p.land+.26 || p.onDeck) still=false;
         const u = Math.min(elapsed, p.land);
         const bounce = clamp((elapsed-p.land)/.26, 0, 1);
         const travel = driftAt(u+bounce*p.slide, p.drag);
@@ -438,6 +461,7 @@ const Destruction = (() => {
         mesh.setMatrixAt(mesh.count, matrix.compose(point, rot, p.size)); mesh.setColorAt(mesh.count++, p.color);
       }
     }
+    if (still) resting={log,count:log.length,t,light,motion:settings.motion};
     deform(current);
     for (const mesh of pools) {
       // The same pool can move into a replay camera's view on a seek.

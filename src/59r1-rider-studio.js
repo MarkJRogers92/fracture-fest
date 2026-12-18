@@ -15,7 +15,7 @@ const RiderStudio = (() => {
   const portraitSpan = { meshy:.565, patient:.565, pops:.8, gram:.8, punk:.8, crew:.77, disco:.77 };
   const base = studio.children.length, clear = new THREE.Color();
   const center = V3(0, .98, 0), turn = new THREE.Quaternion(), axis = V3(0,1,0);
-  let target, pixels, frame;
+  let target, pixels, frame, lastTime=0, focus=0, lastSkin;
   function save() {
     for (const k of ORDER) {
       rest[k].p.copy(RV[k].g.position);
@@ -51,7 +51,7 @@ const RiderStudio = (() => {
       RV[k].g.position.copy(parts[k].p);
       RV[k].g.quaternion.copy(parts[k].q);
     }
-    MeshyRider.sync();
+    MeshyRider.sync(t);
   }
   // One small target on the existing WebGL context. Read asynchronously and
   // reuse the same storage for every shot until the picker closes.
@@ -67,7 +67,12 @@ const RiderStudio = (() => {
     stand(t, angle, rotation, id);
     const top = 1.66 + Outfits.FIT[id].headTop;
     const extra = Wardrobe.worn().hat && !portrait ? .24 : 0;
-    const span = portrait ? portraitSpan[id] ?? .68 : 1.14 + extra;
+    // Ease in for the audition, keeping the resolution and target fixed.
+    if (id!==lastSkin || t<lastTime) focus=0;
+    const close = !settings.motion && MeshyRider.speaking;
+    focus=damp(focus,close?1:0,close?9:6,clamp(t-lastTime,0,.10));
+    lastTime=t; lastSkin=id;
+    const span = portrait ? portraitSpan[id] ?? .68 : lerp(1.14+extra,(portraitSpan[id]??.68)+extra,focus);
     const y = top + extra + (portrait ? .05 : .065) - span / 2;
     lens.position.set(0, y + .09, span / (2 * Math.tan(THREE.MathUtils.degToRad(lens.fov / 2))));
     lens.lookAt(0,y,0);

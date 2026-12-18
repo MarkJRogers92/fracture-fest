@@ -131,6 +131,7 @@ const Roster = (() => {
     dialog.style.setProperty('--ink',profile.color);
     $('cast-name').textContent = name(id);
     $('cast-alias').textContent = profile.alias;
+    RiderGoals.show(id,!$('cast-tasks').hidden);
     $('cast-bio').textContent = profile.bio;
     $('cast-stars').innerHTML = Object.entries(profile.traits).map(([label,value]) =>
       '<dt>'+label+'</dt><dd><span class="vh">'+value+' out of 5</span>'+Array.from({length:5},(_,i)=>'<i class="'+(i<value?'lit':'')+'">'+icon('star')+'</i>').join('')+'</dd>').join('');
@@ -163,7 +164,7 @@ const Roster = (() => {
     frame(start);
   }
   async function frame(now) {
-    if (!ready || drawing || (lastDraw && (now-lastDraw < 1000/30 || settings.motion))) return;
+    if (!ready || drawing || (lastDraw && (now-lastDraw < 1000/30 || (settings.motion && !MeshyRider.speaking)))) return;
     drawing = true;
     lastDraw = now;
     const token = sequence, t = settings.motion ? 0 : (now-start)/1000;
@@ -184,8 +185,10 @@ const Roster = (() => {
     if (dialog.open || G.state !== 'title') return;
     Home.close();
     RiderStudio.save();
+    $('cast-tasks').hidden=true;
     for (const [key, card] of cards) {
       card.classList.toggle('locked', locked(key));
+      card.classList.toggle('legend',RiderGoals.rank(key)===3);
       card.setAttribute('aria-label',name(key)+(locked(key)?', locked':''));
       card.toggleAttribute('autofocus', key === id);
     }
@@ -244,6 +247,7 @@ const Roster = (() => {
     choose(pool[Math.floor(Math.random() * pool.length)]);
     UI.sound('stamp');
   };
+  $('cast-goals').onclick = () => RiderGoals.show(current,$('cast-tasks').hidden);
   hear.onclick = listen;
   dress.onclick = () => finish(true,true);
   accept.onclick = () => finish(true);

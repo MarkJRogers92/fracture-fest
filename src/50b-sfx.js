@@ -63,7 +63,7 @@ const SFX = (() => {
       src.start(at,offset);src.stop(at+length);
     }else src.start(at);
     return {
-      length,
+      length, at, key:name,
       stop(fade = 0.12) {
         const t = AU.ctx.currentTime;
         if(t>=at+length)return;
@@ -308,6 +308,7 @@ const SFX = (() => {
 
   return {
     takeoff,descend,rebound,reactions,landingCaption,stopCall,
+    get speaking() { return lastCall && current===lastCall && AU.ctx.currentTime < lastCall.at+lastCall.length ? lastCall : null; },
     voiceBusy: () => AU.ctx && AU.ctx.currentTime < voiceUntil,
     load, ready, play, clearCaption, endLines, recent, loaded: () => Object.keys(buffers).length,
     banterChanged() {
@@ -322,6 +323,7 @@ const SFX = (() => {
       const heavy = /thigh|pelvis/.test(part);
       play(torso ? 'ribs' : 'crack1', { gain: big ? 1 : 0.7, rate: heavy ? 0.85 : 1.08, vary: 0.1 });
       if (big) play('crack2', { gain: 0.55, rate: heavy ? 0.8 : 1, delay: 0.035, vary: 0.12 });
+      stopCall();
       if (big) {
         // the scream cuts off the falling yell, but a second break inside 4 s only gets a grunt
         stopFall(0.05);
@@ -417,7 +419,7 @@ const SFX = (() => {
     stopFall,
     bulletTime(deep) { play('bullet', { gain: deep ? 0.9 : 0.6, rate: deep ? 0.85 : 1, dry: true, vary: 0, cool: 1 }); },
     spin(rate) { play('whoosh', { gain: 0.42, rate: clamp(rate, 0.75, 1.35), vary: 0.08, cool: 0.12 }); },
-    knockout() { play('birds', { gain: 0.55, dry: true, cool: 3 }); },
+    knockout() { stopCall(); stopFall(0.05); play('birds', { gain: 0.55, dry: true, cool: 3 }); },
     settle(run, knockedOut) {
       if (!knockedOut) Banter.landing(run);
     },

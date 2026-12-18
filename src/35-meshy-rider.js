@@ -1,3 +1,6 @@
+import { bindExpressions, faceProfile, perform, speechAt } from './modules/rider-performance.mjs';
+import voiceCues from './rider-cues.json';
+import voiceLevels from './rider-levels.json';
 // The imported skin follows the original collision rig, which still drives injuries and X-rays.
 import tripoRiders from './tripo-riders.json';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -28,43 +31,48 @@ const MeshyRider = (() => {
   const targetPosition = V3();
   const parentRotation = new THREE.Quaternion();
   const targetRotation = new THREE.Quaternion();
-  // Both imported faces are painted onto a continuous mesh, with no jaw or
-  // eyelid joints. Coordinates here are metres in each GLB's T-pose. The
-  // original UVs and the outline follow the displaced brow, cheeks and chin.
+  // Both imported originals and the Tripo cast share the same controls.
+  // A single skinned draw plus its outline. The three attribute buffers hold
+  // independent bind-space offsets for the upper face, mouth and soft parts.
   const expression = { value: new THREE.Vector4() }; // alarm, wince, KO, blink
   const actingUniform = { value: new THREE.Vector4() };
+  const performanceUniforms = {
+    ffLipsPose:{value:new THREE.Vector4()}, ffLookPose:{value:new THREE.Vector4()},
+    ffDrift:{value:new THREE.Vector4()}, ffBrow:{value:new THREE.Vector4()}
+  };
   const faceShape = `
     attribute vec3 ffOpen;
-    uniform vec4 ffActing;
-    uniform vec4 ffExpression;
-    uniform vec4 ffFeatures; // eye y, lip y, face width scale, portrait (0/1 originals, -1 painted, -2 glasses)
+    attribute vec4 ffLips, ffEyes, ffFlex;
+    uniform vec4 ffActing, ffLipsPose, ffLookPose, ffDrift, ffBrow;
     vec3 ffAct(vec3 p) {
       p += ffOpen * ffActing.z;
-      if (ffFeatures.w < 0. || p.y < 1.39 || p.z < .025 || abs(p.x) > .12) return p;
-      float front = smoothstep(.025,.081,p.z) * (1. - smoothstep(.057,.12,abs(p.x)));
-      float brow = smoothstep(.008,.026,p.y-ffFeatures.x) * (1. - smoothstep(.038,.074,p.y-ffFeatures.x));
-      float inner = 1. - smoothstep(.015,.068,abs(p.x));
-      float jaw = (1. - smoothstep(-.012,.017,p.y-ffFeatures.y)) * smoothstep(1.39,1.46,p.y);
-      float drop = jaw * dot(ffExpression.xyz, vec3(.024,-.004,.009));
-      p.y += front * (brow * (.005+.011*inner) * (ffExpression.x - .58*ffExpression.y) - drop);
-      // Follow the gaze with the leading brow and clench the jaw before impact.
-      p.y += front * brow * (p.x * .13 * ffActing.w - .006 * ffActing.y);
-      p.z += front * (jaw * .005 * ffActing.x - .28 * drop);
+      float lid = p.x < 0. ? ffLookPose.z : ffLookPose.w;
+      float brow = p.x < 0. ? ffBrow.x : ffBrow.y;
+      float jaw = ffLips.x * ffLipsPose.x;
+      p.x += ffLips.y * ffLipsPose.y + sign(p.x) * ffLips.w * ffBrow.z * .005;
+      p.y += jaw + ffLips.z * ffLipsPose.z + ffLips.w * ffBrow.z * .006;
+      p.z += .19 * jaw + .008 * ffLipsPose.y * ffLips.w;
+      p.y += .022*brow*ffEyes.x + lid*ffEyes.z + ffBrow.z*.008*ffEyes.w;
+      p.xy += vec2(.007,.005) * ffLookPose.xy * ffEyes.y;
+      p.xy += ffDrift.xy * (.033 * ffFlex.x + .008 * ffFlex.y);
+      p.y += .013 * ffDrift.z * ffFlex.z + .006 * ffDrift.w * ffFlex.w;
+      p.z += .014 * ffDrift.y * ffFlex.x + .005 * ffDrift.z * (ffEyes.w + ffFlex.z)
+          + (.010 * ffDrift.w + .012 * ffDrift.y) * ffFlex.w;
       return p;
     }`;
   const faceColor = `
-    uniform vec4 ffExpression, ffFeatures;
+    uniform vec4 ffExpression, ffFeatures, ffLipsPose, ffLookPose, ffBrow;
+    uniform vec4 ffMouth, ffEyeLeft, ffEyeRight, ffSlope, ffSkin;
     varying vec3 vFFBind;
-    // Ned's lenses are opaque in the GLB. Draw the eye in bind space on
-    // each lens, preserving the original rim and moving with the head.
+    // Ned's goggles are opaque. Both irises move across the existing lenses.
     void ffGlasses(vec3 p, float aa, inout vec3 c, inout float gloss) {
-      vec2 eye = vec2(abs(p.x)-.063, p.y-1.577);
+      vec2 eye = p.xy - (p.x < 0. ? ffEyeLeft.xy : ffEyeRight.xy);
       if (p.z < .122 || abs(eye.x) > .044 || abs(eye.y) > .039) return;
-      float shut = max(ffExpression.w, max(ffExpression.z, ffExpression.y*.85));
+      float shut = p.x < 0. ? ffLookPose.z : ffLookPose.w;
       vec2 lid = eye / vec2(.036, .028 + .004*ffExpression.x);
       float outline = length(lid);
       float mask = 1.-smoothstep(.87,1.04,outline);
-      vec2 q = (eye + vec2(.004,.001)) / .017;
+      vec2 q = (eye + vec2(.003*sign(p.x),.001) - vec2(.013,.009)*ffLookPose.xy) / (.017-.003*ffExpression.x);
       float r = length(q), edge = aa/.017;
       float streak = sin(atan(q.y,q.x)*23.+r*6.);
       vec3 iris = mix(vec3(.075,.30,.32),vec3(.008,.027,.046),smoothstep(.55,.91,r));
@@ -72,7 +80,7 @@ const MeshyRider = (() => {
       iris *= smoothstep(.43-edge,.5+edge,r);
       vec3 white = vec3(.91,.90,.82) * (1.-.33*outline*outline-.18*lid.y);
       vec3 color = mix(iris, white, smoothstep(.94-edge,1.+edge,r));
-      color += vec3(.98)*(1.-smoothstep(.13,.21+edge,length(q-vec2(-.28*sign(p.x),.33))));
+      color += vec3(.98)*(1.-smoothstep(.13,.21+edge,length(q-vec2(-.28,.33))));
       float lash = abs(lid.y+.13-.21*lid.x*lid.x);
       float close = smoothstep(1.-shut,1.1-shut,lash+.06);
       vec3 skin = mix(vec3(.12,.046,.025),vec3(.73,.35,.19),smoothstep(.02,.14,lash));
@@ -83,7 +91,43 @@ const MeshyRider = (() => {
     void ffPortrait(inout vec3 c, inout float gloss) {
       vec3 p = vFFBind;
       float aa = clamp(fwidth(p.y)+.4*fwidth(p.x),.0006,.006);
-      if (ffFeatures.w == -2.) ffGlasses(p, aa, c, gloss);
+      if (ffFeatures.w < 0.) {
+        // Keep the sculpted asymmetric features, building the lid directly in
+        // each eye's frame. The two tinted pairs of glasses keep their glass.
+        if (ffFeatures.w == -2.) ffGlasses(p,aa,c,gloss);
+        else if (ffSkin.w > .5 && p.z > ffSlope.w && max(ffLookPose.z,ffLookPose.w)>.01) {
+          vec4 socket = p.x < 0. ? ffEyeLeft : ffEyeRight;
+          vec2 eye = p.xy - socket.xy;
+          eye.y -= eye.x * (p.x < 0. ? ffSlope.x : ffSlope.y);
+          eye /= socket.zw;
+          float shut = p.x < 0. ? ffLookPose.z : ffLookPose.w;
+          float lid = smoothstep(1.07-shut*1.18,1.23-shut*1.18,abs(eye.y+.12-.17*eye.x*eye.x));
+          float seam = 1.-smoothstep(.06,.21+aa*28.,abs(eye.y+.12-.17*eye.x*eye.x));
+          float mask = (1.-smoothstep(.8,1.16,length(eye)))*smoothstep(.03,.18,shut);
+          vec3 tint = ffSkin.rgb*(.94-.13*eye.y)*(1.-.78*seam*smoothstep(.64,.98,shut));
+          if (socket.w>.008) c=mix(c,tint,mask*lid);
+        }
+        // Split the clenched teeth on closed sculpted mouths. The other
+        // riders already have a mouth cavity which moves with the jaw.
+        if (ffFeatures.w < -1.5 && p.z>ffFeatures.z && ffBrow.w>.08) {
+          vec2 m=p.xy-ffMouth.xy;
+          m.y-=ffSlope.z*m.x;
+          m/=ffMouth.zw;
+          float width=ffFeatures.w == -2. ? .91 : .76;
+          float halfGap=.014+ffBrow.w*(ffFeatures.w == -3. ? .75 : .61);
+          float line=.04+.12*m.x*m.x+.11*ffLipsPose.z;
+          vec2 lip=vec2(m.x/width,(m.y-line)/halfGap);
+          float edge=clamp(aa/ffMouth.w,.035,.28);
+          float mask=1.-smoothstep(.88-edge,1.+edge,length(vec2(lip.x*lip.x,lip.y)));
+          float tongue=1.-smoothstep(.69,.95,length(vec2(lip.x*1.24,lip.y+1.29)));
+          vec3 shade=mix(vec3(.038,.006,.01),vec3(.55,.073,.086),tongue);
+          float teeth=smoothstep(.44-ffLipsPose.w*.35,.53-ffLipsPose.w*.35,lip.y-.22*lip.x*lip.x);
+          shade=mix(shade,vec3(.84,.73,.58),teeth*(1.-smoothstep(.6,.95,abs(lip.x))));
+          c=mix(c,shade,mask*smoothstep(.08,.31,ffBrow.w));
+        }
+        return;
+      }
+
       if (ffFeatures.w < 0. || p.y < 1.45 || p.y > 1.67 || p.z < .048 || abs(p.x) > .091) return;
       float patient = ffFeatures.w;
       vec2 eye = (vec2(abs(p.x)-.043,p.y-ffFeatures.x)) / mix(vec2(.028,.022), vec2(.024,.022),patient);
@@ -114,22 +158,34 @@ const MeshyRider = (() => {
       mouth = mix(mouth,vec3(.93,.81,.63),teeth);
       c = mix(c,mouth,inside * min(1.,open+pain));
     }`;
-  function rigFace(material, patient) {
+  function rigFace(material, patient, id, profile) {
     const features = { value: patient ? new THREE.Vector4(1.589,1.526,.68,1) : new THREE.Vector4(1.581,1.503,1,0) };
+    const uniforms = {ffExpression:expression, ffFeatures:features, ffActing:actingUniform, ...performanceUniforms};
+    if (profile) {
+      const {mouth, eyes, depth}=profile;
+      const mask={crew:-2, gram:-3, disco:-4};
+      const colors={zero:0xc38562,punk:0xd68b72,pops:0xc9815e};
+      if (id!=='meshy' && id!=='patient') features.value.set(eyes[1][1],mouth[1],mouth[6],mask[id]??-1);
+      const skinColor=new THREE.Color(colors[id]??0);
+      uniforms.ffMouth={value:new THREE.Vector4().fromArray(mouth)};
+      uniforms.ffEyeLeft={value:new THREE.Vector4().fromArray(eyes[0])};
+      uniforms.ffEyeRight={value:new THREE.Vector4().fromArray(eyes[1])};
+      uniforms.ffSlope={value:new THREE.Vector4(eyes[0][4],eyes[1][4],mouth[4],depth)};
+      uniforms.ffSkin={value:new THREE.Vector4(skinColor.r,skinColor.g,skinColor.b,colors[id]?1:0)};
+    }
     const prev = material.onBeforeCompile, key = material.customProgramCacheKey();
-    material.customProgramCacheKey = () => key + '|portrait';
+    material.customProgramCacheKey = () => key + '|portrait-v2';
     material.onBeforeCompile = function(sh, renderer) {
       prev.call(this, sh, renderer);
-      sh.uniforms.ffExpression = expression;
-      sh.uniforms.ffActing = actingUniform;
-      sh.uniforms.ffFeatures = features;
+      Object.assign(sh.uniforms,uniforms);
       sh.vertexShader = faceShape + '\nvarying vec3 vFFBind;\n' +
         sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvFFBind = position; transformed = ffAct(transformed);');
       sh.fragmentShader = faceColor + '\n' + sh.fragmentShader.replace('#include <roughnessmap_fragment>',
         '#include <roughnessmap_fragment>\nffPortrait(diffuseColor.rgb,roughnessFactor);');
     };
-    return features;
+    return {features};
   }
+
   const skinnedVertex = `
     #include <common>
     #include <skinning_pars_vertex>
@@ -187,7 +243,7 @@ const MeshyRider = (() => {
     }
   }
 
-  function bindModel(root, name) {
+  function bindModel(root, skinKey) {
     root.updateMatrixWorld(true);
     mesh = undefined;
     const byName = new Map();
@@ -211,10 +267,25 @@ const MeshyRider = (() => {
       return { bone, part, offset: anchor.sub(PARTS[part].bind), restRotation };
     });
     standard = Look.rim(mesh.material, { strength: 0.3 });
-    // Only the original two UV layouts match the animated portrait shader.
-    const portrait = name === SKINS.meshy.name || name === SKINS.patient.name;
-    const features = rigFace(standard, name === SKINS.patient.name);
-    if (!portrait) features.value.w = name === SKINS.crew.name ? -2 : -1;
+    const name = SKINS[skinKey].name;
+    // Gran's raised collar can pass through the underside of her chin on
+    // a head turn. Fold just the shirt vertices back at the neckline.
+    if (skinKey==='gram') {
+      const spine=mesh.skeleton.bones.indexOf(byName.get('Spine02'));
+      const {position,skinIndex,skinWeight}=mesh.geometry.attributes;
+      const soft=THREE.MathUtils.smoothstep;
+      for (let i=0;i<position.count;i++) {
+        if (skinIndex.getX(i)!==spine) continue;
+        const x=position.getX(i), y=position.getY(i), z=position.getZ(i);
+        const fold=soft(skinWeight.getX(i),.64,.89)*soft(y,1.19,1.31)
+          *soft(z,.022,.10)*(1-soft(Math.abs(x),.121,.211));
+        if (fold>0) position.setXYZ(i,x,y-.046*fold,z-.065*fold);
+      }
+    }
+    bindExpressions(skinKey,mesh.geometry.attributes.position,(key,weights)=>{
+      mesh.geometry.setAttribute(key,new THREE.BufferAttribute(weights,4));
+    });
+    rigFace(standard, skinKey==='patient', skinKey, faceProfile(skinKey));
     CrashKit.bind(mesh, bindings);
     mesh.frustumCulled = false;
     mesh.castShadow = true;
@@ -229,9 +300,7 @@ const MeshyRider = (() => {
     shell.name = `${name} outline`;
     shell.material = outlineMat.clone();
     shell.material.uniforms.uWidth = { value: 0.003 };
-    shell.material.uniforms.ffExpression = expression;
-    shell.material.uniforms.ffFeatures = features;
-    shell.material.uniforms.ffActing = actingUniform;
+    Object.assign(shell.material.uniforms, performanceUniforms, {ffActing:actingUniform});
     shell.material.vertexShader = faceShape + skinnedVertex.replace('transformed +=', 'transformed = ffAct(transformed); transformed +=');
     shell.castShadow = false;
     shell.receiveShadow = false;
@@ -265,13 +334,28 @@ const MeshyRider = (() => {
     footL: [V3(.10,.32,.16), qE(-.08,0,0)], footR: [V3(-.10,.32,.16), qE(-.08,0,0)],
   };
   const seatPoint = V3(), seatRotation = new THREE.Quaternion();
-  function sync() {
+  const facialPose = new Float32Array(16), syllable = new Float32Array(4);
+  const controls = Object.values(performanceUniforms);
+  // The audio source owns the clock and stops. A witness or announcer
+  // has no entry in the rider cue sheet and can never move a rider's lips.
+  const spoken = () => Banter.speaking || SFX.speaking;
+  function sync(studioTime, replayPose) {
     if (!model || !enabled) return;
-    const t = Replay.sim ?? (G.state === 'aim' || G.state === 'title' ? simClock : G.simT);
+    const t = studioTime ?? Replay.sim ?? (G.state === 'aim' || G.state === 'title' ? simClock : G.simT);
     const act = actingUniform.value.copy(RiderMotion.acting);
-    const blink = settings.motion || currentFace !== 'happy' ? 0 : Math.max(0,1-Math.abs(t%3.7-3.5)*14);
+    if (studioTime!=null) act.set(0,0,.32,0);
+    if (replayPose) facialPose.set(replayPose);
+    else if (!Replay.active || studioTime!=null) {
+      const voice = spoken();
+      if(voice && settings.volume && AU.ctx?.state==='running')
+        speechAt(voiceCues[voice.key],AU.ctx.currentTime-voice.at,syllable,voiceLevels[voice.key]);
+      else syllable.fill(0);
+      perform(facialPose,skin,t,currentFace,act,RiderMotion.follow,syllable,settings.motion);
+    }
+    for(let i=0;i<4;i++) controls[i].value.fromArray(facialPose,i*4);
     const tension = currentFace === 'happy' ? .32 * act.x : 0;
-    expression.value.set(currentFace === 'scared' ? 1 : 0, currentFace === 'pain' ? 1 : tension, currentFace === 'ko' ? 1 : 0, Math.max(blink, act.y));
+    expression.value.set(currentFace === 'scared' ? 1 : 0, currentFace === 'pain' ? 1 : tension, currentFace === 'ko' ? 1 : 0, Math.max(facialPose[6],facialPose[7]));
+
     const seated = tripoRiders[skin] && Vehicles.current.id === 'wagon'
       ? 1 - THREE.MathUtils.smoothstep(seatPoint.copy(RIDER_IN_CART).applyQuaternion(cartGroup.quaternion)
           .add(cartGroup.position).distanceTo(RV.pelvis.g.position), .025, .25) : 0;
@@ -309,7 +393,7 @@ const MeshyRider = (() => {
       if (!hasModel(SKINS[id].id)) return false;
       try {
         const gltf = await loadModel(new GLTFLoader(), SKINS[id].id);
-        bindModel(gltf.scene, SKINS[id].name);
+        bindModel(gltf.scene, id);
         loaded[id] = { model, mesh, shell, bindings, standard, ghost };
         _ray.layers.enable(1);
         return true;
@@ -331,7 +415,8 @@ const MeshyRider = (() => {
   let wanted = 'meshy';
 
   return {
-    load, sync,
+    load, sync, facialPose,
+    get speaking() { return enabled && !!model && (syllable[3]>0 || !!voiceCues[spoken()?.key]); },
     get figure() { return model; },
     get available() { return Boolean(model); },
     get skin() { return model ? skin : null; },

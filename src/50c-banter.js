@@ -107,7 +107,7 @@ const Banter = (() => {
     const src = AU.ctx.createBufferSource(), g = AU.ctx.createGain();
     src.buffer = buffer; g.gain.value = 1;
     src.connect(g); g.connect(AU.dry);
-    const handle = { key, landing, stop() {
+    const handle = { key, landing, at: AU.ctx.currentTime, stop() {
       try { g.gain.setTargetAtTime(0, AU.ctx.currentTime, 0.03); src.stop(AU.ctx.currentTime + 0.15); } catch {}
     } };
     src.onended = () => {
@@ -115,7 +115,7 @@ const Banter = (() => {
       clip = null;
       if (sample) stopPreview();
     };
-    src.start();
+    src.start(handle.at);
     clip = handle;
     if (!sample) { voiced.push(key); if (voiced.length > 20) voiced.shift(); }
   }
@@ -196,5 +196,5 @@ const Banter = (() => {
     '@media(max-width:620px){#report .banter-note{font-size:12px}#report .banter-note strong{font-size:10px}}',
   ].join('');
   document.head.append(style);
-  return { showReport, preview, stopPreview, launch, reserve, landing, landingActive, prepare, stop, voiced, hasClip, booth };
+  return { get speaking() { return clip; }, showReport, preview, stopPreview, launch, reserve, landing, landingActive, prepare, stop, voiced, hasClip, booth };
 })();

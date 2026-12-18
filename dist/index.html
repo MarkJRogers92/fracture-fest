@@ -9,7 +9,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fracture Fest</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2315233a'/%3E%3Cpath fill='%23ffca32' d='M15 3h11l-9 11h8L7 30l5-12H5z'/%3E%3C/svg%3E">
-<meta name="application-version" content="2.10.0">
+<meta name="application-version" content="2.11.0">
 <meta name="claude:search" content="Fracture Fest is a 3D ragdoll physics crash game: launch a shopping cart or a hospital wheelchair down stairs, ramps, a parking garage and a car wash, bail at the edge and score points for every bruise and broken bone. It has a Crash Arcade with combos, air tricks, mutators and a daily challenge, and Safety Trials where you brake and brace to land softly. Cartoon city courses with an X-ray hit camera and an ER report card. Similar to stair-dismount and ragdoll stunt games.">
 <script>
   let reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1028,7 +1028,7 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
   #title::after{background:linear-gradient(104deg,transparent 46%,#415cbe10 46% 54%,transparent 54% 55%,#5865e014 55% 56%,transparent 56%),linear-gradient(108deg,#f53d23 0 1%,#ffd035 1% 1.35%,transparent 1.35%)}
   #title .inner:has([data-course=airport]:not([hidden])){width:min(100%,clamp(665px,59vw,860px))}
   #title .inner:has(#career-board:not([hidden])) .tv-head{display:none}
-  #title #ride-picker:not([hidden]){display:flex;flex-wrap:nowrap}
+  #title #ride-picker:not([hidden]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
   #title #ride-picker button{flex:auto;white-space:nowrap;padding:7px 3px}
   #title .menu-actions #startbtn{min-width:29%}
   #title .menu-actions .quiet{flex:auto}
@@ -1071,7 +1071,7 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
   #partybtn svg{display:none}
   #title #ride-picker{grid-template-columns:repeat(6,minmax(0,1fr));gap:2px}
   #title #ride-picker button{grid-column:span 2;font-size:11px}
-  #title #ride-picker button:nth-last-child(-n+2){grid-column:span 3}
+
   #title .course .venue{height:33px}
   #title .course strong{min-height:27px}
   .collection-hint{display:none}
@@ -1722,8 +1722,35 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
   background:#18263c; color:#fff3bf; font:700 14px/1.3 Inter,system-ui,sans-serif;
 }
 #setup-link-notice button { border:1px solid #7185a2; border-radius:6px; background:#26374f; color:white; padding:5px 8px; cursor:pointer; }
-PY
-node --check src/59g-dressing.js
+
+#report .second-take{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 12px}
+#report .second-take button{flex:auto;display:flex;align-items:center;justify-content:center;gap:7px;border:1px dashed #577793;border-radius:7px;color:#1d4163;background:#ebf5ff;padding:8px 4px;font:800 14px/1.26 Inter,sans-serif;cursor:pointer;min-height:41px}
+#report .second-take b{font:800 11px/1.3 Inter,sans-serif;letter-spacing:.04em;text-transform:uppercase;border-radius:4px;background:#214772;color:white;padding:3px 6px}
+#report #retake-bail{background:#e1f9ed;color:#00543b;border-color:#168466}
+#report #retake-bail b{background:#006449}
+#report .second-take button:is(:focus-visible,:hover){box-shadow:inset 0 0 0 2px currentColor}
+#report .practice-receipt{width:min(510px,95vw)}
+#report .practice-result{padding:18px 0 4px;color:#344963;font-weight:650}
+#report .practice-result strong{color:#12315d;font:26px Bungee,sans-serif}
+#report .practice-result p{line-height:1.4;font-size:14px}
+@media(max-width:450px){#report .second-take button{flex:1;flex-direction:column;font-size:13px;gap:4px}}
+#roster #cast-goals{font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap;color:#91ffdf;border-color:#55897e;background:#122f39}
+#roster #cast-goals[aria-expanded=true]{background:#91ffdf;color:#0c2633}
+#cast-tasks{font:700 14px/1.45 Inter,sans-serif;display:grid;gap:3px;color:#edefff}
+#cast-tasks strong{font-size:12px;letter-spacing:.07em;color:#ffcf45;text-transform:uppercase}
+#cast-tasks .earned{color:#7effd4}
+#cast-grid button.legend:not(.locked):after{content:'★';position:absolute;left:5px;top:5px;color:var(--gold);background:#101932;border-radius:50%;width:23px;line-height:23px;font-size:15px}
+#report .rider-promotion{display:flex;align-items:center;gap:10px;border:1px solid #e4b64d;border-radius:5px;padding:8px;margin-bottom:10px;color:#472d04;background:#fff2c9;font:700 13px/1.3 Inter,sans-serif}
+#report .rider-promotion b{white-space:nowrap;font-weight:900}
+@media(max-width:575px),(max-height:480px){
+  #roster header{gap:6px}
+  #roster #cast-goals{font-size:12px;min-height:36px;padding:6px}
+  #roster .race-stripe{min-width:0}
+  #cast-tasks{font-size:12px;line-height:1.25}
+  #cast-tasks strong{font-size:11px}
+}
+@media(max-width:410px){#roster h2{font-size:clamp(15px,4.65vw,19px)}}
+
 </style>
 </head>
 <body>
@@ -1818,6 +1845,7 @@ node --check src/59g-dressing.js
   <symbol id="i-ride-wheelchair" viewBox="0 0 24 24"><circle cx="10" cy="15.5" r="5"/><circle cx="10.5" cy="4" r="1.6"/><path d="M10.5 7v5h6l2.5 5.5M10.5 9.5h5"/></symbol>
   <symbol id="i-ride-wagon" viewBox="0 0 24 24"><path d="M3 9h14v5.5H3zM17 10.5l4.5-4.5"/><circle cx="6.5" cy="18" r="2.2"/><circle cx="13.5" cy="18" r="2.2"/></symbol>
   <symbol id="i-ride-chair" viewBox="0 0 24 24"><path d="M8 3h8v8.5H8zM5.5 12.5h13M12 12.5v5M6.5 21l5.5-3.5 5.5 3.5M12 17.5V21"/></symbol>
+  <symbol id="i-ride-scooter" viewBox="0 0 24 24"><path d="M3 5v6h8m-5 0v5h12l-2-12h-3m5 5h4l-1 3h-3"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/></symbol>
   <symbol id="i-ride-gurney" viewBox="0 0 24 24"><path d="M3 10h18M5 10v7M19 10v7M5 14h14M5 7.5h4.5"/><circle cx="5" cy="19.5" r="1.5"/><circle cx="19" cy="19.5" r="1.5"/></symbol>
   <symbol id="i-course-plaza" viewBox="0 0 24 24"><path d="M3 20h5v-4h4v-4h4V8h5M15 4v4"/></symbol>
   <symbol id="i-course-loading-dock" viewBox="0 0 24 24"><rect x="3" y="11.5" width="8" height="8.5" rx="1"/><rect x="13" y="11.5" width="8" height="8.5" rx="1"/><rect x="8" y="3.5" width="8" height="8" rx="1"/></symbol>
@@ -2030,6 +2058,7 @@ node --check src/59g-dressing.js
         <button type="button" data-ride="wagon" aria-pressed="false">Wagon</button>
         <button type="button" data-ride="chair" aria-pressed="false">Office chair</button>
         <button type="button" data-ride="gurney" aria-pressed="false">Gurney</button>
+        <button type="button" data-ride="scooter" aria-pressed="false">Scooter</button>
       </div>
 
                 <details class="rider-options">
@@ -2067,6 +2096,7 @@ node --check src/59g-dressing.js
   <header>
     <h2 id="roster-title">Choose your <em>rider</em></h2>
     <span class="race-stripe" aria-hidden="true"></span>
+    <button type="button" id="cast-goals" aria-controls="cast-tasks" aria-expanded="false">Goals 0/3</button>
     <button type="button" id="roster-back" data-back aria-label="Back without changing rider"><svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M5 5l14 14M5 19L19 5"/></svg></button>
   </header>
   <div class="cast-body">
@@ -2079,6 +2109,7 @@ node --check src/59g-dressing.js
         <div class="cast-mark"><h3 id="cast-name"></h3><span id="cast-alias"></span></div>
       </div>
       <div class="cast-notes">
+        <div hidden id="cast-tasks"></div>
         <p id="cast-bio"></p>
         <dl id="cast-stars" aria-label="Personality ratings, just for fun"></dl>
         <button type="button" id="cast-hear" aria-pressed="false">

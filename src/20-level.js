@@ -21,6 +21,7 @@ const SURF = {
   wheelchair: { name: 'Wheelchair', hard: 0.8, metal: true },
   wagon: { name: "Kids' wagon", hard: 0.75, metal: true },
   chair: { name: 'Office chair', hard: 0.6 },
+  scooter: { name: 'Mobility scooter', hard: 0.78, metal: true },
   gurney: { name: 'Hospital gurney', hard: 0.7, metal: true },
   building: { name: 'Building', hard: 1.0 },
   asphalt: { name: 'Yard asphalt', hard: 1.0, dust: true },
@@ -906,6 +907,7 @@ const courseCache = new Map();
 function retireCourse(id) {
   const { group } = courseCache.get(id);
   courseCache.delete(id);
+  Replay.retire(id);
   Look.contact.clear(id);
   Dressing.retire(id);
   group.dispatchEvent({ type: 'retire' });

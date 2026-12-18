@@ -8,6 +8,7 @@ const origin = require('./game-origin.cjs');
     args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
   try {
     const page = await browser.newPage({viewport:{width:1280,height:720}});
+    page.setDefaultNavigationTimeout(120000); // Also cover subsequent offline imports on software-rendered CI.
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.addInitScript(() => {

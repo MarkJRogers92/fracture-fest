@@ -7,9 +7,18 @@ const ImpactSound = (() => {
     masonry: { freq: 92, noise: 0.21, color: 'lowpass', filter: 650 },
     grass: { freq: 118, noise: 0.10, color: 'lowpass', filter: 480 },
     pad: { freq: 86, noise: 0.10, color: 'lowpass', filter: 420 },
+    wood: { freq: 248, noise: .14, color: 'bandpass', filter: 1320 },
+    tile: { freq: 760, noise: .13, color: 'highpass', filter: 2480 },
+    glass: { freq: 1600, noise: .15, color: 'highpass', filter: 4250 },
+    water: { freq: 126, noise: .21, color: 'bandpass', filter: 970 },
+    paper: { freq: 112, noise: .21, color: 'bandpass', filter: 2150 },
+    cloth: { freq: 74, noise: .14, color: 'lowpass', filter: 320 },
     prop: { freq: 176, noise: 0.18, color: 'bandpass', filter: 980 },
   };
   const WRECK = {
+    screen: [1560, 4820, .15, 'glass'],
+    files: [158, 2380, .13, 'paper'],
+    hardware: [580, 2350, .16, 'metal'],
     bench: [155, 780, .22, 'wood'],
     display: [670, 1960, .16, 'shelf'],
     gate: [460, 1250, .19, 'metal'],
@@ -105,7 +114,8 @@ const ImpactSound = (() => {
     const seat = rideId === 'wheelchair' ? 1.2 : rideId === 'wagon' ? .85 : rideId === 'chair' ? 1.4 : rideId === 'gurney' ? .65 : 1;
     wheelGain.gain.setTargetAtTime((wind * .025 + effort * .008) * seat, t, .11);
     noiseGain.frequency.setTargetAtTime(90 + wind * 490 + effort * 240, t, .12);
-    low.frequency.setTargetAtTime(36 + wind * 22 + (rideId === 'chair' ? 7 : 0), t, .16);
+    const motor=rideId==='scooter' && state==='rolling';
+    low.frequency.setTargetAtTime(motor ? 72+wind*138+effort*64 : 36+wind*22+(rideId==='chair'?7:0),t,motor?.065:.16);
     if (state === 'aim' && settings.reactions === 'full' && charge > .55 && t >= breathAt) {
       breathAt = t + 1.35;
       breath();
@@ -125,9 +135,13 @@ const ImpactSound = (() => {
       hitAt = time; hitWeight = weight; hitTier = tier;
     }
     if (tier >= 4) Music.duck(.54, .34);
-    const kind = KIND[effect.kind] || KIND.prop, velocity = clamp((effect.speed || 0) / 17, .15, 1);
+    const kind = KIND[effect.material] || KIND[effect.kind] || KIND.prop, velocity = clamp((effect.speed || 0) / 17, .15, 1);
     tone(kind.freq, .045 * velocity, .18, effect.position, effect.kind === 'metal' ? 'triangle' : 'sine', .58);
     noise(kind.filter, kind.noise * velocity, .10 + velocity * .09, effect.position, kind.color);
+    if (effect.material==='glass'||effect.material==='tile')
+      tone(kind.freq*1.52,.022*velocity,.31,effect.position,'sine',.99);
+    if (effect.material==='water') tone(165,.033*velocity,.16,effect.position,'sine',2.5);
+    if (effect.material==='wood') tone(126,.038*velocity,.13,effect.position,'triangle',.9);
     const d = effect.direction;
     if (d && Math.abs(d.x) > .58) tone(235, .016 * velocity, .09, effect.position, 'triangle', .76);
     return true;

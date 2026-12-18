@@ -64,7 +64,7 @@ const { chromium } = require('playwright');
       return {ride:FF.Vehicles.current.id,warning,orange,from,start,end,slow,locked,prompt,wait,
         perfect:!!FF.run.huck,early:!!FF.run.bailTiming?.early,active:G.bailFocusActive};
     },{ride,focus,press,safety});
-    for (const ride of ['cart','wheelchair','wagon','chair','gurney']) {
+    for (const ride of ['cart','wheelchair','wagon','chair','gurney','scooter']) {
       const normal=await measure(ride,false), focus=await measure(ride,true);
       console.log(ride,normal.orange,focus.orange,'orange frames');
       assert.equal(focus.ride,ride);

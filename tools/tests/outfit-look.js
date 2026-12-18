@@ -22,7 +22,7 @@ const RIDERS = ['classic', 'meshy', 'patient', ...Object.keys(require('../../src
 const part = process.env.FF_OUTFIT_GROUP || 'all';
 assert.ok(['all','motion','0','1','2'].includes(part));
 const group = RIDERS.filter((_,i)=>part==='all'||i%3===Number(part));
-const RIDES = ['cart', 'wheelchair', 'wagon', 'chair', 'gurney'];
+const RIDES = ['cart', 'wheelchair', 'wagon', 'chair', 'gurney', 'scooter'];
 const BACKS = ['iv', 'wings', 'rocket', 'cape'];
 const seed = ({ rider = 'classic', wardrobe } = {}) => ({
   'ff-settings-v1': JSON.stringify({ quality: 'performance', rider, motion: false }),

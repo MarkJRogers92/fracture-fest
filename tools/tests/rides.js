@@ -1,7 +1,7 @@
 // Acceptance test for 1.37: three new Arcade rides (kids' wagon, office chair, hospital gurney).
 // - Fresh save: the new ride buttons are locked and show the stars they need (4, 8, 12).
 // - A stored ride that is still locked falls back to the cart at boot.
-// - With 12 stars all five rides are open; picking one persists it.
+// - With 12 stars all six rides are open; picking one persists it.
 // - Safety Trials switch a new ride back to the cart and lock the new buttons as Arcade only.
 // - Every new ride reaches the report on every Arcade course, and its own surface can register.
 // - The office chair's perfect bail adds a flat spin; the gurney's bail throws further than the cart's.
@@ -11,7 +11,7 @@ const { pathToFileURL } = require('node:url');
 const { chromium } = require('playwright');
 
 const NEW = { wagon: 4, chair: 8, gurney: 12 };
-const only = process.env.FF_RIDES ? process.env.FF_RIDES.split(',') : Object.keys(NEW);
+const only = process.env.FF_RIDES ? process.env.FF_RIDES.split(',') : [...Object.keys(NEW), 'scooter'];
 const starsFixture = n => JSON.stringify({ plaza: { best: 1, cleared: Array.from({ length: n }, (_, i) => 'fixture' + i) } });
 
 const open = async (browser, init) => {
@@ -67,7 +67,8 @@ const run = (page, { charge = 0.9, bail = false } = {}) => page.evaluate(([charg
         buttons: [...document.querySelectorAll('[data-ride]')].map(b => ({ id: b.dataset.ride, disabled: b.disabled, text: b.textContent, title: b.title })),
       }));
       console.log('fresh', JSON.stringify(state));
-      assert.deepEqual(state.rides, ['cart', 'wheelchair', 'wagon', 'chair', 'gurney']);
+      assert.deepEqual(state.rides, ['cart', 'wheelchair', 'wagon', 'chair', 'gurney', 'scooter']);
+      assert.equal(state.buttons.find(b=>b.id==='scooter').disabled,false,'scooter needs no stars');
       for (const [id, stars] of Object.entries(NEW)) {
         const b = state.buttons.find(b => b.id === id);
         assert.ok(b, `button for ${id}`);
@@ -88,14 +89,14 @@ const run = (page, { charge = 0.9, bail = false } = {}) => page.evaluate(([charg
     {
       const { page, errors } = await open(browser, { 'ff-course-records-v1': starsFixture(12) });
       assert.equal(await page.evaluate(() => FF.Unlocks.stars()), 12);
-      const open5 = await page.evaluate(() => [...document.querySelectorAll('[data-ride]')].map(b => !b.disabled));
-      assert.deepEqual(open5, [true, true, true, true, true]);
+      const openRides = await page.evaluate(() => [...document.querySelectorAll('[data-ride]')].map(b => !b.disabled));
+      assert.deepEqual(openRides, [true, true, true, true, true, true]);
       await page.click('#ride-change'); await page.click('[data-ride="wagon"]');
       assert.deepEqual(await page.evaluate(() => [FF.Vehicles.current.id, localStorage.getItem('ff-ride-v1'), document.getElementById('tagline').textContent]),
         ['wagon', 'wagon', "Kids' wagon. Borrowed without asking."]);
       await page.click('[data-mode="safety"]');
-      const safety = await page.evaluate(() => [FF.Vehicles.current.id, ...['wagon', 'chair', 'gurney'].map(id => { const b = document.querySelector(`[data-ride="${id}"]`); return b.disabled && /Arcade only/.test(b.title); })]);
-      assert.deepEqual(safety, ['cart', true, true, true]);
+      const safety = await page.evaluate(() => [FF.Vehicles.current.id, ...['wagon', 'chair', 'gurney', 'scooter'].map(id => { const b = document.querySelector(`[data-ride="${id}"]`); return b.disabled && /Arcade only/.test(b.title); })]);
+      assert.deepEqual(safety, ['cart', true, true, true, true]);
       await page.click('[data-mode="arcade"]');
       const courses = await page.evaluate(() => [...document.querySelectorAll('[data-course]')].filter(b => !b.hidden).map(b => b.dataset.course));
       console.log('courses', courses.join(' '));

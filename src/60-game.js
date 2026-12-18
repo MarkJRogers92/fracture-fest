@@ -180,11 +180,11 @@ function updateBrace(h) {
   if (G.braced) G.braceTime = Math.max(0, G.braceTime - h);
 }
 // left/right input: +1 = screen-right, -1 = screen-left
-const steerInput = () => (((G.keys.ArrowRight || G.keys.KeyD) ? 1 : 0) - ((G.keys.ArrowLeft || G.keys.KeyA) ? 1 : 0)) || padSteer;
-const foreAftInput = () => (((G.keys.ArrowUp || G.keys.KeyW) ? 1 : 0) - ((G.keys.ArrowDown || G.keys.KeyS) ? 1 : 0)) || padForward;
+const steerInput = () => Retake.input?.steer ?? ((((G.keys.ArrowRight || G.keys.KeyD) ? 1 : 0) - ((G.keys.ArrowLeft || G.keys.KeyA) ? 1 : 0)) || padSteer);
+const foreAftInput = () => Retake.input?.fore ?? ((((G.keys.ArrowUp || G.keys.KeyW) ? 1 : 0) - ((G.keys.ArrowDown || G.keys.KeyS) ? 1 : 0)) || padForward);
 const wheelForward = V3();
 const AIM_MAX = 0.32;
-const brakeInput = () => padBrake || G.keys.ShiftLeft || G.keys.ShiftRight;
+const brakeInput = () => Retake.input?.load ?? (padBrake || G.keys.ShiftLeft || G.keys.ShiftRight);
 // On most courses the cart only steers and brakes on the start deck. Courses with rideRamps keep the
 // rider seated down their ramps, so the wheels work wherever they touch the ground.
 function cartOnGround() {
@@ -557,10 +557,11 @@ function resetVisuals() {
   Scars.reset(); cameraPulse.reset(); G.kickT = 0;
 }
 
-function startRun() {
+function startRun(rehearsal = false) {
   if(typeof Studio!=='undefined'&&Studio.active&&Studio.guard())return;
   if(typeof Party!=='undefined'&&Party.active&&Party.guard())return;
   if(Hall.startGuard())return;
+  Retake.clear();
   AutoVideo.boundary(settings.quality);
   DoubleTake.reset(); Toast.clear();
   Rebound.hide(); Aftertouch.hide();
@@ -579,7 +580,7 @@ function startRun() {
   Tutorial.onStart();
   CalledShot.start(seededRandom(runSeed + ':called'));
   Dressing.start();
-  const dayNote = Lighting.nextRun();
+  const dayNote = rehearsal === true ? null : Lighting.nextRun();
   Style.reset(); Aftertouch.reset(); Freestyle.reset();
   if (Circuit.overdrive) {
     RUN.overdrive=true;
@@ -626,6 +627,7 @@ function updateArcadeAim() {
 }
 
 function launch() {
+  Retake.remember();
   // A very short tap can release before the first aiming frame.
   warmWhenQuiet();
   Hall.launched(); PressClub.hide();
@@ -1056,6 +1058,7 @@ function alignOnRamp(h) {
 
 // ---------- main physics step ----------
 function physicsStep(simDt) {
+  Retake.tick(simDt);
   const n = Math.max(1, Math.ceil(simDt / (1 / 120) - 1e-6)), h = simDt / n;
   world.timestep = h; G.h = h;
   for (let i = 0; i < n; i++) {
@@ -1134,7 +1137,7 @@ function physicsStep(simDt) {
     }
     if (RUN.dispatch) Dispatch.step(h);
     if (G.cartIgnoreT > 0 && (G.cartIgnoreT -= h) <= 0) setRiderGroups(RIDER_FULL);
-    if (!G.riderAttached && G.state === 'ragdoll') DoubleTake.capture();
+    if (!G.riderAttached && G.state === 'ragdoll' && !Retake.practice) DoubleTake.capture();
   }
 }
 
@@ -1435,6 +1438,7 @@ function updateGhostLine() {
   ghostLineText = text; el.textContent = text; el.className = cls; el.hidden = !text;
 }
 function showReport() {
+  if (Retake.practice) return Retake.report();
   if (Circuit.overdrive) CrashKit.carry();
   if (Dispatch.active) return Dispatch.report();
   if (LaneParty.active) { LaneParty.report(); return; }
@@ -1523,6 +1527,7 @@ function showReport() {
       </button>
       <p class="trial-tip report-note">${(bailNote || Rebound.tip() || runTip).replace(/\.$/, '')}${Replay.bailLink()}</p>
     </div>
+    ${Retake.offer()}${RiderGoals.finish(Retake.rider,baseTotal)}
     ${circuitHTML}${career?.html ?? ''}${dailyHTML}${contract.html}
     <div class="case-progress">${withAchievements(rank.html, achieved)}${unlockHTML}${objectivesHTML}</div>
     <details class="case-fold" id="case-score"><summary>Score breakdown<span class="case-glance"></span></summary>
@@ -1562,7 +1567,7 @@ function showReport() {
     chart.querySelector('summary').focus({preventScroll:true});
     chart.scrollIntoView({block:'start'});
   };
-  showReportLayer(); bindCareerReport(career); Circuit.bind(); Hall.report();
+  showReportLayer(); Retake.bind(); bindCareerReport(career); Circuit.bind(); Hall.report();
   if (!links.children.length) links.remove();
   paper.scrollTop = 0;
   const [verdict, tone] = arcadeVerdict(total, RUN.fractures);
@@ -2110,6 +2115,7 @@ $('course-picker').addEventListener('keydown', event => {
   cycleCourse(event.code === 'ArrowRight' ? 1 : -1).focus();
 });
 function openCoursePicker(focus = false) {
+  Retake.clear();
   pinnedGoal = null;
   if(typeof Studio!=='undefined') Studio.leave();
   if(typeof Party!=='undefined') Party.leave();
@@ -2205,7 +2211,7 @@ function retryFromReport() {
 function actionDown() {
   G.actionHeld = true;
   if (G.state === 'title') begin();
-  else if (G.state === 'aim' && !G.charging) { G.charging = true; G.charge = 0; G.chargeDir = 1; }
+  else if (G.state === 'aim' && !G.charging) { G.charging = true; G.charge = Retake.charge(); G.chargeDir = 1; }
   else if (Dispatch.active && (G.state === 'rolling' || G.state === 'ragdoll')) {
     if (Dispatch.active.id === 'save' && G.state === 'ragdoll') G.wantsBrace = true;
   }
@@ -2581,6 +2587,11 @@ function frame(now) {
     if (sceneDirty) { composer.render(0); sceneDirty = false; return; }
   }
   leaveFitting();
+  // Only redraw the frozen report while the actual rider is talking.
+  if (G.state==='report' && !Replay.active && !DoubleTake.active && MeshyRider.speaking) {
+    MeshyRider.sync();
+    sceneDirty = true;
+  }
   if (pauseDialog.open || Gear.isOpen() || Stats.isOpen() || (G.state === 'report' && !DoubleTake.active && !Replay.playing && !sceneDirty && !medicTail)) { Music.stop(); ImpactSound.stop(); return; }
   if (medicTail) { if (Medic.busy) Medic.update(dt); Attendant.update(dt); if (Guard.busy) Guard.update(dt); }
   // Avoid adding a tick of latency to normal 60 Hz displays.
@@ -2603,14 +2614,14 @@ function runTick(dt) {
   // sample to this physics world and tick so a re-shown mesh cannot streak.
   poseTick++;
   if (fastFrames >= 3 && !settings.motion && state !== 'aim') for (const p of propBodies) {
-    if (!p.mesh?.visible || p.pr?.fixed) continue;
+    if (!p.mesh?.visible || (p.pr?.fixed && !p.pr.fairBell)) continue;
     const pose = p.smooth ??= { from: V3(), to: V3(), q0: new THREE.Quaternion(), q1: new THREE.Quaternion() };
     pose.from.copy(p.mesh.position); pose.q0.copy(p.mesh.quaternion);
     pose.tick = poseTick;
   }
   // Half a normal tick advances one 120 Hz physics step instead of two.
   // Keep the bail span, load timer and rolling timeout in simulation time.
-  const focus = state === 'rolling' && G.bailFocusActive && !G.bailQueued;
+  const focus = state === 'rolling' && (G.bailFocusActive || Retake.practice) && !G.bailQueued;
   updateFrame(focus ? dt / 2 : dt);
   smoothReady = state === G.state && (state === 'rolling' || state === 'ragdoll' || state === 'settle');
   return G.state !== 'report' && G.state !== 'title' && !Replay.active && !DoubleTake.active;
@@ -2632,7 +2643,7 @@ function updateFrame(dt) {
   Outfits.update(dt);
   if (Replay.active) { Replay.update(dt); Look.update(dt); return; }   // ground shadows follow the replayed pose
   if (G.state === 'report') return;
-  Lighting.tick(dt, ['aim', 'rolling', 'ragdoll', 'settle'].includes(G.state), G.state === 'aim');
+  Lighting.tick(dt, !Retake.practice && ['aim', 'rolling', 'ragdoll', 'settle'].includes(G.state), G.state === 'aim');
   simClock += dt; const t = simClock;
   // time scale (hit-stop, slow motion)
   if (G.hitStop > 0) { G.hitStop -= dt; G.timeScale = 0.02; }
@@ -2649,7 +2660,7 @@ function updateFrame(dt) {
   G.slowCool -= dt; G.focusT -= dt; G.xrayT -= dt; G.painT -= dt; G.xrayCool -= dt;
   if (G.state === 'title' && G.riderAttached && !settings.motion) poseRiderInCart(0, idlePose(simClock));
   if (G.state !== 'title') {
-    if (G.state === 'aim' && G.charging) { G.charge += G.chargeDir * dt * 1.15; if (G.charge >= 1) { G.charge = 1; G.chargeDir = -1; } if (G.charge <= 0) { G.charge = 0; G.chargeDir = 1; } }
+    if (G.state === 'aim' && G.charging && !Retake.delay(dt)) { G.charge += G.chargeDir * dt * 1.15; if (G.charge >= 1) { G.charge = 1; G.chargeDir = -1; } if (G.charge <= 0) { G.charge = 0; G.chargeDir = 1; } }
     if (G.state === 'aim') {
       const st = Dispatch.active ? 0 : steerInput();
       if (st) G.aimYaw = clamp(G.aimYaw - st * dt * 0.7, -(activeCourse.aimMax ?? AIM_MAX), activeCourse.aimMax ?? AIM_MAX);
@@ -2776,7 +2787,7 @@ function updateFrame(dt) {
   activeCourse.update?.(dt);
   Destruction.update(); Cascade.update();
   if (['rolling', 'ragdoll', 'settle'].includes(G.state)) Replay.record(dt);
-  if (G.reportPending) { G.reportPending = false; G.state = 'report'; showReport(); Lighting.flush(); }
+  if (G.reportPending) { G.reportPending = false; G.state = 'report'; showReport(); if (!Retake.practice) Lighting.flush(); }
 }
 requestAnimationFrame(frame);
 // ---------- splash: warm up shaders, then wait for a key so the title arrives with sound ----------
@@ -2842,7 +2853,7 @@ window.__boot?.(1, 'Ready');
   }
 }
 // soft contact shadows under the ride, and under the rider once thrown clear of it
-const RIDE_CONTACT = { cart: 0.55, wheelchair: 0.45, wagon: 0.6, chair: 0.42, gurney: 0.8 };
+const RIDE_CONTACT = { cart: 0.55, wheelchair: 0.45, wagon: 0.6, chair: 0.42, gurney: 0.8, scooter: 0.58 };
 Look.contact.add(cartGroup, () => RIDE_CONTACT[Vehicles.current.id] ?? 0.55, 'ride');
 Look.contact.add(RV.pelvis.g, 0.34, 'rider', { rest: 0.12, when: () => !(Replay.active ? Replay.riderAttached : G.riderAttached) });
 window.FF = { spawnText, RiderStudio, RiderMotion, get cachedCourses(){ return [...courseCache.keys()]; }, THREE, Wreck, PressClub, AutoVideo, get Studio(){return Studio}, get Party(){return Party}, Hall, BadTV, Freestyle, Cascade, Dispatch, Themes, DoubleTake, Rescue, Bowling, Barn, CrashKit, Aftertouch, TrialSkills, StuntSchool, Banter, Style, Airport, Destruction, Circuit, Warm, courseChallenges, Look, Ambient, MAT, macroVar, antialiasPass, icon, RV, Wardrobe, Outfits, chooseRide, Stats, Toast, setXray, setRiderStyle: rider => { settings.rider = rider; applySettings(); }, Rank, SaveFile, Friends, refreshTitle: () => updateCoursePicker(), get courseGroup() { return courseGroup; }, get STATIC() { return STATIC; }, setFace, get face() { return currentFace; }, CalledShot, Dressing, SafetyMat, Medic, Guard, Attendant, Fans, Drill, Wind, Scars, get texts() { return FX.texts; }, Tutorial, UI, Career, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails, Mall, Glass, MALL: { TOP: MALL_TOP, LIP: MALL_LIP, LIP_Y: MALL_LIP_Y, HALF: MALL_HALF, FOUNTAIN: MALL_FOUNTAIN, FOOD: MALL_FOOD, WINDOW_Z: MALL_WINDOW_Z } };

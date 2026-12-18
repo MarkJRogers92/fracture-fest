@@ -114,3 +114,11 @@ test('simultaneous wreckage is mixed once on the recording clock with a bounded 
   assert.equal(muted.foley.length,3);
   assert.equal(h.made.filter(n=>n.type==='buffer').length,6);
 });
+test('surface material selects the pitch independently of the prop visual',()=>{
+  const pitches = ['glass','wood','tile','cloth','paper','water','prop'].map(material=>{
+    const h=harness();
+    assert.equal(h.sound.hit({kind:'prop',material,speed:10,tier:1,position:{x:0,y:1,z:0}}),true);
+    return h.made.find(n=>n.type==='sine').frequency.value;
+  });
+  assert.equal(new Set(pitches).size,pitches.length);
+});

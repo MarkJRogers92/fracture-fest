@@ -28,7 +28,7 @@ for file in "$tests"/*.js "$tests"/*.test.mjs; do
   elif [[ ${file##*/} == outfit-look.js ]]; then
     for i in 0 1 2 motion; do cases+=("$file#$i"); done
   elif [[ ${file##*/} == rides.js ]]; then
-    for ride in wagon chair gurney; do cases+=("$file#$ride"); done
+    for ride in wagon chair gurney scooter; do cases+=("$file#$ride"); done
   else
     cases+=("$file")
   fi

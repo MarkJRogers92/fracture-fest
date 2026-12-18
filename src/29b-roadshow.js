@@ -3,7 +3,7 @@
 const Roadshow=(()=>{
   const routes={
     splash:['Undertow Waterpark','Shoot the rapids','Ride a blue jet into the rings','Pool float','amb_carwash',0x056499,0x32e8de,0xff7049,4.15,.62,.62],
-    midway:['Tilt County Fair','Knockdown alley','Split the moving gate and scatter the prizes','Prize block','amb_plaza',0x9d1f47,0xffdb45,0x16b7bb,3.8,.42,.36],
+    midway:['Tilt County Fair','Knockdown alley','Dodge the moving gate or ring the side bells to scatter prizes','Prize block','amb_plaza',0x9d1f47,0xffdb45,0x16b7bb,3.8,.42,.36],
     putt:['Last Putt Mini Golf','Hole 13','Slip past the windmill and hit the ball','Golf ball','amb_skate',0x298458,0xf6db67,0xd53542,3.4,.33,.28],
     royal:['Lucky Break Casino','Cash out','Bump off the diamonds into the chip stacks','Chip stack','mall_amb',0x311934,0xffbc4b,0xc72866,4.6,.7,.92],
     cinema:['Roxy Cinema','Late showing','Tumble down the aisle into the concessions','Popcorn tub','amb_garage',0x251d3a,0xffbd4d,0xb32440,5.2,2.9,0],
@@ -115,6 +115,7 @@ const Roadshow=(()=>{
       const d=()=>round?(golf?RAPIER.ColliderDesc.ball(r):RAPIER.ColliderDesc.cylinder(.23,.86)):casino?RAPIER.ColliderDesc.cylinder(.4,.55):RAPIER.ColliderDesc.cuboid(.46,.4,.39);
       addProp(g,V3(x,y+.01,z),0,[{d,m:golf?6:3,friction:.43,rest:round?.63:.18}],propSurf);
       PROPS.at(-1).prize=true;
+      if(id==='midway'&&!round) PROPS.at(-1).fragile={kind:'carton',w:.92,h:.8,d:.78,color:c};
     }
     function mover(x,y,z,w,h,d,kind){
       const geo=propMesh(o=>{
@@ -147,12 +148,61 @@ const Roadshow=(()=>{
           for(const d of [-2.45,2.45])box(a+d,2.6,z,.14,1.52,.14,ivory);
         }
       }
-      for(const r of [6.8,6.1])ring(9,8.7,21,r,.19,trim);
-      for(let j=0;j<14;j++){
-        const angle=Math.PI*j/7,x=6.48*Math.sin(angle),y=6.48*Math.cos(angle);
-        box(9+x/2,8.7+y/2,21,.099,6.5,.16,ivory,false,-angle);
-        box(9+x,8.7+y,20.8,1.75,1,.8,j%2?trim:accent);
+      // Painted booths, signs and strings of bunting frame the two side lanes.
+      const colors=[0xe63d5b,0xffbc3f,0x1bc5b8,0x713a9c];
+      const labels=['RING TOSS','PRIZE PULL','TICKET BOOTH','DUNK TANK'];
+      for(const side of [-1,1])for(let j=0;j<4;j++){
+        const x=side*8,z=9*j-14,c=colors[j];
+        facade(x-side*2.74,2.48,z,3.8,.84,labels[j], 'TILT COUNTY FAIR','#252139','#ffdd81',-side*Math.PI/2);
+        for(let k=-3;k<=3;k++){
+          box(x-side*2.79,1.02,z+k*.59,.08,1.62,.23,k%2?ivory:c);
+          box(x-side*2.83,3.23,z+k*.57,.11,.14,.14,0xffd36a,true);
+        }
       }
+      for(const z of [-9,1,16]){
+        box(0,6.2,z,12.9,.035,.035,base);
+        for(let k=-8;k<=8;k++){
+          const x=k*.73, c=colors[(k+8)%4];
+          put(xf(new THREE.ConeGeometry(.24,.57,3),x,5.87,z,0,0,Math.PI),c);
+        }
+      }
+      // The two bell lanes can set off the prize pile. Their moving pads
+      // are physical bodies so subsequent collisions remain visible in replays.
+      for(const side of [-1,1]){
+        const x=side*2.42,z=7.5;
+        cyl(x,.22,z+.32,.34,.44,base);
+        cyl(x,.58,z+.32,.09,.72,ivory);
+        ring(x,.05,z+.32,.44,.07,trim,true);
+        const pad=propMesh(g=>{
+          g.add(new THREE.Mesh(new THREE.BoxGeometry(.9,1.15,.24),std(side<0?0xf45165:0x21bdb6)));
+          for(const [r,depth,c] of [[.38,.05,ivory],[.29,.06,side<0?trim:accent],[.13,.07,ivory]]){
+            const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,depth,24).rotateX(Math.PI/2),std(c,.45));
+            m.position.z=-.12-(.4-r)*.16;g.add(m);
+          }
+        });
+        addProp(pad,V3(x,.94,z),0,[{d:()=>RAPIER.ColliderDesc.cuboid(.45,.575,.12),m:5,friction:.65,rest:.2}],{name:'Prize bell',hard:.65});
+        Object.assign(PROPS.at(-1),{fixed:true,fairBell:side});
+      }
+      // Wheel in one merged mesh. The capsules rotate with its rim and
+      // stay outside the playable lanes.
+      for(const x of [6.5,11.5]){
+        put(xf(new THREE.BoxGeometry(.31,9.1,.38), (x+9)/2,4.35,21.25,0,0,x<9?-.28:.28),ivory);
+        box(x,.16,21.25,1.2,.32,1.25,base);
+      }
+      const wheel=propMesh(g=>{
+        const parts=[];
+        const part=(geo,c)=>{if(geo.index)geo=geo.toNonIndexed();parts.push(tint(geo,c));};
+        for(const r of [6.15,5.91])part(new THREE.TorusGeometry(r,.13,6,64),trim);
+        part(new THREE.CylinderGeometry(.62,.62,.67,20).rotateX(Math.PI/2),accent);
+        for(let j=0;j<12;j++){
+          const a=j*Math.PI/6,x=Math.sin(a),y=Math.cos(a);
+          part(xf(new THREE.BoxGeometry(.09,5.9,.12),x*2.95,y*2.95,0,0,0,-a),ivory);
+          part(xf(new THREE.SphereGeometry(.21,8,5),x*6.1,y*6.1,-.16),colors[j%4]);
+          part(xf(new THREE.SphereGeometry(.44,10,6),x*5.24,y*5.24,0),colors[(j+1)%4]);
+        }
+        g.add(new THREE.Mesh(mergeGeometries(parts),paint));
+      });
+      addProp(wheel,V3(9,8.7,21),0,[],{name:'Ferris wheel',hard:.8},'Fair wheel');
     }else if(id==='cinema'){
       for(let j=0;j<8;j++){
         const z=j*2.3-1,y=2.4-.3*j;
@@ -223,6 +273,20 @@ const Roadshow=(()=>{
       }
     }
   }
+  // Sweep cart and rider independently after ejection. The abandoned ride
+  // can hit the opposite bell, but the gap between them is never a hit.
+  function ringsBell(run,side,q){
+    const prev=run.bellPrev ??= {};
+    function touches(key,p){
+      const a=prev[key]||p;
+      prev[key]=p;
+      const dx=p.x-a.x, dz=p.z-a.z, den=dx*dx+dz*dz;
+      const u=den?Math.max(0,Math.min(1,((q.x-a.x)*dx+(q.z-a.z)*dz)/den)):0;
+      const y=a.y+(p.y-a.y)*u;
+      return y>-.3 && y<2.05 && Math.hypot(a.x+u*dx-q.x,a.z+u*dz-q.z)<.88;
+    }
+    return touches(side,cartBody.translation()) || (!G.riderAttached && touches(side*2,RB.pelvis.translation()));
+  }
   function step(h){
     const r=RUN?.trip;if(!r||G.state==='settle')return;
     r.t+=h;
@@ -231,6 +295,33 @@ const Roadshow=(()=>{
       else if(item.kinematic==='Windmill'){
         const a=r.t*.72;item.b.setNextKinematicRotation({x:0,y:0,z:Math.sin(a),w:Math.cos(a)});
       }else if(item.kinematic==='Swing gate')item.b.setNextKinematicTranslation({x:3.3*Math.sin(r.t*1.9),y:1.66,z:5});
+      else if(item.kinematic==='Fair wheel'){
+        const a=r.t*.23;item.b.setNextKinematicRotation({x:0,y:0,z:Math.sin(a/2),w:Math.cos(a/2)});
+      }
+      if(item.pr.fairBell && item.b.isFixed()){
+        const q=item.pr.pos;
+        if(ringsBell(r, item.pr.fairBell, q)) {
+          item.b.setBodyType(RAPIER.RigidBodyType.Dynamic,true);
+          item.b.setLinvel({x:item.pr.fairBell*2,y:3,z:4},true);
+          item.b.setAngvel({x:3,y:0,z:item.pr.fairBell*2},true);
+          for(const prize of propBodies){
+            if(!prize.pr.prize||!prize.b.isDynamic())continue;
+            const t=prize.b.translation();
+            if(Math.sign(t.x)!==item.pr.fairBell || Math.abs(t.z-10)>1)continue;
+            const m=prize.b.mass();
+            prize.b.applyImpulse({x:item.pr.fairBell*m*.65,y:m*2.4,z:m*1.35},true);
+          }
+          RUN.score+=900;r.score+=900;
+          const both=(r.bells=(r.bells||0)+1)===2;
+          if(both){RUN.score+=1200;r.score+=1200;}
+          spawnText(V3(q.x,q.y+.75,q.z),both?'DOUBLE BELL!':'BELL RINGER!',both?'+2100':'+900','#ffe560',true);
+          if(AU.ctx){
+            AU.tone('sine',both?1175:880,both?1170:876,.19,.57);
+            AU.tone('triangle',both?1760:1320,both?1756:1316,.07,.31);
+          }
+          Crowd.hype(.08);
+        }
+      }
       if(!item.pr.prize||r.seen.has(item.pr)||item.b.isSleeping())continue;
       const p=item.b.translation(),q=item.pr.pos;
       if(Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z)<.9)continue;

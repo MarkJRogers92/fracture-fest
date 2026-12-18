@@ -17,7 +17,7 @@ const rigFace=runInNewContext(extract('35-meshy-rider.js','const expression =','
 const wear=runInNewContext(extract('59q-crash-kit.js','function bind(mesh','// Dominant bind bone')+'}\nbind',ctx);
 export function programs(patient){
   const mat=rim(new THREE.MeshStandardMaterial(),{strength:.3});
-  const features=rigFace(mat,patient);
+  const {features}=rigFace(mat,patient);
   wear({material:mat,geometry:new THREE.BoxGeometry()});
   const sh={...THREE.ShaderLib.standard,uniforms:{}};
   mat.onBeforeCompile(sh,{});

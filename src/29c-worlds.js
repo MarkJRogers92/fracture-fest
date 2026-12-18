@@ -91,6 +91,16 @@ const Locations=(()=>{
         frictionMin:!!opts.slick,restMax:!!opts.bouncy}],{name,hard:opts.hard??.59},opts.drive?name:null);
       Object.assign(PROPS.at(-1),{prize:!!opts.prize,drive:opts.drive});
     }
+    // A detachable layer leaves the underlying prize body (and score)
+    // unchanged. Geometry is shared across the whole stack.
+    const pieces=new Map();
+    function lid(kind,threshold,w,h,d,color,shape){
+      if(!pieces.has(kind)) pieces.set(kind,tint(shape(),color));
+      const pr=PROPS.at(-1), cover=new THREE.Mesh(pieces.get(kind),paint);
+      cover.name=kind+'-cover';
+      pr.mesh.add(cover);
+      pr.spill={kind,mesh:cover,threshold,w,h,d,color};
+    }
     const cube=(w,h,d)=>()=>RAPIER.ColliderDesc.cuboid(w/2,h/2,d/2);
     const round=(radius,h)=>()=>RAPIER.ColliderDesc.cylinder(h/2,radius);
     const target=sets[id][3];
@@ -155,10 +165,16 @@ const Locations=(()=>{
       for(let i=-2;i<=2;i++)for(let n=0;n<3-Math.abs(i);n++){
         body(1.48*i,.48+.94*n,10.7,target,4.5,cube(1.44,.93,.73),(b)=>{
           b(0,0,0,1.44,.93,.73,0xd59c61);
-          b(0,0,-.37,1.21,.77,.036,dark);b(0,.01,-.39,1.07,.63,.025,n%2?0x28bccc:0x7351da);
+          b(0,0,-.37,1.21,.77,.036,dark);
           for(const d of sides)b(.58*d,0,0,.067,.95,.8,A);
           b(-.32,.2,-.414,.35,.15,.01,cream);
         },{prize:true});
+        lid('screen',13,1.07,.63,.73,0x28bccc,()=>new THREE.BoxGeometry(1.07,.63,.025).translate(0,.01,-.39));
+        if(n%2===0){
+          if(!pieces.has('violet')) pieces.set('violet',tint(pieces.get('screen').clone(),0x7351da));
+          const cover=PROPS.at(-1).spill;
+          cover.mesh.geometry=pieces.get('violet'); cover.color=0x7351da;
+        }
       }
       for(const s of sides){
         for(let i=0;i<6;i++){
@@ -209,9 +225,10 @@ const Locations=(()=>{
       for(const s of sides){B(s*.66,3.57,26.52,.046,.61,.1,A);B(s*.66,3.27,26.52,.64,.11,.1,A)}
       for(const z of [9.55,15.4])for(let j=-1;j<=1;j++)for(let n=0;n<2;n++){
         body(j*1.25,.345+.676*n,z,target,2.6,cube(1.14,.67,.81),b=>{
-          b(0,0,0,1.14,.64,.81,0xe7c99c);b(0,.25,0,1.16,.16,.84,cream);
+          b(0,0,0,1.14,.60,.81,0xe7c99c);
           b(0,-.032,-.417,.62,.24,.04,cream);b(0,.02,-.448,.33,.059,.026,T);b(0,-.11,-.448,.47,.039,.026,dark);
         },{prize:true,friction:.46});
+        lid('files',9,1.16,.16,.84,cream,()=>new THREE.BoxGeometry(1.16,.16,.84).translate(0,.25,0));
       }
     }else if(id==='cruise'){
       // Rotate a collidable deck about its run axis. Ground sampling and
@@ -390,8 +407,8 @@ const Locations=(()=>{
         body(i*1.43+(j===1?.72:0),.662,j*3+10.3,target,9,round(.57,1.3),(b,c)=>{
           c(0,0,0,.55,1.3,T);
           for(const d of sides){c(0,.56*d,0,.57,.06,iron);c(0,.34*d,0,.56,.16,cream)}
-          c(.31,.654,0,.12,.027,dark);
         },{prize:true,hard:.72});
+        lid('hardware',18,1.1,.032,1.1,iron,()=>new THREE.CylinderGeometry(.54,.54,.032,16).translate(0,.655,0));
       }
       for(let i=0;i<8;i++){
         B(-7,1+i*2,21.15,2.45,.16,2.49,A);
