@@ -1717,7 +1717,7 @@ const settings = {
   volume: Number.isFinite(savedSettings.volume) ? clamp(savedSettings.volume, 0, 100) : 85,
   impactDetail: savedSettings.impactDetail === 'standard' ? 'standard' : 'graphic',
   landingGuide: savedSettings.landingGuide !== false,
-  arcadeControls: savedSettings.arcadeControls === 'advanced' ? 'advanced' : 'simple',
+  arcadeControls: savedSettings.arcadeControls === 'simple' ? 'simple' : 'advanced',
   simpleFocus: savedSettings.simpleFocus !== false,
   bailFocus: savedSettings.bailFocus === true,
   airSlow: savedSettings.airSlow !== false,
@@ -1787,7 +1787,7 @@ function updateControlTip() {
   const key = safetyKey('Space','A','Bail'), pose = safetyKey('Shift','LT','Pose');
   $('control-tip').textContent = settings.arcadeControls === 'simple'
     ? 'Slower charge. Hold '+key+' on orange. Add a direction if you like. Release to pose.'
-    : 'Original charge speed. Release '+safetyKey('Space','A','Flail')+' and hold '+pose+' to pose manually.';
+    : 'Release '+safetyKey('Space','A','Flail')+' after bailing. Hold '+pose+' to pose. Add a direction to change the pose.';
 }
 function changeSettings() {
   settings.quality = $('quality').value;
@@ -1845,6 +1845,7 @@ let pausePane = 'main', pauseFromTitle = false;
 function showPausePane(name) {
   pausePane = name;
   for (const [id, pane] of [['pause-main', 'main'], ['pause-settings', 'settings'], ['pause-help', 'help']]) $(id).hidden = pane !== name;
+  if (name === 'settings') updateControlTip();
   if (name === 'help') {
     $('pause-help').classList.toggle('safe-help', isSafety());
     $('pause-help').classList.toggle('simple-help', simpleArcade());
@@ -2300,7 +2301,16 @@ function actionUp() {
   G.wantsBrace = G.wantsFlail = false;
   if (G.state === 'aim' && G.charging) { G.charging = false; launch(); }
 }
+// Switch menu hints back as soon as a player returns from the controller.
+function leavePadHints() {
+  if (!G.padSeen) return;
+  G.padSeen = false;
+  updateTouchControls();
+  updateControlTip();
+}
+addEventListener('pointerdown', leavePadHints, {capture:true, passive:true});
 addEventListener('keydown', e => {
+  leavePadHints();
   if ($('setup-library')?.open) return;
   if ((typeof Studio!=='undefined'&&Studio.visible)||(typeof Party!=='undefined'&&Party.visible)||DoubleTake.menuOpen||Hall.visible || BadTV.visible || Dispatch.visible || G.splash || Scout.active || Circuit.open || StuntSchool.visible) return;
   if (Tutorial.blocking()) {
@@ -2331,7 +2341,6 @@ addEventListener('keydown', e => {
   const code = Bindings.code(e.code);
   if (!code) { if (e.code==='Space' && isDriving()) e.preventDefault(); return; }
   if (isDriving() && code.startsWith('Arrow')) e.preventDefault();
-  G.padSeen = false;
   if (Dressing.key(e)) return;
   if (!e.repeat && (code === 'ShiftLeft' || code === 'ShiftRight')) Rebound.press();
   if (!e.repeat) Aftertouch.press(code);
@@ -2364,7 +2373,6 @@ for (const button of document.querySelectorAll('[data-drive]')) {
     if (pauseDialog.open || !isDriving() || touchPresses.has(code)) return;
     touchPresses.set(code, e.pointerId);
     button.setPointerCapture(e.pointerId);
-    G.padSeen = false;
     if (code === 'ShiftLeft') Rebound.press();
     G.keys[code] = true; Aftertouch.press(code); rememberFlightDirection();
     if (code === 'Space') { actionDown(); if (simpleArcade() && G.state==='ragdoll') updateTouchControls(); }
@@ -2414,8 +2422,9 @@ function updateTouchControls() {
     $('title-controls').innerHTML = `Hold <kbd>${pushKey()}</kbd> and release to start rolling. Your rider stays seated until a drop or impact throws them out.`;
     return;
   }
-  $('title-controls').innerHTML = coarsePointer.matches ? 'Hold <kbd>Charge</kbd>, then release. Tap <kbd>Bail</kbd> on orange. Hold it with an arrow to flip.' :
-    Bindings.text('Hold <kbd>Space</kbd> to charge. Release to roll. Press again on orange to bail. Hold with an arrow to flip.');
+  const charge = safetyKey('Space','A','Charge'), bail = safetyKey('Space','A','Bail');
+  const pose = safetyKey('Shift','LT','Pose');
+  $('title-controls').innerHTML = `Hold <kbd>${charge}</kbd> and release to roll. Tap <kbd>${bail}</kbd> on orange. Hold <kbd>${pose}</kbd> in the air to pose.`;
 }
 $('touch-report').onclick = () => {
   if (G.state === 'settle' && G.endT > 0.35 && !pauseDialog.open) G.reportPending = true;
@@ -2429,6 +2438,7 @@ function pollGamepad(dt) {
       padOwnsCharge = false; G.charging = false; G.actionHeld = false; G.wantsBrace = G.wantsFlail = false;
       if (G.state === 'aim') G.charge = 0;
     }
+    if (previousPad.length) leavePadHints();
     padSteer = 0; padForward = 0; padBrake = false; previousPad = [];
     return;
   }
@@ -2437,7 +2447,7 @@ function pollGamepad(dt) {
   if ($('setup-library')?.open) { Dressing.setupPad(just); previousPad=pressed; return; }
   if (!G.padSeen && pressed.some(Boolean)) {
     G.padSeen = true;
-    if (simpleArcade()) { updateTouchControls(); updateControlTip(); }
+    updateTouchControls(); updateControlTip();
     // A display frame may poll the pad before the next 60 Hz simulation tick.
     if (G.state === 'aim' && isSafety()) updateSafetyAim();
   }

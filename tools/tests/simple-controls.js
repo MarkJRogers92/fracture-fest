@@ -5,7 +5,7 @@ const { pathToFileURL } = require('node:url');
 const { chromium } = require('playwright');
 
 function prime() {
-  localStorage.setItem('ff-settings-v1',JSON.stringify({quality:'performance',rider:'classic',volume:0}));
+  if (!localStorage.getItem('ff-settings-v1')) localStorage.setItem('ff-settings-v1',JSON.stringify({quality:'performance',rider:'classic',volume:0}));
   localStorage.setItem('ff-tutorial-v1','done');
   localStorage.setItem('ff-drill-v1', JSON.stringify({days:{},streak:0,lastMet:'',patient:true}));
 }
@@ -40,8 +40,11 @@ function checkControls() {
     ok(FF.run.huck && FF.Aerial.airborne(), 'perfect bail');
   }
   function retry() { down('KeyR'); up('KeyR'); step(3); }
-  ok(modes.value==='simple' && el('bail-focus').checked,'Simple default');
+  ok(modes.value==='advanced' && !el('bail-focus').checked,'Advanced default');
+  ok(modes.options[0].value==='advanced' && el('title-controls').textContent.includes('Shift'),'manual pose on title');
   el('startbtn').click();
+  mode('simple');
+  ok(modes.value==='simple' && el('bail-focus').checked,'Simple available with focus');
   roll(.65);
   ok(G.bailFocusActive && el('huckPrompt').textContent==='HOLD SPACE','focused edge');
   down('Space'); fly();
@@ -89,6 +92,10 @@ function checkControls() {
     await page.goto(url+'?nointro&balanceSeed=simple',{timeout:150000});
     await page.waitForFunction(()=>window.FF && !FF.G.splash,null,{timeout:120000});
     console.log(await page.evaluate(checkControls));
+    await page.reload({timeout:150000});
+    await page.waitForFunction(()=>window.FF && !FF.G.splash,null,{timeout:120000});
+    assert.equal(await page.inputValue('#arcade-controls'),'simple');
+    assert.match(await page.textContent('#title-controls'),/release to pose/i);
     assert.deepEqual(errors,[]);
   } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1});
