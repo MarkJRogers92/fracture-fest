@@ -30,7 +30,8 @@ const Rebound = (() => {
   function tip() {
     const t = RUN?.style;
     return t?.offered && !t.rebounds && !StuntSchool.current ?
-      `Release ${safetyKey('Shift','LT','Pose')} before landing. Tap ${safetyKey('Shift','LT','Bounce')} on impact to rebound.` : '';
+      (simpleArcade() ? '' : 'Release '+safetyKey('Shift','LT','Pose')+' before landing. ') +
+      'Tap '+safetyKey('Shift','LT','Bounce')+' on impact to rebound.' : '';
   }
   return { press, hide, draw, tip };
 })();

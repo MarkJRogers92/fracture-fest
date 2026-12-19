@@ -1,12 +1,18 @@
 # Fracture Fest
 
-[Play Fracture Fest](https://markjrogers92.github.io/fracture-fest/) · [2.11.1 build notes](HANDOFF-2.11.1.md) · [Development guide](AGENTS.md)
+[Play Fracture Fest](https://markjrogers92.github.io/fracture-fest/) · [2.12.0 build notes](HANDOFF-2.12.0.md) · [Development guide](AGENTS.md)
 
 GitHub Pages is the official home of Fracture Fest. Challenges, ghost races and setups all open here. For an offline copy from GitHub, run `npm ci` and `npm run build` in the project folder. This creates **index.html** at the root. The ready-to-host build is in **dist/**.
 
 Open **index.html** in a current desktop Chrome browser. After the splash screen, press any key (or tap, or press a controller button) to start. Choose **Crash Arcade**, **Safety Trials** or **Career**, select a course or contract and start your run. The built game runs offline with no installation or local server.
 
 Use the arrows to browse courses or select the course picture to see the whole lineup. Your ride button opens vehicles and the collection. **Stunt Book** is beside **Scout** in Crash Arcade. **All modes** opens the same menu from all three tabs. Choose a game under Stunts & tours, Rescue, Multiplayer or Challenges. Hall of Shame and FF TV are at the bottom. Back returns to the setup you left. Escape or the controller back button closes an open panel.
+
+## New in 2.12.0 · Simple Arcade controls
+
+**Simple** is the default. Hold Space to charge and release to roll. On orange, hold Space again to bail and flail. Add a direction if you like, then release Space to pose. Up gives a High Dive, down a Tuck, either side a kick, and no direction a Starfish. On a controller use A and the left stick. On touch use the main action button and arrows.
+
+Choose **Settings → Arcade controls → Advanced** for the original charge speed and manual poses with Shift, LT or Pose. Bail Focus is saved separately for each mode. Safety Trials keeps its original controls.
 
 ## Move an existing save
 
@@ -29,7 +35,7 @@ Already playing on GitHub Pages? Your progress stays in this browser. If you pla
 
 ## New in 2.9.4 · Flail or pose?
 
-After bailing in Crash Arcade, **keep holding Space to flail** and add an arrow to flip or roll. For a pose, **let go of Space and hold Shift**. The air card turns from gold to blue and shows the pose you picked. If both keys are down, just release Space. Let go of Shift before landing so you can tap it again for a rebound.
+In Advanced, after bailing in Crash Arcade, **keep holding Space to flail** and add an arrow to flip or roll. For a pose, **let go of Space and hold Shift**. The air card turns from gold to blue and shows the pose you picked. If both keys are down, just release Space. Let go of Shift before landing so you can tap it again for a rebound.
 
 On a controller use **A** and **LT**. On touch, switch from **Flail** to **Pose**.
 
@@ -180,13 +186,13 @@ Choose **All modes → Critical Condition**. Get the same patient through five s
 
 ## Stunt Circuit and Stunt Book
 
-**Rebound** needs a fresh press. Let go of Shift before landing. On a hard impact, watch for **Tap Shift now** and tap once before the cyan bar empties. If you see **Release Shift**, release it first. On a controller use LT. On touch lift your thumb off Pose, then tap Bounce. A successful rebound throws you back up and restores air control.
+**Rebound** needs a fresh press. Let go of Shift before landing. On a hard impact, watch for **Tap Shift now** and tap once before the cyan bar empties. If you see **Release Shift**, release it first. On a controller use LT. On touch, tap Bounce when it appears. A successful rebound throws you back up and restores air control.
 
 Choose **All modes → Crash Circuit → Stunt Circuit**. Link launches, poses, full rotations and a timed rebound across five stops. Only Style, air tricks, perk bonuses and tour goals score here. Injuries still show on the report. Pause to inspect your build.
 
-Try **Human Bowling** on the steps. Hold Load for 0.2 seconds, then release it. Hold ↓ as you bail. In the air keep ↓ held and switch from Bail to Pose to tuck. Tap Bounce after a hard hit to launch again. On a keyboard, Shift handles Load, Pose and Bounce while Space handles Bail and Flail.
+Try **Human Bowling** on the steps. Hold Load for 0.2 seconds, then release it. Hold ↓ as you bail. Release Bail in the air to tuck. In Advanced, hold Pose with ↓ instead. Tap Bounce after a hard hit to launch again. On a keyboard, Shift handles Load, Pose and Bounce while Space handles Bail and Flail.
 
-| Direction | Loaded bail | Hold Pose in flight |
+| Direction | Loaded bail | Pose in flight |
 |---|---|---|
 | None | Ejector for height | Starfish |
 | ↑ | Superman for distance | High Dive |
@@ -233,10 +239,11 @@ Choose **Crash now** to play your selected course immediately, or **Learn the co
 | Look around | Drag to orbit, scroll to zoom during a run | Right stick to orbit, click it (R3) to recenter | Drag on the scene |
 | Guide the rider in flight | Arrows or WASD | Left stick or D-pad | Direction buttons |
 | Start rolling | Hold Space and release | Hold the bottom face button and release | Hold Push in Safety or Charge in Arcade, then release |
-| Bail in Crash Arcade | Press Space | Bottom face button | Bail button |
+| Bail in Crash Arcade | Hold Space on orange | Hold the bottom face button | Hold Bail |
 | Flip or roll in Crash Arcade | Keep Space held after the bail + an arrow | Keep the bottom face button held + left stick | Keep Bail held + an arrow |
 | Load a bail in Arcade or Stunt Circuit | Hold Shift for 0.2 s | Hold left trigger | Hold Load |
-| Pose in flight | Shift with optional direction | Left trigger and stick | Pose and arrows |
+| Pose in Simple | Release Space | Release the bottom face button | Lift your finger off the action button |
+| Pose in Advanced | Shift with optional direction | Left trigger and stick | Pose and arrows |
 | Rebound after impact | Release, then tap Shift on cue | Release, then tap left trigger | Tap Bounce |
 | Roll after impact | Tap an arrow or WASD | Flick left stick | Tap an arrow |
 | Send cart in Critical Condition | Tap Space on a mat approach | Bottom face button | Send cart |

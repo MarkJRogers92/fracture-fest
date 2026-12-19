@@ -77,7 +77,10 @@ const Aerial = (() => {
 
   function contact() {
     contacted = G.simT;
-    if (flew || G.simT - started > 0.25) slowArmed = false;
+    if (flew || G.simT - started > 0.25) {
+      slowArmed = false;
+      flightInput.reset();
+    }
   }
 
   function end() {
@@ -287,18 +290,21 @@ const Aerial = (() => {
   }
 
   // Use the move the simulation actually accepted. Flail wins when both are held.
+  function currentPose() {
+    return RUN.style ? RUN.style.pose : (air.airborne && air.reserve > 0 ? flightInput.pose : null);
+  }
   function flightAction() {
     if (isSafety()) return 'safety';
-    if (!RUN.style) return 'arcade';
-    if (RUN.style.pose) return 'pose';
+    if (!RUN.style && !simpleArcade()) return 'arcade';
+    if (currentPose()) return 'pose';
     if (air.reserve <= 0) return RUN.odKit?.model === 2 ? 'free' : 'spent';
-    if (air.flail) return RUN.style.held ? 'both' : 'flail';
+    if (air.flail) return RUN.style?.held ? 'both' : 'flail';
     return 'choose';
   }
 
   // Only rebuild the key row and its matching hint on a change of move or input device.
   function drawKeys(action) {
-    const mode = action + (G.padSeen ? '-pad' : coarsePointer.matches ? '-touch' : '');
+    const mode = action + (simpleArcade() ? '-simple-'+flightInput.next : '') + (G.padSeen ? '-pad' : coarsePointer.matches ? '-touch' : '');
     if (mode !== keysFor) {
       keysFor = mode;
       const flail = safetyKey('Space','A','Flail'), pose = safetyKey('Shift','LT','Pose');
@@ -307,6 +313,11 @@ const Aerial = (() => {
       if (action === 'safety') {
         rows = [['steer', G.padSeen ? '<kbd>Left stick</kbd>' : '<kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd>', 'steer'],
           ['act', `<kbd>${safetyKey('Space','A','Brace')}</kbd>`, 'brace']];
+      } else if (simpleArcade() && action !== 'spent' && action !== 'free') {
+        const key = flail;
+        if (action === 'pose') rows = [['pose','✓','Auto pose'],['steer',G.padSeen?'Left stick':'← →','steer']];
+        else if (action === 'choose') rows = [['act',`<kbd>${key}</kbd>`,'hold to flail'],['pose','Release','to pose']];
+        else rows = G.padSeen ? [['act','Left stick','↑ ↓ flip · ← → roll']] : flips;
       } else if (action === 'choose') {
         const touch = coarsePointer.matches && !G.padSeen;
         rows = [['act', `<kbd>${flail}</kbd>`, touch ? 'to flip' : 'Flail to flip'],
@@ -324,10 +335,10 @@ const Aerial = (() => {
       airKeys.innerHTML = rows.map(([id, keys, label]) => `<span data-k="${id}">${keys}${label ? ` <b>${label}</b>` : ''}</span>`).join('');
       for (const el of airKeys.children) keyChips[el.dataset.k] = el;
       for (const id of Object.keys(keyChips)) if (!airKeys.contains(keyChips[id])) delete keyChips[id];
-      if (RUN.style && G.flightHint && !isSafety()) HUD.hint(airHint(action));
+      if ((RUN.style || simpleArcade()) && G.flightHint && !isSafety()) HUD.hint(airHint(action));
       invalidatePanel();
     }
-    const trick = air.flail, pose = RUN.style?.pose;
+    const trick = air.flail, pose = currentPose();
     const lit = { act: air.inAction, pose: !!pose, up: pose === 'reach' || trick && air.inLean > 0.3,
       down: pose === 'tuck' || trick && air.inLean < -0.3, side: pose === 'kick' || trick && Math.abs(air.inSide) > 0.3,
       steer: Math.abs(air.inSide) > 0.3 || Math.abs(air.inLean) > 0.3 };
@@ -346,7 +357,7 @@ const Aerial = (() => {
       airMeter.style.setProperty('--air', air.reserve.toFixed(3));
       const action = flightAction();
       setHudText(airMode, action === 'spent' ? 'Air control spent' : action === 'free' ? 'Free poses' :
-        RUN.style?.pose ? 'Pose · ' + Style.entries[RUN.style.pose][0] :
+        currentPose() ? 'Pose · ' + Style.entries[currentPose()][0] :
         air.flail ? (air.lean > 0.3 ? 'Front flip!' : air.lean < -0.3 ? 'Back flip!' : Math.abs(air.side) > 0.3 ? 'Barrel roll!' : 'Flailing') :
         air.tip ? (air.lean < 0 ? 'Tipping back' : 'Tipping forward') : air.brace ? 'Braced' : air.steer ? 'Steering' : air.reserve > 0 ? (isSafety() ? 'Air control' : RUN.style ? 'Hold one button' : 'Air time') : 'Air control spent');
       drawKeys(action);

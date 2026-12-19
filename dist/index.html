@@ -10,7 +10,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fracture Fest</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2315233a'/%3E%3Cpath fill='%23ffca32' d='M15 3h11l-9 11h8L7 30l5-12H5z'/%3E%3C/svg%3E">
-<meta name="application-version" content="2.11.1">
+<meta name="application-version" content="2.12.0">
 <meta name="claude:search" content="Fracture Fest is a 3D ragdoll physics crash game: launch a shopping cart or a hospital wheelchair down stairs, ramps, a parking garage and a car wash, bail at the edge and score points for every bruise and broken bone. It has a Crash Arcade with combos, air tricks, mutators and a daily challenge, and Safety Trials where you brake and brace to land softly. Cartoon city courses with an X-ray hit camera and an ER report card. Similar to stair-dismount and ragdoll stunt games.">
 <script>
   let reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -534,6 +534,7 @@ body.fitting #title,body.fitting #settingsbtn{opacity:0;transition:opacity .25s}
 /* Same card and meter for both moves. Keep the row steady as the key labels switch. */
 #air-panel:is([data-action=choose],[data-action=flail],[data-action=both],[data-action=pose]){width:min(var(--air-width,358px),calc(100vw - 28px))}
 @media(max-width:620px) and (pointer:coarse){#air-panel{--air-width:298px}}
+#touch-controls.flight-style.auto-pose #touch-brake:not(.bounce-lit){display:none}
 #touch-controls.flight-style #touch-action{border-color:#ffd45d;color:#ffe298}
 #touch-controls.flight-style #touch-brake:not(.bounce-lit){background:#132f40ee;border-color:#80efff;color:#aef6ff}
 #touch-controls.flight-style #touch-action:active{background:#ffd45d;color:#142135}
@@ -1415,6 +1416,8 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
 #hud #feed .card em{grid-column:1/-1}
 #pause{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;scroll-padding-bottom:74px;padding-bottom:0}
 #pause-settings .pause-controls{position:sticky;bottom:0;margin-top:12px;padding:11px 0 18px;border-top:1px solid #2b3a52;background:#141d2c;z-index:2}
+#control-tip{color:#c5dafa;font-size:13px;line-height:1.4;margin:0 0 10px;max-width:47ch}
+#pause-help.simple-help .manual-step,#pause-help:not(.simple-help) .simple-step{display:none!important}
 #pause-settings label>*{min-width:0;max-width:54%}
 .skin-pick{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:9px 0;font-weight:800}
 .skin-pick label{margin-right:auto}
@@ -2154,6 +2157,8 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
     <button class="pm pm-quit" id="exit-run" type="button">Quit to courses</button>
   </div>
   <div class="pause-pane" id="pause-settings" hidden>
+    <label>Arcade controls <select id="arcade-controls" aria-describedby="control-tip"><option value="simple">Simple</option><option value="advanced">Advanced</option></select></label>
+    <p id="control-tip"></p>
     <label>Graphics <select id="quality"><option value="adaptive">Adaptive · adjusts between runs</option><option value="stable">Stable · reduced effects</option><option value="performance">Performance</option><option value="balanced">Balanced</option><option value="high">High</option></select></label>
     <label>Time of day <select id="tod"><option value="auto">Course default · sun sets as you play</option><option value="day">Midday</option><option value="golden">Golden hour</option><option value="sunset">Sunset</option><option value="dusk">Dusk</option></select></label>
     <label>Rider <select id="rider-style"><option value="meshy">Shaggy</option><option value="zero">Double Zero</option><option value="punk">Riot Ruby</option><option value="crew">Nervous Ned</option><option value="gram">Gran Slam</option><option value="pops">Pops</option><option value="disco">Disco Lou</option><option value="patient">The Patient</option><option value="classic">Classic</option></select></label>
@@ -2196,9 +2201,12 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
         <tr><td>Start rolling</td><td><kbd>Space</kbd> hold, release</td><td><kbd>A</kbd> hold, release</td></tr>
         <tr><td>Steer, guide</td><td><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></td><td>Left stick, d-pad</td></tr>
         <tr class="style-key"><td>Load before bailing</td><td>Hold <kbd>Shift</kbd> until loaded</td><td>Hold <kbd>LT</kbd></td></tr>
-        <tr class="arcade-key"><td>Bail</td><td>Tap <kbd>Space</kbd></td><td>Tap <kbd>A</kbd></td></tr>
-        <tr class="arcade-key"><td>Flail in the air</td><td>Hold <kbd>Space</kbd>. Add an arrow to flip or roll.</td><td>Hold <kbd>A</kbd>. Move the left stick to flip or roll.</td></tr>
-        <tr class="style-key"><td>Pose for style</td><td>Release <kbd>Space</kbd>, then hold <kbd>Shift</kbd>. Arrows change the pose.</td><td>Release <kbd>A</kbd>, then hold <kbd>LT</kbd>. The left stick changes the pose.</td></tr>
+        <tr class="arcade-key simple-step"><td>Bail on orange</td><td>Hold <kbd>Space</kbd>. Add an arrow for a flip or roll.</td><td>Hold <kbd>A</kbd> and move the left stick.</td></tr>
+        <tr class="arcade-key simple-step"><td>Auto pose</td><td>Release <kbd>Space</kbd>. Your last direction picks the pose.</td><td>Release <kbd>A</kbd> to pose.</td></tr>
+        <tr class="arcade-key simple-step"><td>Pose choices</td><td colspan="2">↑ High Dive · ↓ Tuck · ← → Flying Kick · No direction for Starfish</td></tr>
+        <tr class="arcade-key manual-step"><td>Bail</td><td>Tap <kbd>Space</kbd></td><td>Tap <kbd>A</kbd></td></tr>
+        <tr class="arcade-key manual-step"><td>Flail in the air</td><td>Hold <kbd>Space</kbd>. Add an arrow to flip or roll.</td><td>Hold <kbd>A</kbd>. Move the left stick to flip or roll.</td></tr>
+        <tr class="style-key manual-step"><td>Pose for style</td><td>Release <kbd>Space</kbd>, then hold <kbd>Shift</kbd>. Arrows change the pose.</td><td>Release <kbd>A</kbd>, then hold <kbd>LT</kbd>. The left stick changes the pose.</td></tr>
         <tr class="style-key" id="help-roll"><td>Aftertouch · 2 rolls</td><td>Tap an arrow after impact. Hit again for +250, or hit a different surface for +500.</td><td>Flick the left stick</td></tr>
         <tr class="style-key"><td>Rebound after impact</td><td>Release, then tap <kbd>Shift</kbd> on cue</td><td>Tap <kbd>LT</kbd> again</td></tr>
         <tr class="trial-key"><td>Brake</td><td><kbd>Shift</kbd></td><td><kbd>LT</kbd></td></tr>

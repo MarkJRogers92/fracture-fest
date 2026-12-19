@@ -10,7 +10,7 @@ const {chromium}=require('playwright');
     const errors=[];
     page.on('pageerror',e=>{console.error(e.stack);errors.push(e.message)});
     await page.addInitScript(()=>{
-      localStorage.setItem('ff-settings-v1',JSON.stringify({quality:'performance',rider:'classic'}));
+      localStorage.setItem('ff-settings-v1',JSON.stringify({arcadeControls:'advanced',quality:'performance',rider:'classic'}));
       localStorage.setItem('ff-tutorial-v1','done');
       localStorage.setItem('ff-stunts-v1','["tuck"]');
     });

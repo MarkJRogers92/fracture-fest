@@ -14,7 +14,7 @@ const origin = require('./game-origin.cjs');
     await page.addInitScript(()=>{
       if(sessionStorage.seeded)return;
       sessionStorage.seeded='yes';
-      localStorage.setItem('ff-settings-v1',JSON.stringify({quality:'performance',volume:0,rider:'classic',motion:true,bailFocus:true}));
+      localStorage.setItem('ff-settings-v1',JSON.stringify({arcadeControls:'advanced',quality:'performance',volume:0,rider:'classic',motion:true,bailFocus:true}));
     });
     const load=async()=>{
       await page.goto(url);await page.waitForFunction(()=>window.FF && !FF.G.splash && FF.G.state==='title');

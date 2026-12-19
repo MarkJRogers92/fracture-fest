@@ -13,7 +13,7 @@ const { chromium } = require('playwright');
     page.on('pageerror', e => errors.push(e.message));
     await page.addInitScript(() => {
       if (localStorage.getItem('ff-settings-v1')) return;
-      localStorage.setItem('ff-settings-v1',JSON.stringify({quality:'performance',rider:'classic',volume:0}));
+      localStorage.setItem('ff-settings-v1',JSON.stringify({arcadeControls:'advanced',quality:'performance',rider:'classic',volume:0}));
       localStorage.setItem('ff-tutorial-v1','done');
       localStorage.setItem('ff-course-records-v1',JSON.stringify({plaza:{best:1,cleared:Array.from({length:16},(_,i)=>'test'+i)}}));
     });

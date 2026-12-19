@@ -27,7 +27,7 @@ const PROFILES = {
         if (sessionStorage.getItem('seeded')) return;
         sessionStorage.setItem('seeded', '1');
         localStorage.setItem('ff-tutorial-v1', 'done');
-        localStorage.setItem('ff-settings-v1', JSON.stringify({quality: 'performance', motion: true}));
+        localStorage.setItem('ff-settings-v1', JSON.stringify({arcadeControls:'advanced',quality: 'performance', motion: true}));
         for (const [key, value] of Object.entries(save)) localStorage.setItem(key, JSON.stringify(value));
       }, save);
       await page.goto(url + '?nointro&balanceSeed=hints', {timeout: 180000});

@@ -16,7 +16,7 @@ const url = process.env.FF_TEST_URL || pathToFileURL(process.env.FF_TEST_HTML ||
       await page.addInitScript(()=>{
         localStorage.setItem('ff-tutorial-v1','done');
         localStorage.setItem('ff-stats-v1',JSON.stringify({v:1,runs:{arcade:4,safety:0}}));
-        localStorage.setItem('ff-settings-v1',JSON.stringify({quality:'performance',volume:0,rider:'classic'}));
+        localStorage.setItem('ff-settings-v1',JSON.stringify({arcadeControls:'advanced',quality:'performance',volume:0,rider:'classic'}));
       });
       await page.goto(url+'?nointro&balanceSeed=flight-controls',{timeout:180000});
       await page.waitForFunction(()=>window.FF && !FF.G.splash && FF.G.state==='title',null,{timeout:120000});

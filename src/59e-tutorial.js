@@ -7,8 +7,8 @@ const Tutorial = (() => {
   const TOTAL = 7;
   const CARDS = {
     charge: { n: 1, title: 'Charge and launch', body: k => `Hold <kbd>${k.charge}</kbd> to build power. Release to launch.` },
-    bail: { n: 2, title: 'Bail now!', body: k => `Press <kbd>${k.bail}</kbd> as the lip turns orange for extra height.`, slow: 0.04 },
-    flip: { n: 3, title: 'Flip it', body: k => `Hold <kbd>${k.flail}</kbd> and ${k.steer} to flip or twist.`, slow: 0.06 },
+    bail: { n: 2, title: 'Bail now!', body: k => `${simpleArcade() ? 'Hold' : 'Press'} <kbd>${k.bail}</kbd> as the lip turns orange for extra height.`, slow: 0.04 },
+    flip: { n: 3, title: 'Flip it', body: k => simpleArcade() ? `Hold <kbd>${k.bail}</kbd> and ${k.steer} to flip. Release <kbd>${k.bail}</kbd> to pose.` : `Hold <kbd>${k.flail}</kbd> and ${k.steer} to flip or twist.`, slow: 0.06 },
     crash: { n: 4, title: 'Score the damage', body: () => 'Every break scores. Bigger hits, tricks and a loud crowd multiply it.' },
     aim2: { n: 5, title: 'Safety Trials', body: k => `Aim at the ✚ over the blue mat. Hold <kbd>${k.push}</kbd> and release in the gold band to roll the cart. The top step throws you out automatically.` },
     tip: { n: 6, title: 'Feet down', body: k => `You are tumbling forward. ${k.tip} to tip back and get your feet under you.`, slow: 0.07 },

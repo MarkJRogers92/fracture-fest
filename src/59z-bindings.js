@@ -43,6 +43,7 @@ const Bindings = (() => {
     catch { message='Storage is full. Changes apply until you reload.'; }
     refresh(message);
     updateTouchControls();
+    updateControlTip();
     if (isDriving()) {
       if (G.state==='rolling' && !isSafety() && !Dispatch.active && !Tutorial.active) showRollHint();
       if (G.state==='aim' && isSafety()) updateSafetyAim();

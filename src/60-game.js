@@ -100,6 +100,14 @@ function updateSafetyGear(xray = G.xrayOn) {
   }
 }
 const isSafety = () => mode === 'safety';
+import { makeFlightInput, directionPose, chargeRate, firstFlightScale } from './modules/simple-controls.mjs';
+const flightInput = makeFlightInput();
+function simpleArcade() {
+  return settings.arcadeControls === 'simple' && !isSafety() && !Dispatch.active;
+}
+function rememberFlightDirection() {
+  if (flightInput.held) flightInput.remember(steerInput(), foreAftInput());
+}
 const BRACE_LIMIT = 1.85;
 const BRACE_POSE = {
   ...SEAT_POSE,
@@ -311,7 +319,9 @@ function bailTiming(p = cartBody.translation(), v = cartBody.linvel()) {
 // approach. The window stays as forgiving as it was in time; only where the rider leaves the cart moves.
 const BAIL_AT_LIP = 0.1, BAIL_HOLD_MAX = 1.2;
 function bailPress() {
-  if (!G.riderAttached || G.bailQueued) return;
+  if (!G.riderAttached) return;
+  if (simpleArcade()) flightInput.press(steerInput(), foreAftInput());
+  if (G.bailQueued) return;
   const p = cartBody.translation(), timing = bailTiming(p);
   Style.prepare(); Freestyle.commit();
   Replay.markBailPress();
@@ -425,10 +435,14 @@ function updateLandHint() {
   if (phase !== G.landPhase) { G.landPhase = phase; HUD.hint(landHint(phase)); }
 }
 function bailFocusEnabled() {
-  return settings.bailFocus && !isSafety() && !Dispatch.active && !Tutorial.active;
+  return !isSafety() && !Dispatch.active && !Tutorial.active && (simpleArcade() ? settings.simpleFocus : settings.bailFocus);
 }
 function showRollHint() {
   const meter = '<div id="bail-meter" aria-hidden="true"><i></i></div>';
+  if (simpleArcade()) {
+    HUD.hint(`<span id="focus-hint">Hold ${safetyKey('Space','A','Bail')} on orange</span>${meter}`);
+    return;
+  }
   const load = RUN.style && Coach.show('load') ? 'Hold ' + safetyKey('Shift','LT','Load') : '';
   if (bailFocusEnabled()) {
     const cue = load ? load + ' to load' : 'Watch for orange';
@@ -442,6 +456,15 @@ function showRollHint() {
 function airHint(action) {
   const flail = safetyKey('Space','A','Flail'), pose = safetyKey('Shift','LT','Pose');
   if (action === 'spent') return '';
+  if (simpleArcade()) {
+    const touch = coarsePointer.matches && !G.padSeen;
+    if (action === 'pose') return 'Pose locked · ' + safetyKey('Arrows','Left stick','Arrows') + ' to steer';
+    if (action === 'flail' || action === 'both') {
+      const release = touch ? 'Lift your finger' : 'Release '+flail;
+      return release+' for '+Style.entries[flightInput.next][0];
+    }
+    return touch ? 'Hold Flail · Lift to pose' : 'Hold '+flail+' to flail · Release to pose';
+  }
   if (action === 'free') return `<span class="air-sub">Hold ${pose} for a free pose</span>`;
   if (action === 'both') return `<span class="air-sub">Release ${flail} to pose</span>`;
   if (action === 'flail') {
@@ -491,7 +514,15 @@ function updateBailCue() {
   const locked = rolling && G.bailQueued;
   bailCue.classList.toggle('bail-soon', soon && !locked);
   bailCue.classList.toggle('bail-locked', !!locked);
-  if (rolling && bailFocusEnabled()) {
+  if (rolling && simpleArcade() && !Tutorial.active) {
+    G.bailFocusActive = bailFocusEnabled() && !locked && (soon || ready);
+    const focusHint = $('focus-hint');
+    if (focusHint) focusHint.hidden = !!locked || soon || ready;
+    setHudText(bailLabel, locked ? 'BAIL LOCKED' : soon ? 'GET READY' : 'BAIL NOW');
+    const key = safetyKey('Space','A','Bail').toUpperCase();
+    setHudText(bailPrompt, locked ? (locked.perfect ? (flightInput.pose ? 'POSE READY' : 'KEEP HOLDING') : 'TOO EARLY')
+      : soon ? 'WAIT FOR ORANGE' : 'HOLD '+key);
+  } else if (rolling && bailFocusEnabled()) {
     G.bailFocusActive = !locked && (soon || ready);
     $('focus-hint').hidden = !!locked || soon || ready;
     setHudText(bailLabel, locked ? 'BAIL LOCKED' : soon ? 'BAIL FOCUS' : 'BAIL NOW');
@@ -575,7 +606,7 @@ function startRun(rehearsal = false) {
   const runSeed = balanceSeed ?? [rulesSeed, activeCourse.id, Vehicles.current.id, Daily.active?.date ?? 'open'].join(':');
   runRandom = seededRandom(runSeed + ':run');
   G.simT = 0;
-  newRun(); G.airSlowCue = false;
+  newRun(); G.airSlowCue = false; G.flightSeconds = 0;
   RUN.spotlight = Premiere.spotlight;
   Tutorial.onStart();
   CalledShot.start(seededRandom(runSeed + ':called'));
@@ -623,7 +654,10 @@ function startRun(rehearsal = false) {
 function updateArcadeAim() {
   const objective = pinnedGoal && !Tutorial.active && !Circuit.active && !Career.active && !Daily.active
     ? '<strong>'+pinnedGoal.name+'</strong> · '+pinnedGoal.detail : '';
-  HUD.hint(`${LaneParty.active ? LaneParty.hint() : Circuit.active ? '<span class="tour-objective">'+Circuit.goalText()+'</span>' : 'Aim the '+Vehicles.current.noun} · Release to launch<div class="power-track"><div id="meter" aria-hidden="true"><i></i><b></b></div><span class="power-value" aria-hidden="true">0%</span></div><small class="key-hint">${objective || Wreck.tip() || (activeCourse.trip ? activeCourse.tip+' · Try 75% and bail on orange' : activeCourse.aimTip || (activeCourse.id === 'barn' ? 'Try 75% power · Aim down the aisle · Bail on orange' : activeCourse.id === 'bowling' ? 'Hold ' + safetyKey('Space','A','Charge') + ' · Try 90% power · Aim just off center' : G.padSeen ? 'Hold A to charge · Left stick to aim · Right stick to look · R3 to center' : Bindings.text('The meter swings while you hold &nbsp; · &nbsp; ← / → aim &nbsp; · &nbsp; Space or A')))}</small>`);
+  const title = LaneParty.active ? LaneParty.hint() : Circuit.active ? '<span class="tour-objective">'+Circuit.goalText()+'</span>' : 'Aim the '+Vehicles.current.noun;
+  const prompt = simpleArcade() ? '<span id="charge-prompt">Hold '+safetyKey('Space','A','Charge')+' to charge</span>' : title+' · Release to launch';
+  const guide = simpleArcade() ? (LaneParty.active || Circuit.active ? title : activeCourse.aimTip || 'Try 75% power · Release to roll') : '';
+  HUD.hint(`${prompt}<div class="power-track"><div id="meter" aria-hidden="true"><i></i><b></b></div><span class="power-value" aria-hidden="true">0%</span></div><small class="key-hint">${objective || Wreck.tip() || guide || (activeCourse.trip ? activeCourse.tip+' · Try 75% and bail on orange' : activeCourse.aimTip || (activeCourse.id === 'barn' ? 'Try 75% power · Aim down the aisle · Bail on orange' : activeCourse.id === 'bowling' ? 'Hold ' + safetyKey('Space','A','Charge') + ' · Try 90% power · Aim just off center' : G.padSeen ? 'Hold A to charge · Left stick to aim · Right stick to look · R3 to center' : Bindings.text('The meter swings while you hold &nbsp; · &nbsp; ← / → aim &nbsp; · &nbsp; Space or A')))}</small>`);
 }
 
 function launch() {
@@ -728,7 +762,7 @@ function releaseRider(bail, cause = bail ? 'bail' : 'unknown') {
   const clearTime = huck ? Vehicles.current.huckClearTime ?? 0.45 : 0.45;
   setRiderGroups(RIDER_NOCART); G.cartIgnoreT = RUN.sent ? 2.5 :
     (Circuit.care && Safety.stage(activeCourse.id)?.clearCart) || (kickerPop || edgeThrow ? 1.6 : dockSpill ? 0.92 : clearTime);
-  G.state = 'ragdoll'; G.releaseT = 0; G.braking = false; RUN.lastContact = G.simT;
+  G.state = 'ragdoll'; G.releaseT = 0; G.flightSeconds = 0; G.braking = false; RUN.lastContact = G.simT;
   // the throw: how far the pelvis travels over the ground before the first touchdown (the Code Blue contract)
   { const p = RB.pelvis.translation(); RUN.throwFrom = { x: p.x, z: p.z }; RUN.throwDist = 0; RUN.throwDone = false; }
   // the press that bails (or one already held when the rider flies off) carries straight into the flip/flail hold
@@ -1078,8 +1112,9 @@ function physicsStep(simDt) {
     Gimmicks.step();
     if (activeCourse.rideRamps && G.state === 'rolling' && G.riderAttached && !st) alignOnRamp(h);
     activeCourse.step?.(h);
+    rememberFlightDirection();
     Aerial.step(h, st, Dispatch.active ? 0 : foreAftInput(), G.wantsFlail && !isSafety(), G.wantsFlail || G.braced || (isSafety() && G.wantsBrace));
-    if(RUN.style||Circuit.care)Style.step(h);
+    if(RUN.style||Circuit.care||flightInput.pose)Style.step(h);
     if (RUN.style) Aftertouch.step(h);
     if (RUN.freestyle) Freestyle.step(h);
     if (RUN.odKit) DriveKit.step(RUN.odKit,h);
@@ -1682,6 +1717,8 @@ const settings = {
   volume: Number.isFinite(savedSettings.volume) ? clamp(savedSettings.volume, 0, 100) : 85,
   impactDetail: savedSettings.impactDetail === 'standard' ? 'standard' : 'graphic',
   landingGuide: savedSettings.landingGuide !== false,
+  arcadeControls: savedSettings.arcadeControls === 'advanced' ? 'advanced' : 'simple',
+  simpleFocus: savedSettings.simpleFocus !== false,
   bailFocus: savedSettings.bailFocus === true,
   airSlow: savedSettings.airSlow !== false,
   music: savedSettings.music !== false,
@@ -1730,7 +1767,9 @@ function applySettings() {
   $('motion').checked = settings.motion;
   $('impact-detail').value = settings.impactDetail;
   $('landing-guide').checked = settings.landingGuide;
-  $('bail-focus').checked = settings.bailFocus;
+  $('arcade-controls').value = settings.arcadeControls;
+  $('bail-focus').checked = settings.arcadeControls === 'simple' ? settings.simpleFocus : settings.bailFocus;
+  updateControlTip();
   $('air-slow').checked = settings.airSlow;
   $('ghost').checked = settings.ghost;
   $('rumble').checked = settings.rumble;
@@ -1744,6 +1783,12 @@ $('ride-skin').onchange = () => {
   $('rider-style').value = $('ride-skin').value;
   changeSettings();
 };
+function updateControlTip() {
+  const key = safetyKey('Space','A','Bail'), pose = safetyKey('Shift','LT','Pose');
+  $('control-tip').textContent = settings.arcadeControls === 'simple'
+    ? 'Slower charge. Hold '+key+' on orange. Add a direction if you like. Release to pose.'
+    : 'Original charge speed. Release '+safetyKey('Space','A','Flail')+' and hold '+pose+' to pose manually.';
+}
 function changeSettings() {
   settings.quality = $('quality').value;
   settings.tod = $('tod').value;
@@ -1756,8 +1801,18 @@ function changeSettings() {
   settings.motion = $('motion').checked;
   settings.impactDetail = $('impact-detail').value;
   settings.landingGuide = $('landing-guide').checked;
-  if (settings.bailFocus !== $('bail-focus').checked) {
-    settings.bailFocus = $('bail-focus').checked;
+  const changedControls = settings.arcadeControls !== $('arcade-controls').value;
+  const focusKey = settings.arcadeControls === 'simple' ? 'simpleFocus' : 'bailFocus';
+  const changedFocus = settings[focusKey] !== $('bail-focus').checked;
+  settings[focusKey] = $('bail-focus').checked;
+  settings.arcadeControls = $('arcade-controls').value;
+  if (changedControls) {
+    flightInput.reset();
+    updateTouchControls();
+    if (!isSafety() && !Dispatch.active && G.state === 'aim') updateArcadeAim();
+    Aerial.refreshKeys();
+  }
+  if (changedFocus || changedControls) {
     if (G.state === 'rolling' && !isSafety() && !Dispatch.active && !Tutorial.active) {
       showRollHint();
       updateBailCue();
@@ -1770,13 +1825,15 @@ function changeSettings() {
   applySettings();
   try { localStorage.setItem(settingsKey, JSON.stringify(settings)); } catch {}
 }
-for (const name of ['quality', 'tod', 'rider-style', 'volume', 'music', 'banter', 'reactions', 'motion', 'landing-guide', 'bail-focus', 'air-slow', 'ghost', 'impact-detail', 'rumble', 'captions', 'large-text']) $(name).addEventListener('input', changeSettings);
+for (const name of ['arcade-controls', 'quality', 'tod', 'rider-style', 'volume', 'music', 'banter', 'reactions', 'motion', 'landing-guide', 'bail-focus', 'air-slow', 'ghost', 'impact-detail', 'rumble', 'captions', 'large-text']) $(name).addEventListener('input', changeSettings);
 function cancelInput() {
+  flightInput.reset();
   Aftertouch.cancel();
   if (RUN?.style) RUN.style.reboundTap = null;
   G.keys = {}; G.charging = false; G.wantsBrace = false; G.wantsFlail = false; G.actionHeld = false; G.braced = false; G.charge = G.state === 'aim' ? 0 : G.charge;
   padSteer = 0; padForward = 0; padBrake = false; padOwnsCharge = false; drag = null;
   touchPresses.clear();
+  if (G.state==='ragdoll' && simpleArcade()) updateTouchControls();
 }
 function quietBeds() {
   Music.stop(); ImpactSound.stop();
@@ -1790,6 +1847,7 @@ function showPausePane(name) {
   for (const [id, pane] of [['pause-main', 'main'], ['pause-settings', 'settings'], ['pause-help', 'help']]) $(id).hidden = pane !== name;
   if (name === 'help') {
     $('pause-help').classList.toggle('safe-help', isSafety());
+    $('pause-help').classList.toggle('simple-help', simpleArcade());
     $('pause-help').classList.toggle('style-help', !!RUN?.style);
     $('help-roll').hidden = !RUN?.aftertouch;
     if (isSafety()) {
@@ -2227,11 +2285,17 @@ function actionDown() {
   }
   else if (isSafety() && (G.state === 'rolling' || G.state === 'ragdoll')) G.wantsBrace = true;
   else if (G.state === 'rolling') bailPress();
-  else if (G.state === 'ragdoll') G.wantsFlail = true;
+  else if (G.state === 'ragdoll') {
+    G.wantsFlail = true;
+    if (simpleArcade() && Aerial.airborne()) flightInput.press(steerInput(), foreAftInput());
+  }
   else if (G.state === 'settle' && G.endT > 0.35) G.reportPending = true;
   else if (G.state === 'report') retryFromReport();
 }
 function actionUp() {
+  if (G.actionHeld && flightInput.held && (G.state === 'ragdoll' || (G.state === 'rolling' && G.bailQueued))) {
+    flightInput.release(steerInput(), foreAftInput());
+  }
   G.actionHeld = false;
   G.wantsBrace = G.wantsFlail = false;
   if (G.state === 'aim' && G.charging) { G.charging = false; launch(); }
@@ -2272,6 +2336,7 @@ addEventListener('keydown', e => {
   if (!e.repeat && (code === 'ShiftLeft' || code === 'ShiftRight')) Rebound.press();
   if (!e.repeat) Aftertouch.press(code);
   G.keys[code] = true;
+  rememberFlightDirection();
   if (e.repeat) return;
   if (code === 'Space') { e.preventDefault(); actionDown(); }
   if (code === 'KeyR') {
@@ -2301,18 +2366,20 @@ for (const button of document.querySelectorAll('[data-drive]')) {
     button.setPointerCapture(e.pointerId);
     G.padSeen = false;
     if (code === 'ShiftLeft') Rebound.press();
-    G.keys[code] = true; Aftertouch.press(code);
-    if (code === 'Space') actionDown();
+    G.keys[code] = true; Aftertouch.press(code); rememberFlightDirection();
+    if (code === 'Space') { actionDown(); if (simpleArcade() && G.state==='ragdoll') updateTouchControls(); }
   };
   const release = (e, launchIfCharging) => {
     if (touchPresses.get(code) !== e.pointerId) return;
     touchPresses.delete(code);
     G.keys[code] = false;
     if (code === 'Space') {
-      if (launchIfCharging) actionUp();
+      if (launchIfCharging) { actionUp(); if (simpleArcade() && G.state==='ragdoll') updateTouchControls(); }
       else {
+        flightInput.reset();
         G.charging = false; G.actionHeld = false; G.wantsBrace = G.wantsFlail = false;
         if (G.state === 'aim') G.charge = 0;
+        if (G.state==='ragdoll' && simpleArcade()) updateTouchControls();
       }
     }
   };
@@ -2328,6 +2395,7 @@ function updateTouchControls() {
   const style=!!RUN?.style, directions=falling || (style && G.state==='rolling');
   $('touch-controls').classList.toggle('airborne', directions);
   $('touch-controls').classList.toggle('flight-style', falling && style);
+  $('touch-controls').classList.toggle('auto-pose', falling && simpleArcade() && !StuntSchool.current && !RUN?.odKit);
   $('touch-forward').hidden = !directions;
   $('touch-back').hidden = !directions;
   const downhill = isSafety() && G.state === 'rolling' && ['garage','ramp'].includes(activeCourse.id);
@@ -2335,6 +2403,12 @@ function updateTouchControls() {
   $('touch-brake').hidden = !(G.state==='rolling'&&(isSafety()||style) || falling&&(Circuit.care||style));
   $('touch-brake').textContent=falling ? Circuit.care?'Recover':RUN?.style?.window>0?'Bounce':'Pose' : isSafety()?'Brake':'Load';
   $('touch-action').textContent = G.state === 'aim' ? (isSafety() ? 'Push' : 'Hold to charge') : isSafety() ? (G.state === 'rolling' && flightStage() ? Circuit.care?'Send cart':'Brace in the air' : downhill ? 'Brace' : 'Hold to brace') : G.state === 'rolling' ? 'Bail' : 'Hold to flail';
+  if (simpleArcade()) {
+    const charge = safetyKey('Space','A','Charge'), bail = safetyKey('Space','A','Bail');
+    $('title-controls').innerHTML = `Hold <kbd>${charge}</kbd> and release to roll. Hold <kbd>${bail}</kbd> on orange. Release to pose.`;
+    if (falling || G.state === 'rolling') $('touch-action').textContent = falling && G.actionHeld ? 'Lift to pose' : falling ? 'Flail' : 'Bail';
+    return;
+  }
   if (isSafety()) {
     if (Dispatch.active) Dispatch.touch();
     $('title-controls').innerHTML = `Hold <kbd>${pushKey()}</kbd> and release to start rolling. Your rider stays seated until a drop or impact throws them out.`;
@@ -2351,6 +2425,7 @@ function pollGamepad(dt) {
   const pad = Array.from(navigator.getGamepads?.() || []).find(p => p?.mapping === 'standard');
   if (!pad) {
     if (padOwnsCharge) {
+      flightInput.reset();
       padOwnsCharge = false; G.charging = false; G.actionHeld = false; G.wantsBrace = G.wantsFlail = false;
       if (G.state === 'aim') G.charge = 0;
     }
@@ -2362,6 +2437,7 @@ function pollGamepad(dt) {
   if ($('setup-library')?.open) { Dressing.setupPad(just); previousPad=pressed; return; }
   if (!G.padSeen && pressed.some(Boolean)) {
     G.padSeen = true;
+    if (simpleArcade()) { updateTouchControls(); updateControlTip(); }
     // A display frame may poll the pad before the next 60 Hz simulation tick.
     if (G.state === 'aim' && isSafety()) updateSafetyAim();
   }
@@ -2433,6 +2509,7 @@ function pollGamepad(dt) {
       padSteer = pressed[15] ? 1 : pressed[14] ? -1 : Math.abs(axis) > 0.24 ? axis : 0;
       const vertical = -(pad.axes[1] || 0);
       padForward = pressed[12] ? 1 : pressed[13] ? -1 : Math.abs(vertical) > 0.24 ? vertical : 0;
+      rememberFlightDirection();
       const trigger = (pad.buttons[6]?.value ?? 0) > 0.3;
       if (trigger && !padBrake) Rebound.press();
       padBrake = trigger;
@@ -2480,7 +2557,9 @@ const smoothNodes = [camera, cartGroup, ...ORDER.map(k => RV[k].g)].map(node => 
 let smoothReady = false, fastFrames = 0, poseTick = 0;
 function renderRun(dt) {
   const alpha = runClock.alpha;
-  if (alpha < 0.001 || alpha > 0.999) {
+  // At 120 Hz the remainder alternates between 0 and .5. At 0 the
+  // previous pose is correct. Snapping to the newest pose here judders.
+  if (alpha > 0.999) {
     composer.render(dt);
     Guard.drawFeed();
     return;
@@ -2596,7 +2675,7 @@ function frame(now) {
   if (medicTail) { if (Medic.busy) Medic.update(dt); Attendant.update(dt); if (Guard.busy) Guard.update(dt); }
   // Avoid adding a tick of latency to normal 60 Hz displays.
   fastFrames = clamp(fastFrames + (dt > 0 && dt < .014 ? 1 : -1), 0, 8);
-  const advanced = update(dt);
+  const advanced = update(dt, fastFrames < 3);
   if (fastFrames >= 3 && smoothReady && !settings.motion && !Replay.active && !DoubleTake.active) {
     renderRun(dt); sceneDirty = false;
   } else if (advanced || sceneDirty) { composer.render(dt); Guard.drawFeed(); sceneDirty = false; }
@@ -2626,7 +2705,7 @@ function runTick(dt) {
   smoothReady = state === G.state && (state === 'rolling' || state === 'ragdoll' || state === 'settle');
   return G.state !== 'report' && G.state !== 'title' && !Replay.active && !DoubleTake.active;
 }
-function update(dt) {
+function update(dt, paceDisplay = false) {
   // One warm-up slice per display frame, even after a missed frame.
   if (!DoubleTake.active && !pauseDialog.open && !Gear.isOpen() && !Stats.isOpen()) warmWhenQuiet();
   if (G.state === 'title' || G.state === 'report' || Replay.active || DoubleTake.active) {
@@ -2635,7 +2714,7 @@ function update(dt) {
     return true;
   }
   if (pauseDialog.open || Gear.isOpen() || Stats.isOpen()) return false;
-  return runClock.advance(dt, runTick) > 0;
+  return runClock.advance(dt, runTick, paceDisplay) > 0;
 }
 function updateFrame(dt) {
   if (DoubleTake.active) { DoubleTake.update(dt); return; }
@@ -2648,9 +2727,11 @@ function updateFrame(dt) {
   // time scale (hit-stop, slow motion)
   if (G.hitStop > 0) { G.hitStop -= dt; G.timeScale = 0.02; }
   else {
-    const airScale = (isSafety() ? Gear.airSlow() : Mutators.airSlow()) ?? undefined;
+    const baseAir = (isSafety() ? Gear.airSlow() : Mutators.airSlow()) ?? undefined;
+    const airScale = firstFlightScale(G.state === 'ragdoll' && simpleArcade(), G.flightSeconds, baseAir);
+    if (G.state === 'ragdoll') G.flightSeconds += dt;
     const impact = G.slowT > 0 ? G.slowScale : 1, air = Aerial.timeTarget(settings.airSlow, airScale), target = Math.min(impact, air);
-    if (air < 0.95 && !G.airSlowCue) { G.airSlowCue = true; SFX.bulletTime(airScale != null && airScale < 0.5); }
+    if (air < 0.95 && !G.airSlowCue) { G.airSlowCue = true; SFX.bulletTime(baseAir != null && baseAir < 0.5); }
     // impacts snap into slow motion; air time glides in, and hands back full speed quickly so the landing still hits hard
     const rate = target < G.timeScale ? (impact <= air ? 30 : 7) : (G.slowT > 0 ? 3.5 : 10);
     G.timeScale = damp(G.timeScale, target, rate, dt);
@@ -2660,7 +2741,7 @@ function updateFrame(dt) {
   G.slowCool -= dt; G.focusT -= dt; G.xrayT -= dt; G.painT -= dt; G.xrayCool -= dt;
   if (G.state === 'title' && G.riderAttached && !settings.motion) poseRiderInCart(0, idlePose(simClock));
   if (G.state !== 'title') {
-    if (G.state === 'aim' && G.charging && !Retake.delay(dt)) { G.charge += G.chargeDir * dt * 1.15; if (G.charge >= 1) { G.charge = 1; G.chargeDir = -1; } if (G.charge <= 0) { G.charge = 0; G.chargeDir = 1; } }
+    if (G.state === 'aim' && G.charging && !Retake.delay(dt)) { G.charge += G.chargeDir * dt * chargeRate(simpleArcade()); if (G.charge >= 1) { G.charge = 1; G.chargeDir = -1; } if (G.charge <= 0) { G.charge = 0; G.chargeDir = 1; } }
     if (G.state === 'aim') {
       const st = Dispatch.active ? 0 : steerInput();
       if (st) G.aimYaw = clamp(G.aimYaw - st * dt * 0.7, -(activeCourse.aimMax ?? AIM_MAX), activeCourse.aimMax ?? AIM_MAX);
@@ -2677,6 +2758,8 @@ function updateFrame(dt) {
     // Aiming is a preview. Neither Rapier contacts nor hazard timers may
     // depend on how long somebody reads the instructions before launching.
     if (G.state === 'aim') {
+      const prompt = $('charge-prompt');
+      if (prompt) setHudText(prompt, G.charging ? 'Release to launch' : 'Hold '+safetyKey('Space','A','Charge')+' to charge');
       HUD.charge(G.charge);
       // Charge and steering are visual poses. The release always starts
       // from the ride's authored anchors, even on a very short tap.

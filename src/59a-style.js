@@ -116,7 +116,12 @@ const Style=(()=>{
       return;
     }
     const t=RUN.style;
-    if(!t)return;
+    if(!t){
+      // Tutorial and unscored modes use the same limb motion without adding Style points.
+      if(flightInput.pose && G.state==='ragdoll' && Aerial.airborne() && !G.wantsFlail && Aerial.spend(h*.55))
+        pose(flightInput.pose,h);
+      return;
+    }
     const tapped=t.window>0 && t.reboundTap===t.window;
     const pressed=tapped || (held&&!t.held);
     t.held=held; t.reboundTap=null;
@@ -143,10 +148,13 @@ const Style=(()=>{
       if(coarsePointer.matches)$('touch-brake').textContent='Pose';
       return;
     }
-    if(!held||!Aerial.airborne()||G.wantsFlail||(RUN.odKit?.model!==2&&!Aerial.spend(h*(RUN.odKit?.model ? .275 : .55)))){
+    // A pose is separate from the brake input, so it cannot prime a load or fire a rebound.
+    if (held && !G.wantsFlail) flightInput.reset();
+    const autoPose = flightInput.pose;
+    if((!held&&!autoPose)||!Aerial.airborne()||G.wantsFlail||(RUN.odKit?.model!==2&&!Aerial.spend(h*(RUN.odKit?.model ? .275 : .55)))){
       t.pose=null;t.poseTime=0;return;
     }
-    const id=Math.abs(steerInput())>.3?'kick':foreAftInput()>.3?'reach':foreAftInput()<-.3?'tuck':'star';
+    const id=autoPose || directionPose(steerInput(),foreAftInput());
     if(t.pose!==id){t.pose=id;t.poseTime=0}
     pose(id,h);
     if(t.poseTime<.16&&(t.poseTime+=h)>=.16)credit(id);
@@ -169,7 +177,7 @@ const Style=(()=>{
   }
   function heldHint(t){
     if(t.load>0)return 'LOADING…';
-    if(!Coach.show('load'))return '';
+    if(simpleArcade()||!Coach.show('load'))return '';
     return coarsePointer.matches?'HOLD LOAD FOR TRICKS':`HOLD ${Bindings.label('ShiftLeft').toUpperCase()} / LT TO LOAD`;
   }
   function label(){
