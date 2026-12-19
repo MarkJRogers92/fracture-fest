@@ -16,7 +16,7 @@ const Outfits = (() => {
     // The race shell can fit over the actual Safety gear instead of stacking two helmets.
     protected: { brow: 0.074, skull: { cy: 0.025, cz: 0, ax: 0.191, ay: 0.18, az: 0.199 } },
     classic: { headTop: 0.176, back: -0.112, s: 1, brow: 0.085, hair: 0, skull: { cy: 0.01, cz: -0.008, ax: 0.158, ay: 0.166, az: 0.165 }, chin: [-0.165, 0.045] },
-    meshy: { headTop: 0.134, back: -0.104, s: 0.92, brow: 0.022, hair: 0.008, skull: { cy: -0.01, cz: -0.004, ax: 0.134, ay: 0.146, az: 0.138 }, chin: [-0.16, 0.07] },
+    meshy: { headTop: 0.171, back: -0.128, s: 1.02, brow: 0.024, hair: 0.027, skull: { cy: -0.01, cz: -0.043, ax: 0.158, ay: 0.161, az: 0.165 }, chin: [-0.199, 0.061] },
     zero: { headTop: 0.176, back: -0.19, s: 1.2, brow: 0.071, hair: 0.012, skull: { cy: 0.026, cz: -0.021, ax: 0.197, ay: 0.186, az: 0.227 }, chin: [-0.168, 0.116] },
     gram: { headTop: 0.223, back: -0.21, s: 1.43, brow: 0.085, hair: 0.02, skull: { cy: 0.015, cz: -0.075, ax: 0.239, ay: 0.208, az: 0.234 }, chin: [-0.181, 0.1] },
     punk: { headTop: 0.176, back: -0.135, s: 1.13, brow: 0.04, hair: 0.018, skull: { cy: 0, cz: -0.034, ax: 0.169, ay: 0.176, az: 0.165 }, chin: [-0.17, 0.085] },

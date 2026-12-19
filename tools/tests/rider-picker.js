@@ -45,9 +45,17 @@ const url = process.env.FF_TEST_URL || pathToFileURL(path.resolve(__dirname,'../
     assert.ok(await page.isDisabled('#cast-customize'));
     assert.match(await page.innerText('#cast-status'),/Daily Drill/);
     await page.click('#cast-random');
-    assert.notEqual(await selected(),'patient');
-    await page.evaluate(()=>{for (const id of ['zero','gram','crew','punk']) document.querySelector('[data-rider="'+id+'"]').click();});
+    const randomPick = await selected();
+    assert.notEqual(randomPick,'patient');
+    // A pointer click previews even the current rider. Button.click() sends
+    // a keyboard activation, which confirms if Random already picked that card.
+    await waitSkin(randomPick);
+    await page.evaluate(first=>{
+      for (const id of [first,'zero','gram','crew','punk'])
+        document.querySelector('[data-rider="'+id+'"]').dispatchEvent(new MouseEvent('click',{bubbles:true,detail:1}));
+    },randomPick);
     await waitSkin('punk');
+    assert.ok(await page.locator('#roster').isVisible());
     assert.equal(await saved(),'meshy');
     await page.keyboard.press('Escape');
     await page.waitForFunction(()=>!document.querySelector('#roster').open&&FF.MeshyRider.skin==='meshy');

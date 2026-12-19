@@ -20,7 +20,7 @@ ${skin.slice(skin.indexOf('const mapped'),skin.indexOf('// Both imported'))}
 let mesh, bindings;
 ${skin.slice(skin.indexOf('function relaxFingers'),skin.indexOf('    standard = Look.rim'))}
   const Mutators = {headScale:()=>1}, skin = id, Vehicles = {current:{id:"cart"}};
-  ${skin.slice(skin.indexOf('    const seated = tripoRiders'),skin.indexOf('    model.updateMatrixWorld(true)'))}
+  ${skin.slice(skin.indexOf('    const seated = '),skin.indexOf('    model.updateMatrixWorld(true)'))}
 }
 bindModel(root);
 root.updateMatrixWorld(true);

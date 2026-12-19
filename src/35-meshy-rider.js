@@ -164,8 +164,8 @@ const MeshyRider = (() => {
     if (profile) {
       const {mouth, eyes, depth}=profile;
       const mask={crew:-2, gram:-3, disco:-4};
-      const colors={zero:0xc38562,punk:0xd68b72,pops:0xc9815e};
-      if (id!=='meshy' && id!=='patient') features.value.set(eyes[1][1],mouth[1],mouth[6],mask[id]??-1);
+      const colors={meshy:0xd48769,zero:0xc38562,punk:0xd68b72,pops:0xc9815e};
+      if (!patient) features.value.set(eyes[1][1],mouth[1],mouth[6],mask[id]??-1);
       const skinColor=new THREE.Color(colors[id]??0);
       uniforms.ffMouth={value:new THREE.Vector4().fromArray(mouth)};
       uniforms.ffEyeLeft={value:new THREE.Vector4().fromArray(eyes[0])};
@@ -356,7 +356,7 @@ const MeshyRider = (() => {
     const tension = currentFace === 'happy' ? .32 * act.x : 0;
     expression.value.set(currentFace === 'scared' ? 1 : 0, currentFace === 'pain' ? 1 : tension, currentFace === 'ko' ? 1 : 0, Math.max(facialPose[6],facialPose[7]));
 
-    const seated = tripoRiders[skin] && Vehicles.current.id === 'wagon'
+    const seated = (skin === 'meshy' || tripoRiders[skin]) && Vehicles.current.id === 'wagon'
       ? 1 - THREE.MathUtils.smoothstep(seatPoint.copy(RIDER_IN_CART).applyQuaternion(cartGroup.quaternion)
           .add(cartGroup.position).distanceTo(RV.pelvis.g.position), .025, .25) : 0;
     for (const entry of bindings) {

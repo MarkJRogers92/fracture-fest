@@ -12,7 +12,7 @@ const RiderStudio = (() => {
   light(0xfff0df, 2.05, -3, 4, 5);
   light(0xcbeeff, 1.0, 4, 1, 3);
   light(0xffe9b0, 3.5, 2, 3, -4);
-  const portraitSpan = { meshy:.565, patient:.565, pops:.8, gram:.8, punk:.8, crew:.77, disco:.77 };
+  const portraitSpan = { meshy:.63, patient:.565, pops:.8, gram:.8, punk:.8, crew:.77, disco:.77 };
   const base = studio.children.length, clear = new THREE.Color();
   const center = V3(0, .98, 0), turn = new THREE.Quaternion(), axis = V3(0,1,0);
   let target, pixels, frame, lastTime=0, focus=0, lastSkin;

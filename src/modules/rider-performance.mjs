@@ -21,8 +21,8 @@ const faces = {
   disco: {mouth:[.017,1.467,.053,.022,.21,.30,.105],
     eyes:[[-.045,1.522,.038,.021,.15],[.061,1.536,.038,.021,.15]], depth:.112,
     period:4.17, pace:3.15, look:.67, panic:.66, give:.30},
-  meshy: {mouth:[0,1.503,.044,.017,0,.33,.04],
-    eyes:[[-.043,1.581,.026,.021,0],[.043,1.581,.026,.021,0]], depth:.048,
+  meshy: {mouth:[-.002,1.479,.058,.016,.035,.33,.063],
+    eyes:[[-.048,1.563,.030,.027,-.04],[.047,1.563,.030,.027,.04]], depth:.069,
     period:3.63, pace:2.38, look:.62, panic:1, give:.65},
   patient: {mouth:[0,1.526,.029,.009,0,.02,.04],
     eyes:[[-.043,1.589,.022,.021,0],[.043,1.589,.022,.021,0]], depth:.048,
@@ -75,6 +75,7 @@ export function bindExpressions(id, position, add) {
     // together, hair trails the head, facial hair mostly moves vertically.
     const high=smooth(ey+.049,ey+.143,y);
     let hair=high*.55, frames=0, beard=0;
+    if(id==='meshy') hair=Math.max(high*.64,smooth(.092,.145,ax)*smooth(1.39,1.48,y)*(1-smooth(.03,.1,z)));
     if(id==='punk') hair=Math.max(high*.35,smooth(.09,.205,ax)*smooth(1.455,1.535,y));
     if(id==='zero') {
       hair=Math.max(high*.5,smooth(.105,.196,ax)*smooth(1.37,1.54,y)*(1-smooth(.008,.115,z)));

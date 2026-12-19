@@ -1,5 +1,6 @@
 // Exercise the same rider selection and recorded motion in both builds.
-const roster = require('../../src/tripo-riders.json');
+// Shaggy keeps his original save key and remains outside the voiced roster.
+const roster = { meshy: {name:'Shaggy'}, ...require('../../src/tripo-riders.json') };
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 
@@ -43,7 +44,7 @@ const { chromium } = require('playwright');
       await waitForSkin(id);
       assert.equal(await page.inputValue('#rider-style'), id);
       assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('ff-settings-v1')).rider), id);
-      for (const ride of ['cart','chair','wheelchair','wagon','gurney']) {
+      for (const ride of ['cart','chair','wheelchair','wagon','gurney','scooter']) {
         await page.evaluate(({ride, name}) => {
           const { G, Replay, scene, RV, THREE } = FF;
           const step = t => FF.advance(t,60,false);
@@ -59,6 +60,16 @@ const { chromium } = require('playwright');
           }
           FF.chooseRide(ride,false);
           click('startbtn'); FF.advance(.4,60,true); check('aim');
+          if (ride==='wagon') {
+            // The bottom of the wagon is 18 cm above the wheel contact plane.
+            const wagon = FF.Vehicles.current.show[0];
+            const point = new THREE.Vector3();
+            for (const side of ['Left','Right']) {
+              const foot = mesh.skeleton.getBoneByName(side+'Foot');
+              if (wagon.worldToLocal(foot.getWorldPosition(point)).y < .18)
+                throw Error(name+' '+side+' foot below wagon floor');
+            }
+          }
           const material = mesh.material;
           FF.setXray(true);
           if (mesh.material === material) throw Error('Missing X-ray');
