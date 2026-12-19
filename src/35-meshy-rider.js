@@ -107,6 +107,29 @@ const MeshyRider = (() => {
           vec3 tint = ffSkin.rgb*(.94-.13*eye.y)*(1.-.78*seam*smoothstep(.64,.98,shut));
           if (socket.w>.008) c=mix(c,tint,mask*lid);
         }
+        // Shaggy's painted grin includes both the gap and the teeth. Tuck
+        // the teeth behind the lips on M/B/P and reveal the dark space
+        // below the upper teeth as the jaw opens, keeping his crooked smile.
+        if (ffFeatures.w == -5.) {
+          vec2 m = p.xy-ffMouth.xy;
+          if (p.z < ffFeatures.z || abs(m.x) > .067 || abs(m.y) > .031) return;
+          m.y -= ffSlope.z*m.x;
+          m /= ffMouth.zw;
+          m.y -= 1.1*m.x*m.x;
+          float open = ffBrow.w, edge = aa/ffMouth.w;
+          float purse = smoothstep(.35,.95,ffLipsPose.y);
+          float seal = max(purse,1.-smoothstep(.025,.23,open));
+          float lip = 1.-smoothstep(.65,1.03,length(vec2(m.x,m.y*.95)));
+          float seam = 1.-smoothstep(.03,.115+edge,abs(m.y));
+          c = mix(c,ffSkin.rgb*(.95-.74*seam),seal*lip);
+          float gape = smoothstep(.33,.82,open);
+          vec2 gap = vec2(m.x/.79,(m.y+.49)/(.23+.30*gape));
+          gap = mix(gap,m/vec2(.45,.49+.61*open),purse);
+          float mask = 1.-smoothstep(.84-edge,1.+edge,length(vec2(gap.x*gap.x,gap.y)));
+          float tongue = 1.-smoothstep(.53,.96,length(vec2(gap.x*1.46,gap.y+1.19)));
+          c = mix(c,mix(vec3(.033,.005,.008),vec3(.42,.054,.064),tongue),max(gape,purse)*mask);
+          return;
+        }
         // Split the clenched teeth on closed sculpted mouths. The other
         // riders already have a mouth cavity which moves with the jaw.
         if (ffFeatures.w < -1.5 && p.z>ffFeatures.z && ffBrow.w>.08) {
@@ -163,7 +186,7 @@ const MeshyRider = (() => {
     const uniforms = {ffExpression:expression, ffFeatures:features, ffActing:actingUniform, ...performanceUniforms};
     if (profile) {
       const {mouth, eyes, depth}=profile;
-      const mask={crew:-2, gram:-3, disco:-4};
+      const mask={crew:-2, gram:-3, disco:-4, meshy:-5};
       const colors={meshy:0xd48769,zero:0xc38562,punk:0xd68b72,pops:0xc9815e};
       if (!patient) features.value.set(eyes[1][1],mouth[1],mouth[6],mask[id]??-1);
       const skinColor=new THREE.Color(colors[id]??0);
@@ -347,9 +370,10 @@ const MeshyRider = (() => {
     if (replayPose) facialPose.set(replayPose);
     else if (!Replay.active || studioTime!=null) {
       const voice = spoken();
-      if(voice && settings.volume && AU.ctx?.state==='running')
-        speechAt(voiceCues[voice.key],AU.ctx.currentTime-voice.at,syllable,voiceLevels[voice.key]);
-      else syllable.fill(0);
+      if (voice && settings.volume && AU.ctx?.state==='running') {
+        const seconds = (voice.cueOffset ?? 0) + (AU.ctx.currentTime-voice.at)*(voice.rate ?? 1);
+        speechAt(voiceCues[voice.key],seconds,syllable,voiceLevels[voice.key]);
+      } else syllable.fill(0);
       perform(facialPose,skin,t,currentFace,act,RiderMotion.follow,syllable,settings.motion);
     }
     for(let i=0;i<4;i++) controls[i].value.fromArray(facialPose,i*4);

@@ -171,6 +171,31 @@ test('All rider skins use only rider sources for every launch and nonverbal reac
   }
 });
 
+test('Shaggy launch calls follow the source phrase and the actual audio playback rate', async()=>{
+  const f=fixture();
+  Object.assign(f.settings,{rider:'meshy',reactions:'full'});
+  f.SFX.load(); await Promise.resolve();
+  const data=readFileSync(new URL('../../src/50b-sfx.js',import.meta.url),'utf8');
+  const calls=JSON.parse(data.split('const launchCalls = ')[1].split('];')[0]+']');
+  const cues=JSON.parse(readFileSync(new URL('../../src/rider-cues.json',import.meta.url)));
+  const seen=new Set();
+  for(let i=0;i<calls.length*4 && seen.size<calls.length;i++){
+    f.SFX.reset(); f.AU.ctx.currentTime+=3; f.SFX.takeoff(.8);
+    const clip=f.SFX.speaking;
+    if(!clip)continue; // An effort between spoken lines.
+    const src=f.played.at(-1), [key,start,end]=calls[Math.round(src.offset/1.6)];
+    assert.equal(clip.key,key);
+    assert.equal(clip.cueOffset,start);
+    assert.equal(clip.rate,src.playbackRate.value);
+    assert.ok(Math.abs(clip.length*clip.rate-(end-start))<.001);
+    assert.ok(cues[key].at(-1)/1000>=end-.02);
+    seen.add(key);
+    f.SFX.stopCall();
+    assert.equal(f.SFX.speaking,null);
+  }
+  assert.equal(seen.size,calls.length);
+});
+
 test('Each new rider uses their own eight crash sounds with dialogue off', async()=>{
   const {SFX,settings,AU,played}=fixture();
   SFX.load();await Promise.resolve();

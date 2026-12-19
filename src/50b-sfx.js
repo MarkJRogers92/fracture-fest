@@ -63,7 +63,7 @@ const SFX = (() => {
       src.start(at,offset);src.stop(at+length);
     }else src.start(at);
     return {
-      length, at, key:name,
+      length, at, key:name, rate:speed,
       stop(fade = 0.12) {
         const t = AU.ctx.currentTime;
         if(t>=at+length)return;
@@ -248,6 +248,9 @@ const SFX = (() => {
       span:end-start, gain:.84, vary:.015 });
     if (!h) return false;
     cutPA();
+    // The bank plays an excerpt. The mouth cues use the source recording's clock.
+    h.key = key;
+    h.cueOffset = start;
     current = lastCall = h;
     voiceUntil = AU.ctx.currentTime + h.length;
     caption(text, h.length);

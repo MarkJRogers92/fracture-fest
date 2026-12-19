@@ -21,7 +21,7 @@ const faces = {
   disco: {mouth:[.017,1.467,.053,.022,.21,.30,.105],
     eyes:[[-.045,1.522,.038,.021,.15],[.061,1.536,.038,.021,.15]], depth:.112,
     period:4.17, pace:3.15, look:.67, panic:.66, give:.30},
-  meshy: {mouth:[-.002,1.479,.058,.016,.035,.33,.063],
+  meshy: {mouth:[-.002,1.472,.058,.016,.08,.33,.063],
     eyes:[[-.048,1.563,.030,.027,-.04],[.047,1.563,.030,.027,.04]], depth:.069,
     period:3.63, pace:2.38, look:.62, panic:1, give:.65},
   patient: {mouth:[0,1.526,.029,.009,0,.02,.04],
@@ -56,7 +56,7 @@ export function bindExpressions(id, position, add) {
     // The bottom teeth and chin travel together. Keep an open smile from
     // inverting at the closed end of the range.
     const jaw=face*bubble(u/1.76,.42)*bubble((y-my+.045)/.134,.56);
-    const drop=id==='zero' ? .054:Math.max(.020,mh*1.55);
+    const drop=id==='zero' ? .054:id==='meshy' ? .036:Math.max(.020,mh*1.55);
     mouth[j] = -drop*jaw*(1-smooth(-1.16,.73,v)) + .006*lip*smooth(.04,1,v);
     // Zero's moustache meets his bottom lip from above. Lift the upper
     // edge as the jaw drops so the words are visible in the chase camera.
@@ -113,6 +113,9 @@ function speechSample(track, seconds, out, envelope) {
     a=track[i]%10; b=track[i+1]%10;
     f=smooth(Math.max(start,end-9),end,t);
   }
+  // Give M, B and P a brief lip seal even between two loud vowels.
+  if (a===1) f=sat((f-.15)/.85);
+  else if (b===1) f=sat(f/.85);
   for(let n=0;n<3;n++)out[n]=mix(speech[a][n],speech[b][n],f);
   // A sustained shout can be classified as a single consonant. Use the
   // recording's loudness for stress and pauses, keeping lip closures intact.
@@ -130,9 +133,10 @@ export function speechAt(track, seconds, out, envelope) {
   out.fill(0);
   if(!track || seconds<0 || seconds>=track.at(-1)/1000) return out;
   const limit=track.at(-1)/1000-1e-4;
-  for (const [dt, w] of [[-.012,.25],[0,.5],[.012,.25]]) {
-    speechSample(track,Math.max(0,Math.min(limit,seconds+dt)),speechTap,envelope);
-    for(let n=0;n<3;n++)out[n]+=speechTap[n]*w;
+  // Centre the filter on the audio clock so smoothing adds no delay.
+  for (let frame=-1;frame<=1;frame++) {
+    speechSample(track,Math.max(0,Math.min(limit,seconds+frame/60)),speechTap,envelope);
+    for(let n=0;n<3;n++)out[n]+=speechTap[n]/3;
   }
   const t=seconds*100;
   out[3]=Math.min(smooth(0,5,t),smooth(0,8,Math.floor(track.at(-1)/10)-t));

@@ -2,17 +2,24 @@
 // The phonetic recognizer also handles screams and non-verbal sounds.
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { readFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { riderLines, riderLaunches } from '../src/modules/rider-lines.mjs';
-import { banterKey } from '../src/modules/banter.mjs';
+import { banter, banterKey } from '../src/modules/banter.mjs';
 
 const exec = promisify(execFile);
 const tmp = mkdtempSync(join(tmpdir(),'ff-voices-'));
-const keys = [...new Set(Object.entries(riderLines).flatMap(([id,lines])=>[
-  ...Object.values(lines).flat().map(text=>banterKey(text)),...riderLaunches[id].map(call=>call.key)
-]))];
+// The original rider speaks from the venue deck. Skip its text-only jokes
+// and the witnesses who share this directory with the riders.
+const originals = Object.values(banter).flat().filter(q=>q.speaker==='Rider')
+  .map(q=>banterKey(q.text)).filter(key=>existsSync('assets/voice/'+key+'.mp3'));
+const keys = [...new Set([
+  ...Object.entries(riderLines).flatMap(([id,lines])=>[
+    ...Object.values(lines).flat().map(text=>banterKey(text)),...riderLaunches[id].map(call=>call.key)
+  ]),
+  ...originals
+])];
 const queue = keys.slice(), levels = {};
 const reuse = process.argv.includes('--levels-only');
 const tracks = reuse ? JSON.parse(readFileSync('src/rider-cues.json','utf8')) : {};

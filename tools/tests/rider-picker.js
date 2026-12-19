@@ -40,7 +40,14 @@ const url = process.env.FF_TEST_URL || pathToFileURL(path.resolve(__dirname,'../
     assert.equal(await page.locator('#cast-grid button').count(),9);
     assert.ok(await page.evaluate(()=>[...document.querySelectorAll('#cast-grid img')].every(i=>i.naturalWidth>100)));
     const memory = await page.evaluate(()=>localStorage.getItem('ff-quips-v1'));
+    // Reduced motion holds the head still. Only the recorded line should
+    // drive the lips, even when the player stops the audition mid-sentence.
+    const idle = await page.evaluate(()=>FF.MeshyRider.facialPose[15]);
+    await page.click('#cast-hear');
+    await page.waitForFunction(rest=>FF.Banter.speaking && FF.MeshyRider.speaking &&
+      Math.abs(FF.MeshyRider.facialPose[15]-rest)>.1,idle,{timeout:15000});
     await page.click('[data-rider=patient]');
+    assert.equal(await page.evaluate(()=>!!FF.Banter.speaking),false);
     assert.ok(await page.isDisabled('#cast-select'));
     assert.ok(await page.isDisabled('#cast-customize'));
     assert.match(await page.innerText('#cast-status'),/Daily Drill/);

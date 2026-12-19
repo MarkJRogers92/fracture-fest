@@ -1,15 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {existsSync, readFileSync} from 'node:fs';
 import {BufferAttribute} from 'three';
 import {riderLines, riderLaunches} from '../../src/modules/rider-lines.mjs';
-import {banterKey} from '../../src/modules/banter.mjs';
+import {banter, banterKey} from '../../src/modules/banter.mjs';
 import {bindExpressions, FollowThrough, perform, speechAt} from '../../src/modules/rider-performance.mjs';
 const read=path=>readFileSync(new URL('../../'+path,import.meta.url));
 const cues=JSON.parse(read('src/rider-cues.json'));
 const levels=JSON.parse(read('src/rider-levels.json'));
 const ids=Object.keys(riderLines);
 const bank=new Set(ids.flatMap(id=>[...Object.values(riderLines[id]).flat().map(text=>banterKey(text)),...riderLaunches[id].map(c=>c.key)]));
+for (const {speaker,text} of Object.values(banter).flat()) {
+  const key=banterKey(text);
+  if(speaker==='Rider' && existsSync(new URL('../../assets/voice/'+key+'.mp3',import.meta.url))) bank.add(key);
+}
 test('every recorded cast line has a bounded time track and a matching loudness envelope',()=>{
   assert.deepEqual(new Set(Object.keys(cues)),bank);
   assert.deepEqual(new Set(Object.keys(levels)),bank);
