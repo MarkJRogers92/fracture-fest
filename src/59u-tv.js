@@ -23,21 +23,56 @@ const BadTV=(()=>{
       typeof r.data==='string'&&r.data.length===SIZE&&/^[A-Za-z0-9+/]+={0,2}$/.test(r.data);
   }
   const stat=(v,limit)=>Number.isFinite(v)&&v>=0&&v<=limit?v:0;
+  // Store only a roster key and small counts. Older recordings continue to
+  // use the anonymous interview and the original headline desk.
+  const interviews={
+    classic:['I used to be the only one doing this.','Same old job. New dents.','Keep the original parts, please.'],
+    zero:['That’s how we park at the county fair.','I could do that blindfolded. Might’ve just done it.','Ma, did you get the whole thing?'],
+    punk:['That was the sound check.','Tell the front row I want my boot back.','I usually get caught when I stage dive.'],
+    crew:['I have a form for this. Several, actually.','That is exactly why I put up the sign.','Please initial next to the dent.'],
+    gram:['Move over, I can do better.','I’ve taken worse hits on bingo night.','Somebody save my seat. I’m going again.'],
+    pops:['That slope used to be steeper.','Hand me a wrench and give me a minute.','I told them to check that angle.'],
+    disco:['I landed on the beat. Check the tape.','That was my good side until just now.','Hit the lights. I’ve got an encore.'],
+    meshy:['Do I still get the free shirt?','I was waving at my ride home.','Can I get a copy for the guys at work?'],
+    patient:['Leave the wristband on. I’ll be back.','I know a shortcut to the waiting room.','Tell the night shift I said hi.']
+  };
+  function previousVisit(r,clips){
+    return clips.filter(x=>x.course===r.course&&x.safe===r.safe&&x.date<r.date)
+      .sort((a,b)=>b.date-a.date)[0];
+  }
+  function deskCall(r,previous){
+    if(r.safe||r.missed)return;
+    if(r.tier>=5)return ['A compound fracture on the chart!','One frame was plenty, Kit.'];
+    if(r.trick&&r.tier)return ['A scoring stunt and a fracture in one run!','We’ll put the points on the cast.'];
+    if(r.targets>=3)return [fmt(r.targets)+' targets moved in one run!','They’re still looking for the first one.'];
+    if(previous?.tier&&r.hits===0)return ['Back at the same venue and injury free!','I kept your usual room just in case.'];
+    if(r.cost>=10000)return ['$'+fmt(r.cost)+' in property damage!','The receipt just came off the printer. It’s warm.'];
+    if(r.tier)return ['That break earned a second look.','Our replay operator watched through his fingers.'];
+    if(r.air>=1.7)return [r.air.toFixed(1)+' seconds in the air!','Long enough to change your mind.'];
+  }
   function library(){
     if(fallback)return memory.filter(valid);
     try {
       const raw=localStorage.getItem(KEY);
       if(!raw||raw.length>175000)return [];
       const records=JSON.parse(raw);
-      return Array.isArray(records)?records.slice(0,LIMIT).filter(valid).map(({course,date,safe,missed,ride,score,hits,fun,length,data,air,cost,at,force,spot})=>
-        ({course,date,safe,missed,ride,score,hits,fun,length,data,spot:Number.isInteger(spot)&&sponsors[spot]?spot:undefined,air:stat(air,120),cost:stat(cost,1e10),at:stat(at,length),force:stat(force,1e4)})):[];
+      return Array.isArray(records)?records.slice(0,LIMIT).filter(valid).map(({course,date,safe,missed,ride,score,hits,fun,length,data,air,cost,at,force,spot,rider,tier,targets,trick})=>
+        ({course,date,safe,missed,ride,score,hits,fun,length,data,
+          rider:typeof rider==='string'&&Object.hasOwn(interviews,rider)?rider:undefined,tier:stat(tier,5),targets:stat(targets,1000),trick:trick===true,
+          spot:Number.isInteger(spot)&&sponsors[spot]?spot:undefined,air:stat(air,120),cost:stat(cost,1e10),at:stat(at,length),force:stat(force,1e4)})):[];
     }catch{return [];}
   }
   function take(run) {
     const frames=run.frames;
     if(frames.length<3||run.end<.1||Tutorial.active||LaneParty.active||StuntSchool.current)return;
     const anchor=run.peak?.time??run.bestTrick?.time??run.end*.6;
-    const start=Math.max(0,Math.min(run.end-4,anchor-2.3));
+    // Fit the worst fracture and the strongest hit into the same four
+    // seconds when possible. The Impact Lab always seeks the real peak.
+    const fracture=run.fracture, tier=fracture?.injury?.tier||0;
+    const second=fracture?.time??run.bestTrick?.time;
+    const paired=Number.isFinite(second)&&Math.abs(second-anchor)<=3.4;
+    const lead=paired?clamp(anchor-2.3,Math.max(anchor,second)-3.7,Math.min(anchor,second)-.3):anchor-2.3;
+    const start=Math.max(0,Math.min(run.end-4,lead));
     const length=Math.min(4,run.end-start);
     const raw=new Int16Array(N);
     let pos=0,last=0;
@@ -60,7 +95,7 @@ const BadTV=(()=>{
     const score=run.safety?Math.max(0,Math.round(frames.at(-1).score)):Math.max(0,Math.round(run.total));
     const fun=Math.min(9999,Math.round((run.peak?.speed??0)*3+run.impacts.length*2+(run.bail&&run.bail.verdict!=='Perfect timing'?60:0)+
       (run.safety&&run.total===0?55:0)+(run.roll?.bank?50:0)));
-    const entry={course:run.course,date:Date.now(),safe:run.safety,missed:run.safety&&run.total===0,ride:Vehicles.current.id,score,hits:run.injuries.length,fun,length,air:run.air||0,cost:run.cost||0,at:clamp(anchor-start,0,length),force:run.peak?.speed||0,data:btoa(data)};
+    const entry={course:run.course,rider:run.rider,tier,targets:run.targets||0,trick:!!run.bestTrick,date:Date.now(),safe:run.safety,missed:run.safety&&run.total===0,ride:Vehicles.current.id,score,hits:run.injuries.length,fun,length,air:run.air||0,cost:run.cost||0,at:clamp(anchor-start,0,length),force:run.peak?.speed||0,data:btoa(data)};
     if(typeof RUN!=='undefined'&&RUN?.pressReceipt?.sponsorPay)entry.spot=PressClub.spot(RUN.pressReceipt.brand);
     if(!valid(entry))return;
     const recent=[entry,...library()];
@@ -284,20 +319,27 @@ const BadTV=(()=>{
       ['Admit it, June. You loved that.','Kit, I was calling his mother.','I accept checks, cash and soup.'],
       ['I coached that technique myself.','We have your statement on tape, Kit.','Nobody told me about the second half of gravity.']
     ];
+    const past=previousVisit(r,library());
     const [kit,june,rider]=r.safe&&!r.missed?['Safe and sound!','My first quiet shift all week.','Is it too late to call in healthy?']:
       r.missed?['That looked close!','To you, Kit. Not to the target.','I thought the green thing was optional.']:
       desk[(Math.floor(r.date/1000)+r.hits)%desk.length];
-    const past=library().find(x=>x.course===r.course&&x.safe===r.safe&&x.date<r.date);
+    const [lead,reply]=deskCall(r,past)||[kit,june];
     const delta=past?r.score-past.score:0;
     const previous=past?' • '+(delta>0?'+':'')+fmt(delta)+(r.safe?'%':' pts')+' vs previous visit':'';
     q.querySelector('b').textContent=award;
     q.querySelector('small').textContent=(r.cost?'$'+fmt(r.cost)+' property damage':r.hits+' diagnoses')+previous;
     const pair=$('tv-call');
-    pair.textContent=settings.banter==='off'?'':('Kit — '+kit+'   June — '+june);
+    pair.textContent=settings.banter==='off'?'':('Kit — '+lead+'   June — '+reply);
     pair.hidden=!pair.textContent;
     const mic=$('tv-interview');
     mic.hidden=!pair.textContent;
-    mic.onclick=()=>{play(false);pair.textContent='Rider — “'+rider+'”'};
+    mic.onclick=()=>{
+      play(false);
+      const lines=interviews[r.rider];
+      const quote=lines?lines[(r.score+r.hits)%lines.length]:rider;
+      const name=lines?Roster.name(r.rider):null;
+      pair.textContent=(name?'Rider · '+name:'Rider')+' — “'+quote+'”';
+    };
     $('tv-exam').disabled=!(r.force>0);
     $('tv-exam').onclick=()=>{
       state.t=Math.max(0,r.at-.65);state.examine=true;play(true);

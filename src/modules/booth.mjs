@@ -277,6 +277,37 @@ card('museum',
  'I read the plaque.|I asked the docent.|The lab sent its findings.',
  'We can rule out levitation.|The control group took the stairs.|The exhibit is hands only.|We’ll need a bigger bell jar.');
 
+card('compound',
+ 'That one needs a close-up!|We have a big break!|Get the replay up!',
+ 'I heard it through my headphones.|Even the X-ray flinched.|Nobody in row five is chewing anymore.|Our sound guy just took off his headset.',
+ 'I spoke to radiology.|The pictures came back.|I checked the chart.',
+ 'That bone needs its own room.|The cast comes in two installments.|Your skeleton has filed for separation.|We’re going to need a longer clipboard.');
+card('stuntCrash',
+ 'Full credit for the trick!|Count the stunt!|What a move up top!',
+ 'The bones want a recount.|The landing cost a little extra.|That cast is going on the trophy shelf.|One judge just held up an X-ray.',
+ 'I watched the stunt again.|I saw the judges’ cards.|The scores are in.',
+ 'You can sign the cast with a ten.|Style points won’t cover the splint.|I’ll put the trick on your chart.|Your bones preferred the rehearsal.');
+card('hatTrick',
+ 'Three targets down already!|A whole row is moving!|Count those souvenirs!',
+ 'That cart just cleared inventory.|The cleanup crew is stretching.|We’re running out of things to hit.|You can hear the price tags coming off.',
+ 'I spoke to the floor manager.|I checked the stockroom.|We’ve counted the pieces.',
+ 'You’re our new returns department.|Everything is on the floor now.|The deposit is gone.|We’ll mail you the labels.');
+card('comebackClean',
+ 'A clean return!|Look who walked away!|No damage on the chart!',
+ 'Our regular just broke the streak.|The stretcher went back empty.|I can see the nurse waving goodbye.|Even the shoes made it.',
+ 'I compared the two charts.|I pulled your last file.|We checked twice.',
+ 'Last time you needed a cast.|The old X-rays were yours after all.|We can cancel the usual order.|You’re getting harder to bill.');
+card('personalBest',
+ 'A new course best!|That beats the old mark!|Move that name up the board!',
+ 'I hope somebody saved the tape.|The old record had a good run.|Even the cart deserves a little plaque.|The crowd is doing the math.',
+ 'I checked the scorebook.|I found the old record.|The numbers are official.',
+ 'I’ll update your permanent record.|I’m billing the difference.|You owe the old you an apology.|We’ll need fresh ink for that one.');
+card('closeCall',
+ 'Straight through the finish!|That counts!|Look at that damage budget!',
+ 'A little less padding and we go home.|One more spill and it was over.|The green line never looked so good.|The judge has finally exhaled.',
+ 'I checked the trial result.|I saw the condition score.|The finish crew called.',
+ 'You passed by the skin of your knee.|We’ve used the last of the padding.|I’d frame that one very carefully.|You can stop holding your breath now.');
+
 // Build just the eligible combinations at runtime. Cache text and speaker so
 // callers can display the identical line again when reopening the same report.
 const cache = new Map();
@@ -290,6 +321,11 @@ export const boothKeys = Object.keys(calls);
 
 export function boothTopics(run,course,safety,last) {
   const events = [course, run.injuries?.length ? 'hurt' : 'clean'];
+  if (run.injuries?.some(i=>i.fracture&&i.tier>=5)) events.push('compound');
+  if (run.fractures>0 && run.tricks?.length) events.push('stuntCrash');
+  if (run.trip?.seen?.size>=3) events.push('hatTrick');
+  if (!safety && run.beatRecord) events.push('personalBest');
+  if (safety?.passed && safety.budget>0 && safety.budget-safety.burden<=1) events.push('closeCall');
   if (run.fractures >= 5) events.push('ward');
   if (run.maxAir >= 1.7) events.push('air');
   if (run.trip?.score && run.trip.seen?.size) events.push('cargo');
@@ -309,6 +345,7 @@ export function boothTopics(run,course,safety,last) {
   else if (run.bailTiming) events.push(run.bailTiming.early ? 'early' : 'late');
   if (last?.course === course && last.safe === Boolean(safety)) {
     events.push('rerun');
+    if(last.fractures>0 && run.injuries?.length===0) events.push('comebackClean');
     if (last.huck && run.huck) events.push('repeat');
     if (last.passed === false && safety?.passed) events.push('comeback');
     if (last.damage > 0 && run.property?.total > last.damage) events.push('higher');
@@ -327,7 +364,7 @@ export function makeBoothDeck(random=Math.random,age=()=>Infinity) {
     if (!report) {
       report={keys:boothTopics(run,course,safety,last)};
       shown.set(run,report);
-      last={course,safe:Boolean(safety),passed:safety?.passed,huck:run.huck,damage:run.property?.total||0};
+      last={course,fractures:run.fractures,safe:Boolean(safety),passed:safety?.passed,huck:run.huck,damage:run.property?.total||0};
     }
     if (!select) return null;
     if (report.call) return report.call;
@@ -344,7 +381,8 @@ export function makeBoothDeck(random=Math.random,age=()=>Infinity) {
     prefer(l=>l.topic!==topic);
     // Occasionally call back to a specific previous result. Otherwise
     // favor what just happened over a generic remark about the venue.
-    if(random()<.5) prefer(l=>['repeat','comeback','higher'].includes(l.topic));
+    if(random()<.5) prefer(l=>['repeat','comeback','higher','comebackClean'].includes(l.topic));
+    prefer(l=>['compound','stuntCrash','hatTrick','personalBest','closeCall','comebackClean'].includes(l.topic));
     if(random()<.58) prefer(l=>![course,'hurt','clean','rerun'].includes(l.topic));
     const picked=choose(pool);
     topic=picked.topic;

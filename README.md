@@ -1,12 +1,19 @@
 # Fracture Fest
 
-[Play Fracture Fest](https://markjrogers92.github.io/fracture-fest/) · [2.14.0 build notes](HANDOFF-2.14.0.md) · [Development guide](AGENTS.md)
+[Play Fracture Fest](https://markjrogers92.github.io/fracture-fest/) · [2.15.0 build notes](HANDOFF-2.15.0.md) · [Development guide](AGENTS.md)
 
 GitHub Pages is the official home of Fracture Fest. Challenges, ghost races and setups all open here. For an offline copy from GitHub, run `npm ci` and `npm run build` in the project folder. This creates **index.html** at the root. The ready-to-host build is in **dist/**.
 
 Open **index.html** in a current desktop Chrome browser. After the splash screen, press any key (or tap, or press a controller button) to start. Choose **Crash Arcade**, **Safety Trials** or **Career**, select a course or contract and start your run. The built game runs offline with no installation or local server.
 
 Use the arrows to browse courses or select the course picture to see the whole lineup. Your ride button opens vehicles and the collection. **Stunt Book** is beside **Scout** in Crash Arcade. **All modes** opens the same menu from all three tabs. Choose a game under Stunts & tours, Rescue, Multiplayer or Challenges. Hall of Shame and FF TV are at the bottom. Back returns to the setup you left. Escape or the controller back button closes an open panel.
+
+## New in 2.15.0 · Prime Time
+
+- **Crash reel** now looks for the worst fracture, even if the fastest impact happened elsewhere. Watch the fracture in its own shot or alongside the trick or hit that caused it. The director keeps the X-ray camera and labels the biggest breakaway when there’s room for another cut.
+- **FF TV** fits the fracture and strongest hit in one weekly clip when they happen close together. Open **All modes → FF TV** and try the rider interview. Each of the nine riders has three written answers. The comparison uses the latest saved visit to the same venue and mode.
+- **Cast reactions** include individual anticipation, panic, winces and relief after a soft landing. Knocked-out riders stay still. The recorded voices and mouth timing are unchanged.
+- **Kit and June** have 144 more written calls for records, compound fractures, stunt injuries, target streaks, clean return visits and narrow Safety wins. Your Banter and reduced-motion preferences still apply.
 
 ## New in 2.14.0 · Total Destruction
 
@@ -200,7 +207,7 @@ On other courses, break props and panes less than 1.4 seconds apart to build a *
 - **Every report voiced** selects a recorded line for each report when available. A missing clip leaves the text in place without substituting a device voice.
 - **Reports only** prints jokes in silence. **Off** skips the jokes and the mall PA. Both leave the wordless rider reactions on their own setting.
 
-The game mixes 260 recorded lines, 195 new injury jokes, 32 earlier written lines and 1,272 possible Kit and June calls. It remembers up to 80 recent lines in this browser. Repeating the same stunt can eventually exhaust a small set of relevant recordings.
+The game mixes 260 recorded lines, 195 new injury jokes, 32 earlier written lines and 1,416 possible Kit and June calls. It remembers up to 80 recent lines in this browser. Repeating the same stunt can eventually exhaust a small set of relevant recordings.
 
 
 For flickering surfaces, try **Settings → Graphics → Stable**. This limits resolution and disables shadows and extra lighting effects. **Reduce motion and flashes** is a separate option for camera movement and impact effects.

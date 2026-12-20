@@ -28,6 +28,19 @@ const faces = {
     eyes:[[-.043,1.589,.022,.021,0],[.043,1.589,.022,.021,0]], depth:.048,
     period:3.07, pace:2.14, look:.69, panic:1, give:.36},
 };
+// Per-rider acting. lag staggers timing (s), lead is the dominant side
+// (0 left, 1 right), cock is the anticipation brow, flutter the panic brow,
+// wince the impact squeeze and sigh the post-run relief.
+const acting = {
+  crew: {lag:0, lead:1, cock:.34, flutter:.22, wince:.42, sigh:.40},
+  zero: {lag:.31, lead:0, cock:.18, flutter:.12, wince:.30, sigh:.22},
+  punk: {lag:.17, lead:1, cock:.46, flutter:.08, wince:.20, sigh:.55},
+  gram: {lag:.58, lead:0, cock:.12, flutter:.30, wince:.48, sigh:.30},
+  pops: {lag:.44, lead:1, cock:.22, flutter:.18, wince:.36, sigh:.48},
+  disco: {lag:.09, lead:0, cock:.40, flutter:.10, wince:.26, sigh:.60},
+  meshy: {lag:.26, lead:1, cock:.28, flutter:.20, wince:.38, sigh:.35},
+  patient: {lag:.37, lead:0, cock:.15, flutter:.26, wince:.44, sigh:.25},
+};
 const sat = x => Math.max(0, Math.min(1,x));
 const smooth = (a,b,x) => {const y=sat((x-a)/(b-a));return y*y*(3-2*y)};
 const bubble = (r,inner=.25) => 1-smooth(inner,1,Math.abs(r));
@@ -211,6 +224,26 @@ export function perform(out,id,t,face,act,follow,line,reduced=false) {
   out[10]=f*(quiver+.26*beat+panic*.66*Math.sin(phase*6)+follow.y*.7);
   out[11]=f*(beat*(1-.74*effort)+effort*.82);
   out[14]=ko?-.52:.86*guard+effort*.41+out[10]*.26;
+  if(ko){
+    // A knockout is a single fixed pose with no live gaze or follow-through.
+    out[3]=out[4]=out[5]=out[8]=out[9]=out[10]=out[11]=0;
+  }else{
+    // Acting rides on brows, lids and gaze. Speech keeps the mouth.
+    const a=acting[id]||acting.meshy, tick=age+a.lag*f;
+    const shock=f*smooth(.3,1,Math.hypot(follow.x,follow.y));
+    const ready=hurt?0:effort*(1-panic), relief=face==='relief'?1-talking*.6:0;
+    const breath=f*Math.sin(tick*1.3);
+    for(let side=0;side<2;side++){
+      const lead=side===a.lead, w=lead?1:.35;
+      out[12+side]=Math.max(-1,Math.min(1,out[12+side]+ready*a.cock*(lead?1:-.45)
+        +panic*a.flutter*f*Math.sin(tick*(9+3*a.lag)+side*1.9)
+        -(hurt?1:shock)*a.wince*w+relief*a.sigh*(lead?.35:.1)*(1+.3*breath)));
+      out[6+side]=Math.min(1,Math.max(out[6+side],ready*.28*w,shock*a.wince*w,
+        relief*(.3+.06*breath)*(lead?.8:1)));
+    }
+    out[4]=Math.max(-1,Math.min(1,out[4]+panic*f*.18*Math.sin(tick*6.7)+relief*.12*(a.lead?1:-1)));
+    out[2]+=relief*a.sigh*.6*(1-talking);
+  }
   out[15]=open;
   return out;
 }

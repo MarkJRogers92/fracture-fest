@@ -9,7 +9,7 @@ const courses=['plaza','loading-dock','skatepark','garage','carwash','ramp','mal
 
 test('All booth reads are bounded, unique, and distinct from the original recorded script',()=>{
   const calls=boothKeys.flatMap(boothLines);
-  assert.equal(calls.length,1272);
+  assert.equal(calls.length,1416);
   const all=[...calls,...Object.values(banter).flat()];
   assert.equal(new Set(all.map(q=>q.text)).size,all.length);
   assert.equal(new Set(all.map(q=>banterKey(q.text))).size,all.length);
@@ -60,4 +60,17 @@ test('A prop, finisher, strike and medical outcome never borrow unrelated detail
   assert.ok(!boothTopics({...r,trip:{score:1400,seen:new Set()}},'picnic',null).includes('cargo'));
   const trial=boothTopics({...clean(),safe:{target:{grade:'bull'}}},'plaza',{passed:false});
   assert.deepEqual(trial,['plaza','clean','missed','bull']);
+});
+
+test('special calls require the result on the chart, including close Safety passes',()=>{
+  const run={injuries:[{tier:5,fracture:true}],fractures:1,tricks:[{}],beatRecord:true,trip:{seen:new Set([1,2,3])}};
+  const calls=boothTopics(run,'museum');
+  for(const k of ['compound','stuntCrash','hatTrick','personalBest'])assert.ok(calls.includes(k),k);
+  const last={course:'museum',safe:false,fractures:1};
+  assert.ok(boothTopics(clean(),'museum',null,last).includes('comebackClean'));
+  assert.ok(!boothTopics(clean(),'lodge',null,last).includes('comebackClean'));
+  assert.ok(!boothTopics({injuries:[{tier:5}]},'museum').includes('compound'));
+  for(const [passed,burden,expected] of [[true,9,true],[false,11,false],[true,3,false]]){
+    assert.equal(boothTopics(clean(),'plaza',{passed,budget:10,burden}).includes('closeCall'),expected);
+  }
 });

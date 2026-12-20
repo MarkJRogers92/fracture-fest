@@ -257,5 +257,5 @@ const Roster = (() => {
     else if (just(0)) UI.press();
     else if (just(9)) finish(true);
   }
-  return { sync, frame, pad, get visible() { return dialog.open; } };
+  return { name, sync, frame, pad, get visible() { return dialog.open; } };
 })();

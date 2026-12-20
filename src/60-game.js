@@ -849,6 +849,7 @@ function startReaction() {
   // A mild landing on a flat patch leaves room for a tentative sit-up.
   // Keep an unconscious or pinned rider down, including on railings.
   const rise = kind === 'daze' && axes.front.y > .42 && chest.y - groundAt(chest.x,chest.z) < .45 && canCrawl();
+  if(kind==='daze') setFace('relief');
   G.react = { kind, part: worst?.part ?? 'chest', t: 0, phase: runRandom() * 6, rise, injuredArms, severity };
 }
 const _ra = new THREE.Vector3(), _rb = new THREE.Vector3(), _rc = new THREE.Vector3();
@@ -1547,6 +1548,7 @@ function showReport() {
   const { best, previous, newBest, objectivesHTML } = Circuit.terminal || Wreck.active
     ? { best: 0, previous: 0, newBest: false, objectivesHTML: '' }
     : finishCourseRun(activeCourse.id, RUN, baseTotal);
+  RUN.beatRecord = newBest && previous > 0;
   Hall.finish(baseTotal);
   Replay.finish(baseTotal);
   const ghostBest = Ghost.best?.score;

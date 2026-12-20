@@ -68,6 +68,36 @@ function makeCrashReel(source) {
         }
       }
     }
+    // A recorded fracture is the run's main story beat, timed on the
+    // recording clock. When it shares a moment with another cut, label
+    // that cut instead of repeating the same contact.
+    const fracture = source.fracture, injury = fracture?.injury;
+    if (injury && Number.isFinite(fracture.time) && fracture.time >= 0 && fracture.time <= end) {
+      const label = injury.label || 'Fracture';
+      const distance = s => Math.abs(s.at - fracture.time);
+      const near = shots.filter(s => distance(s) < .8).sort((a,b) => distance(a)-distance(b))[0];
+      if (near) {
+        near.injury = injury;
+        near.fractureAt = fracture.time;
+        near.before = Math.max(near.before, near.at - fracture.time + .18);
+        near.after = Math.max(near.after, fracture.time - near.at + .32);
+        near.detail = near.detail && near.detail !== source.peak?.surface
+          ? near.detail + ' · ' + label : label;
+        near.description = (near.description || near.kind) + ' · ' + label;
+        if (near.kind === 'Impact') near.kind = 'Fracture';
+      } else {
+        const detail = label + (Number.isFinite(injury.pts) ? '  /  +' + fmt(injury.pts) + ' pts' : '');
+        offer({ time: fracture.time, id: 'fracture', label: 'Break', color: '#ff7a8a',
+          description: 'Fracture · ' + (injury.detail || label), injury }, 'Fracture', .55, .8, detail);
+      }
+    }
+    // Keep the approach in a trick reel, including a trick that merged
+    // into the impact. For other runs favor the strongest breakaway.
+    const takeoff = () => {
+      const cut = offer(cue('release'), 'Takeoff', 1.12, .54, source.bail?.verdict || 'Out of the seat');
+      if (cut) cut.framing = 'side';
+    };
+    if(turn) takeoff();
     const roll = source.roll;
     if (roll) {
       const title = roll.bank ? 'Bank shot' : 'Follow-up';
@@ -76,7 +106,7 @@ function makeCrashReel(source) {
         description: title + ' · ' + detail }, title, .7, .58, detail);
       // A roll can itself deliver the biggest hit. Keep a single angle
       // and retain the strongest-impact marker for frame stepping.
-      if (!extra && hit && Math.abs(hit.at - roll.time) < .8 && hit.detail === source.peak?.surface) {
+      if (!extra && hit && !hit.injury && Math.abs(hit.at - roll.time) < .8 && hit.detail === source.peak?.surface) {
         hit.kind = title;
         hit.detail = detail;
         hit.description += ' · ' + detail;
@@ -92,9 +122,6 @@ function makeCrashReel(source) {
       if (rise !== bounce) offer({ time: rise.time, id: 'rebound', label: 'Kick', color: '#ffe063',
         description: 'Rebound · ' + detail }, 'Rebound', .56, .55, detail);
     }
-    const release = cue('release');
-    const takeoff = offer(release, 'Takeoff', 1.12, .54, source.bail?.verdict || 'Out of the seat');
-    if (takeoff) takeoff.framing = 'side';
 
     // Four chapter buttons are enough for the transport. A short lead-in
     // shares Takeoff's chapter. Keep the big hit, trick and named finish
@@ -121,12 +148,16 @@ function makeCrashReel(source) {
           shots.every(s => Math.abs(s.at - f.time) >= .8));
         if (!beat) continue;
         weight = score;
+        const details = {books:'Books fly off',bands:'Bands tear free',hubcap:'Hubcap flies off',snow:'Snow scatters',atoms:'Atom splits',
+          hardware:'Bolts scatter',files:'Files spill',buffet:'Plates fly',screen:'Screen shatters',glass:'Glass shatters',gate:'Barrier snaps'};
+        const detail = details[event.kind] || (event.kind ? event.kind[0].toUpperCase()+event.kind.slice(1) : 'Scenery')+' breaks';
         chosen = { time: beat.time, id: 'wreck', label: 'Debris', color: '#ffd26a',
-          description: 'Breakaway debris', position, breakTime: event.t };
+          description: 'Breakaway debris', position, breakTime: event.t, detail };
       }
-      const insert = offer(chosen, 'Breakaway', .26, .51);
+      const insert = offer(chosen, 'Breakaway', .26, .51, chosen?.detail);
       if (insert) insert.framing = 'wreck';
     }
+    if(!turn) takeoff();
     // Prefer the settled shot to another angle on the same tumble. Never
     // invent a finish for a recording which ended while still in flight.
     const last = originals.at(-1);
@@ -157,16 +188,23 @@ function makeCrashReel(source) {
   }
   shots.sort((a, b) => a.at - b.at);
   const frames = [], impacts = [], foley = [];
+  // Divide the space between the actual beats, keeping a merged break
+  // inside its shot even if a later insert lands right next to it.
+  const boundary = (a,b) => {
+    const left = Math.max(a.at, a.fractureAt ?? a.at);
+    const right = Math.min(b.at, b.fractureAt ?? b.at);
+    return (left+right)/2;
+  };
   let clock = 0;
   for (const [n, shot] of shots.entries()) {
-    const low = Math.max(shot.at - shot.before, n ? (shots[n - 1].at + shot.at) / 2 : 0);
-    const high = Math.min(shot.at + shot.after, n + 1 < shots.length ? (shot.at + shots[n + 1].at) / 2 : end);
+    const low = Math.max(shot.at - shot.before, n ? boundary(shots[n - 1],shot) : 0);
+    const high = Math.min(shot.at + shot.after, n + 1 < shots.length ? boundary(shot,shots[n + 1]) : end);
     const poses = originals.filter(f => f.time >= low && f.time <= high);
     if (!poses.length) continue;
     shot.number = n + 1;
     shot.description ||= shot.kind;
     shot.color ||= '#70dcff';
-    const hit = shot.id === 'hit' || shot.id === 'after' || shot.id === 'roll';
+    const hit = shot.id === 'hit' || shot.id === 'after' || shot.id === 'roll' || shot.id === 'fracture';
     const stunt = shot.id === 'stunt' || shot.id === 'rebound';
     if (!settings.motion && (shot.framing || shot.finale || hit || shot.id === 'apex' || stunt)) {
       if (shot.framing === 'side') {
@@ -178,7 +216,10 @@ function makeCrashReel(source) {
           shot.lead.eye = crashLens(runUp, shot.lead, source);
         }
       }
-      shot.eye = crashLens(shot.lead ? poses.filter(f => f.time >= shot.leadUntil) : poses, shot, source);
+      // A recorded X-ray has already picked a clear view of the broken
+      // limb. Keep that camera for the entire cut, including the approach.
+      const scan = (shot.id === 'hit' || shot.id === 'fracture') && poses.some(f => f.xray);
+      if (!scan) shot.eye = crashLens(shot.lead ? poses.filter(f => f.time >= shot.leadUntil) : poses, shot, source);
     }
     // One display frame on the outgoing shot at the cut. Never interpolate
     // across a skip or trigger the sounds in the skipped stretch.
@@ -337,7 +378,7 @@ function crashLens(poses, shot, { course, cascade, wreckage } = {}) {
 function frameCrashShot(shot, target, time) {
   // Compress the frame just before contact and widen as the rider
   // leaves it. All lens motion is derived from the edit clock, never dt.
-  const t = time - shot.time, contact = shot.id === 'hit' || shot.id === 'after' || shot.id === 'roll';
+  const t = time - shot.time, contact = shot.id === 'hit' || shot.id === 'after' || shot.id === 'roll' || shot.id === 'fracture';
   const push = THREE.MathUtils.smoothstep(t, -.66, .04);
   const easeOut = THREE.MathUtils.smoothstep(t, .18, .94);
   const acrobatic = shot.id === 'stunt' || shot.id === 'rebound';

@@ -27,9 +27,9 @@ const riders = ['meshy','patient',...Object.keys(require('../../src/tripo-riders
         const {RiderMotion:motion,MeshyRider:skin,renderer,scene,camera,RV}=FF;
         const result=[];
         let neutral;
-        for(const face of ['happy','scared','pain','ko']){
+        for(const face of ['happy','scared','pain','ko','relief']){
           FF.setFace(face);
-          motion.acting.set(face==='happy'?0:1,face==='pain'?1:0,0,0);
+          motion.acting.set(face==='happy'||face==='relief'?0:1,face==='pain'?1:0,0,0);
           skin.sync();
           camera.position.copy(RV.head.g.position).add(new FF.THREE.Vector3(0,.03,1.5));
           camera.lookAt(RV.head.g.position);
@@ -47,7 +47,7 @@ const riders = ['meshy','patient',...Object.keys(require('../../src/tripo-riders
         return result;
       },Boolean(process.env.FF_ACTING_SHOTS));
       assert.deepEqual(states.map(([face,active,drawn])=>[face,active,drawn]),
-        ['happy','scared','pain','ko'].map(f=>[f,true,true]));
+        ['happy','scared','pain','ko','relief'].map(f=>[f,true,true]));
       assert.ok(states.slice(1).every(s=>s[4]>10),id+' must visibly change expression');
       if(process.env.FF_ACTING_SHOTS){
         const fs=require('node:fs'),dir=process.env.FF_ACTING_SHOTS;

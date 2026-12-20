@@ -48,7 +48,7 @@ const Replay = (() => {
     });
     const air = typeof Aerial === 'undefined' ? null : Aerial.read();
     return {
-      time, sim: G.simT, transforms, marks, face: currentFace, acting: RiderMotion.acting.toArray(),
+      time, sim: G.simT, transforms, marks, xray: G.xrayOn, face: currentFace, acting: RiderMotion.acting.toArray(),
       expression: MeshyRider.active ? MeshyRider.facialPose.slice() : null, fov: camera.fov, wheelPhase: cartGroup.userData.wheelPhase,
       pivot: Vehicles.pivot()?.rotation.y,
       tripTime: RUN.trip?.t, seaTime: activeCourse.id === 'cruise' ? Backdrop.seaTime : undefined,
@@ -79,7 +79,7 @@ const Replay = (() => {
     }
     recording ??= {
       course: activeCourse.id, safety: isSafety(), key: JSON.stringify([activeCourse.id, isSafety(), LaneParty.active ? 'lane-party' : (typeof Party!=='undefined'&&Party.active)?'party':(typeof Studio!=='undefined'&&Studio.active)?'studio':Circuit.variant || Circuit.terminal, Vehicles.current.id, Mutators.suffix() + Dressing.suffix() + (RUN.odKit?.bogo ? ':bogo' : '') + (RUN.odKit?.timeshare ? ':twins' : '') + (RUN.odKit?.violation ? ':hazards' : '')]),
-      heading: G.aimYaw, time: 0, nodes: objects(), frames: [], impacts: [], peak: null, pendingHit: null, tricks: [],
+      rider: settings.rider, heading: G.aimYaw, time: 0, nodes: objects(), frames: [], impacts: [], peak: null, pendingHit: null, tricks: [],
       shirt: CM.shirt.color.getHex(), cap: CM.cap.color.getHex(),
     };
     const run = recording;
@@ -163,6 +163,7 @@ const Replay = (() => {
     if (name) run.finale = {name, time: run.stamps?.get(name) ?? run.tableTime ?? run.highlight};
     delete run.stamps;
     // Save a short positional recap independently from the full 3D session replay.
+    run.targets=RUN.trip?.seen.size||0;
     run.cost=RUN.property?.total||0;run.air=RUN.maxAir||0;
     BadTV.take(run);
     delete run.nodes;

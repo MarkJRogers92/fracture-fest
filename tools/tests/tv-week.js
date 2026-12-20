@@ -55,7 +55,7 @@ const path=require('node:path');
       const changed=get('tv-monitor').toDataURL()!==art;
       if(!get('tv-desk').querySelector('b').textContent||!get('tv-call').textContent.includes('June'))throw Error('desk');
       get('tv-interview').click();
-      if(!get('tv-call').textContent.startsWith('Rider'))throw Error('interview');
+      if(!get('tv-call').textContent.startsWith('Rider · Classic'))throw Error('interview');
       get('tv-exam').click();
       if(!get('tv-call').textContent.includes('closing speed')||get('tv-play').textContent!=='Pause')throw Error('impact lab');
       get('tv-bloopers').click();

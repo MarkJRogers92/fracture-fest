@@ -6,7 +6,7 @@ import * as THREE from 'three';
 
 const read=name=>readFileSync(new URL('../../src/'+name,import.meta.url),'utf8');
 const rider=read('30-rider.js').split('const partType')[0];
-const source=rider+read('59u-tv.js').replace('return {open,take,inset,insetClip,','return {decode,order,library,deskArt,bumper,open,take,inset,insetClip,')+'\nBadTV';
+const source=rider+read('59u-tv.js').replace('return {open,take,inset,insetClip,','return {deskCall,previousVisit,decode,order,library,deskArt,bumper,open,take,inset,insetClip,')+'\nBadTV';
 function rig(){
   const storage=new Map(), clock={now:1770000000000};
   const elements={};
@@ -154,4 +154,33 @@ test('Earned Arcade spots follow the recorded run when sponsors change, old clip
   assert.deepEqual(Array.from(clips,r=>r.spot),[4,1,5,undefined]);
   storage.set('ff-tv-v1',JSON.stringify([{...clips[0],spot:'constructor'}]));
   assert.equal(desk.library()[0].spot,undefined);
+});
+
+test('FF TV fits a nearby fracture into its clip while Impact Lab keeps the actual peak',()=>{
+  const {desk,run,entry,storage}=rig();
+  const take=run();
+  // Extend the original four-second recording to eight seconds.
+  take.frames=take.frames.concat(take.frames.slice(1).map(f=>({...f,time:f.time+4})));
+  take.end=8;
+  take.peak.time=3;
+  take.fracture={time:6.2,injury:{tier:5}};
+  take.rider='gram';take.targets=4;take.bestTrick={time:1};
+  desk.take(take);
+  const clip=desk.library()[0];
+  assert.ok(clip.at>=.29 && clip.length-clip.at>=3.2);
+  assert.equal(clip.rider,'gram');
+  assert.equal(clip.tier,5);assert.equal(clip.targets,4);assert.equal(clip.trick,true);
+  storage.set('ff-tv-v1',JSON.stringify([{...entry(),rider:'__proto__',tier:42,targets:-8}]));
+  const bad=desk.library()[0];
+  assert.equal(bad.rider,undefined);assert.equal(bad.tier,0);assert.equal(bad.targets,0);
+});
+
+test('FF TV compares against the most recent matching visit in a score-sorted library',()=>{
+  const {desk}=rig(),r={course:'plaza',date:50,safe:false,hits:0};
+  const older={...r,date:1,tier:5},last={...r,date:4};
+  const past=desk.previousVisit(r,[older,{...r,date:60},{...r,safe:true,date:45},last,{...r,course:'lodge',date:40}]);
+  assert.equal(past,last);
+  assert.equal(desk.deskCall(r,past),undefined);
+  assert.match(desk.deskCall(r,older)[0],/injury free/);
+  assert.match(desk.deskCall({...r,targets:5})[0],/5 targets/);
 });

@@ -364,7 +364,7 @@ function setFace(name) {
   const f = RV.head.face;
   const ko = name === 'ko';
   for(const e of f.eyes)e.pupil.rotation.set(0,0,0);
-  f.smile.visible = name === 'happy';
+  f.smile.visible = name === 'happy' || name === 'relief';
   f.oMouth.visible = name === 'scared' || ko;
   f.oMouth.scale.set(ko ? 0.7 : 1, ko ? 0.6 : 1.25, 0.45);
   f.inc.visible = f.tongue.visible = !ko;
@@ -404,6 +404,7 @@ function animateExpression(t){
     f.lids[i].lidLo.rotation.x=lerp(currentFace==='pain'?-.35:.55,-.3,Math.max(blink, acting.y));
   }
   if(scared)f.oMouth.scale.set(1.1+.13*Math.sin(t*12),1.19+.19*Math.sin(t*16),.45);
+  if(currentFace==='relief') f.smile.rotation.z=Math.PI-.14+.035*glance;
   if(currentFace==='happy') f.smile.rotation.z=Math.PI+.17*tense+.18*glance;
 }
 
