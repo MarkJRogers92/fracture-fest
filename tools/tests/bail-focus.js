@@ -1,7 +1,6 @@
 // The same stretch of track gets twice as much real time, with no new input.
 const assert = require('node:assert/strict');
-const path = require('node:path');
-const { pathToFileURL } = require('node:url');
+const gameOrigin = require('./game-origin.cjs');
 const { chromium } = require('playwright');
 
 (async () => {
@@ -17,7 +16,7 @@ const { chromium } = require('playwright');
       localStorage.setItem('ff-tutorial-v1','done');
       localStorage.setItem('ff-course-records-v1',JSON.stringify({plaza:{best:1,cleared:Array.from({length:16},(_,i)=>'test'+i)}}));
     });
-    const url = process.env.FF_TEST_URL || pathToFileURL(path.resolve(__dirname,'../../index.html')).href;
+    const url = process.env.FF_TEST_URL || await gameOrigin();
     const ready = async () => {
       await page.waitForFunction(()=>window.FF && !FF.G.splash,null,{timeout:120000});
       await page.evaluate(()=>{FF.manualFrames=true;});
@@ -29,8 +28,13 @@ const { chromium } = require('playwright');
     assert.equal(await toggle.isChecked(),false);
     await toggle.check();
     await page.click('#settings-back');
+    // Check the write and the reload separately. A stable origin keeps
+    // Chromium's storage partition the same across both documents.
+    const savedFocus = () => page.evaluate(() => JSON.parse(localStorage.getItem('ff-settings-v1'))?.bailFocus);
+    assert.equal(await savedFocus(), true, 'Bail Focus was saved');
     await page.reload({timeout:150000});
     await ready();
+    assert.equal(await savedFocus(), true, 'Bail Focus survived reload');
     assert.ok(await toggle.isChecked());
 
     const measure = (ride, focus, press, safety=false) => page.evaluate(({ride,focus,press,safety})=>{
