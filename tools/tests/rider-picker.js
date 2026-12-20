@@ -1,11 +1,10 @@
 // Exercise the real dialog, rendered poses, unlock gate and existing settings.
 const assert = require('node:assert/strict');
-const path = require('node:path');
-const {pathToFileURL} = require('node:url');
+const gameOrigin = require('./game-origin.cjs');
 const {chromium} = require('playwright');
 const cast = require('../../src/tripo-riders.json');
-const url = process.env.FF_TEST_URL || pathToFileURL(path.resolve(__dirname,'../../index.html')).href;
 (async () => {
+  const url = process.env.FF_TEST_URL || await gameOrigin();
   const browser = await chromium.launch({executablePath:process.env.FF_CHROMIUM_PATH || undefined,
     args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required']});
   try {
@@ -38,6 +37,9 @@ const url = process.env.FF_TEST_URL || pathToFileURL(path.resolve(__dirname,'../
     await page.click('#rider-change');
     await waitSkin('meshy');
     assert.equal(await page.locator('#cast-grid button').count(),9);
+    // The hosted game fetches each portrait lazily after the picker opens.
+    assert.equal(await page.locator('#cast-grid img').count(),9);
+    await page.waitForFunction(()=>[...document.querySelectorAll('#cast-grid img')].every(i=>i.complete));
     assert.ok(await page.evaluate(()=>[...document.querySelectorAll('#cast-grid img')].every(i=>i.naturalWidth>100)));
     const memory = await page.evaluate(()=>localStorage.getItem('ff-quips-v1'));
     // Reduced motion holds the head still. Only the recorded line should
@@ -110,6 +112,8 @@ const url = process.env.FF_TEST_URL || pathToFileURL(path.resolve(__dirname,'../
     assert.equal(await saved(),'disco');
     await page.evaluate(()=>localStorage.setItem('ff-drill-v1',JSON.stringify({days:{},patient:true,lastMet:'',streak:0})));
     await visit();
+    assert.equal(await saved(),'disco','chosen rider survives a return visit');
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('ff-drill-v1'))?.patient),true,'Patient unlock survives a return visit');
     await page.waitForFunction(()=>FF.MeshyRider.skin==='disco');
     assert.equal(await page.inputValue('#ride-skin'),'disco');
     await page.click('#rider-change');
