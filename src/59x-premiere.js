@@ -60,7 +60,11 @@ const Premiere=(()=>{
   document.body.append(details);
   details.append($('special-play'),$('skill-choice'));
   details.querySelector('header button').setAttribute('aria-label','Back to all modes');
-  const names={day:'Daily Shift',drill:'Daily Drill',iron:'Iron Patient',skill:'Skill Run'};
+  const chainMenu=document.createElement('section');
+  chainMenu.id='chain-menu';chainMenu.hidden=true;
+  chainMenu.innerHTML='<p>Hit the striped beam to release the wrecking ball. Bring down the catwalk and keep hitting debris within 1.4 seconds for up to <b>5× points</b>.</p><div></div>';
+  details.append(chainMenu);
+  const names={chain:'Chain Reaction',day:'Daily Shift',drill:'Daily Drill',iron:'Iron Patient',skill:'Skill Run'};
   let trigger=null;
   function play(mode,start){
     if(details.open)details.close();
@@ -73,8 +77,24 @@ const Premiere=(()=>{
   function brief(key,button){
     trigger=button;
     $('brief-title').textContent=names[key];
+    chainMenu.hidden=key!=='chain';
+    if(key==='chain'){
+      const list=chainMenu.querySelector('div');
+      list.replaceChildren();
+      for(const [id,set] of Object.entries(ChainReaction.sets)){
+        const b=document.createElement('button');
+        b.type='button';b.dataset.chain=id;
+        b.style.setProperty('--mark','#'+set.color.toString(16).padStart(6,'0'));
+        b.innerHTML='<strong>'+set.name+'</strong><small>'+COURSES[id].name+'</small>';
+        b.onclick=()=>play('arcade',()=>{
+          enableGameAudio();chooseCourse(id);
+          Mutators.force(['chain']);showLayer('title',false);startRun();
+        });
+        list.append(b);
+      }
+    }
     const skill=key==='skill';
-    $('special-play').hidden=skill;
+    $('special-play').hidden=skill||key==='chain';
     for(const [i,e] of [...$('special-play').children].entries())e.hidden=['day','drill','iron'][i]!==key;
     $('skill-choice').hidden=!skill;
     if(skill){
@@ -102,7 +122,7 @@ const Premiere=(()=>{
       pane.querySelector('#skill-start')?.remove();pane.append(launch);
     }
     details.showModal();details.scrollTop=0;
-    (details.querySelector('#special-play:not([hidden]) section:not([hidden]) :is(#dailybtn,#drillbtn,#ironbtn),#skill-choice:not([hidden]) #skill-start')||details.querySelector('[data-back]')).focus({preventScroll:true});
+    (details.querySelector('#chain-menu:not([hidden]) button,#special-play:not([hidden]) section:not([hidden]) :is(#dailybtn,#drillbtn,#ironbtn),#skill-choice:not([hidden]) #skill-start')||details.querySelector('[data-back]')).focus({preventScroll:true});
   }
   details.querySelector('[data-back]').onclick=()=>details.close();
   details.addEventListener('close',()=>{
@@ -126,6 +146,7 @@ const Premiere=(()=>{
   // Keep each destination's own launch handler. Grouping and order are independent of the active tab.
   const groups=[
     ['Stunts & tours','#ffcd48','M2 5h4v14H2zM6 6l6-2 10 2v10l-10-2-6 2zm1 1v4l5-2V5zm5 2v4l5 1v-4zm5 1 4 1V7l-4-1z',[
+      ['pick-chain','Chain Reaction','6 demolition runs',b=>brief('chain',b)],
       ['companybtn','Stunt Company','Run a studio',()=>Studio.open()],
       ['mode-drive','Overdrive','Draft perks',b=>Circuit.overdriveMenu(b)],
       ['circuitbtn','Crash Circuit','Three Takes & tours'],
@@ -223,6 +244,14 @@ const Premiere=(()=>{
   #mode-brief h2{font:400 21px/1.1 Bungee,system-ui;color:#ffda70;margin:0}
   #mode-brief :is([data-back],select){padding:5px 12px;min-height:44px;background:#182942;color:#fff;border:1px solid #536a89;border-radius:5px;font:700 14px Inter,sans-serif;max-width:75%}
   #mode-brief #skill-choice{display:block}
+  #mode-drawer #pick-chain strong{color:#ffda70}
+  #chain-menu p{margin:10px 0 15px;color:#d2dfec;font-size:14px}
+  #chain-menu>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  #chain-menu button{padding:11px 10px;text-align:left;background:#182b44;color:#fff;border:1px solid #354d67;border-top:4px solid var(--mark);border-radius:5px;cursor:pointer}
+  #chain-menu strong{display:block;font:400 16px/1.18 Bungee,system-ui;color:var(--mark)}
+  #chain-menu small{display:block;margin-top:5px;font:600 12px/1.25 Inter,system-ui}
+  #chain-menu button:is(:focus-visible,:hover){background:#264566;outline:2px solid var(--mark)}
+  @media(max-width:400px){#chain-menu strong{font-size:14px}#chain-menu button{padding:10px 6px}}
   #mode-brief [hidden]{display:none!important}
   #mode-brief .ts-strip{font-size:14px}
   #mode-brief .daily-shift,#mode-brief .iron-card{margin-top:12px;padding:0;background:none;box-shadow:none;border:none}

@@ -31,7 +31,7 @@ const Daily = (() => {
     const courses = Object.keys(COURSES).filter(id => Object.hasOwn(BASE_TARGET, id) && !COURSES[id].ride &&
       !(JOINED[id] > date) && (!COURSES[id].trip || date >= NEW_TARGETS_FROM));
     const course = courses[Math.floor(r() * courses.length)];
-    const pool = Mutators.ORDER.filter(id => !Mutators.LIST[id].unlock);   // unlockables never appear, so every player can play every shift
+    const pool = Mutators.ORDER.filter(id => !Mutators.LIST[id].eventOnly && !Mutators.LIST[id].unlock);   // unlockables never appear, so every player can play every shift
     const count = r() < 0.55 ? 1 : 2;
     const mutators = [];
     while (mutators.length < count) mutators.push(pool.splice(Math.floor(r() * pool.length), 1)[0]);

@@ -95,6 +95,7 @@ function buildPhysics() {
     propBodies.push({ b, mesh: pr.mesh, kinematic: pr.kinematic, dress: pr.dress, pr });
   }
   Wreck.setup();
+  ChainReaction.setup();
   DriveKit.setup();
   Dressing.attach();   // ties the placed set-dressing props to their bodies
   Destruction.reset();

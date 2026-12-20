@@ -91,6 +91,19 @@ function makeCrashReel(source) {
           description: 'Fracture · ' + (injury.detail || label), injury }, 'Fracture', .55, .8, detail);
       }
     }
+    if(source.demolition){
+      const {peak,name,cues}=source.demolition;
+      const detail=name+' · '+cues.length+' linked';
+      const insert=offer({...cue('chain'),position:peak.position},'Chain Reaction',.38,.88,detail);
+      if(insert)insert.framing='wreck';
+      else{
+        const shared=shots.find(s=>Math.abs(s.at-peak.time)<.8);
+        if(shared){
+          shared.description+=' · '+detail;
+          if(!shared.injury)shared.detail=detail;
+        }
+      }
+    }
     // Keep the approach in a trick reel, including a trick that merged
     // into the impact. For other runs favor the strongest breakaway.
     const takeoff = () => {
@@ -218,7 +231,7 @@ function makeCrashReel(source) {
       }
       // A recorded X-ray has already picked a clear view of the broken
       // limb. Keep that camera for the entire cut, including the approach.
-      const scan = (shot.id === 'hit' || shot.id === 'fracture') && poses.some(f => f.xray);
+      const scan = (shot.id === 'hit' || shot.id === 'fracture' || shot.id === 'chain') && poses.some(f => f.xray);
       if (!scan) shot.eye = crashLens(shot.lead ? poses.filter(f => f.time >= shot.leadUntil) : poses, shot, source);
     }
     // One display frame on the outgoing shot at the cut. Never interpolate

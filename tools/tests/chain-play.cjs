@@ -1,0 +1,78 @@
+// A self-contained page function so the same inputs can run in Safari and Playwright.
+module.exports = async function playChains(){
+  const byId=id=>document.getElementById(id);
+  const click=id=>byId(id).click();
+  const check=(ok,why)=>{if(!ok)throw new Error(why+' on '+FF.course.id+' ('+FF.G.state+')')};
+  const pause=()=>new Promise(resolve=>setTimeout(resolve,20));
+  const results=[];
+  FF.manualFrames=true;
+  const rules=FF.Mutators.suffix();
+  const gl=FF.renderer.getContext();
+  for(const id of ['site','scrapyard','lodge','museum','superstore','studio']){
+    click('more-modes');click('pick-chain');
+    const cards=document.querySelectorAll('#chain-menu [data-chain]');
+    check(cards.length===6&&cards[0].getBoundingClientRect().width>0,'venue cards');
+    await window.chainFrame?.('menu',id);
+    document.querySelector('[data-chain='+id+']').click();
+    FF.advance(.2,60,true);
+    const layout=FF.ChainReaction.sets[id];
+    const rig=FF.scene.getObjectByName('Chain Reaction / '+layout.name);
+    const bounds=new FF.THREE.Box3().setFromObject(rig).getSize(new FF.THREE.Vector3());
+    check(bounds.x>12&&bounds.x<13&&bounds.y<8&&bounds.z<16,'visible rig bounds');
+    const piece=key=>rig.getObjectByName('Chain / '+key);
+    check(FF.course.id===id&&FF.G.state==='aim'&&rig.visible,'aim');
+    check(FF.Mutators.suffix()==='+chain'&&byId('scorelbl').textContent==='CHAIN REACTION','event rules');
+    const run=FF.run.demolition;
+    check(run.id===id&&run.points===0&&!run.events.length,'fresh rig');
+    const start=piece('ball').position.clone();
+    await pause();
+    FF.key('Space');FF.G.charge=id==='scrapyard'?.65:.35;FF.key('Space','keyup');
+    for(let n=0;n<2400&&FF.G.state!=='report';n++)FF.advance(1/60,60,false);
+    check(FF.G.state==='report','finish run');
+    const keys=run.events.map(e=>e.key);
+    check(keys.includes('trip')&&keys.includes('pier')&&keys.includes('ball'),'collapse '+keys);
+    check(new Set(keys).size===keys.length,'duplicate award');
+    check(run.points===run.events.reduce((s,e)=>s+e.points,0)&&run.points<=FF.run.score,'points');
+    check(byId('report').textContent.includes(layout.name+' · '+run.best+' linked'),'linked report');
+    const score=FF.run.score;
+    click('chainbtn');
+    const [lo,hi]=FF.Replay.span;
+    check(hi>lo&&byId('replay-speed').value==='0.75','replay range and speed');
+    FF.Replay.seek(lo);
+    check(piece('ball').position.distanceTo(start)<.01,'reset swing');
+    FF.Replay.seek(hi);
+    check(piece('sign1').position.y<2.5&&piece('tile1').position.y<1.5,'fallen pieces');
+    FF.Replay.seek(lo+(hi-lo)*.37);
+    FF.advance(0,60,true);
+    await pause();
+    check(piece('ball').position.distanceTo(start)>.1,'swing in replay');
+    check(!FF.G.xrayOn&&!document.querySelector('[data-moment="xray"]'),'unobstructed replay');
+    check(!gl.isContextLost()&&gl.drawingBufferWidth>0,'WebGL context');
+    await window.chainFrame?.('replay',id);
+    click('replay-full');
+    const marker=document.querySelector('[data-moment="chain"]');
+    check(marker?.title.includes(layout.name)&&byId('replay-speed').value==='1','full run marker and speed');
+    marker.click();
+    click('replay-reel');
+    check(byId('replay-reel').getAttribute('aria-pressed')==='true','director cut');
+    FF.advance(.1,60,true);
+    FF.Replay.close();
+    check(FF.run.score===score&&run.events.length===keys.length,'no rescore on seek');
+    results.push({id,keys,points:run.points});
+    if(id==='studio'){
+      click('againbtn');FF.advance(.2,60,false);
+      check(FF.run.demolition!==run&&!FF.run.demolition.events.length&&piece('ball').position.distanceTo(start)<.01,'retry');
+      FF.key('Space');FF.G.charge=.35;FF.key('Space','keyup');
+      for(let n=0;n<2400&&FF.G.state!=='report';n++)FF.advance(1/60,60,false);
+      check(FF.G.state==='report','finish retry');
+    }
+    click('coursesbtn');await pause();
+    check(!rig.visible&&!FF.run.demolition&&FF.Mutators.suffix()===rules,'restore rules');
+  }
+  check(results.some(r=>r.keys.includes('return:ball')),'wrecking ball contact');
+  check(results.some(r=>r.keys.some(k=>k.startsWith('return:')&&k!=='return:ball')),'secondary debris');
+  check(results.some(r=>r.keys.includes('cargo')&&r.keys.includes('sign')),'cargo and sign landings');
+  click('startbtn');FF.advance(.2,60,true);
+  check(!FF.run.demolition&&FF.Mutators.suffix()===rules,'ordinary start');
+  return {results,quality:byId('quality').value,gl:gl.getError()};
+};

@@ -1,12 +1,19 @@
 # Fracture Fest
 
-[Play Fracture Fest](https://markjrogers92.github.io/fracture-fest/) · [2.15.1 build notes](HANDOFF-2.15.1.md) · [Development guide](AGENTS.md)
+[Play Fracture Fest](https://markjrogers92.github.io/fracture-fest/) · [2.16.0 build notes](HANDOFF-2.16.0.md) · [Development guide](AGENTS.md)
 
 GitHub Pages is the official home of Fracture Fest. Challenges, ghost races and setups all open here. For an offline copy from GitHub, run `npm ci` and `npm run build` in the project folder. This creates **index.html** at the root. The ready-to-host build is in **dist/**.
 
 Open **index.html** in a current desktop Chrome or Mac Safari browser. After the splash screen, press any key (or tap, or press a controller button) to start. Choose **Crash Arcade**, **Safety Trials** or **Career**, select a course or contract and start your run. The built game runs offline with no installation or local server.
 
 Use the arrows to browse courses or select the course picture to see the whole lineup. Your ride button opens vehicles and the collection. **Stunt Book** is beside **Scout** in Crash Arcade. **All modes** opens the same menu from all three tabs. Choose a game under Stunts & tours, Rescue, Multiplayer or Challenges. Hall of Shame and FF TV are at the bottom. Back returns to the setup you left. Escape or the controller back button closes an open panel.
+
+## New in 2.16.0 · Chain Reaction
+
+Choose **All modes → Chain Reaction** for six demolition runs. Aim straight and try 35% power. Break the striped beam or the floor to release a wrecking ball, then watch the catwalk collapse. Loose signs, steel pipes, tires, snowballs, meteorites, vending machines and stage lights can hit you on the way down.
+
+- Link hits within 1.4 seconds to earn up to **5×** on destruction awards. Expand the event line in the ER report to see each award. These runs keep separate course records.
+- Pick **Replay chain** for a ¾-speed view of the longest chain. The full replay has a **Chain** marker and keeps your X-rays. Try **Rubber Avalanche** at 65% power for a shot at a wrecking ball hit.
 
 ## 2.15.1 · Mac Safari
 

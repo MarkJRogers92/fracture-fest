@@ -620,7 +620,7 @@ function startRun(rehearsal = false) {
     RUN.odKit=Circuit.overdriveKit;
     RUN.bossFx=Circuit.bossFx;
   }
-  Wreck.arm(); Cascade.reset();
+  Wreck.arm(); Cascade.reset(); ChainReaction.arm();
   $('style-line').hidden=true;
   RUN.contractId = (typeof Studio!=='undefined'&&Studio.active)||(typeof Party!=='undefined'&&Party.active)||isSafety() || LaneParty.active || Circuit.active ? '' : Contracts.selected(activeCourse.id);
   placeCheckpointMarker(); SafetyMat.next(); TrialSkills.start();   // before the world is built: the Car Wash's foam cubes clear out of the mat
@@ -646,6 +646,7 @@ function startRun(rehearsal = false) {
   $('hud').classList.toggle('safety-hud', isSafety()); HUD.bodymap();
   $('combo').classList.remove('on'); $('combobar').classList.remove('on'); $('hype').classList.remove('on', 'max');
   canvas.focus({ preventScroll: true });
+  if (RUN.demolition) $('scorelbl').textContent = 'CHAIN REACTION';
   if (dayNote) HUD.pop(dayNote.toUpperCase(), 'the sun is back up');
   Iron.hud();
   PressClub.aim();
@@ -659,7 +660,7 @@ function updateArcadeAim() {
   const title = LaneParty.active ? LaneParty.hint() : Circuit.active ? '<span class="tour-objective">'+Circuit.goalText()+'</span>' : 'Aim the '+Vehicles.current.noun;
   const prompt = simpleArcade() ? '<span id="charge-prompt">Hold '+safetyKey('Space','A','Charge')+' to charge</span>' : title+' · Release to launch';
   const guide = simpleArcade() ? (LaneParty.active || Circuit.active ? title : activeCourse.aimTip || 'Try 75% power · Release to roll') : '';
-  HUD.hint(`${prompt}<div class="power-track"><div id="meter" aria-hidden="true"><i></i><b></b></div><span class="power-value" aria-hidden="true">0%</span></div><small class="key-hint">${objective || Wreck.tip() || guide || (activeCourse.trip ? activeCourse.tip+' · Try 75% and bail on orange' : activeCourse.aimTip || (activeCourse.id === 'barn' ? 'Try 75% power · Aim down the aisle · Bail on orange' : activeCourse.id === 'bowling' ? 'Hold ' + safetyKey('Space','A','Charge') + ' · Try 90% power · Aim just off center' : G.padSeen ? 'Hold A to charge · Left stick to aim · Right stick to look · R3 to center' : Bindings.text('The meter swings while you hold &nbsp; · &nbsp; ← / → aim &nbsp; · &nbsp; Space or A')))}</small>`);
+  HUD.hint(`${prompt}<div class="power-track"><div id="meter" aria-hidden="true"><i></i><b></b></div><span class="power-value" aria-hidden="true">0%</span></div><small class="key-hint">${(RUN.demolition ? 'Try 35% · Hit the striped beam or post to release the ball' : '') || objective || Wreck.tip() || guide || (activeCourse.trip ? activeCourse.tip+' · Try 75% and bail on orange' : activeCourse.aimTip || (activeCourse.id === 'barn' ? 'Try 75% power · Aim down the aisle · Bail on orange' : activeCourse.id === 'bowling' ? 'Hold ' + safetyKey('Space','A','Charge') + ' · Try 90% power · Aim just off center' : G.padSeen ? 'Hold A to charge · Left stick to aim · Right stick to look · R3 to center' : Bindings.text('The meter swings while you hold &nbsp; · &nbsp; ← / → aim &nbsp; · &nbsp; Space or A')))}</small>`);
 }
 
 function launch() {
@@ -949,6 +950,7 @@ function handleForce(e) {
   const p1 = riderByHandle.get(h1), p2 = riderByHandle.get(h2);
   const F = e.totalForceMagnitude();
   if (p1 && p2) return;
+  if(RUN.demolition)ChainReaction.contact(h1,h2,F);
   if(RUN.reaction)Wreck.contact(h1,h2,F);
   Destruction.hit(h1, h2, F);
   if (RUN.odKit?.baggage) DriveKit.contact(h1,h2,F);
@@ -1173,6 +1175,7 @@ function physicsStep(simDt) {
       if (bf?.grav) for (const k of ORDER) RB[k].applyImpulse({ x: 0, y: -9.81 * (bf.grav - 1) * RB[k].mass() * h, z: 0 }, true);
     }
     Destruction.beforeStep();
+    if(RUN.demolition)ChainReaction.beforeStep();
     world.step(eq);
     G.simT += h;
     if (G.state !== 'settle') SafetyAir.step(h);
@@ -1197,6 +1200,7 @@ function physicsStep(simDt) {
         if (impulse > 0) body.applyImpulse({ x: n.x*impulse, y: n.y*impulse, z: n.z*impulse }, true);
       }
     }
+    if(RUN.demolition)ChainReaction.step();
     Cascade.step();
     if(RUN.reaction)Wreck.step();
     Tricks.step(h);
@@ -1578,7 +1582,7 @@ function showReport() {
   const headlineScore = courseFirst ? baseTotal : total;
   // The score, next action and one piece of coaching stay on the first sheet.
   // The original point sources remain separate to avoid double-counting bonuses.
-  const resultLines = Wreck.ledger()+Parks.report() + Roadshow.report()
+  const resultLines = ChainReaction.report()+Wreck.ledger()+Parks.report() + Roadshow.report()
     + [RUN.rideMove, RUN.gimmick].filter(Boolean).map(m => `<p class="lane-score"><b>${m.title}</b> · +${fmt(m.pts)} pts</p>`).join('')
     + (RUN.smashChain?.points ? `<p class="lane-score"><b>Domino · ${RUN.smashChain.best} breaks linked</b> · +${fmt(RUN.smashChain.points)} pts</p>` : '')
     + (RUN.pinCount != null ? `<p class="lane-score"><b>${RUN.strike ? 'STRIKE! · ' : ''}${RUN.pinCount}/10 pins</b> · +${fmt(RUN.pinBonus)} pts</p>` : '')
@@ -1638,6 +1642,7 @@ function showReport() {
   const paper = $('report').querySelector('.paper');
   const links = paper.querySelector('.case-links');
   if ($('trickbtn')) links.prepend($('trickbtn'));
+  if ($('chainbtn')) paper.querySelector('.report-actions').after($('chainbtn'));
   if ($('fracturebtn')) paper.querySelector('.report-actions').after($('fracturebtn'));
   const lesson = paper.querySelector('.school-result');
   if (lesson) paper.querySelector('.case-main').after(lesson);
@@ -2063,6 +2068,7 @@ for (const button of rideButtons) button.onclick = () => chooseRide(button.datas
 // Mutator chips: each combination keeps its own records and ghost, so refresh both on a toggle.
 const mutatorPicker = $('mutator-picker');
 for (const id of Mutators.ORDER) {
+  if (Mutators.LIST[id].eventOnly) continue;
   const m = Mutators.LIST[id], button = document.createElement('button');
   Object.assign(button, { type: 'button', textContent: m.name, title: m.detail });
   button.dataset.mutator = id;
@@ -3018,6 +3024,6 @@ window.__boot?.(1, 'Ready');
 const RIDE_CONTACT = { cart: 0.55, wheelchair: 0.45, wagon: 0.6, chair: 0.42, gurney: 0.8, scooter: 0.58 };
 Look.contact.add(cartGroup, () => RIDE_CONTACT[Vehicles.current.id] ?? 0.55, 'ride');
 Look.contact.add(RV.pelvis.g, 0.34, 'rider', { rest: 0.12, when: () => !(Replay.active ? Replay.riderAttached : G.riderAttached) });
-window.FF = { spawnText, RiderStudio, RiderMotion, get cachedCourses(){ return [...courseCache.keys()]; }, THREE, Wreck, PressClub, AutoVideo, get Studio(){return Studio}, get Party(){return Party}, Hall, BadTV, Freestyle, Cascade, Dispatch, Themes, DoubleTake, Rescue, Bowling, Barn, CrashKit, Aftertouch, TrialSkills, StuntSchool, Banter, Style, Airport, Destruction, Circuit, Warm, courseChallenges, Look, Ambient, MAT, macroVar, antialiasPass, icon, RV, Wardrobe, Outfits, chooseRide, Stats, Toast, setXray, setRiderStyle: rider => { settings.rider = rider; applySettings(); }, Rank, SaveFile, Friends, refreshTitle: () => updateCoursePicker(), get courseGroup() { return courseGroup; }, get STATIC() { return STATIC; }, setFace, get face() { return currentFace; }, CalledShot, Dressing, SafetyMat, Medic, Guard, Attendant, Fans, Drill, Wind, Scars, get texts() { return FX.texts; }, Tutorial, UI, Career, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails, Mall, Glass, MALL: { TOP: MALL_TOP, LIP: MALL_LIP, LIP_Y: MALL_LIP_Y, HALF: MALL_HALF, FOUNTAIN: MALL_FOUNTAIN, FOOD: MALL_FOOD, WINDOW_Z: MALL_WINDOW_Z } };
+window.FF = { ChainReaction, spawnText, RiderStudio, RiderMotion, get cachedCourses(){ return [...courseCache.keys()]; }, THREE, Wreck, PressClub, AutoVideo, get Studio(){return Studio}, get Party(){return Party}, Hall, BadTV, Freestyle, Cascade, Dispatch, Themes, DoubleTake, Rescue, Bowling, Barn, CrashKit, Aftertouch, TrialSkills, StuntSchool, Banter, Style, Airport, Destruction, Circuit, Warm, courseChallenges, Look, Ambient, MAT, macroVar, antialiasPass, icon, RV, Wardrobe, Outfits, chooseRide, Stats, Toast, setXray, setRiderStyle: rider => { settings.rider = rider; applySettings(); }, Rank, SaveFile, Friends, refreshTitle: () => updateCoursePicker(), get courseGroup() { return courseGroup; }, get STATIC() { return STATIC; }, setFace, get face() { return currentFace; }, CalledShot, Dressing, SafetyMat, Medic, Guard, Attendant, Fans, Drill, Wind, Scars, get texts() { return FX.texts; }, Tutorial, UI, Career, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails, Mall, Glass, MALL: { TOP: MALL_TOP, LIP: MALL_LIP, LIP_Y: MALL_LIP_Y, HALF: MALL_HALF, FOUNTAIN: MALL_FOUNTAIN, FOOD: MALL_FOOD, WINDOW_Z: MALL_WINDOW_Z } };
 FF.advance = (sec, fps = 60, render = true) => { for (let i = 0; i < sec * fps; i++) { if (G.state === 'report' && !Replay.active) { if (Medic.busy) Medic.update(1 / fps); if (Attendant.busy) Attendant.update(1 / fps); if (Guard.busy) Guard.update(1 / fps); } update(1 / fps); } if (render) { composer.render(1 / fps); Guard.drawFeed(); } };
 FF.key = (code, type = 'keydown') => dispatchEvent(new KeyboardEvent(type, { code }));

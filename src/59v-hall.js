@@ -64,7 +64,11 @@ const Hall=(()=>{
     try{localStorage.setItem(key,JSON.stringify(d));saved=true;}catch{saved=false}
  }
  const slots=id=>Dressing.SLOTS[id]||[];
- const parse=v=>parseDare(v,Vehicles.list().map(x=>x.id),Object.keys(COURSES),Mutators.ORDER,id=>slots(id).length,Dressing.PROPS.length);
+ function parse(v){
+   const d=parseDare(v,Vehicles.list().map(x=>x.id),Object.keys(COURSES),Mutators.ORDER,id=>slots(id).length,Dressing.PROPS.length);
+   if(d?.mods?.includes('chain') && (d.mods.length!==1 || !Object.hasOwn(ChainReaction.sets,d.c)))return null;
+   return d;
+ }
  const summary=d=>d.kind==='tour'?'Overdrive · '+d.seed+' · Beat '+fmt(d.goal)+' points by stop '+d.leg:
    COURSES[d.c].name+' · '+Vehicles.list().find(x=>x.id===d.ride).name+' · Beat '+(d.kind==='bill'?'$'+fmt(d.goal)+' in property damage':fmt(d.goal)+' course points');
  function makeLink(kind){

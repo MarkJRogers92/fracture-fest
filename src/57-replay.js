@@ -1,3 +1,4 @@
+import { chainCut } from './modules/chain.mjs';
 import { worstFracture } from './modules/fracture.mjs';
 import * as ReplayAngles from './modules/camera-path.mjs';
 // ================= INSTANT REPLAY =================
@@ -158,6 +159,7 @@ const Replay = (() => {
     const peakIndex = peakInjury ? run.injuries.indexOf(peakInjury) : -1;
     run.highlight = Math.min(run.end, run.peak?.time ?? run.frames.find(frame => frame.diagnoses > peakIndex)?.time ?? 0);
     run.bestTrick = run.tricks.reduce((best, t) => !best || t.pts > best.pts ? t : best, null);
+    if(RUN.demolition)run.demolition=chainCut(RUN.demolition,run.frames);
     run.moments = moments(run);
     const name = RUN.finales?.[0];
     if (name) run.finale = {name, time: run.stamps?.get(name) ?? run.tableTime ?? run.highlight};
@@ -264,7 +266,19 @@ const Replay = (() => {
       camera.lookAt(scratchTarget);
     }
     let fov = wide ? 54 : closeup ? 46 : mix(a.fov, b.fov);
+    const chainView=a!==playback.saved && playback.mode==='chain';
     if (manual) fov = manual.fov ?? 52;
+    else if (chainView && !wide) {
+      // Look down the open approach to the post, clear of the side scenery.
+      // Use a fixed shot for reduced motion. Other replays keep the X-ray.
+      const cut=playback.run.demolition;
+      const u=settings.motion ? .5 : THREE.MathUtils.smoothstep(playback.time,cut.low,cut.high);
+      const z=cut.peak.position.z;
+      scratchTarget.set(0,2.3,z);
+      camera.position.set(-3.6+2.8*u,5.3+u,z-8.7);
+      camera.lookAt(scratchTarget);camera.rotateX(-.14);
+      fov=Math.max(56,2*Math.atan(.55/camera.aspect)*180/Math.PI);
+    }
     else if (a.shot?.eye && !wide) fov = frameCrashShot(a.shot, scratchTarget, playback.time);
     // Start each seek from the recorded pose. Rotate within the same line
     // of sight; moving the camera could put it inside intervening scenery.
@@ -290,6 +304,11 @@ const Replay = (() => {
       grade.uniforms[key].value = settings.motion && motionKeys.has(key) ? 0 : mix(a.grade[index], b.grade[index]);
     });
     grade.uniforms.uImpactUV.value.set(mix(a.impactUV[0], b.impactUV[0]), mix(a.impactUV[1], b.impactUV[1]));
+    if(chainView) {
+      grade.uniforms.uXray.value=0;
+      grade.uniforms.uRadial.value=0;
+      grade.uniforms.uSpeedLines.value=0;
+    }
     const xray = grade.uniforms.uXray.value;
     setXray(xray > 0.35);
     animateExpression(playback.sim);
@@ -338,6 +357,7 @@ const Replay = (() => {
         if (strength) run.apexShot = { time, width, strength };
       }
     }
+    if(run.demolition)add(run.demolition.peak,'chain','Chain',run.demolition.name,'#ffd456');
     if (run.peak) add(frames.find(f => f.time >= run.peak.time) ?? frames.at(-1), 'hit', 'Hit', run.peak.surface ? 'Hit · ' + run.peak.surface : 'Strongest impact', '#ffac76');
     const x = gradeKeys.indexOf('uXray');
     const peak = frames.reduce((a, b) => a.grade[x] >= b.grade[x] ? a : b);
@@ -362,6 +382,7 @@ const Replay = (() => {
     }
     if (bail) return;   // this view already has the dedicated press / release controls
     for (const m of run.moments) if (m.time >= low && m.time <= high) {
+      if(playback.mode==='chain'&&m.id==='xray')continue;
       const btn = document.createElement('button');
       btn.type = 'button'; btn.dataset.moment = m.id;
       btn.style.setProperty('--cue', m.color);
@@ -468,7 +489,7 @@ const Replay = (() => {
           <div class="replay-options">
             <select id="replay-camera" aria-label="Camera"><option value="director">Director</option><option value="wide">Wide</option><option value="orbit">Orbit</option><option value="path" disabled>My path</option></select>
             <button id="replay-edit" type="button" aria-controls="replay-path" aria-expanded="false" aria-keyshortcuts="E" title="Set camera angles (E or LT)">Edit camera</button>
-            <label for="replay-speed">Speed</label><select id="replay-speed"><option value="1">1×</option><option value="0.5">½×</option><option value="0.25">¼×</option></select>
+            <label for="replay-speed">Speed</label><select id="replay-speed"><option value="1">1×</option><option value="0.75">¾×</option><option value="0.5">½×</option><option value="0.25">¼×</option></select>
           </div>
         </div>
         <div class="replay-export">
@@ -831,7 +852,7 @@ const Replay = (() => {
     $('replay-best').hidden = !bestRuns.has(latest.key) || bestRuns.get(latest.key) === latest;
     $('replay-highlight').hidden = !latest.peak && !latest.injuries.length;
     controls.hidden = false;
-    select(latest, mode === 'fracture' && latest.fracture ? 'fracture' : mode === 'trick' && latest.bestTrick ? 'trick' : mode === 'bail' && latest.bail?.release != null ? 'bail' : 'full');
+    select(latest, mode === 'chain' && latest.demolition ? 'chain' : mode === 'fracture' && latest.fracture ? 'fracture' : mode === 'trick' && latest.bestTrick ? 'trick' : mode === 'bail' && latest.bail?.release != null ? 'bail' : 'full');
     $('replay-play').focus({ preventScroll: true });
   }
 
@@ -864,13 +885,14 @@ const Replay = (() => {
     $('replay-cinema').hidden = !reel;
     $('replay-tv').hidden = !reel || settings.motion;
     if (reel) tools(false);
+    const chain = mode==='chain' && run.demolition;
     const fracture = mode === 'fracture' ? run.fracture : null;
     const highlight = mode === 'highlight', best = mode === 'trick' ? run.bestTrick : null;
     const bail = mode === 'bail' ? run.bail : null;
     if ((mode === 'trick' && !best) || (mode === 'bail' && bail?.release == null)) return;
     Object.assign(playback, { run, mode, bail, playing: true, shot: null,
-      low: fracture ? Math.max(0, fracture.time - .85) : bail ? Math.max(0, bail.press - 0.75) : best ? Math.max(0, best.start - 0.25) : highlight ? Math.max(0, run.highlight - 1.5) : 0,
-      high: fracture ? Math.min(run.end, fracture.time + 2.15) : bail ? Math.min(run.end, bail.release + 1) : best ? Math.min(run.end, best.time + 0.9) : highlight ? Math.min(run.end, run.highlight + 3.2) : run.end,
+      low: chain ? chain.low : fracture ? Math.max(0, fracture.time - .85) : bail ? Math.max(0, bail.press - 0.75) : best ? Math.max(0, best.start - 0.25) : highlight ? Math.max(0, run.highlight - 1.5) : 0,
+      high: chain ? chain.high : fracture ? Math.min(run.end, fracture.time + 2.15) : bail ? Math.min(run.end, bail.release + 1) : best ? Math.min(run.end, best.time + 0.9) : highlight ? Math.min(run.end, run.highlight + 3.2) : run.end,
       closeup: !!best && !settings.motion,
     });
     if (best) {
@@ -881,12 +903,12 @@ const Replay = (() => {
       playback.orbit = Math.atan2(p[2] - p[chest + 2], p[0] - p[chest]) - .95;
     }
     // the best trick plays at half speed (on top of any slow motion recorded in the run)
-    if (best || playback.trickSpeed) { playback.speed = best ? 0.5 : playback.userSpeed ?? 1; $('replay-speed').value = String(playback.speed); }
-    playback.trickSpeed = !!best;
+    if (best || chain || playback.trickSpeed) { playback.speed = best ? 0.5 : chain ? .75 : playback.userSpeed ?? 1; $('replay-speed').value = String(playback.speed); }
+    playback.trickSpeed = !!(best||chain);
     CM.shirt.color.set(run.shirt);
     CM.cap.color.set(run.cap);
     const bestLabel = !run.safety ? `${fmt(run.total)} pts` : `${run.frames.at(-1).score}% condition`;
-    $('replay-mode').textContent = fracture ? 'Worst fracture · ' + fracture.injury.label : bail ? `Bail timing · ${bail.verdict}` : best ? `Best trick · ${best.name} · ${fmt(best.pts)} pts` : mode === 'best' ? `Session best · ${bestLabel}` : highlight ? 'Biggest hit' : 'Last run';
+    $('replay-mode').textContent = chain ? 'Chain Reaction · '+chain.name : fracture ? 'Worst fracture · ' + fracture.injury.label : bail ? `Bail timing · ${bail.verdict}` : best ? `Best trick · ${best.name} · ${fmt(best.pts)} pts` : mode === 'best' ? `Session best · ${bestLabel}` : highlight ? 'Biggest hit' : 'Last run';
     $('replay-title').textContent = reel ? 'CRASH DIRECTOR' : 'INSTANT REPLAY';
     $('replay-reel').setAttribute('aria-pressed', String(reel));
     $('replay-trick').setAttribute('aria-pressed', String(!!best));
@@ -983,6 +1005,10 @@ const Replay = (() => {
       }
     }
     if (bail) caption = time < bail.press ? 'Approaching' : time < bail.release ? 'Bail pressed' : 'Rider released';
+    else if (playback.mode==='chain'&&!xray){
+      const event=run.demolition.cues.filter(c=>c.time<=time).at(-1);
+      if(event)caption=event.name+' ×'+event.mult+' · +'+fmt(event.points);
+    }
     else if (playback.mode === 'fracture' && time >= run.fracture.time) {
       const { label, detail } = run.fracture.injury;
       caption = label + ' · ' + detail;
@@ -1394,6 +1420,7 @@ const Replay = (() => {
     get riderAttached() { return playback ? playback.attached !== false : G.riderAttached; },
     get playing() { return Boolean(playback?.playing); },
     reportButtons: () => latest ? '<button class="btn ff-replay-launch" id="replaybtn" type="button">Watch replay</button>'
+      + (latest.demolition ? `<button class="btn ff-replay-launch" id="chainbtn" type="button">Replay chain <span>${latest.demolition.name} · ${latest.demolition.cues.length} linked</span></button>` : '')
       + (latest.fracture ? `<button class="btn ff-replay-launch" id="fracturebtn" type="button">Replay worst fracture <span>${latest.fracture.injury.label}</span></button>` : '')
       + (latest.bestTrick ? '<button class="btn ff-replay-launch" id="trickbtn" type="button">Best trick</button>' : '') : '',
     // a small link beside the bail tip on the report, straight into the bail-timing replay
@@ -1401,6 +1428,7 @@ const Replay = (() => {
     bindReport() {
       const button = $('replaybtn'); if (button) button.onclick = () => open('full', button);
       const bail = $('bailreplay'); if (bail) bail.onclick = () => open('bail', bail);
+      const chain=$('chainbtn');if(chain)chain.onclick=()=>open('chain',chain);
       const fracture = $('fracturebtn'); if (fracture) fracture.onclick = () => open('fracture', fracture);
       const t = $('trickbtn'); if (t) t.onclick = () => open('trick', t);
     },

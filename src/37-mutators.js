@@ -5,6 +5,7 @@
 const Mutators = (() => {
   const STORE_KEY = 'ff-mutators-v1';
   const LIST = {
+    chain: { name: 'Chain Reaction', detail: 'Break the rig to set off a chain.', eventOnly: true },
     moon: { name: 'Moon Day', detail: 'Low gravity. Long hang time for air tricks.', gravity: 0.42 },
     rocket: { name: 'Rocket Cart', detail: 'Launches 40% faster.', launch: 1.4 },
     bouncy: { name: 'Bouncy Castle', detail: 'The rider bounces off everything.', bounce: 0.62 },
@@ -14,7 +15,7 @@ const Mutators = (() => {
   };
   const ORDER_IDS = Object.keys(LIST);
   let on = new Set(), forced = null;   // forced: a Daily Shift's mutators, overriding the menu for its runs
-  try { const saved = JSON.parse(localStorage.getItem(STORE_KEY)); if (Array.isArray(saved)) on = new Set(saved.filter(id => Object.hasOwn(LIST, id))); } catch {}
+  try { const saved = JSON.parse(localStorage.getItem(STORE_KEY)); if (Array.isArray(saved)) on = new Set(saved.filter(id => Object.hasOwn(LIST, id) && !LIST[id].eventOnly)); } catch {}
   const save = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify([...on])); } catch {} };
 
   const safetyMode = () => typeof isSafety === 'function' && isSafety();
@@ -35,11 +36,11 @@ const Mutators = (() => {
     active, has, invalidate,
     selected: id => on.has(id) && !locked(id),
     locked,
-    toggle(id) { if (!Object.hasOwn(LIST, id) || locked(id)) return; on.has(id) ? on.delete(id) : on.add(id); invalidate(); save(); },
+    toggle(id) { if (!Object.hasOwn(LIST, id) || LIST[id].eventOnly || locked(id)) return; on.has(id) ? on.delete(id) : on.add(id); invalidate(); save(); },
     // Apply a validated setup in one step. Forced Daily rules remain isolated.
     set(ids, persist = true) {
       if (forced || !Array.isArray(ids) || new Set(ids).size !== ids.length ||
-          ids.some(id => !Object.hasOwn(LIST, id) || locked(id))) return false;
+          ids.some(id => !Object.hasOwn(LIST, id) || LIST[id].eventOnly || locked(id))) return false;
       on = new Set(ids); invalidate(); if (persist) save();
       return true;
     },
