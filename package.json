@@ -4,7 +4,8 @@
   "homepage": "https://markjrogers92.github.io/fracture-fest/",
   "description": "Offline browser crash arcade",
   "scripts": {
-    "build": "node tools/build.mjs"
+    "build": "node tools/build.mjs",
+    "test": "bash tools/run-tests.sh"
   },
   "keywords": [],
   "type": "commonjs",
