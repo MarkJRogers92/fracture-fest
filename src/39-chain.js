@@ -77,6 +77,7 @@ const ChainReaction=(()=>{
     if(cache.has(id))return cache.get(id);
     const set=chainSets[id],{color,z,side,kind}=set;
     const group=new THREE.Group(),pieces=[];
+    group.userData.chainRig=true;
     group.name='Chain Reaction / '+set.name;
     function add(key,name,x,y,z,shape,mass,draw,angle=0){
       const mesh=new THREE.Group();
@@ -142,6 +143,7 @@ const ChainReaction=(()=>{
         kind==='snow'?5:kind==='soda'?21:12,g=>cargo(g,kind,color,i));
     }
     scene.add(group);
+    Warm.soon();
     const layout={group,pieces,top,len};cache.set(id,layout);return layout;
   }
 
@@ -171,7 +173,6 @@ const ChainReaction=(()=>{
       propBodies.push({b,mesh,pr:{surf,pos:mesh.position.clone(),setPiece:true}});
       live.handles.set(col.handle,key);live.items.set(key,b);
     }
-    Warm.soon();
   }
   function beforeStep(){
     if(!live)return;
@@ -284,5 +285,5 @@ const ChainReaction=(()=>{
       r.events.map(e=>'<div><span>'+e.name+' ×'+e.mult+'</span><b>+'+fmt(e.points)+'</b></div>').join('')+
       '<small>Each hit counts once. Link within 1.4 seconds for up to 5×.</small></div></details>';
   }
-  return {arm,setup,beforeStep,contact,step,report,sets:chainSets};
+  return {arm,setup,beforeStep,contact,step,report,sets:chainSets,get rig(){return live?.group}};
 })();

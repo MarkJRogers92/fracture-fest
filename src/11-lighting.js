@@ -171,8 +171,9 @@ vec3 ffFogTint( vec3 fogC ) {
     if (!accentA || !accentB || !flashPos || (typeof settings !== 'undefined' && settings.motion) || !shadeOn) return;
     flashPos.copy(pos); flashPos.y += 0.35;
     flashColor = color; flashInt = intensity; flashDur = dur; flashT = dur;
+    return true;
   }
-  function updateAccents(dt) {
+  function updateAccents(dt, replay=false) {
     if (!accentA || !accentB) return;
     if (!shadeOn) { flashT = accentA.intensity = accentB.intensity = 0; return; }
     if (flashT > 0) flashT = Math.max(0, flashT - dt);
@@ -188,14 +189,14 @@ vec3 ffFogTint( vec3 fogC ) {
     const gState = typeof G !== 'undefined' ? G.state : '';
     const guardBusy = typeof Guard !== 'undefined' && Guard.busy;
     const medicBusy = typeof Medic !== 'undefined' && Medic.busy;
-    const emergency = (gState === 'settle' || gState === 'report') && !motionOff && (guardBusy || medicBusy);
+    const emergency = !replay && (gState === 'settle' || gState === 'report') && !motionOff && (guardBusy || medicBusy);
     if (emergency) {
-      const pulse = Math.sin(performance.now() * 0.016);
+      const pulse = Math.sin(performance.now() * 0.009);
       const pos = (guardBusy ? Guard.root : Medic.root)?.position;
       if (pos) {
-        accentA.color.setHex(pulse > 0 ? 0xff2b3a : 0x2678ff);
+        accentA.color.setHex(0x2678ff).lerp(ca.setHex(0xff2b3a), .5+.5*pulse);
         accentA.position.set(pos.x, pos.y + 1.8, pos.z);
-        accentA.intensity = 2.2;
+        accentA.intensity = .65 + 1.55*pulse*pulse;
       }
     }
     if (motionOff) flashT = 0;
@@ -203,10 +204,22 @@ vec3 ffFogTint( vec3 fogC ) {
       const k = flashT / flashDur;
       accentB.color.setHex(flashColor);
       accentB.position.copy(flashPos);
-      accentB.intensity = Math.max(accentB.intensity, flashInt * k);
+      accentB.intensity = Math.max(accentB.intensity, flashInt * k*k*(3-2*k));
     }
   }
 
+  function replayLight(flashes=[],time) {
+    // Drive actual recorded flashes from the playhead, including reverse seeks.
+    flashT=0;
+    for(let i=flashes.length-1;i>=0;i--){
+      const cue=flashes[i],age=time-cue.time;
+      if(age<0)continue;
+      if(age<cue.duration && flash(cue.position,cue.color,cue.intensity,cue.duration))
+        flashT=cue.duration-age;
+      break;
+    }
+    updateAccents(0,true);
+  }
   const facades = new Set();
   function forgetFacade(event) {
     facades.delete(event.target);
@@ -345,7 +358,7 @@ vec3 ffFogTint( vec3 fogC ) {
     course(id) { if (id === courseId && current) return; courseId = id; refresh(); },
     setQuality(q) { shadeOn = q !== 'performance' && q !== 'stable'; syncCloud(); syncAccentsAttached(); },
     setClock(t) { mode = 'auto'; setClock(clamp(t, 0, DUSK_HOLD), true); save(); },
-    tick, flush, nextRun, flash, clearFlash() { flashT = 0; },
+    tick, flush, nextRun, flash, replayLight, restoreLights(){flashT=0;updateAccents(0)}, clearFlash() { flashT = 0; },
   };
 })();
 Lighting.course('plaza');

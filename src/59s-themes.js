@@ -34,12 +34,15 @@ const Themes = (() => {
   button.setAttribute('aria-label','After Hours scenery for Crash Arcade');
   const note = document.createElement('span'); note.id='night-scene';
   $('venue-change').append(note);
-  $('venue-drawer').querySelector('.drawer-back').after(button);
+  $('course-tools').append(button);
   const sheet = document.createElement('style');
   sheet.textContent = `
     #title #after-hours{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;
       margin:4px 0 10px;width:100%;padding:9px 12px;min-height:46px;border-radius:8px;border:1px solid #657c9c;
       color:#f6f7ff;background:linear-gradient(104deg,#122341,#261840);font:750 14px/1.2 Inter,sans-serif}
+    @media(min-width:761px){
+      #title #course-tools #after-hours{width:auto;flex:1;min-width:0;min-height:42px;padding:5px 9px}
+    }
     #after-hours .night-art{flex:0 0 28px;width:28px;height:28px;color:#efdcff}
     #after-hours span{flex:auto;min-width:0}
     #after-hours small{display:block;font:550 12px/1.35 Inter,sans-serif;color:#c8d6e9;margin-top:3px}

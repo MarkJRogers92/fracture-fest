@@ -157,8 +157,12 @@ const ImpactSound = (() => {
     }
     const kind = KIND[effect.material] || KIND[effect.kind] || KIND.prop, velocity = clamp((effect.speed || 0) / 17, .15, 1);
     if (tier >= 4) severe(kind, velocity, effect.position, time);
-    tone(kind.freq, .045 * velocity, .18, effect.position, effect.kind === 'metal' ? 'triangle' : 'sine', .58);
-    noise(kind.filter, kind.noise * velocity, .10 + velocity * .09, effect.position, kind.color);
+    // Change the envelope of the existing voices. A soft landing dies
+    // away quickly. A ringing metal hit holds its pitch longer.
+    const metal=effect.kind==='metal', soft=effect.kind==='pad'||effect.kind==='grass';
+    tone(kind.freq, .045 * velocity, metal ? .18+.11*velocity : soft ? .13 : .18,
+      effect.position, metal ? 'triangle' : 'sine', metal ? .76 : .58);
+    noise(kind.filter, kind.noise * velocity, soft ? .08+velocity*.05 : .10+velocity*.09, effect.position, kind.color);
     if (effect.material==='glass'||effect.material==='tile')
       tone(kind.freq*1.52,.022*velocity,.31,effect.position,'sine',.99);
     if (effect.material==='water') tone(165,.033*velocity,.16,effect.position,'sine',2.5);

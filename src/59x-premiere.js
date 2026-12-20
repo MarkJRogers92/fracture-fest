@@ -335,9 +335,10 @@ const Premiere=(()=>{
   // The new venues are below the fold on most phones. Jump without changing
   // the course, so backing out never replaces the current setup.
   const jump=document.createElement('button');
-  jump.type='button';jump.id='venue-jump';jump.textContent='3 new venues ↓';
-  $('venue-drawer').querySelector('.drawer-back').before(jump);
+  jump.type='button';jump.id='venue-jump';jump.textContent='Newest ↓';
+  $('after-hours').before(jump);
   jump.onclick=()=>{
+    Home.filterCourses(false);
     const first=$('course-picker').querySelector('[data-course="scrapyard"]:enabled:not([hidden])');
     if(first){first.focus({preventScroll:true});first.scrollIntoView({block:'start'})}
   };

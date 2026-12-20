@@ -40,7 +40,17 @@ const Replay = (() => {
       .map(material => material.userData.broken || 0);
   }
 
-  function snapshot(nodes, time, marks, BufferType = Float32Array) {
+  // Most frames share one visibility mask. Copy only on a change so
+  // rewinding a breakaway still restores the earlier, intact prop.
+  function visibilityMask(props, previous) {
+    if(previous?.length===props.length) {
+      let i=0;
+      while(i<props.length && previous[i]===props[i].mesh.visible)i++;
+      if(i===props.length)return previous;
+    }
+    return props.map(prop=>prop.mesh.visible);
+  }
+  function snapshot(nodes, time, marks, BufferType = Float32Array, previous) {
     const transforms = new BufferType(nodes.length * 7);
     nodes.forEach(({ position, quaternion }, index) => {
       const start = index * 7;
@@ -58,7 +68,7 @@ const Replay = (() => {
       pinMask: activeCourse.id === 'bowling' ? Bowling.mask : undefined,
       barnMask: activeCourse.id === 'barn' ? Barn.mask : undefined,
       rebounds: RUN.style?.rebounds ?? 0,
-      settling: G.state === 'settle', visibleProps: propBodies.map(prop => prop.mesh.visible),
+      settling: G.state === 'settle', visibleProps: visibilityMask(propBodies,previous),
       air: air?.airborne ? { ...air } : null, hatOff: Outfits.hatOff(), attached: G.riderAttached,
     };
   }
@@ -106,7 +116,7 @@ const Replay = (() => {
     // falls between two 30 Hz samples, even during a 60 Hz simulation.
     if (last && run.peak?.time !== run.time && run.time - last.time < sampleInterval - 0.0001) return;
     const marks = last?.diagnoses === RUN.injuries.length ? last.marks : fractures();
-    run.frames.push(snapshot(run.nodes, run.time, marks));
+    run.frames.push(snapshot(run.nodes, run.time, marks, Float32Array,last?.visibleProps));
     // Record when each candidate first happens. The Hall awards the final
     // set at the report, after late diagnoses can rule out a clean finish.
     if (RUN.aftertouch && !Circuit.active) {
@@ -121,6 +131,11 @@ const Replay = (() => {
   function markBailPress() {
     if (!recording || recording.bail) return;
     recording.bail = { press: recording.time, release: null };
+  }
+
+  function flash(position,color,intensity,duration) {
+    if(!Lighting.flash(position,color,intensity,duration)||!recording)return;
+    (recording.flashes??=[]).push({time:recording.time,position:position.clone(),color,intensity,duration});
   }
 
   function impact(speed, surface, tier, effect) {
@@ -975,6 +990,7 @@ const Replay = (() => {
     playback.originalTime = run.original ? lerp(a.originalTime, b.originalTime, blend) : time;
     const xray = showFrame(a, b, blend, wide);
     if (playback.editing && !clip) syncEditor();
+    Lighting.replayLight((run.original ?? run).flashes,playback.originalTime);
     Feedback.replay((run.original ?? run).impacts, playback.originalTime, settings.motion, xray);
     const bug = $('replay-bug');
     const showTV = a.shot && tvGraphics && !settings.motion;
@@ -1031,12 +1047,14 @@ const Replay = (() => {
     if (!playback.playing) return;
     const { run, time, high, speed } = playback;
     playback.time = Math.min(time + dt * speed, high);
-    playHits(run, time, playback.time);
     if (playback.time >= high) {
       playback.playing = false;
       if (controls.classList.contains('cinema')) cinema(false);
     }
     draw();
+    // lookAt changes the quaternion. Pan with this shot before the next render.
+    camera.updateMatrixWorld();
+    playHits(run, time, playback.time);
   }
 
   function playHits(run, from, to) {
@@ -1351,6 +1369,7 @@ const Replay = (() => {
     [bloom.strength, bloom.threshold] = saved.bloom;
     Feedback.reset();
     playback = null;
+    Lighting.restoreLights();
     Look.update();
     showAirControl(null);
     controls.hidden = true;
@@ -1411,7 +1430,7 @@ const Replay = (() => {
     playback.wide = false;
     return latest.frames;
   }
-  return { get tv(){return BadTV;}, branch, reset, record, markBailPress, impact, finish, key, update, close, seek: time => playback && seek(time), get span() { return playback ? [playback.low, playback.high] : null; }, saveClip, savePostcard, deliverFile: deliverClip, postcardCanvas: () => playback ? postcardCanvas() : null, get recording() { return Boolean(clip); },
+  return { get tv(){return BadTV;}, branch, reset, record, markBailPress, impact, flash, finish, key, update, close, seek: time => playback && seek(time), get span() { return playback ? [playback.low, playback.high] : null; }, saveClip, savePostcard, deliverFile: deliverClip, postcardCanvas: () => playback ? postcardCanvas() : null, get recording() { return Boolean(clip); },
     orbit, get orbiting() { return !!(playback?.manualView || playback?.editing) && !clip; },
     get active() { return Boolean(playback); },
     get sim() { return playback?.sim ?? null; },

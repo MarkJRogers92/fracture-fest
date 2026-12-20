@@ -25,9 +25,39 @@ const Home = (() => {
       sample.textContent = ok === false ? 'Couldn’t play the sample. Try again.' : '';
     });
   };
+  // Progress belongs to the selected ride and rules. Only read the book
+  // when opening this drawer, never while moving between course cards.
+  const unfinished=$('unfinished-courses'), picker=$('course-picker');
+  function filterCourses(on) {
+    unfinished.setAttribute('aria-pressed',String(on));
+    picker.classList.toggle('unfinished',on);
+  }
+  unfinished.onclick=()=>filterCourses(!picker.classList.contains('unfinished'));
+  function markCourses(){
+    filterCourses(false);
+    const arcade=!isSafety(), records=arcade ? storedCourseRecords() : {};
+    let left=0, total=0;
+    for(const button of courseButtons){
+      delete button.dataset.progress;
+      button.classList.remove('mastered');
+      button.removeAttribute('aria-description');
+      if(!arcade || button.hidden || button.disabled)continue;
+      const id=button.dataset.course, record=courseRecord(id,records);
+      const done=record.cleared.length, count=courseChallenges[id].length;
+      total++;
+      if(done<count)left++;else button.classList.add('mastered');
+      if(done||record.best){
+        button.dataset.progress=done+'/'+count;
+        button.setAttribute('aria-description',done+' of '+count+' challenges cleared');
+      }
+    }
+    unfinished.hidden=!left||left===total;
+    unfinished.textContent='Unfinished · '+left;
+  }
   function close(refocus=false) {
     if (!open) return false;
     if (open === 'ride-change') syncVoice();
+    if (open === 'venue-change') filterCourses(false);
     const old = $(open);
     $(panes.get(open)).hidden = true;
     old.setAttribute('aria-expanded','false');
@@ -44,8 +74,10 @@ const Home = (() => {
       if (same) {button.focus({preventScroll:true});return}
       open = id;
       $('title').dataset.drawer = panel;
+      if(panel==='venue-drawer')markCourses();
       drawer.hidden = false;
       button.setAttribute('aria-expanded','true');
+      if(panel==='venue-drawer')menu.scrollTop=0;
       if (panel==='mode-drawer') {menu.scrollTop=0;Premiere.enter();return}
       const first = drawer.querySelector('#practice-links button:not([hidden])') ||
         drawer.querySelector('.course[aria-pressed=true]:enabled:not([hidden])') ||
@@ -53,7 +85,7 @@ const Home = (() => {
         drawer.querySelector('.alt-modes button:not([hidden])') || drawer.querySelector('button');
       first?.focus({preventScroll:true});
       if (drawer.offsetHeight < menu.clientHeight) drawer.scrollIntoView({block:'nearest'});
-      else first?.scrollIntoView({block:'center'});
+      else first?.scrollIntoView({block:panel==='venue-drawer'?'nearest':'center'});
     };
     drawer.querySelector('.drawer-back').onclick = () => close(true);
   }
@@ -116,5 +148,5 @@ const Home = (() => {
     if(Career.viewing || mode!==target)chooseMode(target);
   }
   // Career previews borrow a vehicle and venue. A free run gets the player's actual setup.
-  return {refresh,close,route,syncVoice,get course(){return Career.viewing && beforeCareer ? COURSES[beforeCareer.course] : activeCourse},get catalog(){return open==='more-modes'}};
+  return {refresh,close,route,syncVoice,filterCourses,get course(){return Career.viewing && beforeCareer ? COURSES[beforeCareer.course] : activeCourse},get catalog(){return open==='more-modes'}};
 })();

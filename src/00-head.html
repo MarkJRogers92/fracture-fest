@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fracture Fest</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2315233a'/%3E%3Cpath fill='%23ffca32' d='M15 3h11l-9 11h8L7 30l5-12H5z'/%3E%3C/svg%3E">
-<meta name="application-version" content="2.16.0">
+<meta name="application-version" content="2.17.0">
 <meta name="claude:search" content="Fracture Fest is a 3D ragdoll physics crash game: launch a shopping cart or a hospital wheelchair down stairs, ramps, a parking garage and a car wash, bail at the edge and score points for every bruise and broken bone. It has a Crash Arcade with combos, air tricks, mutators and a daily challenge, and Safety Trials where you brake and brace to land softly. Cartoon city courses with an X-ray hit camera and an ER report card. Similar to stair-dismount and ragdoll stunt games.">
 <script>
   let reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1131,6 +1131,25 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
 #title .venue-line svg{display:inline-block;width:18px;height:18px;margin:0;flex:none}
 #title :is(#venue-drawer,#ride-drawer,#mode-drawer){background:#101d35f7;border:1px solid #445a7d;border-radius:10px;margin:10px 0;padding:10px 12px}
 #title .drawer-back{display:inline-flex;align-items:center;min-height:40px;font:750 14px/1.2 Inter,sans-serif;color:#e0eaff;background:transparent;padding:0 14px;border:1px solid #5b7091;border-radius:7px;margin:0 0 9px}
+#title[data-drawer=venue-drawer] .inner .menu-content .tv-head{display:none}
+#title #course-tools{display:flex;gap:6px;align-items:center;margin-bottom:6px;flex-wrap:wrap}
+#title #course-tools button{margin:0}
+#title #course-tools #venue-jump{margin-left:auto}
+#title #unfinished-courses{min-height:40px;padding:5px 10px;border:1px solid #54748e;background:#162c45;color:#dcf6ff;font:700 13px Inter,sans-serif;border-radius:7px;cursor:pointer}
+@media(max-width:410px){
+  #title #course-tools{gap:4px}
+  #title #course-tools :is(button,#venue-jump,#unfinished-courses){padding-inline:5px;font-size:11px}
+}
+#title #unfinished-courses[aria-pressed=true]{background:#71ebd3;color:#11253a}
+#title #course-picker.unfinished :is(.mastered,:disabled){display:none!important}
+@keyframes ff-panel-in{from{opacity:.45}to{opacity:1}}
+@media(prefers-reduced-motion:no-preference){
+  html:not(.reduce-motion) #title :is(#venue-drawer,#ride-drawer,#mode-drawer,#practice-drawer):not([hidden]),
+  html:not(.reduce-motion) #ff-replay:not([hidden]) .replay-header{animation:ff-panel-in .14s ease-out}
+}
+#title #course-picker .course[data-progress]{position:relative}
+#title #course-picker .course[data-progress]::after{content:attr(data-progress);position:absolute;top:6px;right:6px;padding:3px 6px;background:#0b162eef;border-radius:4px;font:800 11px Inter,sans-serif;color:#fff}
+#title #course-picker .course.mastered::after{background:#82ebc4;color:#102638}
 #venue-drawer .trial-medals{margin-top:11px}
 #title[data-drawer=mode-drawer] :is(#home-setup,#course-goals,#lane-party,#title-controls),
 #title[data-drawer=venue-drawer] :is(#venue-ticket,.venue-line,#course-goals,#lane-party,#title-controls),
@@ -1657,8 +1676,11 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
           <button type="button" id="next-track" aria-label="Next course">›</button>
         </div>
         <section id="venue-drawer" hidden aria-label="Course selection">
-          <button type="button" class="drawer-back">‹ Back</button>
-                <div id="course-picker" role="group" aria-label="Course">
+          <div id="course-tools">
+            <button type="button" class="drawer-back">‹ Back</button>
+            <button type="button" id="unfinished-courses" hidden aria-controls="course-picker" aria-pressed="false">Unfinished</button>
+          </div>
+          <div id="course-picker" role="group" aria-label="Course">
         <button class="course" type="button" data-course="plaza" aria-label="Civic Center Steps" aria-pressed="true"><svg class="venue" viewBox="0 0 144 64" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
           <defs><linearGradient id="sky-plaza" x2="0" y2="1"><stop stop-color="#479ed8"/><stop offset="1" stop-color="#a6f7fa"/></linearGradient></defs>
           <path fill="url(#sky-plaza)" d="M0 0h144v64H0z"/><circle cx="113" cy="19" r="13" fill="#fff3bd"/><path fill="#253653" d="M0 47h144v17H0zM20 46V22h22V11h59v11h23v25"/>

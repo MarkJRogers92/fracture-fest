@@ -28,7 +28,7 @@ const RiderMotion = (() => {
   function reset() {
     bank = bump = prevY = prevT = peek = guard = recoil = 0;
     follow.reset();
-    lastHit = -1;
+    lastHit = -1; impulse.set(0,0,0);
     transition = false;
     Vehicles.resetMotion();
     acting.set(0, 0, 0, 0);
@@ -185,17 +185,20 @@ const RiderMotion = (() => {
     const launch = Math.max(0, 1 - G.releaseT / .26);
     // A hard hit folds the visible torso briefly toward the impulse. The
     // solver remains authoritative and the offsets decay on simulation time.
+    // Absorb the load over a short compression stroke. A downward
+    // contact tucks the chin and shoulders, a sideways one turns the torso.
     const settle = recoil * Math.exp(-Math.max(0, age) * 5.5);
+    const load = Math.max(0,-impulse.y)*settle*(1-Math.exp(-Math.max(0,age)*46));
     if (settle > .002) {
       w.copy(impulse).applyQuaternion(turn.copy(RV.chest.g.quaternion).invert());
-      seat('chest', clamp(w.z, -1, 1) * settle * .16,
+      seat('chest', clamp(w.z, -1, 1) * settle * .16 + load * .10,
         clamp(w.x, -1, 1) * settle * .10, -clamp(w.x, -1, 1) * settle * .12);
     }
     // Leave the last few centimetres to the actual collider. Aim the hands
     // independently toward the incoming surface without moving a rigid body.
     const protect = ready * THREE.MathUtils.smoothstep(eta, .015, .085);
     const panic = air && !G.wantsFlail && !RUN?.style?.pose ? .10 * (1 - ready) * Math.sin(G.releaseT * 11) : 0;
-    seat('head', launch * .12 + protect * .18 + shock * impulse.y * .09, panic, shock * impulse.x * .12);
+    seat('head', launch * .12 + protect * .18 + shock * impulse.y * .09 + load * .16, panic, shock * impulse.x * .12);
     if (G.wantsFlail || RUN?.style?.pose || (!air && settle <= .002)) return;
     for (let i = 0; i < 2; i++) {
       const k = arm[i], f = sleeve[i], side = i ? -1 : 1;
@@ -204,7 +207,7 @@ const RiderMotion = (() => {
       const reach = air ? protect * room : 0;
       seat(k, -.12 * launch * room, 0, side * (.17 * launch + panic) * room);
       // Let the arms absorb some of the hit, then return to the solver pose.
-      if (settle > .002) seat(k, -.13 * settle * room, 0, side * .09 * settle * room);
+      if (settle > .002) seat(k, -(.13 * settle + .11 * load) * room, 0, side * .09 * settle * room);
       if (reach > .01) {
         v.set(0, -1, 0).applyQuaternion(RV[f].g.quaternion);
         u.copy(approach).addScaledVector(w.set(side, 0, .32).applyQuaternion(RV.chest.g.quaternion), .36).normalize();

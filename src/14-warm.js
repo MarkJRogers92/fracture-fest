@@ -13,8 +13,19 @@ const Warm = (() => {
   const templates = new Set();     // kept out of the scene and cloned in later (the fans)
   const looks = [];                // switches that swap materials, warmed both ways (the X-ray)
   const drawable = o => o.isMesh || o.isPoints || o.isLine || o.isSprite;
-  const materials = o => [].concat(o.material).filter(Boolean);
-  const fresh = o => materials(o).some(m => !done.has(m)) || (o.geometry && !done.has(o.geometry));
+  // Most objects carry a single material: read it directly instead of building arrays for every object on every walk.
+  const someMaterial = (o, test) => {
+    const m = o.material;
+    if (Array.isArray(m)) { for (const x of m) if (x && test(x)) return true; return false; }
+    return !!m && test(m);
+  };
+  const eachMaterial = (o, fn) => {
+    const m = o.material;
+    if (Array.isArray(m)) { for (const x of m) if (x) fn(x); } else if (m) fn(m);
+  };
+  const notDone = m => !done.has(m);
+  const markDone = m => { done.add(m); };
+  const fresh = o => someMaterial(o, notDone) || (o.geometry && !done.has(o.geometry));
 
   // Shaders depend on the lights, fog, environment and shadow setting as well as the material: a change to those
   // rebuilds them all, so the record starts again.
@@ -41,7 +52,12 @@ const Warm = (() => {
       for (const on of looks.length ? [true, false] : [false]) {
         // objects whose material the look changes
         const before = new Map(), swapped = new Set();
-        if (on) scene.traverse(o => { if (drawable(o)) before.set(o, o.material); });
+        // skipped subtrees are never drawn, so leave them out of the snapshot too
+        if (on) (function snap(o) {
+          if (o !== scene && skip(o)) return;
+          if (drawable(o)) before.set(o, o.material);
+          for (const c of o.children) snap(c);
+        })(scene);
         for (const l of looks) l(on);
         for (const [o, material] of before) if (o.material !== material) swapped.add(o);
         // the overlay (pop-up words over the crash) is drawn without fog or lights, so its shaders are its own
@@ -58,11 +74,11 @@ const Warm = (() => {
           // On slow renderers dozens of copies of one prop can fill entire
           // slices. Warm distinct materials first, then the remaining geometry.
           const queued = new Set(), first = [], repeat = [];
+          const unqueued = m => !done.has(m) && !queued.has(m), enqueue = m => { queued.add(m); };
           for (const o of draw) {
-            const list = materials(o);
-            const freshMaterial = list.some(m => !done.has(m) && !queued.has(m));
+            const freshMaterial = someMaterial(o, unqueued);
             (freshMaterial || o.isSkinnedMesh || swapped.has(o) ? first : repeat).push(o);
-            for (const m of list) queued.add(m);
+            eachMaterial(o, enqueue);
           }
           first.sort((a,b) => priority(a)-priority(b));
           draw.length = 0;
@@ -92,7 +108,7 @@ const Warm = (() => {
               renderer.render(world, eye);
               drew = true;
             } finally { renderer.setRenderTarget(previous); }
-            for (const o of batch) { for (const m of materials(o)) done.add(m); if (o.geometry) done.add(o.geometry); }
+            for (const o of batch) { eachMaterial(o, markDone); if (o.geometry) done.add(o.geometry); }
             while (undo.length > mark) { const [o, key, value] = undo.pop(); o[key] = value; }
           }
           if (left) break;

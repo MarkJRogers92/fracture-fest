@@ -21,8 +21,9 @@ async function checkSightlines() {
     panel.setMatrixAt(0,new THREE.Matrix4().makeTranslation(p));
     panel.boundingSphere=null;
   }};
+  const rig=new THREE.Group();
   const lens = require('node:vm').runInNewContext(source + '\ncrashLens', {
-    THREE, RAPIER, V3, world, courseGroup, Cascade, camera:new THREE.PerspectiveCamera(),
+    THREE, RAPIER, V3, world, courseGroup, Cascade, ChainReaction:{rig}, camera:new THREE.PerspectiveCamera(),
     Destruction:{occluders:[panel], update:(sim, events)=>Cascade.play(events[0],sim)},
     cartGroup:new THREE.Group(), propBodies, ORDER:['chest','head'],
     GRP:{WORLD:1}, groups:(a,b)=>(a<<16)|b, solidHit:()=>true, groundAt:()=>0
@@ -38,6 +39,11 @@ async function checkSightlines() {
     courseGroup.add(sign);
     assert.ok(pick().distanceTo(open)>1, 'keep the head clear at the end of the shot');
     courseGroup.remove(sign);
+    rig.add(sign);rig.updateMatrixWorld(true);
+    assert.ok(pick().distanceTo(open)>1,'include a hoist outside the venue group');
+    rig.visible=false;
+    assert.ok(pick().distanceTo(open)<.001,'a parked hoist cannot obstruct another run');
+    rig.remove(sign);
     // A pole can cross the rider between the quarter marks even when
     // the start, end and exact impact have clear lines of sight.
     const pass=Array.from({length:9},(_,i)=>{

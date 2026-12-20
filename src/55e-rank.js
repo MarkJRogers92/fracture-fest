@@ -39,8 +39,9 @@ const Rank = (() => {
   }
 
   // XP for one run, as labelled parts
-  function arcadeParts(total, newBest) {
+  function arcadeParts(total, newBest, firstClears=0) {
     const parts = [['Run', 10], ['Score', Math.min(60, Math.round(total / 750))]];
+    if(firstClears>0)parts.push(['New challenge'+(firstClears===1?'':'s'),5*firstClears]);
     if (newBest) parts.push(['Course best', 15]);
     return parts;
   }

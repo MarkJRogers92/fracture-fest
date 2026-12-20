@@ -11,6 +11,9 @@ function cameraObstacles(withCart) {
   for (const child of courseGroup.children) {
     if (child.visible && child.name !== 'backdrop' && !child.userData.seeThrough) _settleScene.push(child);
   }
+  // The hoist lives directly under scene. Include its cable and
+  // supports, which have no collider, and the replayed prop transforms.
+  if (ChainReaction.rig?.visible) _settleScene.push(ChainReaction.rig);
   // The five parked rides stay in the group but never block a camera ray.
   if (withCart && cartGroup.visible) for (const child of cartGroup.children)
     if (child.visible) _settleScene.push(child);
@@ -141,7 +144,7 @@ const CHASE_GAP = 0.3, CHASE_EVERY = 0.08;
 // needs more room than leaving for one, so the camera does not flick between them.
 const CHASE_CROWD = 0.5, CHASE_CROWD_BACK = 0.65;
 const _crowdLens = new THREE.Vector3(), _crowdSide = new THREE.Vector3(), _crowdTo = new THREE.Vector3();
-const protectedVenue = () => activeCourse.id === 'putt' || activeCourse.id === 'funeral' || activeCourse.id === 'bowling';
+const protectedVenue = () => !!ChainReaction.rig?.visible || activeCourse.id === 'putt' || activeCourse.id === 'funeral' || activeCourse.id === 'bowling';
 const _crowdUp = new THREE.Vector3(), _crowdRay = new THREE.Ray(), _crowdHit = new THREE.Vector3();
 function chaseCrowded(chest, direction, distance, near) {
   _crowdLens.set(chest.x, chest.y, chest.z).addScaledVector(direction, distance);

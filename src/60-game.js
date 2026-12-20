@@ -813,13 +813,22 @@ function crashCut(part, dur) {
   const target = { x: (chest.x + hit.x) / 2, y: (chest.y + hit.y) / 2 + 0.1, z: (chest.z + hit.z) / 2 };
   // Keep the camera on its current side unless that view cuts through scenery.
   // a portrait screen is narrow, so the close-up stands further back and a little higher to keep the body in frame
-  const portrait = camera.aspect < 0.85, dist = portrait ? 4.2 : 2.6, pitch = portrait ? 0.3 : 0.16;
+  const portrait = camera.aspect < 0.85, dist = portrait ? 4.2 : 2.6, lowPitch = portrait ? 0.3 : 0.16;
   const angles = [heading + 1.35, heading - 1.35].sort((a, b) => Math.cos(b - G.cam.yaw) - Math.cos(a - G.cam.yaw));
-  for (const yaw of angles) {
+  // Two shoulder angles first, then a higher view over low walls.
+  // A clear midpoint alone can leave the actual injury behind a rail.
+  cameraObstacles(true);
+  for (const pitch of [lowPitch, .58]) for (const yaw of angles) {
     const direction = { x: Math.cos(pitch) * Math.sin(yaw), y: Math.sin(pitch), z: Math.cos(pitch) * Math.cos(yaw) };
-    if (!sightClear(target, direction, dist + 0.3)) continue;
+    if (!sightClear(target, direction, dist + .3, true)) continue;
+    const eye=V3(target.x,target.y,target.z).addScaledVector(direction,dist);
+    const line=eye.clone().sub(hit), reach=line.length();
+    if (reach<.35) continue;
+    line.divideScalar(reach);
+    const from=V3(hit.x,hit.y,hit.z).addScaledVector(line,.18);
+    if (!sightClear(from,line,reach-.18,true)) continue;
     G.cut = { part, t: dur + 0.12, yaw, pitch, dist, fov: portrait ? 44 : 34, fresh: true };
-    break;
+    return;
   }
 }
 const KICK_TIME = 0.2;
@@ -976,8 +985,14 @@ function handleForce(e) {
     if(cartHandles.has(other)&&dv>=2&&RUN.releaseCause==="bail")RUN.cartContact=true;
     const cur = pending.get(part);
     if (!cur || dv > cur.dv) {
+      // Rapier lends the event only for this callback. Keep the surface
+      // direction for a glancing landing, even when there is no rebound.
       const contact = { dv, surf: surfByHandle.get(other) || SURF.ground };
-      // The event is borrowed. Copy only the normal for hard, fixed contacts.
+      if (dv >= 2) {
+        const into = p1 ? 1 : -1;
+        contact.into = V3(n.x*into, n.y*into, n.z*into);
+      }
+      // Extra spring is reserved for hard, fixed scenery.
       if (dv > 8 && (!ob || ob.isFixed()) && !isSafety() && !Mutators.bounce()) {
         const sign = p1 ? -1 : 1;
         contact.normal = { x: sign * n.x, y: sign * n.y, z: sign * n.z };
@@ -1002,7 +1017,7 @@ function handleForce(e) {
     }
   }
 }
-function onImpact(part, dv, surf) {
+function onImpact(part, dv, surf, into) {
   DoubleTake.impact(part, dv, surf);
   if (isSafety()) surf = SafetyMat.surface(RB[part].translation(), surf);
   Style.contact(dv); Aftertouch.impact(dv, surf);
@@ -1032,14 +1047,16 @@ function onImpact(part, dv, surf) {
   const tier = injure(part, protectedSpeed, side);
   // A concussion on the same hit adds a second diagnosis. Keep the bone.
   const fracture = tier >= 3 ? RUN.injuries.at(-1) : null;
-  RiderMotion.impact(dir, v);
+  // Slide along a wall without pitching headfirst along the entire velocity.
+  const landing = into?.lengthSq() > .5 ? into.normalize() : dir;
+  RiderMotion.impact(landing, v);
   if (surf.water || surf.brush) CrashKit.soak(part);
   CrashKit.impact(part, v, surf, cpt, dir, tier);
   if (tier >= 3) { const hv = RB.head.linvel(); Outfits.knock(V3(hv.x, hv.y, hv.z)); }   // a broken bone knocks the hat clean off
   if (isSafety() && RUN.hitLog && RUN.hitLog.length < 40) RUN.hitLog.push([+G.simT.toFixed(2), part, +v.toFixed(1), +protectedSpeed.toFixed(1), tier]);
   if (partType(part) === 'head' && protectedSpeed >= 5) concuss(protectedSpeed);
   const impactTier = Math.max(tier, part === 'head' && protectedSpeed >= 5 && RUN.concussion ? RUN.concussion + 2 : 0);
-  const hitEffect = Feedback.impact(cpt, dir, surf, v, G.simT, G.braced, impactTier, part);
+  const hitEffect = Feedback.impact(pos.clone().addScaledVector(landing,rad), landing, surf, v, G.simT, G.braced, impactTier, part);
   Replay.impact(v, surf, impactTier, hitEffect); Ghost.impact(v);
   if (tier >= 2 && currentFace !== 'ko') { setFace('pain'); G.painT = 1.3; }
   SFX.land(v);
@@ -1080,7 +1097,7 @@ function onImpact(part, dv, surf) {
     if (xray) {
       // brutal but readable: a blink at the contact, a puff off the surface, a jolt along the hit, and a crack left behind
       spawnFlash(cpt, 0.55);
-      Lighting.flash?.(cpt, tier >= 5 ? 0xff3b2f : 0xffaa44, tier >= 5 ? 3.2 : 2.2, 0.28);
+      Replay.flash(cpt, tier >= 5 ? 0xff3b2f : 0xffaa44, tier >= 5 ? 3.2 : 2.2, 0.28);
       const proj = cpt.clone().project(camera);
       if (proj.z < 1) grade.uniforms.uImpactUV.value.set(clamp(proj.x * 0.5 + 0.5, 0.12, 0.88), clamp(proj.y * 0.5 + 0.5, 0.12, 0.88));
       if (!settings.motion && !surf.grass) spawnDust(cpt, 7, v * 0.7, surf.metal ? 0xb8bcc2 : 0xdccfb8);
@@ -1143,7 +1160,12 @@ function physicsStep(simDt) {
   for (let i = 0; i < n; i++) {
     updateBrace(h);
     if (!Dispatch.active || Dispatch.braking()) updateBrake(h);
-    if (!G.riderAttached) applyJointLimits(h, G.braced ? 10 : currentFace === 'ko' ? 1.2 : 2.6);
+    if (!G.riderAttached) {
+      const tone=G.braced ? 10 : currentFace === 'ko' ? 1.2 : 2.6;
+      // Once scoring has stopped, absorb residual joint spin as the
+      // rider comes to rest. Don't bias launches or airborne tricks.
+      applyJointLimits(h, G.state==='settle' ? Math.max(5.2,tone) : tone);
+    }
     for (const k of ORDER) { const v = RB[k].linvel(); (prevVel[k] || (prevVel[k] = V3())).set(v.x, v.y, v.z); }
     const st = Dispatch.active ? Dispatch.steer() : steerInput();
     // a locked-in bail stops steering: the arrows held now are for the flip that follows
@@ -1191,7 +1213,7 @@ function physicsStep(simDt) {
     CalledShot.step(h);  // open the multiplier before scoring this contact batch
     for (const [part, p] of pending) {
       if (p.dv < 2 || G.simT - (RUN.lastHit[part] ?? -1) <= .12) continue;
-      onImpact(part, p.dv, p.surf);
+      onImpact(part, p.dv, p.surf, p.into);
       const n = p.normal;
       if (n) {
         const body = RB[part], velocity = body.linvel(), mass = PARTS[part].mass;
@@ -1251,7 +1273,8 @@ function syncBodies(resetWheels = false, dt = 0) {
   MeshyRider.sync();
 }
 // another course's cached set, left out of a warm-up until that course is chosen
-const otherCourse = o => o.parent === scene && Object.hasOwn(COURSES, o.name) && o !== courseGroup;
+const otherCourse = o => o.parent === scene &&
+  ((Object.hasOwn(COURSES, o.name) && o !== courseGroup) || (o.userData.chainRig && !o.visible));
 // the X-ray look is warmed too; the warm-up leaves the cart as it found it
 Warm.look(on => { const cart = cartGroup.visible; setXray(on); cartGroup.visible = cart; });
 // what is new (a course, a model that finished loading) is warmed a little at a time on quiet screens, never mid-run
@@ -1549,7 +1572,7 @@ function showReport() {
   const contract = Contracts.finish(activeCourse.id, RUN, baseTotal);
   const total = baseTotal + (contract.bonus?.[2] ?? 0);
   const career = Career.finish({ safety: false, total: baseTotal, run: RUN });
-  const { best, previous, newBest, objectivesHTML } = Circuit.terminal || Wreck.active
+  const { best, previous, newBest, objectivesHTML, firstClears=0 } = Circuit.terminal || Wreck.active
     ? { best: 0, previous: 0, newBest: false, objectivesHTML: '' }
     : finishCourseRun(activeCourse.id, RUN, baseTotal);
   RUN.beatRecord = newBest && previous > 0;
@@ -1558,7 +1581,7 @@ function showReport() {
   const ghostBest = Ghost.best?.score;
   const ghostSaved = Ghost.finish(baseTotal);
   const dailyHTML = Daily.finish(baseTotal);
-  const rank = Rank.award([...Rank.arcadeParts(baseTotal, newBest), ...Rank.careerParts(career)]);
+  const rank = Rank.award([...Rank.arcadeParts(baseTotal, newBest, firstClears), ...Rank.careerParts(career)]);
   const achieved = recordRun(baseTotal, RUN.bill + 2300 + 1850);
   const unlockedNow = Unlocks.newlyUnlocked(starsBefore);
   const unlockHTML = unlockedNow.length ? `<p class="trial-tip unlock-note"><strong>Unlocked</strong> · ${unlockedNow.join(' · ')} <span>★ ${Unlocks.stars()}</span></p>` : '';
@@ -2175,7 +2198,10 @@ function updateCoursePicker() {
     const label = button.querySelector('small');
     // short enough for a phone's narrow card; the full condition is in the tooltip
     const before = locked && Safety.stage(button.dataset.course);
-    label.innerHTML = locked ? `${icon('lock')} After ${COURSES[before.previous].name}` : label.dataset.detail;
+    if(label.dataset.locked!==String(locked)){
+      label.dataset.locked=String(locked);
+      label.innerHTML = locked ? `${icon('lock')} After ${COURSES[before.previous].name}` : label.dataset.detail;
+    }
     button.title = locked ? `Earn a medal at ${COURSES[before.previous].name} to unlock this trial` : '';
     const selected = button.dataset.course === activeCourse.id;
     button.setAttribute('aria-pressed', selected);
@@ -2235,8 +2261,10 @@ function chooseCourse(id, force = false, persistRide = true) {
   updateCoursePicker();
 }
 function cycleCourse(direction) {
-  const available = courseButtons.filter(button => !button.disabled && !button.hidden);
-  const current = available.findIndex(button => button.dataset.course === activeCourse.id);
+  const filtered=$('course-picker').classList.contains('unfinished');
+  const available = courseButtons.filter(button => !button.disabled && !button.hidden && !(filtered && button.classList.contains('mastered')));
+  const focused=filtered && available.includes(document.activeElement) ? document.activeElement.dataset.course : activeCourse.id;
+  const current = available.findIndex(button => button.dataset.course === focused);
   const index = (current + direction + available.length) % available.length;
   chooseCourse(available[index].dataset.course);
   return available[index];

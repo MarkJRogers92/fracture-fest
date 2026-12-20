@@ -292,6 +292,7 @@ function crashLens(poses, shot, { course, cascade, wreckage } = {}) {
   // Breakaway fixtures are batched directly under the scene. Follow their
   // recorded movement through the shot, including any toppled panels.
   if (cascade) roots.push(...Cascade.occluders);
+  if (ChainReaction.rig?.visible && !debris) roots.push(ChainReaction.rig);
   const hasPieces = wreckage?.some(event => event.pieces?.length);
   // In a breakaway insert the debris itself is the subject.
   if (hasPieces && !debris) roots.push(...Destruction.occluders);

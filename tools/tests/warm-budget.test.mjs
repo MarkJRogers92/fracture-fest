@@ -58,3 +58,27 @@ test('a slow scene scan still lets a single off-screen batch make progress', () 
   warm.run();
   assert.ok(batches.length > count, 'a different mapping requires fresh shaders');
 });
+
+test('cached scenery is skipped even during the X-ray material snapshot',()=>{
+  const scene=new THREE.Scene(), overlayScene=new THREE.Scene(), camera=new THREE.PerspectiveCamera();
+  const cached=new THREE.Group(), skipped=new THREE.Mesh();
+  cached.visible=false;
+  cached.add(skipped);
+  scene.add(cached);
+  let reads=0, draws=0;
+  const original=skipped.material;
+  Object.defineProperty(skipped,'material',{get(){reads++;return original}});
+  const live=new THREE.Mesh(new THREE.BoxGeometry(),[new THREE.MeshBasicMaterial(),null,new THREE.MeshBasicMaterial()]);
+  live.visible=false;scene.add(live);
+  const renderer={shadowMap:{},getRenderTarget:()=>null,setRenderTarget(){},render(){draws++}};
+  const warm=vm.runInNewContext(source+'\nWarm',{THREE,scene,overlayScene,camera,renderer,performance});
+  warm.look(()=>{});
+  warm.run(o=>o===cached,Infinity);
+  assert.equal(reads,0);
+  assert.equal(draws,1);
+  warm.run(o=>o===cached,Infinity);
+  assert.equal(draws,1);
+  warm.run(undefined,Infinity);
+  assert.ok(reads>0);
+  assert.equal(draws,2);
+});

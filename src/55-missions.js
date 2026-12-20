@@ -1,13 +1,19 @@
 // ================= COURSE CHALLENGES =================
+function roadScoreGoal(id) {
+  const target=id==='midway' ? 11000 : id==='putt' ? 13000 : 15000;
+  return {id:'combo',name:'Road trip',detail:'Score '+target.toLocaleString('en-US')+' in a single attempt.',
+    test:(_,total)=>total>=target,progress:(_,total)=>fmt(Math.max(0,target-total))+' to go'};
+}
 const courseChallenges = {
   ...Object.fromEntries(Object.entries(Roadshow.routes).map(([id,[,title,,prop]])=>[id,[
     {id:'scatter',name:title,detail:'Move a '+(id==='superstore'?'TV box':prop.toLowerCase())+' by at least 0.9 m.',test:r=>r.trip?.seen.size>0},
-    {id:'send',name:'Take flight',detail:'Perfect bail and one second of airtime.',test:r=>r.huck&&r.maxAir>=1},
+    {id:'send',name:'Take flight',detail:'Perfect bail and one second of airtime.',test:r=>r.huck&&r.maxAir>=1,
+      progress:r=>r.huck ? Math.min(.99,Math.floor((r.maxAir||0)*100)/100).toFixed(2)+' / 1.00 s' : 'Bail on orange'},
     Locations.goals[id] ? {
       id:'cascade',name:Locations.goals[id][0],detail:Locations.goals[id][1]+'.',
       test:r=>r.trip?.seen.size>=Locations.goals[id][2],
       progress:r=>(r.trip?.seen.size||0)+' of '+Locations.goals[id][2]
-    } : {id:'combo',name:'Road trip',detail:'Score 15,000 in a single attempt.',test:(r,total)=>total>=15000},
+    } : roadScoreGoal(id),
   ]])),
   plaza: [
     { id: 'huck', name: 'Perfect Bail', detail: 'Bail when the lip strip turns orange.', test: run => run.huck },
@@ -154,11 +160,27 @@ function courseGoalsHTML(courseId) {
   }));
 }
 
+// Rank follows the same one-star-per-challenge rule as Unlocks. A new
+// vehicle or dressed set can earn a separate record, but not duplicate XP.
+function firstCourseClears(courseId, earned, records, session) {
+  const fresh=new Set(earned);
+  for(const book of [records,session]) {
+    for(const key of Object.keys(book)) {
+      if(!fresh.size)return 0;
+      if(key.split(/[:+]/,1)[0]!==courseId)continue;
+      const ids=book[key]?.cleared;
+      if(Array.isArray(ids))for(const id of ids)fresh.delete(id);
+    }
+  }
+  return fresh.size;
+}
+
 function finishCourseRun(courseId, run, total) {
   const records = storedCourseRecords();
   const before = courseRecord(courseId, records);
   const goals = courseChallenges[courseId];
   const earned = goals.filter(goal => goal.test(run, total)).map(goal => goal.id);
+  const firstClears=firstCourseClears(courseId,earned,records,sessionCourseRecords);
   const best = Math.max(total, before.best);
   const cleared = goals.filter(goal => before.cleared.includes(goal.id) || earned.includes(goal.id)).map(goal => goal.id);
   const key = recordKey(courseId);
@@ -176,7 +198,7 @@ function finishCourseRun(courseId, run, total) {
     const amount = !complete && goal.progress ? goal.progress(run, total) : '';
     return { ...goal, complete, status, amount };
   }));
-  return { best, previous: before.best, newBest: total > before.best, objectivesHTML };
+  return { best, previous: before.best, newBest: total > before.best, objectivesHTML, firstClears };
 }
 
 const courseChallengeStyle = document.createElement('style');
