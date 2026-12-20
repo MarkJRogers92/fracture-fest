@@ -146,7 +146,6 @@ const Premiere=(()=>{
   // Keep each destination's own launch handler. Grouping and order are independent of the active tab.
   const groups=[
     ['Stunts & tours','#ffcd48','M2 5h4v14H2zM6 6l6-2 10 2v10l-10-2-6 2zm1 1v4l5-2V5zm5 2v4l5 1v-4zm5 1 4 1V7l-4-1z',[
-      ['pick-chain','Chain Reaction','6 demolition runs',b=>brief('chain',b)],
       ['companybtn','Stunt Company','Run a studio',()=>Studio.open()],
       ['mode-drive','Overdrive','Draft perks',b=>Circuit.overdriveMenu(b)],
       ['circuitbtn','Crash Circuit','Three Takes & tours'],
@@ -161,6 +160,7 @@ const Premiere=(()=>{
       ['partybtn','Lane Party','Bowling · 2–4'],
       ['mode-ghost','Ghost Battle','Race by link',()=>Party.ghost()]]],
     ['Challenges','#8acaff','M6 2h3v3h6V2h3v3h4v17H2V5h4zm-2 8v10h16V10zm3 2h4v3H7zm6 0h4v3h-4z',[
+      ['pick-chain','Chain Reaction','6 demolition runs',b=>brief('chain',b)],
       ['pick-day','Daily Shift','Crash for points',b=>brief('day',b)],
       ['pick-drill','Daily Drill','Land safely',b=>brief('drill',b)],
       ['pick-skill','Skill Run','Earn badges',b=>brief('skill',b)]]]

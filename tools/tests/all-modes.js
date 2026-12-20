@@ -27,7 +27,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
  const open=async tab=>{await click('[data-mode='+tab+']');await click('#more-modes')};
  const lineup=()=>p.evaluate(()=>[FF.G.state,FF.course.id,FF.Career.viewing,FF.mode,document.getElementById('mode-drawer').hidden]);
  const dialogs={
-   companybtn:'production','mode-drive':'circuit',circuitbtn:'circuit','mode-book':'stunt-school',crashrescuebtn:'rk-brief',
+   'pick-chain':'mode-brief',companybtn:'production','mode-drive':'circuit',circuitbtn:'circuit','mode-book':'stunt-school',crashrescuebtn:'rk-brief',
    dispatchbtn:'dispatch',carebtn:'circuit','pick-iron':'mode-brief',multiplayerbtn:'party-night','mode-ghost':'party-night',
    'pick-day':'mode-brief','pick-drill':'mode-brief','pick-skill':'mode-brief','hh-open':'ff-hall','mode-tv':'tv-studio'
  };
@@ -41,12 +41,22 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
        const bad=items.filter(e=>{const r=e.getBoundingClientRect();return r.height<39||r.width<39||!e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))||e.scrollWidth>e.clientWidth+1});
        return [items.length,bad.map(b=>b.id||b.textContent),!!document.getElementById('startbtn').getClientRects().length,pick.scrollWidth<=pick.clientWidth+1];
      });
-     assert.deepEqual(layout,[21,[],false,true],width+' '+tab+' '+JSON.stringify(layout));
+     assert.deepEqual(layout,[22,[],false,true],width+' '+tab+' '+JSON.stringify(layout));
      if(width===390){
        const before=await lineup();
        for(const [id,target] of Object.entries(dialogs)){
          await click('#'+id);
          assert.equal(await p.evaluate(()=>document.querySelector('dialog[open]')?.id),target,tab+' '+id);
+         if(id==='pick-chain'){
+           const cards=p.locator('#chain-menu [data-chain]');
+           assert.deepEqual(await cards.evaluateAll(items=>items.map(b=>b.dataset.chain)),
+             ['site','scrapyard','lodge','museum','superstore','studio']);
+           assert.equal(await p.evaluate(()=>document.activeElement.dataset.chain),'site');
+           assert.equal(await cards.evaluateAll(items=>items.every(b=>{
+             const r=b.getBoundingClientRect();
+             return r.height>=39&&b.scrollWidth<=b.clientWidth+1&&b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+           })),true,'every event is reachable');
+         }
          if(id==='pick-iron')assert.equal(await p.locator('#ironbtn').count(),0);
          if(id==='mode-ghost')assert.ok(await p.locator('#pn-paste').isVisible());
          await press('Escape');
@@ -72,12 +82,17 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   ['career',['#pick-day','#dailybtn'],'arcade'],['career',['#dispatchbtn','#dispatch [data-call]'],'safety'],
   ['arcade',['#pick-skill','#skill-start'],'safety'],['safety',['#circuitbtn','#tour-start'],'arcade'],
   ['career',['#carebtn','#risk-start'],'safety'],['arcade',['#pick-drill','#drillbtn'],'safety'],
-  ['safety',['#mode-drive','#od-start'],'arcade']
+  ['safety',['#mode-drive','#od-start'],'arcade'],['career',['#pick-chain','[data-chain=museum]'],'arcade']
  ]){
     await open(tab);for(const sel of path)await click(sel);
     const state=await lineup();console.log(path.join(' '),state);
     assert.equal(state[0],'aim');assert.equal(state[2],false);assert.equal(state[3],mode);assert.ok(state[4]);
+    if(path[0]==='#pick-chain'){
+      assert.equal(state[1],'museum');
+      assert.equal(await p.evaluate(()=>FF.Mutators.suffix()),'+chain');
+    }
     await quit();
+    assert.equal(await p.evaluate(()=>FF.Mutators.has('chain')),false);
  }
  assert.deepEqual(errors,[]);console.log('PASS cross-tab starts and controller safety');
  }finally{await b.close()}
