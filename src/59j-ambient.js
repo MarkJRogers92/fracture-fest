@@ -26,8 +26,8 @@ const Ambient = (() => {
   for (const k of ['leaf', 'hedge', 'leafA', 'leafB', 'leafC']) sway(Look.shaded(MAT[k]));
 
   // ---- particles: falling leaves on the leafy courses, slow dust motes on the concrete ones
-  const KIND = { cruise: 'mote', splash: 'mote', plaza: 'leaf', skatepark: 'leaf', carwash: 'leaf', ramp: 'leaf', 'loading-dock': 'mote', garage: 'mote', mall: 'mote', airport: 'mote', bowling: 'mote', barn: 'mote', trampoline: 'mote', furniture: 'mote' };
-  const LEAF = [0x7a9a3a, 0x9c8a34, 0xb0742e, 0x6b8f36, 0xc29a3c], MOTE = [0xf4ead2, 0xe8dcc0];
+  const KIND = { lodge: 'snow', scrapyard: 'mote', museum: 'mote', cruise: 'mote', splash: 'mote', plaza: 'leaf', skatepark: 'leaf', carwash: 'leaf', ramp: 'leaf', 'loading-dock': 'mote', garage: 'mote', mall: 'mote', airport: 'mote', bowling: 'mote', barn: 'mote', trampoline: 'mote', furniture: 'mote' };
+  const SNOW = [0xe5fcff, 0xffffff], LEAF = [0x7a9a3a, 0x9c8a34, 0xb0742e, 0x6b8f36, 0xc29a3c], MOTE = [0xf4ead2, 0xe8dcc0];
   // masks are drawn white on black: three.js reads an alpha map's green channel
   const mask = draw => { const cv = document.createElement('canvas'); cv.width = cv.height = 32; const c = cv.getContext('2d');
     c.fillStyle = '#000'; c.fillRect(0, 0, 32, 32); c.fillStyle = c.strokeStyle = '#fff'; draw(c); return new THREE.CanvasTexture(cv); };
@@ -49,26 +49,26 @@ const Ambient = (() => {
   // a point inside the camera's view, 3 to 18 m out; leaves that landed come back in at the top of the view
   function spawn(p, top) {
     for (let tries = 0; tries < 4; tries++) {
-      ahead.set(rand(-0.95, 0.95), top && kind === 'leaf' ? rand(0.85, 1.05) : rand(-0.9, 0.95), 0.5).unproject(camera).sub(camera.position).normalize();
+      ahead.set(rand(-0.95, 0.95), top && kind !== 'mote' ? rand(0.85, 1.05) : rand(-0.9, 0.95), 0.5).unproject(camera).sub(camera.position).normalize();
       const d = rand(3, 18);
       p.x = camera.position.x + ahead.x * d; p.y = camera.position.y + ahead.y * d; p.z = camera.position.z + ahead.z * d;
       p.floor = groundAt(p.x, p.z);
       if (p.y > p.floor + 0.4) break;
     }
-    p.y = kind === 'leaf' ? Math.max(p.y, p.floor + 0.4) : clamp(p.y, p.floor + 0.3, p.floor + 3);
+    p.y = kind !== 'mote' ? Math.max(p.y, p.floor + 0.4) : clamp(p.y, p.floor + 0.3, p.floor + 3);
     p.age = 0;
   }
 
   function build(courseId) {
     built = courseId; kind = KIND[courseId] || 'leaf';
-    material.emissive.setHex(kind === 'mote' ? 0x4a4030 : 0x000000);
+    material.emissive.setHex(kind === 'mote' ? 0x4a4030 : kind === 'snow' ? 0x7b91af : 0x000000);
     if (material.alphaMap !== (kind === 'leaf' ? leafMap : moteMap)) { material.alphaMap = kind === 'leaf' ? leafMap : moteMap; material.needsUpdate = true; }
     for (let i = 0; i < N; i++) {
       const p = P[i];
       p.s = kind === 'leaf' ? rand(0.8, 1.2) : rand(0.6, 1.1);
       p.rx = Math.random() * 6.28; p.ry = Math.random() * 6.28;
       spawn(p, false); p.age = 1;
-      const list = kind === 'leaf' ? LEAF : MOTE;
+      const list = kind === 'leaf' ? LEAF : kind === 'snow' ? SNOW : MOTE;
       mesh.setColorAt(i, color.setHex(list[i % list.length]));
     }
     mesh.instanceColor.needsUpdate = true;
@@ -99,8 +99,8 @@ const Ambient = (() => {
     for (const p of P) {
       p.age += dt;
       if (!still) {
-        if (kind === 'leaf') {
-          p.y -= 0.45 * dt;
+        if (kind !== 'mote') {
+          p.y -= (kind === 'snow' ? 1.15 : .45) * dt;
           p.x += (Math.sin(clock * 1.7 + p.ph) * 0.35 + w * 0.8) * dt;
           p.z += Math.cos(clock * 1.3 + p.ph) * 0.25 * dt;
           p.rx += (1.6 + Math.sin(p.ph) * 0.8) * dt; p.ry += 0.9 * dt;

@@ -1,4 +1,4 @@
-// Eight production locations. The ramp, jump cues, displacement scoring and
+// Roadshow production locations. The ramp, jump cues, displacement scoring and
 // prop replay use Roadshow's rules. Each moving set piece is a Rapier body.
 const Locations=(()=>{
   const sets={
@@ -9,7 +9,10 @@ const Locations=(()=>{
     studio:['Movie Studio','One more take','Burst through the breakaway saloon','Set panel','amb_garage',0x693f32,0xffca48,0xbe462d,4.35,.55,.59],
     site:['Construction Site','Overtime','Time the rising platform and scatter the barrels','Site barrel','amb_yard',0x374455,0xffaf16,0xf5631d,4.85,1.72,.32],
     village:['Retirement Community','Early bird','Beat the golf cart across the shuffleboard court','Shuffle puck','amb_skate',0x146457,0xc9f882,0xf18f60,3.9,.3,.38],
-    funeral:['Funeral Home','Last respects','Send the empty casket down the aisle','Flower stand','amb_ramp',0x34254c,0xf0c166,0x9771c6,3.6,.32,.31]
+    funeral:['Funeral Home','Last respects','Send the empty casket down the aisle','Flower stand','amb_ramp',0x34254c,0xf0c166,0x9771c6,3.6,.32,.31],
+    scrapyard:['Copperhead Scrapyard','Metal fatigue','Dodge the magnet and scatter the tires','Spare tire','amb_yard',0x383951,0xffc631,0xe45131,4.18,.53,.39],
+    lodge:['Avalanche Ski Lodge','Last lift','Slip past the snowcat and launch the sleds','Sled','amb_skate',0xafd8ed,0x135198,0xec3944,4.92,.43,.32],
+    museum:['Kepler Science Museum','Chain reaction','Beat the pendulum to the atom exhibit','Atom','mall_amb',0x18234e,0x44ffda,0xd845bd,3.8,.48,.53],
   };
   const signs={
     superstore:['BLACK FRIDAY','DOORS AT SIX   /   NO RETURNS'],
@@ -19,6 +22,9 @@ const Locations=(()=>{
     studio:['STAGE 07','PICTURE UP   /   QUIET ON SET'],
     site:['HARD HAT AREA','DAYS SINCE LAST INCIDENT    00'],
     village:['SUNSET PALMS','SHUFFLEBOARD FINALS   /   DINNER AT FOUR'],
+    scrapyard:['COPPERHEAD','CASH FOR CLUNKERS   /   BY THE POUND'],
+    lodge:['AVALANCHE','SKI PATROL   /   ON A BREAK'],
+    museum:['KEPLER','PLEASE TOUCH   /   GENTLY'],
     funeral:['REST EASY','LATE ARRIVALS WELCOME']
   };
   const goals={
@@ -29,6 +35,9 @@ const Locations=(()=>{
     studio:['Cut and print','Knock down two set panels',2,'The saloon walls are freestanding. Send one into the next row for a second take.'],
     site:['Double time','Move three site barrels',3,'Skim the lift to bounce over the first row. A low jump sends barrels flying.'],
     village:['Clean sweep','Slide three shuffle pucks',3,'Cut across the painted triangle for a chain reaction. The golf cart crosses the near end.'],
+    scrapyard:['Retired','Send three tires flying',3,'Wait for the crane to pass, then clip the bottom tire in the tall center stack.'],
+    lodge:['Sled service','Dislodge three sleds',3,'The red snowcat crosses the run. Aim low to send a sled skidding into the next row.'],
+    museum:['Particle accelerator','Scatter three atoms',3,'Launch as the pendulum swings away. The blue rings shatter when the atoms collide.'],
     funeral:['In lieu of flowers','Topple two flower stands',2,'The casket slides easily. Send it into the flowers or roll into a wreath yourself.']
   };
   const hex=c=>'#'+c.toString(16).padStart(6,'0');
@@ -66,12 +75,25 @@ const Locations=(()=>{
       for(let i=0;i<50;i++)for(const x of [-5.1,4])rect(x,-25+i,1.1,1,i%2?'#ec991d':'#171d2b');
       for(let i=0;i<9;i++)rect(-.08,i*2,.16,1,'#f9f2de');
     }
+    if(id==='scrapyard'||id==='lodge'){
+      for(const s of sides){
+        rect(s*4.3,-28,.15,53,hex(accent));
+        for(let i=0;i<50;i++)rect(3.96*s,i-25,.48,.5,i%2?hex(trim):'#faf6dd');
+        for(const x of [1.24,1.51])rect(x*s,-26,.085,50,'#10204240');
+      }
+    }
+    if(id==='museum'){
+      for(let i=1;i<=5;i++){
+        g.strokeStyle=hex(i%2?trim:accent);g.lineWidth=2;
+        g.beginPath();g.ellipse(w/2,h*44/60,w*i/14,h*i/30,0,0,2*Math.PI);g.stroke();
+      }
+    }
     speckle(g,w,h,15000,['#fffccf21','#13081823'],1,3);
   }
   // Merge colored subparts before handing a movable item to the recorder.
   // A 36-part cart therefore costs one draw and one transform per frame.
   function buildSet(id,{box:B,cyl:C,ring:R,facade,put,tint,paint,accent:A,trim:T,ground:G}){
-    const indoor=['superstore','court','funeral','wedding'].includes(id);
+    const indoor=['superstore','court','funeral','wedding','museum'].includes(id);
     const wall={name:'Boundary',hard:.94}, oak={name:'Wood panel',hard:.79};
     const solid=(x,y,z,w,h,d,c,s=wall)=>{B(x,y,z,w,h,d,c);staticBox(x,y,z,w/2,h/2,d/2,s)};
     const pole=(x,y,z,r,h,c,s=wall)=>{C(x,y,z,r,h,c);staticCyl(x,y,z,h/2,r,s)};
@@ -146,7 +168,124 @@ const Locations=(()=>{
     for(const s of sides)B(0,6.8+s*2.32,27.03,16.7,.17,.16,A,true);
 
 
-    if(id==='superstore'){
+    if(id==='scrapyard'){
+      // The magnet travels along the gantry. Only its steel head can strike
+      // the player. Start it at the exact phase the physics driver uses.
+      const sweep=t=>4.55*Math.sin(1.88*t);
+      for(const s of sides){
+        pole(s*6.6,4,5,.39,8,A);
+        for(let i=0;i<8;i++)C(s*6.6,.45+i,5,.4,.36,dark);
+        for(let j=0;j<6;j++){
+          const z=7.1*j-15;
+          for(let i=0;i<2+j%3;i++){
+            // Pancaked cars with inset glass, bumpers and exposed wheels.
+            const x=s*10.43,y=i*1.42+.51,c=[T,iron,0x498685,A][(j+i)%4];
+            solid(x,y,z,4.92,.91,2.56,c);
+            B(x,y+.666,z,2.99,.47,2.24,dark);
+            B(x,y+.91,z,3.28,.1,2.42,c);
+            B(x,y+.65,z,.18,.57,2.39,c);
+            for(const k of sides){
+              B(x+k*2.42,y-.18,z,.22,.22,2.68,iron);
+              R(x+k*1.61,y-.14,z-1.28,.32,.144,dark);
+            }
+          }
+        }
+      }
+      for(const y of [7.72,8.55])B(0,y,5,14.1,.29,.85,A);
+      for(let i=-6;i<=6;i++)B(i,8.15,5,.18,1.28,.3,T,false,i%2?.87:-.87);
+      body(sweep(0),1.31,5,'Crane magnet',200,round(1.24,1.08),(b,c)=>{
+        c(0,0,0,1.24,1.08,dark);
+        c(0,.06,0,1.26,.53,T);c(0,.31,0,1.27,.08,A);
+        c(0,3.45,0,.078,5.88,iron);b(0,6.43,0,1.62,.82,1.19,dark);
+        for(const s of sides)b(s*.54,6.43,0,.19,.83,1.21,A);
+      },{drive:(b,t)=>b.setNextKinematicTranslation({x:sweep(t),y:1.31,z:5}),hard:1});
+      for(const z of [9,14])for(let i=-1;i<=1;i++)for(let j=0;j<(i?2:3);j++){
+        body(i*1.78,.32+j*.63,z,target,6,round(.81,.61),(b,c,add)=>{
+          add(new THREE.TorusGeometry(.54,.29,8,20).rotateX(Math.PI/2),0x222337);
+          c(0,0,0,.35,.42,iron);c(0,0,0,.17,.49,dark);
+          for(const s of sides)add(new THREE.TorusGeometry(.59,.032,5,18).rotateX(Math.PI/2).translate(0,s*.272,0),i?cream:A);
+        },{prize:true,rest:.61,bouncy:true});
+        lid('hubcap',12,.67,.06,.67,0xb5d8e1,()=>new THREE.CylinderGeometry(.27,.34,.06,16).translate(0,.25,0));
+      }
+    }else if(id==='lodge'){
+      const snow=0xf6fcff;
+      for(const s of sides){
+        for(let j=0;j<7;j++){
+          const x=s*(9+j%2*2.6),z=j*6-21;
+          pole(x,1.5,z,.35,3,walnut);
+          for(let i=0;i<3;i++){
+            const y=2.4+i*1.46,r=2.27-.43*i;
+            C(x,y,z,r,3.8,0x185253,.01);C(x,y+.53,z,r*.81,3.11,snow,.01);
+          }
+        }
+        // Chalet walls, a snow-covered gable and warm windows.
+        solid(s*9.58,2.9,22,7.4,5.8,5.8,walnut,oak);
+        for(let i=0;i<10;i++)B(s*9.58,i*.56+.34,19.09,7.55,.16,.2,0x985638);
+        for(const k of sides){
+          const x=s*9.58+k*1.92;
+          B(x,6.97,22,5.38,.58,7.76,snow,false,-k*.59);
+          B(x,6.57,22,5.38,.26,7.76,walnut,false,-k*.59);
+          B(x,3.25,18.91,2.3,2.32,.12,0xffb449,true);
+          B(x,3.25,18.8,.14,2.37,.14,walnut);B(x,3.25,18.8,2.32,.14,.14,walnut);
+        }
+        for(let i=0;i<5;i++){
+          const x=s*4.64,z=i*5-2;
+          pole(x,1,z,.059,2,T);B(x-s*.47,1.57,z,.99,.69,.06,i%2?T:A);
+          B(x-s*.47,1.57,z,.97,.111,.07,snow);
+        }
+      }
+      const patrol=t=>4.52*Math.sin(1.47*t);
+      body(0,.81,5.35,'Snowcat',180,cube(3.54,1.58,2.19),(b,c)=>{
+        b(0,-.38,0,3.52,.77,2.19,dark);b(0,.04,0,3.35,.46,2.14,T);
+        b(-.25,.5,0,1.62,.55,1.94,0x204466);b(-.25,.8,0,1.86,.13,2.06,snow);
+        c(-.25,.98,0,.15,.28,gold);
+        for(const s of sides)for(let j=-2;j<=2;j++)c(j*.68,-.37,s*1.1,.28,.08,iron,.28,Math.PI/2);
+      },{drive:(b,t)=>b.setNextKinematicTranslation({x:patrol(t),y:.81,z:5.35}),hard:.86});
+      // Low-friction toboggans funnel into a second line of parked sleds.
+      for(let j=0;j<3;j++)for(let i=-1;i<=1;i++){
+        body(i*1.61+(j%2?.66:0),.48,9+j*4,target,5,cube(1.31,.94,2.37),b=>{
+          for(const s of sides){
+            b(.52*s,-.39,0,.14,.16,2.37,iron);b(.52*s,-.19,0,.11,.33,1.86,T);
+            b(.54*s,.24,.93,.12,.48,.12,walnut);
+          }
+          for(let n=-3;n<=3;n++)b(0,.01,n*.306,1.32,.15,.27,n%2?0xbb6537:gold);
+          b(0,.37,.93,1.31,.22,.14,T);
+        },{prize:true,slick:true,friction:.047});
+        lid('snow',8,1.08,.32,1.5,snow,()=>new THREE.BoxGeometry(1.08,.32,1.5).translate(0,.24,0));
+      }
+    }else if(id==='museum'){
+      for(const s of sides){
+        for(let j=0;j<4;j++){
+          const z=10*j-9,x=9.7*s;
+          solid(x,.53,z,4.75,1.06,4.75,dark);C(x,1.1,z,2.27,.15,A);
+          if(j%2){
+            C(x,3.57,z,1.04,4.7,cream);C(x,6.86,z,1.04,1.88,T,.06);
+            R(x,4.65,z-1.02,.42,.12,dark);
+            for(const k of sides)B(x+k*1.06,2.17,z,.53,2.47,1,T,false,k*.34);
+          }else{
+            bulb(x,4.3,z,1.8,j?T:gold);
+            put(new THREE.TorusGeometry(2.68,.16,8,36).rotateX(1.24).rotateZ(s*.53).translate(x,4.3,z),A,true);
+          }
+        }
+        for(let j=0;j<29;j++)bulb(12.58*s,5+5.95*Math.abs(Math.sin(j*13)),j*1.84-26,.063+j%3*.03,cream,true);
+      }
+      // Rotate the entire arm about the ceiling pivot. The offset ball and
+      // the visual bob trace the same arc in the physics world and on film.
+      const angle=t=>.81*Math.sin(t*1.98);
+      B(0,10.2,5,26,.39,.43,A,true);
+      body(0,10,5,'Pendulum',180,()=>RAPIER.ColliderDesc.ball(1.16).setTranslation(0,-8.59,0),(b,c,add)=>{
+        c(0,-4.25,0,.069,8.5,cream);add(new THREE.IcosahedronGeometry(1.16,2).translate(0,-8.59,0),gold);
+        add(new THREE.TorusGeometry(1.15,.066,6,20).rotateX(Math.PI/2).translate(0,-8.59,0),T);
+      },{drive:(b,t)=>{const a=angle(t)/2;b.setNextKinematicRotation({x:0,y:0,z:Math.sin(a),w:Math.cos(a)})},rest:.68,bouncy:true});
+      for(let j=0;j<3;j++)for(let i=-2;i<=2;i++){
+        const color=[T,A,gold][(i+j+3)%3];
+        body(i*1.54,.738,9+j*3.5+Math.abs(i)*.75,target,4,()=>RAPIER.ColliderDesc.ball(.73),(b,c,add)=>{
+          add(new THREE.IcosahedronGeometry(.696,2),color);
+          add(new THREE.TorusGeometry(.69,.047,6,24).rotateX(.69),cream);
+        },{prize:true,bouncy:true,rest:.78});
+        lid('atoms',8,1.41,.08,1.41,0x86fcff,()=>new THREE.TorusGeometry(.7,.043,6,24).rotateY(.93));
+      }
+    }else if(id==='superstore'){
       // Two independently timed lines of carts. Their movements are recorded
       // as rigid transforms, so scrubbing a replay never restarts the rush.
       for(const s of sides){
@@ -417,6 +556,15 @@ const Locations=(()=>{
       for(const s of sides)pole(-7+s,8.97,20,.12,17.94,A);
       B(.2,17.4,21,24,.96,2.25,A);B(-10.3,16.4,21,4,1.28,2.31,iron);
       B(-5.25,15.87,21,2.42,2.17,2.41,dark);B(-5.25,16.04,19.75,1.89,1.53,.12,0x6e9ead);
+      for(const s of sides){
+        body(s*1.72,.56,18.1,'Site barricade',7,cube(3.25,1.1,.43),b=>{
+          b(0,0,0,3.25,1.1,.43,T);
+          for(let i=-3;i<=3;i++)b(i*.46,.11,-.221,.23,.41,.029,cream);
+          b(0,-.46,0,3.27,.17,.49,dark);
+        });
+        PROPS.at(-1).mesh.name='gate-cover';
+        PROPS.at(-1).fragile={kind:'gate',w:3.25,h:1.1,d:.43,color:T};
+      }
       // Swing a suspended girder under the jib. Keep the cable attachment
       // at the pivot by rotating the translation as well as the mesh.
       const cable=15.48;
@@ -522,7 +670,7 @@ const Locations=(()=>{
     cruise:(x,z)=>Math.abs(x)<=5.6&&z>=-1.8&&z<=20.9 ? .82+x*Math.tan(rock(time())) : Math.abs(x)<4.74&&z>=21&&z<23.25 ? .42 : 0,
     site:(x,z)=>Math.abs(x)<=2.76&&Math.abs(z-6.4)<=1.795 ? .68+liftY(time()):0
   };
-  const crowd={superstore:[6.2,7.1],wedding:[6.16,6.94],studio:[],cruise:[6.2,6.96],village:[],funeral:[],court:[],site:[6.15,6.95]};
+  const crowd={scrapyard:[],lodge:[7,7.65],museum:[6.15,6.95],superstore:[6.2,7.1],wedding:[6.16,6.94],studio:[],cruise:[6.2,6.96],village:[],funeral:[],court:[],site:[6.15,6.95]};
   for(const [id,data] of Object.entries(sets)){
     Roadshow.register(id,data,{
       floor:(g,w,h,...colors)=>floor(id,g,w,h,...colors),

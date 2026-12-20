@@ -15,7 +15,8 @@ const origin = require('./game-origin.cjs');
     });
     await page.goto(await origin()+'?nointro&balanceSeed=spills',{timeout:150000});
     await page.waitForFunction(()=>window.FF&&!FF.G.splash,null,{timeout:150000});
-    for(const [id,kind] of [['superstore','screen'],['court','files'],['site','hardware']]){
+    for(const [id,kind] of [['superstore','screen'],['court','files'],['site','hardware'],
+      ['scrapyard','hubcap'],['lodge','snow'],['museum','atoms'],['furniture','books'],['splash','bands'],['site','gate']]){
       const out=await page.evaluate(({id,kind})=>{
         FF.manualFrames=true;
         const step=t=>FF.advance(t,60,false);

@@ -13,7 +13,7 @@ const html = process.env.FF_TEST_HTML || path.resolve(__dirname, '../../index.ht
 const COURSES = ['plaza', 'skatepark', 'garage', 'carwash', 'ramp', 'loading-dock', 'mall', 'airport', 'bowling', 'barn'];
 // A successful spring or foam landing need not cause a fracture. Exercise the
 // actual first landing and keep the X-ray requirement on the ten original courses.
-const EXPANSION = ['trampoline', 'furniture', 'splash', 'midway', 'putt', 'royal', 'cinema', 'picnic', 'superstore', 'court', 'cruise', 'wedding', 'studio', 'site', 'village', 'funeral'];
+const EXPANSION = ['trampoline', 'furniture', 'splash', 'midway', 'putt', 'royal', 'cinema', 'picnic', 'superstore', 'court', 'cruise', 'wedding', 'studio', 'site', 'village', 'funeral','scrapyard','lodge','museum'];
 const ALL = [...COURSES,...EXPANSION];
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.FF_CHROMIUM_PATH || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });

@@ -49,7 +49,7 @@ export function parseDare(code,chairs,courses,modIds,slotCount,propCount=4){
     const [kind,c,ride,mods,dress,theme,goal]=p;
     if(!Number.isSafeInteger(goal)||goal<1||goal>1e10)return null;
     if(kind==='tour'){
-      if(typeof c!=='string'||!/^[A-Z0-9]{1,12}$/.test(c)||!Array.isArray(ride)||ride.length>4||ride.some(x=>!['chiro','lastCall','hazard','overtime'].includes(x))||new Set(ride).size!==ride.length||![1,2,3,4].includes(mods)||!Number.isInteger(dress)||dress<1||dress>999||theme!==0)return null;
+      if(typeof c!=='string'||!/^[A-Z0-9]{1,12}$/.test(c)||!Array.isArray(ride)||ride.length>4||ride.some(x=>!['chiro','lastCall','hazard','overtime'].includes(x))||new Set(ride).size!==ride.length||![1,2,3,4,5].includes(mods)||!Number.isInteger(dress)||dress<1||dress>999||theme!==0)return null;
       return {kind,seed:c,unlocks:ride,rules:mods,leg:dress,goal};
     }
     if(!['score','bill'].includes(kind)||!courses.includes(c)||!chairs.includes(ride)||(c==='ramp'&&ride!=='wheelchair')||![1,0].includes(theme))return null;

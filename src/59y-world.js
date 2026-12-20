@@ -45,6 +45,9 @@ const PressClub=(()=>{
     studio:['WRONG','BODY DOUBLE'],
     site:['HARD HAT','SOFT SKULL'],
     village:['EARLY BIRD','LATE BRAKES'],
+    scrapyard:['TRADE IN','ANY CONDITION'],
+    lodge:['LAST LIFT','WAS YESTERDAY'],
+    museum:['DO TRY','THIS AT HOME'],
     funeral:['PLEASE WAIT','YOUR TURN']
   };
   function notice(id,v,d){

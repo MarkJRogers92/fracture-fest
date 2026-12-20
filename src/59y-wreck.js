@@ -30,7 +30,7 @@ const Wreck=(()=>{
   }
   function arm(){
     const id=venue();
-    const drive=Circuit.overdrive&&RUN.odKit?.rules===4;
+    const drive=Circuit.overdrive&&RUN.odKit?.rules>=4;
     const free=RUN.aftertouch&&!Circuit.active&&!Party.active&&!Studio.active&&!DoubleTake.dedicated;
     if((free||drive||active()) && (leadSets[id]||otherSets[id])){
       RUN.reaction={id,mask:0,points:0,advanced:false};

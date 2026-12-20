@@ -7,7 +7,8 @@ test('A challenge shares settings and targets, with no extra data',()=>{
   assert.deepEqual(parse(encodeDare(fields)),{kind:'bill',c:'plaza',ride:'cart',mods:['rocket'],dress:[0,3,1],theme:1,goal:17200});
   assert.equal(parse(encodeDare(['tour','ABC9',['chiro'],2,5,0,12000])).seed,'ABC9');
   assert.equal(parse(encodeDare(['tour','LIFTOFF',[],4,5,0,12000])).rules,4);
-  assert.equal(parse(encodeDare(['tour','LIFTOFF',[],5,5,0,12000])),null);
+  assert.equal(parse(encodeDare(['tour','LIFTOFF',[],5,5,0,12000])).rules,5);
+  assert.equal(parse(encodeDare(['tour','LIFTOFF',[],6,5,0,12000])),null);
 });
 test('Unrecognized courses, inputs, prices and unsafe seeds are rejected',()=>{
  const fields=['score','plaza','cart',[],[0,0,1],0,123];

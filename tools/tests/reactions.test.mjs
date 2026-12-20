@@ -5,7 +5,7 @@ import {features, otherSets, stages, progress, result} from '../../src/modules/r
 test('All venues have three distinct stamps, including the four three-take sets',()=>{
   assert.equal(Object.keys(features).length,4);
   const ids=Object.keys(progress());
-  assert.equal(ids.length,26);
+  assert.equal(ids.length,29);
   for(const id of ids){
     const entry=features[id]||otherSets[id];
     assert.equal(new Set(entry.slice(0,3)).size,3);

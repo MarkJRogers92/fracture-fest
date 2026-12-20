@@ -21,7 +21,7 @@ const path=require('node:path');
   };
   const click=async s=>p.locator(s).click({timeout:15000});
   await snap('title');
-  assert.equal(await p.locator('button[data-course] svg.venue').count(),26);
+  assert.equal(await p.locator('button[data-course] svg.venue').count(),29);
   await click('#more-modes');await snap('shows');
   for(const [id,api] of [['companybtn','Studio'],['multiplayerbtn','Party']]){
     await click('#'+id);
@@ -41,7 +41,7 @@ const path=require('node:path');
   await click('[data-mode="arcade"]');await click('#more-modes');await snap('phone-modes');
   await click('#mode-drawer .drawer-back');await click('#venue-change');await snap('venues');
   await click('#venue-jump');await snap('new-venues');
-  assert.equal(await p.evaluate(()=>document.activeElement.dataset.course),'superstore');
+  assert.equal(await p.evaluate(()=>document.activeElement.dataset.course),'scrapyard');
   await click('[data-course="wedding"]');await snap('wedding');
   await click('#startbtn');
   const sizes=await p.evaluate(()=>{
@@ -61,6 +61,6 @@ const path=require('node:path');
   await Promise.all([p.waitForEvent('domcontentloaded',{timeout:120000}),p.evaluate(()=>{document.getElementById('save-replace').click()})]);
   await p.waitForFunction(()=>window.FF&&!FF.G.splash,null,{timeout:150000});
   assert.equal(await p.evaluate(()=>localStorage.getItem('ff-probe')),'old');
-  assert.deepEqual(errors,[]);console.log('PASS 26 venues, artwork, launchers, adaptive quality and import recovery');
+  assert.deepEqual(errors,[]);console.log('PASS 29 venues, artwork, launchers, adaptive quality and import recovery');
  }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

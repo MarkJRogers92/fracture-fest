@@ -46,9 +46,10 @@ const Lighting = (() => {
     superstore: [0xedffff,0x9dceff,0x618aa9],
     court:      [0xffe9c8,0xcedaff,0xa9633d],
     wedding:    [0xffc67b,0xffdfd9,0xa64c87],
+    museum:     [0xdcf8ff,0x9db6ff,0x874bb6],
     funeral:    [0xffcfab,0xb4b7fc,0x86517c],
   };
-  Object.assign(AUTO,{site:'golden',studio:'sunset',village:'golden',funeral:'sunset',wedding:'golden'});
+  Object.assign(AUTO,{scrapyard:'golden',lodge:'day',museum:'day',site:'golden',studio:'sunset',village:'golden',funeral:'sunset',wedding:'golden'});
   const NAMES = { day: 'Midday', golden: 'Golden hour', sunset: 'Sunset', dusk: 'Dusk' };
   const CYCLE = ['day', 'golden', 'sunset', 'dusk'];
   const HEX = ['sun', 'hemiSky', 'hemiGround', 'top', 'mid', 'fog', 'fogSun', 'ground'];
@@ -147,6 +148,7 @@ vec3 ffFogTint( vec3 fogC ) {
   const ACCENTS = {
     bowling:    [0xff2f9e, [-6, 4.2, 6], 1.7, 0x35e8ff, [6, 4.2, 12], 1.7],
     trampoline: [0x3beeff, [-6, 5.2, 6], 1.6, 0xbb5cff, [6, 5.2, 12], 1.6],
+    museum:     [0x4cfaff, [-5, 4.2, 6], 1.6, 0xff57da, [5, 4.2, 12], 1.6],
     funeral:    [0xffb55c, [0, 4.8, 3], 1.4, 0x9b6eff, [5, 4.4, 12], 1.3],
     royal:      [0xffcb57, [-5, 4.5, 6], 1.6, 0xff4568, [5, 4.5, 13], 1.5],
     cinema:     [0xffbd4d, [0, 5.0, 2], 1.4, 0xd83258, [0, 4.8, 15], 1.3],

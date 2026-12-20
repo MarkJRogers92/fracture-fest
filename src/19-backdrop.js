@@ -7,11 +7,14 @@ const Backdrop = (() => {
   let seaStart = 0;
   function sea(t) { seaTime.value = settings.motion ? 0 : t; }
   const PALETTES = {
+    alpine: { low: 0xe2f4ff, hill: 0xbcd7ea, hill2: 0xd4e7f0, forest: 0x204551, rock: 0x627994, snow: 0xf9feff, snowLine: 46, trees: true },
     green: { low: 0x557a35, hill: 0x4a6e2e, hill2: 0x6f8c3e, forest: 0x2e4a24, rock: 0x5f646c, snow: 0xe9eef4, snowLine: 108, trees: true },
     urban: { low: 0x6b7445, hill: 0x5b6a3a, hill2: 0x7f8250, forest: 0x34492a, rock: 0x6a6764, snow: 0xe6ebf1, snowLine: 120, trees: true },
     desert: { low: 0xb89366, hill: 0xae7e50, hill2: 0xc49c6a, forest: 0x77703f, rock: 0x94593e, snow: 0, snowLine: 1e9, trees: false, mesa: true },
   };
   const CONFIG = {
+    lodge: { palette: 'alpine', hills: 36, mtn: 205, mtnR: [215, 350] },
+    scrapyard: { palette: 'desert', hills: 11, mtn: 118 },
     plaza: { palette: 'green', hills: 7, mtn: 95, mtnR: [340, 450] },
     'loading-dock': { palette: 'urban', hills: 16, mtn: 120, city: { a: Math.PI / 2, spread: 0.9, r: [190, 260], n: 36, h: [14, 55] } },
     skatepark: { palette: 'green', hills: 22, mtn: 140, city: { a: Math.PI / 2 + 0.55, spread: 0.4, r: [220, 280], n: 18, h: [12, 45] } },

@@ -15,7 +15,7 @@ const {pathToFileURL}=require('node:url');
  await p.goto(pathToFileURL(path.resolve(__dirname,'../../index.html')).href+'?nointro&balanceSeed=trip',{timeout:100000});
  await p.waitForFunction(()=>window.FF&&!FF.G.splash,null,{timeout:75000});
  await p.evaluate(()=>{FF.manualFrames=true;FF.advance(.25,60,false)});
- const ids=['superstore','court','cruise','wedding','studio','site','village','funeral'];
+ const ids=['superstore','court','cruise','wedding','studio','site','village','funeral','scrapyard','lodge','museum'];
  for (const id of ids){
   const state=await p.evaluate(([id,render])=>{
     const c=x=>document.querySelector(x).click(),step=t=>FF.advance(t,60,false);
@@ -59,7 +59,9 @@ const {pathToFileURL}=require('node:url');
       FF.Replay.close();c('#coursesbtn');
     }
     return data;
-  });console.log(id,JSON.stringify(r));assert.equal(r.state,'report');assert.equal(r.huck,true,id+' missed the lip');assert.equal(r.replay,true);assert.ok(r.finite&&r.rewind&&r.changed,'3D replay failed for '+id);assert.ok(Number.isFinite(r.score));assert.equal(r.points,[...Array(r.prizes)].reduce((s,_,i)=>s+400+Math.min(5,i+1)*100,0));
+  });
+  if(['scrapyard','lodge','museum'].includes(id))assert.ok(r.prizes>=3,id+' should reach its course goal with a well-timed launch');
+  console.log(id,JSON.stringify(r));assert.equal(r.state,'report');assert.equal(r.huck,true,id+' missed the lip');assert.equal(r.replay,true);assert.ok(r.finite&&r.rewind&&r.changed,'3D replay failed for '+id);assert.ok(Number.isFinite(r.score));assert.equal(r.points,[...Array(r.prizes)].reduce((s,_,i)=>s+400+Math.min(5,i+1)*100,0));
  }
  assert.deepEqual(errors,[]);console.log('PASS production locations');
  }finally{await browser.close()}

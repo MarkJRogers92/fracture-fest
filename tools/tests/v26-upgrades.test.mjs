@@ -112,6 +112,7 @@ test('Daily Shift calibrates new BASE_TARGETs from 2026-12-15 while preserving o
       plaza: { name: 'Plaza' }, 'loading-dock': { name: 'Dock' }, skatepark: { name: 'Park' },
       garage: { name: 'Garage' }, carwash: { name: 'Wash' }, mall: { name: 'Mall' },
       airport: { name: 'Airport' }, royal: { name: 'Casino', trip: true }, funeral: { name: 'Funeral', trip: true },
+      scrapyard:{trip:true}, lodge:{trip:true}, museum:{trip:true},
       ramp: { name: 'Ramp', ride: 'wheelchair' }, bowling: { name: 'Bowling' },
     },
     Mutators: { ORDER: ['moon', 'glass'], LIST: { moon: { name: 'Moon', detail: 'Low g' }, glass: { name: 'Glass', detail: 'Hard hits' } } },
@@ -129,6 +130,14 @@ test('Daily Shift calibrates new BASE_TARGETs from 2026-12-15 while preserving o
     assert.equal(day.course,course,date);
     assert.equal(day.target,target,date);
   }
+  const rotation = new Set();
+  for(let i=0;i<160;i++){
+    const date=new Date(Date.UTC(2026,11,21+i)).toISOString().slice(0,10);
+    const plan=Daily.plan(date);
+    assert.ok(plan.target>0);
+    rotation.add(plan.course);
+  }
+  for(const id of ['scrapyard','lodge','museum'])assert.ok(rotation.has(id),id);
 });
 
 test('Overdrive bossFx is deterministic without altering perk or legendary counts', () => {

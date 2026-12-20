@@ -278,6 +278,7 @@ const Parks = (() => {
     const palette=[0x62aaa5,sun,rust,cream,0x4570af,0x5f3450];
     // Four upright cabinets. Each is taller than the gap to the next.
     // A book set balanced on top falls separately and is scored separately.
+    const volumes=[];
     const pieces=[block(0,0,.203,2.62,2.6,.065,0xad6a3e)];
     for(const s of [-1,1])pieces.push(block(s*1.35,0,0,.1,2.64,.51,pine));
     for(let row=0;row<=4;row++){
@@ -286,15 +287,19 @@ const Parks = (() => {
       if(row===4)break;
       for(let j=0;j<8;j++){
         const x=(j-3.5)*.316, height=.37+.055*((row+j)%3);
-        pieces.push(block(x,y+.05+height/2,-.028,.293,height,.388,palette[(j+row*2)%6]));
-        pieces.push(block(x,y+.151,-.232,.261,.044,.03,0xffefd3));
+        (row===2?volumes:pieces).push(block(x,y+.05+height/2,-.028,.293,height,.388,palette[(j+row*2)%6]));
+        (row===2?volumes:pieces).push(block(x,y+.151,-.232,.261,.044,.03,0xffefd3));
       }
     }
-    const cabinet=mergeGeometries(pieces);
+    const cabinet=mergeGeometries(pieces),shelf=mergeGeometries(volumes);
     const books=mergeGeometries([0,1,2].map(i=>block(0,(i-1)*.134,0,.79,.131,.391,palette[2*i])));
     for(let i=0;i<4;i++){
       const z=6.95+2.21*i;
-      prop('Bookcase',i,0,1.322,z,cabinet,[body(2.8,2.64,.51,13,0,0,.87)],frame);
+      const cabinetProp=prop('Bookcase',i,0,1.322,z,cabinet,[body(2.8,2.64,.51,13,0,0,.87)],frame);
+      const mesh=new THREE.Mesh(shelf,finish);
+      mesh.name='books-cover';
+      cabinetProp.mesh.add(mesh);
+      cabinetProp.spill={kind:'books',mesh,threshold:16,w:2.6,h:.48,d:.39,color:cream,palette};
       prop('Book set',i,i%2?-.72:.72,2.849,z,books,[body(.79,.4,.391,1.8)],paper);
     }
     const pillow=mergeGeometries([

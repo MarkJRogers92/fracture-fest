@@ -30,6 +30,9 @@ export const otherSets = {
   studio:['Action','Print it','Final cut','set panel','roll'],
   site:['Hard hat','Overtime','Zero days','barrel','pose'],
   village:['Early bird','Lights out','Bingo riot','shuffle puck','rebound'],
+  scrapyard:['Spare parts','Tread lightly','Salvage title','spare tire','rebound'],
+  lodge:['Snow day','Lift ticket','Black diamond','sled','flip'],
+  museum:['Lab partner','Split the atom','Peer review','atom','pose'],
   funeral:['Late arrival','Double booking','Family discount','flower stand','roll']
 };
 export const stages = ['Break the striped wall','Tip the tall shelf','Ride the fallen shelf'];

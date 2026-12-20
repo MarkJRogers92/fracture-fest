@@ -107,6 +107,9 @@ const wire={
   studio:'Saloon scene wraps early after wall goes off script',
   site:'Construction crew begins rebuilding construction site',
   village:'Shuffleboard finals postponed until further notice',
+  scrapyard:'Scrap dealer makes a mint selling slightly used rims',
+  lodge:'Local skier takes the chairlift down for once',
+  museum:'Field trip proves gravity still works',
   funeral:'Procession moves ahead of schedule'
 };
 export function headline(run,visits){

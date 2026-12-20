@@ -396,6 +396,8 @@ const Overdrive=(()=>{
     const recent=t.stops.slice(-6).map(s=>s[0]);
     const expanded=t.rules>=3?[...venues,'furniture','trampoline','splash','midway','putt','royal','cinema','picnic',
       'superstore','court','cruise','wedding','studio','site','village','funeral']:venues;
+    // Keep the exact candidate order for shared and saved rules 1–4 tours.
+    if(t.rules>=5)expanded.push('scrapyard','lodge','museum');
     const left=expanded.filter(id=>!recent.includes(id)&&id!==place);
     const random=seededRandom(t.key+':road:'+n+':'+t.route.join(''));
     const pick=arr=>arr.splice(Math.floor(random()*arr.length),1)[0];
@@ -420,14 +422,14 @@ const Overdrive=(()=>{
   function hasSave(){try{return !!localStorage.getItem(SAVE)}catch{return false}}
   function clearResume(){try{localStorage.removeItem(SAVE)}catch{}}
   let serial=0;
-  function makeTrip(seed,unlocked,rules=4){
+  function makeTrip(seed,unlocked,rules=5){
     return {kind:'overdrive',ride:'cart',name:'Overdrive',seed,rules,boughtAt:{},airSeconds:0,key:'od:'+seed,lives:3,cash:0,total:0,stars:0,hard:0,perks:[],
       unlocked,stops:[['plaza','odAir',2500,0,5]],hits:[],route:[0],result:null,saved:false,actions:[]};
   }
   function shared(seed,unlocked,rules=2){
     // Shared runs use the sender's initial shop unlocks only. Their inventory,
     // wallet, checkpoints and unlock records never become part of this save.
-    if(typeof seed!=='string'||!/^[A-Z0-9]{1,12}$/.test(seed)||![1,2,3,4].includes(rules)||
+    if(typeof seed!=='string'||!/^[A-Z0-9]{1,12}$/.test(seed)||![1,2,3,4,5].includes(rules)||
       !Array.isArray(unlocked)||unlocked.length>Object.keys(unlocks).length||
       new Set(unlocked).size!==unlocked.length||unlocked.some(id=>!Object.keys(unlocks).includes(id)))
       return {ok:false,error:'This Overdrive link is invalid. Ask for a new link.'};
@@ -454,7 +456,7 @@ const Overdrive=(()=>{
   function resume(){
     try{
       const {seed,unlocked,actions,rules=1}=JSON.parse(localStorage.getItem(SAVE));
-      if(![1,2,3,4].includes(rules))return null;
+      if(![1,2,3,4,5].includes(rules))return null;
       if(typeof seed!=='string'||!/^[A-Z0-9]{1,12}$/.test(seed)||
         !Array.isArray(unlocked)||!unlocked.every(id=>Object.keys(unlocks).includes(id))||
         !Array.isArray(actions)||actions.length>50000)return null;

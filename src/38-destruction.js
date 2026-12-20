@@ -194,6 +194,24 @@ const Destruction = (() => {
     } else if (kind === 'files') {
       add(0,.25,0,w,h,d,color);
       for(let i=0;i<11;i++) add(range(-.35,.35),.25,range(-.25,.25),.23,.006,.30,i%4?0xfff5d5:0xffb548,'sheet',.022*i);
+    } else if (kind === 'books') {
+      for(let i=0;i<8;i++){
+        const x=(i-3.5)*.316, delay=Math.abs(x-local.x)*.038;
+        add(x,.28,-.028,.39,.29,.41,spec.palette[(i+4)%6],'block',delay,1);
+        add(x,.31,-.21,.26,.004,.32,color,'sheet',delay+.05);
+      }
+    } else if (kind === 'bands') {
+      for(let i=0;i<8;i++)add(.64*Math.sin(i*Math.PI/4),.11,.64*Math.cos(i*Math.PI/4),.24,.03,.39,i%2?0x8befff:color,'cloth',i*.012);
+    } else if (kind === 'hubcap') {
+      add(0,.25,0,w,h,d,color,'round');
+      for(let i=0;i<5;i++)add(.2*Math.sin(i*1.257),.25,.2*Math.cos(i*1.257),.09,.075,.09,0x51566a,'round',.013*i);
+    } else if (kind === 'snow') {
+      for(let i=0;i<14;i++)add(range(-.45,.45),.23,range(-.68,.68),.23,.13,.23,i%3?color:0xb5edff,'round',i*.011);
+    } else if (kind === 'atoms') {
+      for(let i=0;i<12;i++){
+        const x=.7*Math.cos(i*Math.PI/6);
+        add(.598*x,.7*Math.sin(i*Math.PI/6),-.802*x,.23,.068,.085,color,'block',.009*i);
+      }
     } else if (kind === 'hardware') {
       add(0,.655,0,w,h,d,color,'round');
       for(let i=0;i<8;i++) add(range(-.32,.32),.64,range(-.32,.32),.11,.06,.11,i%2?0x445064:0xe6e8de,'round',.02*i);

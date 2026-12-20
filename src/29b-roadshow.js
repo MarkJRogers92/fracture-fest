@@ -54,7 +54,7 @@ const Roadshow=(()=>{
       }
       speckle(g,w,h,17000,['#ffffe128','#11061832'],1,3);
     });
-    const floorRough = (id==='splash'||id==='cruise') ? PBR.wetSheen : (id==='royal'||id==='cinema'||id==='funeral'||id==='court'||id==='wedding') ? PBR.polishedTile : null;
+    const floorRough = (id==='splash'||id==='cruise') ? PBR.wetSheen : (id==='museum'||id==='royal'||id==='cinema'||id==='funeral'||id==='court'||id==='wedding') ? PBR.polishedTile : null;
     addStatic(xf(new THREE.PlaneGeometry(28,60),0,0,-2,-Math.PI/2),std(0xffffff,floorRough?0.78:0.69,0,{map:floorMap, ...(floorRough?{roughnessMap:floorRough,bumpMap:floorRough,bumpScale:0.014,envMapIntensity:0.92}:{})}),{cast:false});
     staticBox(0,-.3,-2,14,.3,30,turf);
     parkSurface(-3.5,3.5,-30,-3,4,81,(_,z)=>height(z),std(0xffffff,.64,.04,{map:makeTex(512,2048,(g,w,h)=>{
@@ -115,6 +115,16 @@ const Roadshow=(()=>{
       const d=()=>round?(golf?RAPIER.ColliderDesc.ball(r):RAPIER.ColliderDesc.cylinder(.23,.86)):casino?RAPIER.ColliderDesc.cylinder(.4,.55):RAPIER.ColliderDesc.cuboid(.46,.4,.39);
       addProp(g,V3(x,y+.01,z),0,[{d,m:golf?6:3,friction:.43,rest:round?.63:.18}],propSurf);
       PROPS.at(-1).prize=true;
+      if(id==='splash'&&round){
+        const mesh=new THREE.Group();
+        for(let i=0;i<4;i++){
+          const band=new THREE.TorusGeometry(.64,.244,8,5,.54).rotateZ(i*Math.PI/2-.27).rotateX(Math.PI/2);
+          mesh.add(new THREE.Mesh(band,std(ivory)));
+        }
+        mesh.name='bands-cover';
+        g.add(mesh);
+        PROPS.at(-1).spill={kind:'bands',mesh,threshold:6,w:1.74,h:.46,d:1.74,color:ivory};
+      }
       if(id==='midway'&&!round) PROPS.at(-1).fragile={kind:'carton',w:.92,h:.8,d:.78,color:c};
     }
     function mover(x,y,z,w,h,d,kind){

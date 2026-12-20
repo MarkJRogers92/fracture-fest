@@ -34,7 +34,7 @@ test('1.81 checkpoint replays the original shops, purchases and amounts',()=>{
   assert.deepEqual(clone(t.hand.shop.map(k=>k.id)),['laugh','scrap','showtime']);
   assert.ok(od.choose(t,0));od.finish(t,clear,1000);
   assert.equal(od.resume().rules,1);
-  assert.equal(od.begin('new').rules,4);
+  assert.equal(od.begin('new').rules,5);
 });
 test('Deck has 104 permanent tour perks, 48 legendary pairs and working evolutions',()=>{
   const {od}=game();
@@ -99,7 +99,7 @@ test('Physical observations are bounded, restored and validated. Boss misses pay
 });
 test('A shared route borrows eligibility only, rejects unknown values and preserves suspended play',()=>{
   const {od,data}=game();
-  for(const input of [['<img>',[]],['OK',['house']],['OK',['hazard','hazard']],['OK',[['hazard']]],['OK',[],5],['OK',null]]){
+  for(const input of [['<img>',[]],['OK',['house']],['OK',['hazard','hazard']],['OK',[['hazard']]],['OK',[],6],['OK',null]]){
     assert.ok(!od.shared(...input).ok);
   }
   const input=['hazard','chiro'];
@@ -405,7 +405,7 @@ test('All six featured codes guarantee an affordable starter, a compatible secon
   const {od}=game();
   assert.equal(Object.keys(od.presets).length,6);
   for(const [seed,id] of Object.entries(od.presets)){
-    const first=od.begin(seed),copy=od.shared(seed,[],4).trip;
+    const first=od.begin(seed),copy=od.shared(seed,[],first.rules).trip;
     for(const t of [first,copy]){
       const gain=od.finish(t,clear,50).gain;
       const starter=od.deal(t).shop[0];

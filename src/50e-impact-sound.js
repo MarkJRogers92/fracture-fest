@@ -18,6 +18,11 @@ const ImpactSound = (() => {
   const WRECK = {
     screen: [1560, 4820, .15, 'glass'],
     files: [158, 2380, .13, 'paper'],
+    books: [142, 1340, .14, 'paper'],
+    bands: [260, 860, .13, 'cloth'],
+    hubcap: [820, 2900, .14, 'metal'],
+    snow: [108, 940, .12, 'cloth'],
+    atoms: [1870, 3870, .12, 'glass'],
     hardware: [580, 2350, .16, 'metal'],
     bench: [155, 780, .22, 'wood'],
     display: [670, 1960, .16, 'shelf'],

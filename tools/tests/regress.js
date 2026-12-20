@@ -38,7 +38,7 @@ async function main() {
 
     const courses = ['plaza', 'loading-dock', 'skatepark', 'garage', 'carwash', 'mall', 'ramp'];
     const arcade = await page.evaluate(() => [...new Set([...document.querySelectorAll('.course[data-course]')].map(b => b.dataset.course))]);
-    assert.ok(arcade.length >= 26);
+    assert.ok(arcade.length >= 29);
     const cases = [];
     for (const mode of ['arcade', 'safety']) {
       for (const ride of ['cart', 'wheelchair']) {

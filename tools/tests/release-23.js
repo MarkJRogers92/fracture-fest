@@ -77,7 +77,7 @@
   }
   async function tour(){
     click('#overdrivebtn');click('[data-od-code="LIFTOFF"]');click('#od-start');tick();
-    check(FF.run.odKit?.rules===4,'Overdrive wrong version');
+    check(FF.run.odKit?.rules===5,'Overdrive wrong version');
     trial(.8,true);click('#tour-next');tick();
     log('Pit · '+link('#circuit').innerText.slice(0,360));
   }

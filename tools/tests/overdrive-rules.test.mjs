@@ -31,7 +31,17 @@ function advance(od,t,n,branch=1){
   }
 }
 
-test('Overdrive branches visit all 25 cart venues and have a mandatory boss every fifth stop, even in endless',()=>{
+test('2.13 shared tours retain the original branch order through a checkpoint',()=>{
+  const {od}=game(),t=od.shared('CLASSIC',[],4).trip;
+  advance(od,t,11);
+  const expected=['plaza','loading-dock','skatepark','carwash','bowling','court','trampoline','putt','splash','barn','site'];
+  assert.deepEqual(snapshot(t.stops.map(s=>s[0])),expected);
+  od.finish(t,clear,10000);
+  assert.equal(od.resume().rules,4);
+  assert.deepEqual(snapshot(od.resume().stops),snapshot(t.stops));
+});
+
+test('Overdrive branches visit all 28 cart venues and have a mandatory boss every fifth stop, even in endless',()=>{
   const {od}=game();
   const places=new Set(),goals=new Set(),paths=new Set(),random=seededRandom('drivers');
   for(let i=0;i<100;i++){
@@ -62,7 +72,7 @@ test('Overdrive branches visit all 25 cart venues and have a mandatory boss ever
     paths.add(JSON.stringify(t.stops));
   }
   assert.equal(paths.size,100);
-  assert.deepEqual(places,new Set(['plaza','loading-dock','garage','skatepark','carwash','mall','airport','bowling','barn','trampoline','furniture','splash','midway','putt','royal','cinema','picnic','superstore','court','cruise','wedding','studio','site','village','funeral']));
+  assert.deepEqual(places,new Set(['plaza','loading-dock','garage','skatepark','carwash','mall','airport','bowling','barn','trampoline','furniture','splash','midway','putt','royal','cinema','picnic','superstore','court','cruise','wedding','studio','site','village','funeral','scrapyard','lodge','museum']));
   assert.deepEqual(goals,new Set(Object.keys(od.goals)));
   assert.equal(od.record().wins,100);
 });

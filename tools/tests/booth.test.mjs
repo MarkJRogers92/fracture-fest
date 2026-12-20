@@ -5,11 +5,11 @@ import {boothKeys,boothLines,boothTopics,makeBoothDeck,voices} from '../../src/m
 
 const clean=()=>({injuries:[]});
 const courses=['plaza','loading-dock','skatepark','garage','carwash','ramp','mall','airport',
-  'bowling','barn','trampoline','furniture','splash','midway','putt','royal','cinema','picnic','superstore','court','cruise','wedding','studio','site','village','funeral'];
+  'bowling','barn','trampoline','furniture','splash','midway','putt','royal','cinema','picnic','superstore','court','cruise','wedding','studio','site','village','funeral','scrapyard','lodge','museum'];
 
 test('All booth reads are bounded, unique, and distinct from the original recorded script',()=>{
   const calls=boothKeys.flatMap(boothLines);
-  assert.equal(calls.length,1200);
+  assert.equal(calls.length,1272);
   const all=[...calls,...Object.values(banter).flat()];
   assert.equal(new Set(all.map(q=>q.text)).size,all.length);
   assert.equal(new Set(all.map(q=>banterKey(q.text))).size,all.length);

@@ -11,9 +11,10 @@ const Daily = (() => {
     putt: 15000, midway: 15000, royal: 34000, cinema: 22000, picnic: 8000, splash: 23000,
     site: 25000, studio: 24000, village: 18000, funeral: 22000, wedding: 11000,
     superstore: 18000, court: 26000, cruise: 12000,
+    scrapyard: 15500, lodge: 14000, museum: 17500,
   };
   const NEW_TARGETS_FROM = '2026-12-15';
-  const JOINED = { mall: '2026-12-12' };
+  const JOINED = { mall: '2026-12-12', scrapyard: '2026-12-21', lodge: '2026-12-21', museum: '2026-12-21' };
   const MUT_FACTOR = { moon: 1.35, rocket: 1.1, bouncy: 1.2, glass: 1.25 };
   // In shallow roadshow venues low gravity tends to carry the rider past
   // the scoring props. Keep the original multiplier on the classic courses.

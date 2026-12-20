@@ -306,10 +306,10 @@ const Premiere=(()=>{
   // The new venues are below the fold on most phones. Jump without changing
   // the course, so backing out never replaces the current setup.
   const jump=document.createElement('button');
-  jump.type='button';jump.id='venue-jump';jump.textContent='8 new venues ↓';
+  jump.type='button';jump.id='venue-jump';jump.textContent='3 new venues ↓';
   $('venue-drawer').querySelector('.drawer-back').before(jump);
   jump.onclick=()=>{
-    const first=$('course-picker').querySelector('[data-course="superstore"]:enabled:not([hidden])');
+    const first=$('course-picker').querySelector('[data-course="scrapyard"]:enabled:not([hidden])');
     if(first){first.focus({preventScroll:true});first.scrollIntoView({block:'start'})}
   };
   return {enter,refocus,previews,play,pad,get visible(){return details.open},get spotlight(){return todaySpotlight()[0]},bonus,appearance};

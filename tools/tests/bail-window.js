@@ -20,7 +20,7 @@ const { chromium } = require('playwright');
     await page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForFunction(() => window.FF, null, { timeout: 120000 });
     const courses = await page.evaluate(() => [...new Set([...document.querySelectorAll('.course[data-course]')].map(b => b.dataset.course))]);
-    assert.ok(courses.length >= 26);
+    assert.ok(courses.length >= 29);
     await page.evaluate(() => { FF.manualFrames = true; });
     const rows = [];
     const measure = (course, charge, tap) => page.evaluate(([course, charge, tap]) => {

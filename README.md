@@ -1,12 +1,21 @@
 # Fracture Fest
 
-[Play Fracture Fest](https://markjrogers92.github.io/fracture-fest/) · [2.13.0 build notes](HANDOFF-2.13.0.md) · [Development guide](AGENTS.md)
+[Play Fracture Fest](https://markjrogers92.github.io/fracture-fest/) · [2.14.0 build notes](HANDOFF-2.14.0.md) · [Development guide](AGENTS.md)
 
 GitHub Pages is the official home of Fracture Fest. Challenges, ghost races and setups all open here. For an offline copy from GitHub, run `npm ci` and `npm run build` in the project folder. This creates **index.html** at the root. The ready-to-host build is in **dist/**.
 
 Open **index.html** in a current desktop Chrome browser. After the splash screen, press any key (or tap, or press a controller button) to start. Choose **Crash Arcade**, **Safety Trials** or **Career**, select a course or contract and start your run. The built game runs offline with no installation or local server.
 
 Use the arrows to browse courses or select the course picture to see the whole lineup. Your ride button opens vehicles and the collection. **Stunt Book** is beside **Scout** in Crash Arcade. **All modes** opens the same menu from all three tabs. Choose a game under Stunts & tours, Rescue, Multiplayer or Challenges. Hall of Shame and FF TV are at the bottom. Back returns to the setup you left. Escape or the controller back button closes an open panel.
+
+## New in 2.14.0 · Total Destruction
+
+Open the course picture and choose **3 new venues ↓**. Each has three Scout views, three challenges and three Stunt Book stamps. They also appear on new Overdrive tours and join Daily Shift on December 21, 2026.
+
+- **Copperhead Scrapyard** — Wait for the magnet to swing clear and hit the bottom tire. Watch for flying hubcaps.
+- **Avalanche Ski Lodge** — Pass the snowcat and drive a sled into the next row. Snow flies off on impact.
+- **Kepler Science Museum** — Dodge the pendulum and send the atoms bouncing across the exhibit.
+- **Returning venues** — Smash striped barriers at the Construction Site, knock the books out of a shelf at Flat Pack Furniture or strip the bands off the floats at Undertow Waterpark. Replay the crash and rewind to see the pieces come back together.
 
 ## New in 2.13.0 · The Big Break
 
@@ -130,7 +139,7 @@ Open **All modes** to find these three games.
 - **Crash & Rescue** lets you play both sides of an accident. First, score a crash. Choose **Plan rescue** and spend up to six tokens on equipment along the red path. Start with an air mat under the first big impact. Steer and brace on the second take. Prevent half the damage to earn a 50% bonus. Find it under Rescue.
 - **Party Play** hands the device around for H.O.R.S.E., Crash Auction, Sabotage or a three-round House Cup. For a friend elsewhere, choose Ghost Battle and send the link after your run. Your friend can follow your trajectory and try to beat your score.
 
-Open the course picture and press **8 new venues ↓** for the new locations. Try hitting the wedding cake, racing a golf cart or sending an empty casket down the aisle. There are 26 venues in all. Choose the wheelchair for Mercy General Ramp.
+Try hitting the wedding cake, racing a golf cart or sending an empty casket down the aisle. There are 29 venues in all. Choose the wheelchair for Mercy General Ramp.
 
 For a close look at your landing, open **Hall of Shame → FF TV**. Choose **Impact lab** for quarter-speed playback of the hardest hit or **Interview** for the rider’s side of the story. These recaps use recorded paths from this browser.
 
@@ -191,7 +200,7 @@ On other courses, break props and panes less than 1.4 seconds apart to build a *
 - **Every report voiced** selects a recorded line for each report when available. A missing clip leaves the text in place without substituting a device voice.
 - **Reports only** prints jokes in silence. **Off** skips the jokes and the mall PA. Both leave the wordless rider reactions on their own setting.
 
-The game mixes 260 recorded lines, 195 new injury jokes, 32 earlier written lines and 1,200 possible Kit and June calls. It remembers up to 80 recent lines in this browser. Repeating the same stunt can eventually exhaust a small set of relevant recordings.
+The game mixes 260 recorded lines, 195 new injury jokes, 32 earlier written lines and 1,272 possible Kit and June calls. It remembers up to 80 recent lines in this browser. Repeating the same stunt can eventually exhaust a small set of relevant recordings.
 
 
 For flickering surfaces, try **Settings → Graphics → Stable**. This limits resolution and disables shadows and extra lighting effects. **Reduce motion and flashes** is a separate option for camera movement and impact effects.

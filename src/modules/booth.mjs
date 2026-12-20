@@ -261,6 +261,22 @@ card('funeral',
  'The director has a quote.|I checked the arrangements.|The family left a note.',
  'We can validate parking either way.|He was only here to drop off a pie.|The second one is half price.|Please stop calling it a test drive.');
 
+card('scrapyard',
+ 'Big day at the crusher!|Look at that tread!|Copperhead goes wild!',
+ 'The spare just passed the original.|The rims want a second opinion.|A hubcap has taken the lead.|That tire still has a few miles left.',
+ 'I called the yard.|I weighed the cart.|I have the salvage quote.',
+ 'You’re worth more in parts.|They’ll throw in a new mirror.|The magnet gets a commission.|They only pay for the metal.');
+card('lodge',
+ 'Here comes ski patrol!|Straight down the mountain!|What a day on the slopes!',
+ 'Someone catch that mitten.|A sled just qualified for nationals.|The lodge is out of ice.|The snowcat wants a head start.',
+ 'I checked the trail map.|I found the lift ticket.|I spoke to the instructor.',
+ 'You skipped the bunny hill.|Hot cocoa is extra.|We’ll send your skis on ahead.|That was the parking lot.');
+card('museum',
+ 'Science in action!|Field trip of the year!|That settles the debate!',
+ 'The third graders are taking notes.|Gravity wins again.|That’s going in the textbook.|The planetarium just saw stars.',
+ 'I read the plaque.|I asked the docent.|The lab sent its findings.',
+ 'We can rule out levitation.|The control group took the stairs.|The exhibit is hands only.|We’ll need a bigger bell jar.');
+
 // Build just the eligible combinations at runtime. Cache text and speaker so
 // callers can display the identical line again when reopening the same report.
 const cache = new Map();
