@@ -181,7 +181,7 @@ const Banter = (() => {
     const label = document.createElement('strong'), quote = document.createElement('q');
     label.textContent = speaker;
     quote.textContent = text;
-    note.append(label, ' ', quote);
+    note.append(label, document.createTextNode(' '), quote);
     totals.append(note);
     // Leave room for the stamp and crowd reaction, and stay silent on a fast retry.
     if (voicedTurn && !carried?.started && recorded({speaker, text})) read(text, 1400, carried?.pending);

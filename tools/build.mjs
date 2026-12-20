@@ -230,14 +230,15 @@ if (!head.includes(`<meta name="application-version" content="${version}">`)) th
 if (!head.trimEnd().endsWith(moduleTag)) throw new Error('src/00-head.html should end with the module script tag');
 // Start every file the title screen needs at once: otherwise the physics engine only starts downloading after
 // game.js has arrived and run, and the rider's model after that.
-const preload = ['<link rel="modulepreload" href="game.js">', `<link rel="preload" href="${shipped.rapier}" as="fetch" crossorigin>`,
+const gameURL = `game.js?v=${version}`;
+const preload = [`<link rel="modulepreload" href="${gameURL}">`, `<link rel="preload" href="${shipped.rapier}" as="fetch" crossorigin>`,
   ...(shipped.models['meshy-rider-glb'] ? [`<link rel="preload" href="${shipped.models['meshy-rider-glb']}" as="fetch" crossorigin>`] : []),
   // The rider's texture too: the model loader only asks for it after the script has run, and the title waits for it.
   // GLTFLoader fetches textures the same way (fetch, same-origin credentials), so the preloaded copy is reused.
   ...riderTextures.map(file => `<link rel="preload" href="${file}" as="fetch" crossorigin>`)].join('\n');
 if (!/<meta charset="utf-8">/i.test(head)) throw new Error('src/00-head.html has no <meta charset="utf-8"> to put the web build preloads after');
 const webHTML = head.trimEnd().slice(0, -moduleTag.length).replace(/<meta charset="utf-8">/i, m => m + '\n' + preload + `\n<link rel="canonical" href="${homepage}">`).replace('<!-- RIDER_ASSET -->', `<script>window.__ffFiles = ${JSON.stringify(shipped)};</script>`)
-  + '<script type="module" src="game.js"></script>\n<!--\n' + notices.join('\n\n') + '\n-->\n</body>\n</html>\n';
+  + `<script type="module" src="${gameURL}"></script>\n<!--\n` + notices.join('\n\n') + '\n-->\n</body>\n</html>\n';
 await writeFile('dist/index.html', webHTML);
 // Rapier ships its WebAssembly as base64 text inside the bundle; the web build fetches the real binary instead
 // (a third smaller, and the browser can compile it while it downloads).

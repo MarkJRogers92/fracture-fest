@@ -16,6 +16,7 @@ esbuild.build({stdin:{contents:'const __bootStep=async()=>{};\n'+source,resolveD
    constructor({canvas}){this.domElement=canvas;this.shadowMap={};this.capabilities={getMaxAnisotropy:()=>4}}
    setPixelRatio(n){this.n=n}getPixelRatio(){return this.n}
    setSize(w,h){this.domElement.width=w*this.n;this.domElement.height=h*this.n}
+   getContext(){return {compileShader(){}}}
    compile(){}render(){}setRenderTarget(){}getRenderTarget(){return null}
    getViewport(){}getScissor(){}getScissorTest(){return false}setScissor(){}setScissorTest(){}setViewport(){}
  }
@@ -23,9 +24,10 @@ esbuild.build({stdin:{contents:'const __bootStep=async()=>{};\n'+source,resolveD
  `}))
  }}]
 }).then(()=>{
+ const gameURL=`game.js?v=${require('../../package.json').version}`;
  let page=fs.readFileSync('dist/index.html','utf8')
- .replace('<link rel="modulepreload" href="game.js">','')
- .replace('<script type="module" src="game.js"></script>',`<script>
+ .replace(`<link rel="modulepreload" href="${gameURL}">`,'')
+ .replace(`<script type="module" src="${gameURL}"></script>`,`<script>
  localStorage.setItem('ff-tutorial-v1','done');localStorage.setItem('ff-settings-v1',JSON.stringify({quality:'performance',volume:0}));
  history.replaceState(null,'','?nointro&balanceSeed=preview');
  </script><script src="runner.js"></script><script type="module" src="logic.js"></script>`);

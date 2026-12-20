@@ -1,4 +1,5 @@
 import { homepage as gameHome } from '../package.json';
+import { sequenceWebKitShaders } from './modules/webkit-shaders.mjs';
 import { drawingRatio } from './modules/render-pacing.mjs';
 import { createRunClock } from './modules/run-clock.mjs';
 import * as THREE from 'three';
@@ -135,6 +136,7 @@ const $ = id => document.getElementById(id);
 // ---------- renderer / scene ----------
 const canvas = $('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+sequenceWebKitShaders(renderer.getContext(), navigator.userAgent);
 // Allocate the composer near its final size even before settings load.
 const PR = targetPixelRatio(matchMedia('(pointer: coarse)').matches ? 'performance' : 'balanced');
 renderer.setPixelRatio(PR);

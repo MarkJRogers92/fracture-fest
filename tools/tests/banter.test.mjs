@@ -91,6 +91,7 @@ function fixture(storage = new Map()) {
     activeCourse: { id: 'garage' }, G: { state: 'rolling' }, Replay: { active: false }, RUN: clean, isSafety: () => false,
     document: {
       getElementById: id => id.startsWith('vo-') ? null : caption, head: { append() {} }, addEventListener() {}, querySelector: () => totals,
+      createTextNode: textContent => ({ nodeType: 3, textContent }),
       createElement: () => ({ append(...nodes) { this.nodes = nodes; } }),
     },
     SpeechSynthesisUtterance: class { constructor(text) { this.text = text; } },

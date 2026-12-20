@@ -23,6 +23,9 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'applic
   const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]);
   for (const file of walk(root)) assert.ok(types[path.extname(file)], `dist/ holds a file the host will not serve: ${path.relative(root, file)}`);
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const gameURL = `game.js?v=${require('../../package.json').version}`;
+  assert.ok(html.includes(`<link rel="modulepreload" href="${gameURL}">`));
+  assert.ok(html.includes(`<script type="module" src="${gameURL}"></script>`));
   assert.ok(!/application\/octet-stream" id=/.test(html) && !html.includes('id="sfx-data"'), 'the web page still embeds assets');
   assert.ok(Buffer.byteLength(html) < 600 * 1024, `the web index.html is too large (${Buffer.byteLength(html)})`);
   for (const file of walk(path.join(root, 'models')).filter(f => /\.(jpg|png)$/.test(f))) {

@@ -55,7 +55,8 @@ const Bindings = (() => {
     for (const id of ids) {
       const button = document.createElement('button');
       button.type='button'; button.dataset.bind=id;
-      button.append(actions[id],document.createElement('kbd'));
+      button.textContent = actions[id];
+      button.append(document.createElement('kbd'));
       button.onclick=()=>{
         listening=listening===id?null:id;
         refresh(listening?'Press a new key. Escape cancels.':tip);

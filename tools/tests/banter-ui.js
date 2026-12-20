@@ -15,6 +15,15 @@ const { chromium } = require('playwright');
     page.on('pageerror', e => errors.push(e.message));
     await page.addInitScript(() => {
       localStorage.setItem('ff-settings-v1', JSON.stringify({ volume: 40, quality: 'performance', motion: true, rider: 'classic', captions: true }));
+      // Some Safari extensions expect every inserted item to be a DOM node.
+      // Exercise the controls at boot and the text in a finished report.
+      for (const op of ['append', 'prepend']) {
+        const insert = Element.prototype[op];
+        Element.prototype[op] = function (...items) {
+          for (const item of items) if (!(item instanceof Node)) throw new TypeError('Expected a DOM node in ' + op);
+          return insert.apply(this, items);
+        };
+      }
       window.said = [];
       Object.defineProperty(window, 'speechSynthesis', { value: {
         getVoices: () => [{ localService: false, lang: 'en-US' }, { localService: true, lang: 'en-GB' }],
@@ -25,6 +34,7 @@ const { chromium } = require('playwright');
     });
     await page.goto(pathToFileURL(path.resolve(__dirname, '../../index.html')).href + '?nointro&balanceSeed=banter');
     await page.waitForFunction(() => window.FF, null, { timeout: 120000 });
+    assert.equal(await page.locator('#bind-grid button kbd').count(), 7);
     await page.evaluate(() => { FF.manualFrames = true; FF.AU.init(); FF.SFX.load(); });
     await page.waitForFunction(() => FF.SFX.loaded() >= 51, null, { timeout: 60000 });
     assert.equal(await page.locator('#banter').inputValue(), 'normal');

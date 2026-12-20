@@ -1647,7 +1647,7 @@ function showReport() {
     const left = xp.querySelector('small');
     if (left) paper.querySelector('.rank-head em').before(left);
     xp.className = 'case-xp';
-    xp.prepend('XP · ');
+    xp.prepend(document.createTextNode('XP · '));
     breakdown.append(xp);
   }
   const feature = breakdown.querySelector('.lane-score b, .stunt-summary span, .row span, .ff-freestyle summary');
