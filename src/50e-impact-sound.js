@@ -35,6 +35,7 @@ const ImpactSound = (() => {
   let bed = null, noiseGain = null, wheelGain = null, low = null;
   let active = false, breathAt = 0;
   let hitAt = -Infinity, hitWeight = 0, hitTier = 0;
+  let severeAt = -Infinity, duckUntil = 0;
 
   function context() { return AU?.ctx || null; }
   function bus() { return AU?.out || null; }
@@ -112,7 +113,9 @@ const ImpactSound = (() => {
     const t = C.currentTime, v = clamp(Math.abs(speed) / 14, 0, 1);
     const effort = clamp(load, 0, 1), wind = state === 'rolling' ? v : state === 'ragdoll' ? v * .75 : clamp(charge, 0, 1) * .24;
     const seat = rideId === 'wheelchair' ? 1.2 : rideId === 'wagon' ? .85 : rideId === 'chair' ? 1.4 : rideId === 'gurney' ? .65 : 1;
-    wheelGain.gain.setTargetAtTime((wind * .025 + effort * .008) * seat, t, .11);
+    // A severe hit briefly makes room; the next frames ease the bed back.
+    const room = t < duckUntil ? .4 : 1;
+    wheelGain.gain.setTargetAtTime((wind * .025 + effort * .008) * seat * room, t, room < 1 ? .03 : .11);
     noiseGain.frequency.setTargetAtTime(90 + wind * 490 + effort * 240, t, .12);
     const motor=rideId==='scooter' && state==='rolling';
     low.frequency.setTargetAtTime(motor ? 72+wind*138+effort*64 : 36+wind*22+(rideId==='chair'?7:0),t,motor?.065:.16);
@@ -120,6 +123,19 @@ const ImpactSound = (() => {
       breathAt = t + 1.35;
       breath();
     }
+  }
+  // A severe hit gets a felt body thump and a short, soft ring, and clears
+  // room for the fracture samples and crowd: Music and the wheel bed dip for
+  // a moment, then recover. Replay has already merged its own contacts.
+  function severe(kind, velocity, position, time) {
+    if (time != null) {
+      if (time >= severeAt && time - severeAt < .25) return;
+      severeAt = time;
+    }
+    duckUntil = context().currentTime + .32;
+    Music.duck(.54, .34);
+    tone(58, .05 * velocity, .24, position, 'sine', .7);
+    tone(clamp(kind.freq * .75, 280, 660), .009 * velocity, .5, position, 'sine', .985);
   }
   function hit(effect, time = context()?.currentTime) {
     const C = context(); if (!C || !bus() || !settings?.volume || !effect) return false;
@@ -134,8 +150,8 @@ const ImpactSound = (() => {
           !(tier >= 4 && tier > hitTier)) return false;
       hitAt = time; hitWeight = weight; hitTier = tier;
     }
-    if (tier >= 4) Music.duck(.54, .34);
     const kind = KIND[effect.material] || KIND[effect.kind] || KIND.prop, velocity = clamp((effect.speed || 0) / 17, .15, 1);
+    if (tier >= 4) severe(kind, velocity, effect.position, time);
     tone(kind.freq, .045 * velocity, .18, effect.position, effect.kind === 'metal' ? 'triangle' : 'sine', .58);
     noise(kind.filter, kind.noise * velocity, .10 + velocity * .09, effect.position, kind.color);
     if (effect.material==='glass'||effect.material==='tile')
@@ -198,7 +214,7 @@ const ImpactSound = (() => {
       cue(event, true);
     }
   }
-  function resetHits() { hitAt = -Infinity; hitWeight = hitTier = 0; }
+  function resetHits() { hitAt = severeAt = -Infinity; hitWeight = hitTier = duckUntil = 0; }
   function stop() {
     active = false; breathAt = 0;
     resetHits();

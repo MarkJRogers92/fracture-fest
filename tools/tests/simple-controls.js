@@ -1,7 +1,5 @@
 // Browser integration. Exercise real input handlers and a full Rapier takeoff.
 const assert = require('node:assert/strict');
-const path = require('node:path');
-const { pathToFileURL } = require('node:url');
 const { chromium } = require('playwright');
 
 function prime() {
@@ -88,12 +86,16 @@ function checkControls() {
     const errors = [];
     page.on('pageerror',e=>errors.push(e.message));
     await page.addInitScript(prime);
-    const url = process.env.FF_TEST_URL || pathToFileURL(path.resolve(__dirname,'../../index.html')).href;
+    // Chromium can give file:// a fresh storage area on reload (see save-transfer.js).
+    const url = process.env.FF_TEST_URL || await require('./game-origin.cjs')();
     await page.goto(url+'?nointro&balanceSeed=simple',{timeout:150000});
     await page.waitForFunction(()=>window.FF && !FF.G.splash,null,{timeout:120000});
     console.log(await page.evaluate(checkControls));
+    const savedMode = () => page.evaluate(() => JSON.parse(localStorage.getItem('ff-settings-v1'))?.arcadeControls);
+    assert.equal(await savedMode(),'simple','Simple was written before reload');
     await page.reload({timeout:150000});
     await page.waitForFunction(()=>window.FF && !FF.G.splash,null,{timeout:120000});
+    assert.equal(await savedMode(),'simple','Simple survived reload');
     assert.equal(await page.inputValue('#arcade-controls'),'simple');
     assert.match(await page.textContent('#title-controls'),/release to pose/i);
     assert.deepEqual(errors,[]);

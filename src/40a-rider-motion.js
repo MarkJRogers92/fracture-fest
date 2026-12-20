@@ -178,7 +178,9 @@ const RiderMotion = (() => {
     // Look at the impending surface in head space before flinching.
     const look = ready > 0 && !settings.motion ? v.copy(approach)
       .applyQuaternion(turn.copy(RV.head.g.quaternion).invert()).x * Math.sqrt(ready) : 0;
-    acting.set(0, free ? clamp(ready * .82 + shock, 0, 1) : 0, air && free ? .94 : .39, look);
+    const pain = G.state === 'settle' && G.react && free && !settings.motion
+      ? G.react.severity * (.45 + .22 * Math.sin(G.react.t * 5)) : 0;
+    acting.set(0, free ? clamp(ready * .82 + shock + pain, 0, 1) : 0, air && free ? .94 : .39 - pain * .4, look);
     if (!free || settings.motion || G.braced || !live) return;
     const launch = Math.max(0, 1 - G.releaseT / .26);
     // A hard hit folds the visible torso briefly toward the impulse. The

@@ -29,7 +29,10 @@ const Gimmicks = (() => {
       trigger(pos, 'FOUNTAIN GEYSER', 'burst the atrium valve', 1500, '#8eeefa');
     } else if (id === 'airport' && p.z > 19.6 && p.z < 21.5 && p.y < 2.2 && Math.abs(p.x) < 9.5) {
       const pos = V3(p.x, p.y, p.z);
-      if (!settings.motion) G.xrayT = Math.max(G.xrayT, 1.15);
+      if (!settings.motion && settings.fractureView !== 'off' && G.xrayT <= 0) {
+        $('scan-detail').textContent = '';
+        G.xrayT = 1.15;
+      }
       if (AU.ctx) { AU.tone('square', 1320, 1320, 0.09, 0.08); AU.tone('square', 1760, 1760, 0.09, 0.1, 0.1); }
       trigger(pos, 'TSA CLEARANCE', 'live security X-ray scan', 1800, '#7df2db');
     } else if (id === 'royal' && Math.hypot(p.x, p.z - 12.0) < 2.5 && p.y < 1.8) {

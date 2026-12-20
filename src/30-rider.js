@@ -60,7 +60,13 @@ CM.skin.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace(
 
 // bones (shown in x-ray). One material per bone key so injuries can be coloured individually.
 const boneMats = {}, boneMeshes = {};
-function boneMat(key) { return boneMats[key] || (boneMats[key] = std(0xd8cfb8, 0.7, 0, { emissive: 0xdff0ff, emissiveIntensity: 0 })); }
+// Only the scan uses these meshes. Draw through solid scenery and the
+// cart so a moving obstacle cannot mask the fracture after a camera cut.
+function boneMat(key) {
+  return boneMats[key] ??= std(0xd8cfb8, .7, 0, {
+    emissive: 0xdff0ff, emissiveIntensity: 0, depthTest: false, depthWrite: false
+  });
+}
 const RV = {}; // per part visuals
 function M(geo, mat, parent, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) {
   const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.scale.set(sx, sy, sz);
@@ -68,7 +74,7 @@ function M(geo, mat, parent, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1
 }
 function B(geo, key, parent, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) {
   const m = M(geo, boneMat(key), parent, x, y, z, rx, ry, rz, sx, sy, sz);
-  m.castShadow = false; m.receiveShadow = false; m.visible = false; m.userData.bone = true;
+  m.castShadow = false; m.receiveShadow = false; m.visible = false; m.userData.bone = true; m.renderOrder = 10;
   (boneMeshes[key] = boneMeshes[key] || []).push(m); return m;
 }
 const seg = (r1, r2, len, rs = 20) => new THREE.CylinderGeometry(r1, r2, len, rs, 1, true).translate(0, -len / 2, 0);

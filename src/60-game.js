@@ -1,3 +1,4 @@
+import { fractureShot, reboundSpeed } from './modules/fracture.mjs';
 import { arcadeBonuses, arcadeVerdict } from './modules/report-results.mjs';
 
 // ================= HUD =================
@@ -558,6 +559,7 @@ function aimQuat(yaw) { return new THREE.Quaternion().setFromAxisAngle(V3(0, 1, 
 const pending = new Map();
 
 function resetVisuals() {
+  $('scan-detail').textContent = '';
   grade.uniforms.uImpactUV.value.set(0.5, 0.5);
   grade.uniforms.uSpeedLines.value = 0;
   Lighting.clearFlash();
@@ -838,14 +840,16 @@ function startReaction() {
   G.react = null;
   if (G.riderAttached || !RUN) return;
   const worst = RUN.injuries.reduce((a, b) => (b.tier > (a?.tier ?? 0) ? b : a), null);
-  const arms = new Set(RUN.injuries.filter(i => i.tier >= 3 && /^(upperArm|forearm)/.test(i.part)).map(i => i.part.slice(-1))).size;
+  const injuredArms = new Set(RUN.injuries.filter(i => i.tier >= 3 && /^(upperArm|forearm)/.test(i.part)).map(i => i.part.slice(-1)));
+  const severity = Math.min(1, RUN.fractures / 4);
+  const arms = injuredArms.size;
   const crawl = worst && worst.tier >= 4 && LEG_PARTS.has(worst.part) && arms < 2 && runRandom() < 0.7 && canCrawl();
   const kind = currentFace === 'ko' ? 'ko' : !worst || worst.tier < 2 ? 'daze' : crawl ? 'crawl' : 'clutch';
   const chest = RB.chest.translation(), axes = bodyAxes();
   // A mild landing on a flat patch leaves room for a tentative sit-up.
   // Keep an unconscious or pinned rider down, including on railings.
   const rise = kind === 'daze' && axes.front.y > .42 && chest.y - groundAt(chest.x,chest.z) < .45 && canCrawl();
-  G.react = { kind, part: worst?.part ?? 'chest', t: 0, phase: runRandom() * 6, rise };
+  G.react = { kind, part: worst?.part ?? 'chest', t: 0, phase: runRandom() * 6, rise, injuredArms, severity };
 }
 const _ra = new THREE.Vector3(), _rb = new THREE.Vector3(), _rc = new THREE.Vector3();
 function bodyAxes() {
@@ -901,14 +905,22 @@ function settleReaction(h) {
     return;
   }
   // clutch and crawl both rock the body side to side about its length
-  const roll = (R.kind === 'crawl' ? 1.2 : 3.2) * wave * k;
+  // A badly hurt rider initially recoils, then tires. Never pull with a broken arm.
+  const effort = 1 - R.severity * .55 * clamp((R.t - .6) / 1.9, 0, 1);
+  const roll = (R.kind === 'crawl' ? 1.2 : 3.2) * wave * k * (effort + R.severity * Math.exp(-R.t * 2));
   RB.chest.applyTorqueImpulse({ x: up.x * roll, y: up.y * roll, z: up.z * roll }, true);
   if (R.kind === 'clutch') {
     const t = RB[R.part].translation();
     const hurtArm = /^(upperArm|forearm)([LR])$/.exec(R.part);
     for (const hand of ['forearmL', 'forearmR']) {
-      if (hand === R.part || (hurtArm && hand.endsWith(hurtArm[2]))) continue;
-      reachToward(hand, t.x + up.x * 0.06, t.y + 0.08, t.z + up.z * 0.06, 34, k);
+      if (hand === R.part || R.injuredArms.has(hand.slice(-1)) || (hurtArm && hand.endsWith(hurtArm[2]))) continue;
+      reachToward(hand, t.x + up.x * 0.06, t.y + 0.08, t.z + up.z * 0.06, 34, k * effort);
+    }
+    // Shield an injured leg while the other knee stays lower.
+    if (LEG_PARTS.has(R.part)) {
+      const side = R.part.slice(-1);
+      const guard = Math.sin(Math.PI * clamp((R.t - .18) / 2.35, 0, 1));
+      reachToward('thigh'+side, chest.x - up.x*.28, chest.y+.22, chest.z - up.z*.28, 17, k*guard);
     }
     // curl up: knees toward the chest
     if (LEG_PARTS.has(R.part) || R.part === 'pelvis' || R.part === 'chest') for (const shin of ['shinL', 'shinR']) {
@@ -918,12 +930,13 @@ function settleReaction(h) {
     return;
   }
   // crawl: hands take turns reaching past the head, and each pull drags the body a little that way
-  const stroke = (R.t * 1.4) % 2, hand = stroke < 1 ? 'forearmL' : 'forearmR', s = stroke % 1;
+  const stroke = (R.t * (1.4 - R.severity * .24)) % 2, hand = stroke < 1 ? 'forearmL' : 'forearmR', s = stroke % 1;
+  if (R.injuredArms.has(hand.slice(-1))) return;
   const side = hand === 'forearmL' ? 0.22 : -0.22;
   const hx = chest.x + up.x * 0.75 + left.x * side, hz = chest.z + up.z * 0.75 + left.z * side;
-  if (s < 0.45) reachToward(hand, hx, groundAt(hx, hz) + 0.15, hz, 30, k);
+  if (s < 0.45) reachToward(hand, hx, groundAt(hx, hz) + 0.15, hz, 30, k * effort);
   else {
-    const flat = Math.hypot(up.x, up.z) || 1, pull = 34 * k;
+    const flat = Math.hypot(up.x, up.z) || 1, pull = 34 * k * effort;
     for (const part of ['chest', 'pelvis']) RB[part].applyImpulse({ x: up.x / flat * pull * PARTS[part].mass * 0.12, y: 0.4 * pull, z: up.z / flat * pull * PARTS[part].mass * 0.12 }, true);
   }
 }
@@ -959,7 +972,15 @@ function handleForce(e) {
     const dv = Math.min(dvF, approach * 1.1 + 0.4, 22);
     if(cartHandles.has(other)&&dv>=2&&RUN.releaseCause==="bail")RUN.cartContact=true;
     const cur = pending.get(part);
-    if (!cur || dv > cur.dv) pending.set(part, { dv, surf: surfByHandle.get(other) || SURF.ground });
+    if (!cur || dv > cur.dv) {
+      const contact = { dv, surf: surfByHandle.get(other) || SURF.ground };
+      // The event is borrowed. Copy only the normal for hard, fixed contacts.
+      if (dv > 8 && (!ob || ob.isFixed()) && !isSafety() && !Mutators.bounce()) {
+        const sign = p1 ? -1 : 1;
+        contact.normal = { x: sign * n.x, y: sign * n.y, z: sign * n.z };
+      }
+      pending.set(part, contact);
+    }
     return;
   }
   if (cartHandles.has(h1) || cartHandles.has(h2)) {
@@ -1006,6 +1027,8 @@ function onImpact(part, dv, surf) {
   const side = dir.clone().applyQuaternion(_q).x > 0 ? 'L' : 'R';
   const protectedSpeed = isSafety() ? v * SafetyAir.braceFactor(v, cpt, part) * Gear.mitigation(part) * Rescue.guard(v,cpt) * (Circuit.care?Risk.mitigation(part,v):1) : v;
   const tier = injure(part, protectedSpeed, side);
+  // A concussion on the same hit adds a second diagnosis. Keep the bone.
+  const fracture = tier >= 3 ? RUN.injuries.at(-1) : null;
   RiderMotion.impact(dir, v);
   if (surf.water || surf.brush) CrashKit.soak(part);
   CrashKit.impact(part, v, surf, cpt, dir, tier);
@@ -1020,13 +1043,32 @@ function onImpact(part, dv, surf) {
   SFX.bodyHit(v, surf.name, tier >= 3);
   if (v > 2.5 && tier < 4) queueImpactRumble((v - 3) / 12 + (tier >= 3 ? 0.3 : 0), v / 10, 50 + Math.min(v, 15) * 10);
   if (tier >= 4) {
-    const last = RUN.injuries[RUN.injuries.length - 1];
-    // one big x-ray moment at a time; breaks during the cooldown get a short hit-stop instead
-    const xray = G.xrayCool <= 0;
+    const last = fracture;
+    const mode = settings.motion && settings.fractureView === 'cinematic' ? 'standard' : settings.fractureView;
+    const shot = fractureShot(RUN, mode, last, v, G.xrayCool, G.xrayT);
+    const xray = shot?.count === 1;
     if (xray) {
-      slowmo(0.18, 0.75, true, part); G.xrayCool = 1.7;
-      if (v > (RUN.cutV || 0) * 1.30) { RUN.cutV = v; crashCut(part, 0.75); }
+      slowmo(0.18, shot.length, true, part); G.xrayCool = 1.7;
+      if (shot.cut) crashCut(part, shot.length);
+    } else if (shot) {
+      if (shot.extra) {
+        G.slowT += shot.extra; G.focusT += shot.extra; G.xrayT += shot.extra;
+        G.slowCool += shot.extra; G.xrayCool += shot.extra;
+      }
+      G.focus = shot.part;
+      if (G.cut?.t > 0) {
+        G.cut.t += shot.extra;
+        G.cut.part = shot.part;
+        // Pull back enough to see both the first break and the next one.
+        G.cut.dist = Math.max(G.cut.dist, camera.aspect < .85 ? 4.8 : 3.2);
+      } else if (shot.cut && shot.extra) crashCut(shot.part, G.xrayT);
     } else { G.hitStop = Math.max(G.hitStop, 0.055); G.flash = 0.12; G.fovKick = 4; }
+    if (shot) {
+      if (shot.extended && (xray || shot.extra) && settings.volume) SFX.ooh(.46, .18);
+      const title = shot.length === 1.5 ? 'CATASTROPHIC' : shot.tier === 5 ? 'COMPOUND' : 'DISPLACED';
+      $('scan-detail').textContent = mode === 'cinematic'
+        ? title + (shot.count > 1 ? ' · ' + shot.count + ' BREAKS' : ' · ' + last.label.toUpperCase()) : '';
+    }
     queueImpactRumble(1, 0.9, xray ? 220 : 130);
     AU.crack(v); AU.comboChime(RUN.chain); if (tier >= 5) AU.compoundDrop(v); SFX.fracture(part, v, true, xray); Crowd.hype(xray ? 0.12 : 0.07);
     spawnText(cpt, pick(['CRACK!', 'SNAP!', 'KRAK!', 'CRUNCH!']), last ? last.label : '', '#ff5a5a', xray, xray ? part : null);
@@ -1143,7 +1185,17 @@ function physicsStep(simDt) {
     eq.drainContactForceEvents(handleForce);
     Destruction.flush();
     CalledShot.step(h);  // open the multiplier before scoring this contact batch
-    for (const [part, p] of pending) if (p.dv >= 2.0 && G.simT - (RUN.lastHit[part] ?? -1) > 0.12) onImpact(part, p.dv, p.surf);
+    for (const [part, p] of pending) {
+      if (p.dv < 2 || G.simT - (RUN.lastHit[part] ?? -1) <= .12) continue;
+      onImpact(part, p.dv, p.surf);
+      const n = p.normal;
+      if (n) {
+        const body = RB[part], velocity = body.linvel(), mass = PARTS[part].mass;
+        const out = velocity.x*n.x + velocity.y*n.y + velocity.z*n.z;
+        const impulse = mass * reboundSpeed(-prevVel[part].dot(n), out, mass, p.surf.hard);
+        if (impulse > 0) body.applyImpulse({ x: n.x*impulse, y: n.y*impulse, z: n.z*impulse }, true);
+      }
+    }
     Cascade.step();
     if(RUN.reaction)Wreck.step();
     Tricks.step(h);
@@ -1305,7 +1357,10 @@ function updateFX(dt, sdt, t) {
   // bones glow during x-ray; broken ones pulse red
   const glow = G.xray * 3.4, hotGlow = G.xray * (8 + 2 * Math.sin(t * 10));
   for (const mat of Object.values(boneMats)) mat.emissiveIntensity = mat.userData.broken ? hotGlow : glow;
-  for (const list of Object.values(boneMeshes)) for (const m of list) if (m.userData.ownMat) m.material.emissiveIntensity = hotGlow;
+  if (G.xrayOn) for (const list of Object.values(boneMeshes)) for (const m of list) {
+    m.renderOrder = 10 + (m.material.userData.broken || 0);
+    if (m.userData.ownMat) m.material.emissiveIntensity = hotGlow;
+  }
 }
 
 // ---------- end of run + ER report ----------
@@ -1581,6 +1636,7 @@ function showReport() {
   const paper = $('report').querySelector('.paper');
   const links = paper.querySelector('.case-links');
   if ($('trickbtn')) links.prepend($('trickbtn'));
+  if ($('fracturebtn')) paper.querySelector('.report-actions').after($('fracturebtn'));
   const lesson = paper.querySelector('.school-result');
   if (lesson) paper.querySelector('.case-main').after(lesson);
   const breakdown = $('case-score');
@@ -1715,6 +1771,7 @@ const settings = {
   rider: (savedSettings.rider === 'classic' || MeshyRider.has(savedSettings.rider)) ? savedSettings.rider : 'meshy',
   tod: ['auto', 'day', 'golden', 'sunset', 'dusk'].includes(savedSettings.tod) ? savedSettings.tod : 'auto',
   volume: Number.isFinite(savedSettings.volume) ? clamp(savedSettings.volume, 0, 100) : 85,
+  fractureView: ['off','standard'].includes(savedSettings.fractureView) ? savedSettings.fractureView : 'cinematic',
   impactDetail: savedSettings.impactDetail === 'standard' ? 'standard' : 'graphic',
   landingGuide: savedSettings.landingGuide !== false,
   arcadeControls: savedSettings.arcadeControls === 'simple' ? 'simple' : 'advanced',
@@ -1765,6 +1822,7 @@ function applySettings() {
   $('large-text').checked = settings.largeText;
   document.documentElement.classList.toggle('large-text', settings.largeText);
   $('motion').checked = settings.motion;
+  $('fracture-view').value = settings.fractureView;
   $('impact-detail').value = settings.impactDetail;
   $('landing-guide').checked = settings.landingGuide;
   $('arcade-controls').value = settings.arcadeControls;
@@ -1799,6 +1857,12 @@ function changeSettings() {
   settings.reactions=$('reactions').value;
   settings.largeText = $('large-text').checked;
   settings.motion = $('motion').checked;
+  settings.fractureView = $('fracture-view').value;
+  if (settings.fractureView === 'off' && G.xrayT > 0) {
+    G.cut = null; G.xrayT = G.xray = G.focusT = 0;
+    setXray(false);
+    $('xtag').style.opacity = 0;
+  }
   settings.impactDetail = $('impact-detail').value;
   settings.landingGuide = $('landing-guide').checked;
   const changedControls = settings.arcadeControls !== $('arcade-controls').value;
@@ -1825,7 +1889,7 @@ function changeSettings() {
   applySettings();
   try { localStorage.setItem(settingsKey, JSON.stringify(settings)); } catch {}
 }
-for (const name of ['arcade-controls', 'quality', 'tod', 'rider-style', 'volume', 'music', 'banter', 'reactions', 'motion', 'landing-guide', 'bail-focus', 'air-slow', 'ghost', 'impact-detail', 'rumble', 'captions', 'large-text']) $(name).addEventListener('input', changeSettings);
+for (const name of ['arcade-controls', 'quality', 'tod', 'rider-style', 'volume', 'music', 'banter', 'reactions', 'motion', 'landing-guide', 'bail-focus', 'air-slow', 'ghost', 'fracture-view', 'impact-detail', 'rumble', 'captions', 'large-text']) $(name).addEventListener('input', changeSettings);
 function cancelInput() {
   flightInput.reset();
   Aftertouch.cancel();

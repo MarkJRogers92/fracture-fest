@@ -1,12 +1,19 @@
 # Fracture Fest
 
-[Play Fracture Fest](https://markjrogers92.github.io/fracture-fest/) · [2.12.3 build notes](HANDOFF-2.12.3.md) · [Development guide](AGENTS.md)
+[Play Fracture Fest](https://markjrogers92.github.io/fracture-fest/) · [2.13.0 build notes](HANDOFF-2.13.0.md) · [Development guide](AGENTS.md)
 
 GitHub Pages is the official home of Fracture Fest. Challenges, ghost races and setups all open here. For an offline copy from GitHub, run `npm ci` and `npm run build` in the project folder. This creates **index.html** at the root. The ready-to-host build is in **dist/**.
 
 Open **index.html** in a current desktop Chrome browser. After the splash screen, press any key (or tap, or press a controller button) to start. Choose **Crash Arcade**, **Safety Trials** or **Career**, select a course or contract and start your run. The built game runs offline with no installation or local server.
 
 Use the arrows to browse courses or select the course picture to see the whole lineup. Your ride button opens vehicles and the collection. **Stunt Book** is beside **Scout** in Crash Arcade. **All modes** opens the same menu from all three tabs. Choose a game under Stunts & tours, Rescue, Multiplayer or Challenges. Hall of Shame and FF TV are at the bottom. Back returns to the setup you left. Escape or the controller back button closes an open panel.
+
+## New in 2.13.0 · The Big Break
+
+- **Settings → In-run X-rays** starts on **Cinematic**. A displaced fracture gets a short close-up. The first compound fracture takes priority, even if a lighter hit just triggered the camera. A pileup shares one shot, with the break count on screen and the injured bones glowing red.
+- **Standard** keeps the original short X-rays. **Off** leaves the run in the normal view. **Reduce motion and flashes** keeps the steady camera and limits Cinematic to Standard timing.
+- **Replay worst fracture** on the ER report takes you straight to the most severe break, even if a different hit was faster. The button appears when the recording contains a fracture.
+- The camera leads steep landings and eases back after a close-up. Hard surfaces give lighter limbs a little more bounce. Watch how a hurt rider protects a leg or tries to crawl using the stronger arm.
 
 ## New in 2.12.3 · Advanced controls by default
 
@@ -280,7 +287,7 @@ On the title screen, **Start** on a controller begins the run, **Back** or the t
 
 ## Feel
 
-The biggest X-ray break of a run cuts to a slow-motion close-up from the side. During the X-ray the scene drops to a dark navy film so the white skeleton stands out, and the broken bone glows red. The **CRACK!** label rides on that bone. The hit itself blinks at the point of contact, kicks up a puff off the surface and jolts the camera along the direction of the hit. It leaves a crack in the paving (or a torn divot in grass), so after the cut you can still see where it happened. The marks stay for the run and clear on retry. Other breaks punch the camera in for a moment and freeze the action briefly, and the chase camera trails a falling rider a little. A controller rumbles harder the harder the hit (**Settings → Controller rumble**). On a portrait phone the approach camera looks over the rider toward the lip. During a tumble, a wall or parked vehicle can move the chase camera to a clear side. Once the rider stops moving, the camera finds a side with a clear view of them (cutting round if a wall, a crate or the cart is in the way), and they react: they clutch the worst injury and rock in pain, drag themselves along on their arms when a leg is broken, give a dazed thumbs-up after a clean landing, or stay down when knocked out.
+With Cinematic on, the first major break can cut to a slow-motion close-up from the side. A compound fracture gets up to 1.25 seconds, or 1.5 seconds on an exceptionally hard hit or multiple compound fractures. During the X-ray the scene drops to a dark navy film so the white skeleton stands out, and the broken bone glows red. The **CRACK!** label rides on that bone. The hit itself blinks at the point of contact, kicks up a puff off the surface and jolts the camera along the direction of the hit. It leaves a crack in the paving (or a torn divot in grass), so after the cut you can still see where it happened. The marks stay for the run and clear on retry. Other breaks punch the camera in for a moment and freeze the action briefly, and the chase camera trails a falling rider a little. A controller rumbles harder the harder the hit (**Settings → Controller rumble**). On a portrait phone the approach camera looks over the rider toward the lip. During a tumble, a wall or parked vehicle can move the chase camera to a clear side. Once the rider stops moving, the camera finds a side with a clear view of them (cutting round if a wall, a crate or the cart is in the way), and they react: they clutch the worst injury and rock in pain, drag themselves along on their arms when a leg is broken, give a dazed thumbs-up after a clean landing, or stay down when knocked out.
 
 The Crash Arcade report shows the course, score, estimated bill and condition next to an X-ray of your run. Tap the X-ray or **Medical chart** to see every diagnosis. Open **Score breakdown** for bonus points, tricks and progress details. **Retry** starts another run. **Watch replay** shows what just happened. Safety Trials gives you a medal for your finish.
 

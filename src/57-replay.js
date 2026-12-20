@@ -1,3 +1,4 @@
+import { worstFracture } from './modules/fracture.mjs';
 import * as ReplayAngles from './modules/camera-path.mjs';
 // ================= INSTANT REPLAY =================
 const Replay = (() => {
@@ -152,6 +153,7 @@ const Replay = (() => {
     }
     run.total = total;
     run.injuries = RUN.injuries.slice();
+    run.fracture = worstFracture(run.injuries, run.frames);
     const peakInjury = run.injuries.reduce((best, entry) => !best || entry.pts > best.pts ? entry : best, null);
     const peakIndex = peakInjury ? run.injuries.indexOf(peakInjury) : -1;
     run.highlight = Math.min(run.end, run.peak?.time ?? run.frames.find(frame => frame.diagnoses > peakIndex)?.time ?? 0);
@@ -299,6 +301,7 @@ const Replay = (() => {
     for (const material of Object.values(boneMats)) material.emissiveIntensity = material.userData.broken ? hot : xray * 3.4;
     for (const mesh of playback.ribs) mesh.material.emissiveIntensity = mesh.material.userData.broken ? hot : xray * 3.4;
     for (const list of Object.values(boneMeshes)) for (const mesh of list) {
+      mesh.renderOrder = 10 + (mesh.material.userData.broken || 0);
       if (mesh.userData.breakMark) mesh.visible = G.xrayOn && mesh.userData.showMark;
     }
     return G.xrayOn;
@@ -827,7 +830,7 @@ const Replay = (() => {
     $('replay-best').hidden = !bestRuns.has(latest.key) || bestRuns.get(latest.key) === latest;
     $('replay-highlight').hidden = !latest.peak && !latest.injuries.length;
     controls.hidden = false;
-    select(latest, mode === 'trick' && latest.bestTrick ? 'trick' : mode === 'bail' && latest.bail?.release != null ? 'bail' : 'full');
+    select(latest, mode === 'fracture' && latest.fracture ? 'fracture' : mode === 'trick' && latest.bestTrick ? 'trick' : mode === 'bail' && latest.bail?.release != null ? 'bail' : 'full');
     $('replay-play').focus({ preventScroll: true });
   }
 
@@ -860,12 +863,13 @@ const Replay = (() => {
     $('replay-cinema').hidden = !reel;
     $('replay-tv').hidden = !reel || settings.motion;
     if (reel) tools(false);
+    const fracture = mode === 'fracture' ? run.fracture : null;
     const highlight = mode === 'highlight', best = mode === 'trick' ? run.bestTrick : null;
     const bail = mode === 'bail' ? run.bail : null;
     if ((mode === 'trick' && !best) || (mode === 'bail' && bail?.release == null)) return;
     Object.assign(playback, { run, mode, bail, playing: true, shot: null,
-      low: bail ? Math.max(0, bail.press - 0.75) : best ? Math.max(0, best.start - 0.25) : highlight ? Math.max(0, run.highlight - 1.5) : 0,
-      high: bail ? Math.min(run.end, bail.release + 1) : best ? Math.min(run.end, best.time + 0.9) : highlight ? Math.min(run.end, run.highlight + 3.2) : run.end,
+      low: fracture ? Math.max(0, fracture.time - .85) : bail ? Math.max(0, bail.press - 0.75) : best ? Math.max(0, best.start - 0.25) : highlight ? Math.max(0, run.highlight - 1.5) : 0,
+      high: fracture ? Math.min(run.end, fracture.time + 2.15) : bail ? Math.min(run.end, bail.release + 1) : best ? Math.min(run.end, best.time + 0.9) : highlight ? Math.min(run.end, run.highlight + 3.2) : run.end,
       closeup: !!best && !settings.motion,
     });
     if (best) {
@@ -881,7 +885,7 @@ const Replay = (() => {
     CM.shirt.color.set(run.shirt);
     CM.cap.color.set(run.cap);
     const bestLabel = !run.safety ? `${fmt(run.total)} pts` : `${run.frames.at(-1).score}% condition`;
-    $('replay-mode').textContent = bail ? `Bail timing · ${bail.verdict}` : best ? `Best trick · ${best.name} · ${fmt(best.pts)} pts` : mode === 'best' ? `Session best · ${bestLabel}` : highlight ? 'Biggest hit' : 'Last run';
+    $('replay-mode').textContent = fracture ? 'Worst fracture · ' + fracture.injury.label : bail ? `Bail timing · ${bail.verdict}` : best ? `Best trick · ${best.name} · ${fmt(best.pts)} pts` : mode === 'best' ? `Session best · ${bestLabel}` : highlight ? 'Biggest hit' : 'Last run';
     $('replay-title').textContent = reel ? 'CRASH DIRECTOR' : 'INSTANT REPLAY';
     $('replay-reel').setAttribute('aria-pressed', String(reel));
     $('replay-trick').setAttribute('aria-pressed', String(!!best));
@@ -978,7 +982,10 @@ const Replay = (() => {
       }
     }
     if (bail) caption = time < bail.press ? 'Approaching' : time < bail.release ? 'Bail pressed' : 'Rider released';
-    else if (!caption && injury) caption = `${xray ? 'X-RAY · ' : ''}${injury.label} · ${injury.detail}`;
+    else if (playback.mode === 'fracture' && time >= run.fracture.time) {
+      const { label, detail } = run.fracture.injury;
+      caption = label + ' · ' + detail;
+    } else if (!caption && injury) caption = `${xray ? 'X-RAY · ' : ''}${injury.label} · ${injury.detail}`;
     setHudText($('replay-impact'), caption);
     $('replay-time').value = time;
     const digits = playing ? 1 : 2;
@@ -1386,12 +1393,14 @@ const Replay = (() => {
     get riderAttached() { return playback ? playback.attached !== false : G.riderAttached; },
     get playing() { return Boolean(playback?.playing); },
     reportButtons: () => latest ? '<button class="btn ff-replay-launch" id="replaybtn" type="button">Watch replay</button>'
+      + (latest.fracture ? `<button class="btn ff-replay-launch" id="fracturebtn" type="button">Replay worst fracture <span>${latest.fracture.injury.label}</span></button>` : '')
       + (latest.bestTrick ? '<button class="btn ff-replay-launch" id="trickbtn" type="button">Best trick</button>' : '') : '',
     // a small link beside the bail tip on the report, straight into the bail-timing replay
     bailLink: () => latest?.bail?.release != null ? ' <button class="tip-link" id="bailreplay" type="button">Watch your bail ▸</button>' : '',
     bindReport() {
       const button = $('replaybtn'); if (button) button.onclick = () => open('full', button);
       const bail = $('bailreplay'); if (bail) bail.onclick = () => open('bail', bail);
+      const fracture = $('fracturebtn'); if (fracture) fracture.onclick = () => open('fracture', fracture);
       const t = $('trickbtn'); if (t) t.onclick = () => open('trick', t);
     },
     trick,

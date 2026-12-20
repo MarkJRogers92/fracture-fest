@@ -1,6 +1,6 @@
 # Fracture Fest · Project guide
 
-**Release branch** · [main](https://github.com/MarkJRogers92/fracture-fest/tree/main) · [Shared instructions](AGENTS.md) · [2.12.3](HANDOFF-2.12.3.md) · [Player guide](README.md) · [Play](https://markjrogers92.github.io/fracture-fest/)
+**Release branch** · [main](https://github.com/MarkJRogers92/fracture-fest/tree/main) · [Shared instructions](AGENTS.md) · [2.13.0](HANDOFF-2.13.0.md) · [Player guide](README.md) · [Play](https://markjrogers92.github.io/fracture-fest/)
 
 ### Build and check
 
@@ -14,6 +14,8 @@ sha256sum -c WEB-SHA256.txt
 node --test tools/tests/*.test.mjs
 npx --prefix tools/tests playwright install chromium
 node tools/tests/simple-controls.js
+node tools/tests/fracture-cinema.js
+node tools/tests/xray-readable.js
 node tools/tests/perfect-crash.js
 node tools/tests/scooter.js
 node tools/tests/fair.js

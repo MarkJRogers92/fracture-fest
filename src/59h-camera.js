@@ -185,7 +185,7 @@ function chooseChaseView(chest, direction, length) {
   // is in the way (the parkade's shuttle bus), so a clear shoulder is preferred sooner than in the air
   const onGround = G.state === 'ragdoll' && !Aerial.airborne();
   const grounded = onGround ? length * (G.chaseSide ? 0.65 : 0.55) : 0;
-  const checkEdges = onGround || (protectedVenue() && G.state === 'ragdoll');
+  const checkEdges = onGround || (G.cut?.t > 0 && G.state === 'ragdoll') || (protectedVenue() && G.state === 'ragdoll');
   const roomy = !checkEdges || !chaseCrowded(chest, direction, Math.min(direct, length), G.chaseSide ? CHASE_CROWD_BACK : CHASE_CROWD);
   G.chaseStuck = false;
   if ((direct >= Math.max(G.chaseSide ? 2.8 : 2.0, grounded) && roomy) || sideReach < 2) {
@@ -352,6 +352,17 @@ const cameraPulse = (() => {
   return { reset, push, step };
 })();
 
+// Lead a hard landing only while the ground is the next likely contact.
+// A wall intercept already has its own target, and portrait framing has less room.
+function crashLead(push, intercept, portrait) {
+  return .055 * push * (1 - clamp(intercept || 0, 0, 1)) * (portrait ? .5 : 1);
+}
+
+// The last part of a close-up blends back into the ordinary chase framing.
+function crashCutWeight(seconds) {
+  return THREE.MathUtils.smoothstep(seconds, 0, .24);
+}
+
 function updateCamera(dt) {
   if (Scout.active) { Scout.view(dt); return; }
   const C = G.cam; let target = _v2, yaw, pitch, dist, fov = 50;
@@ -467,6 +478,10 @@ function updateCamera(dt) {
       pitch -= .135 * room;
       fov -= 3.2 * room;
       dist *= 1 - .105 * room;
+      const lead = crashLead(push, C.interceptMix, camera.aspect < .85);
+      target.x += clamp(v.x * lead, -.45, .45);
+      target.y += clamp(v.y * lead, -.55, 0);
+      target.z += clamp(v.z * lead, -.55, .55);
     }
     // A shop window, gate or stack can interrupt the forecast landing.
     // Frame the near collision first, then follow a fast skid without
@@ -519,9 +534,16 @@ function updateCamera(dt) {
   const cut = G.cut && G.cut.t > 0 && G.state !== 'title' ? G.cut : null;
   if (cut) {
     cut.t -= dt;
+    const weight = crashCutWeight(cut.t);
     const t = RB[cut.part].translation(), c = RB.chest.translation();
-    target.set((t.x + c.x) / 2, (t.y + c.y) / 2 + 0.1, (t.z + c.z) / 2);
-    yaw = cut.yaw; pitch = cut.pitch; dist = cut.dist; fov = cut.fov;
+    target.x = lerp(target.x, (t.x + c.x) / 2, weight);
+    target.y = lerp(target.y, (t.y + c.y) / 2 + 0.1, weight);
+    target.z = lerp(target.z, (t.z + c.z) / 2, weight);
+    yaw += Math.atan2(Math.sin(cut.yaw - yaw), Math.cos(cut.yaw - yaw)) * weight;
+    pitch = lerp(pitch, cut.pitch, weight);
+    dist = lerp(dist, cut.dist, weight);
+    fov = lerp(fov, cut.fov, weight);
+    if (cut.fresh) G.chaseT = 0;
   }
   if (G.fovKick > 0.01 && !settings.motion) { fov -= G.fovKick; dist *= 1 - G.fovKick * 0.02; }
   G.fovKick = damp(G.fovKick || 0, 0, 7, dt);
@@ -566,7 +588,9 @@ function updateCamera(dt) {
   // Check the actual eye against their rendered geometry, including on desktop.
   const obstructedSet = protectedVenue();
   const protectShot = obstructedSet && (G.state === 'rolling' || G.state === 'ragdoll' || G.state === 'settle' || (G.state === 'aim' && !Dressing.view()));
-  if (protectShot || ((manual || portraitApproach || G.state === 'ragdoll') && !cut)) {
+  // Close-ups need the same clearance checks as the chase view. A prop can
+  // move between the rider and the lens after the initial cut was selected.
+  if (protectShot || manual || portraitApproach || G.state === 'ragdoll' || cut) {
     const chest = RB.chest.translation();
     chaseDirection.copy(camera.position).sub(chest);
     const length = chaseDirection.length();
@@ -575,7 +599,7 @@ function updateCamera(dt) {
       G.chaseT = (G.chaseT ?? 0) - dt;
       // on the ground the lens can slide into a parked car between checks, so its own spot is tested every frame (four
       // short rays) and a crowded one is looked at again at once, unless the last look found nowhere better
-      if (G.chaseT > 0 && !G.chaseSide && !G.chaseStuck && G.state === 'ragdoll' && (protectShot || !Aerial.airborne())
+      if (G.chaseT > 0 && !G.chaseSide && !G.chaseStuck && G.state === 'ragdoll' && (cut || protectShot || !Aerial.airborne())
         && chaseCrowded(chest, chaseDirection, Math.min(length, G.chaseDist ?? length), CHASE_CROWD)) G.chaseT = 0;
       if (G.chaseT <= 0) {
         G.chaseT = CHASE_EVERY;

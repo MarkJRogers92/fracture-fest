@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fracture Fest</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2315233a'/%3E%3Cpath fill='%23ffca32' d='M15 3h11l-9 11h8L7 30l5-12H5z'/%3E%3C/svg%3E">
-<meta name="application-version" content="2.12.3">
+<meta name="application-version" content="2.13.0">
 <meta name="claude:search" content="Fracture Fest is a 3D ragdoll physics crash game: launch a shopping cart or a hospital wheelchair down stairs, ramps, a parking garage and a car wash, bail at the edge and score points for every bruise and broken bone. It has a Crash Arcade with combos, air tricks, mutators and a daily challenge, and Safety Trials where you brake and brace to land softly. Cartoon city courses with an X-ray hit camera and an ER report card. Similar to stair-dismount and ragdoll stunt games.">
 <script>
   let reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -119,6 +119,8 @@ canvas#c:active{cursor:grabbing}
 #pop{font-size:clamp(24px,5.2vw,44px)}
 @media (max-width:1000px){#feed{width:250px;top:100px;right:10px;gap:5px}.card{padding:6px 10px 7px}.card b{font-size:12px}.card em{font-size:10px}.card .pts{font-size:13px;top:7px}#pop small{font-size:15px}}
 @keyframes pop{0%{opacity:0;transform:translate(-50%,-50%) scale(var(--pop-in)) rotate(-6deg)}12%{opacity:1;transform:translate(-50%,-50%) scale(.92) rotate(2deg)}22%{transform:translate(-50%,-50%) scale(1.05) rotate(-1deg)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-62%) scale(1)}}
+#xtag{width:max-content;max-width:90vw;text-align:center;pointer-events:none}
+#xtag small{display:block;margin-top:3px;font:800 12px/1.3 Inter,sans-serif;letter-spacing:1.4px;text-shadow:0 1px 4px #000;color:#fff}
 #xtag{position:absolute;left:50%;bottom:90px;transform:translateX(-50%);font-family:Bungee;font-size:20px;letter-spacing:8px;color:#9fe3ff;text-shadow:0 0 14px #2fb4ff;opacity:0;transition:opacity .2s}
 #flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none}
 /* title */
@@ -1247,6 +1249,11 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
 #report .case-file .report-actions :is(#againbtn,#tour-next,#career-next):is([data-pad-default],:only-child),
 #report .case-file .report-actions:not(:has([data-pad-default])) #againbtn,
 #report .case-file .report-actions #double-take[data-pad-default]{background:#e64322;border-color:#ca331a;color:white;font:15px/1.1 Bungee,sans-serif;padding-inline:19px;box-shadow:0 2px 0 #9d2d19}
+#report .case-file #fracturebtn{grid-column:1/-1;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:3px 8px;margin-top:9px;padding:8px;min-height:39px;box-shadow:none;background:#e6eff5;color:#16466b;border:1px solid #9cb6c9;border-radius:6px;font:800 14px/1.3 Inter,sans-serif;text-shadow:none;text-transform:none;letter-spacing:0}
+#report .case-file #fracturebtn::before{content:"▶";font-size:11px}
+#report .case-file #fracturebtn span{font-weight:600}
+#report .case-file #fracturebtn:hover{background:#cfe4f2}
+#report .board:not(.case-file) #fracturebtn span{display:none}
 .case-file #againbtn kbd{font:800 12px/1 Inter,sans-serif;border:1px solid #ffffff99;border-radius:3px;padding:3px;color:inherit;background:none}
 #report .case-file .report-actions button:hover,#report .case-file .report-actions #double-take:hover{filter:brightness(.91);border-color:#304c68}
 #report .case-file button:focus-visible,#report .case-file summary:focus-visible{outline:3px solid #1771ba;outline-offset:2px}
@@ -1292,7 +1299,12 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
 .case-links{border-top:1px solid var(--rule);display:flex;align-items:center;flex-wrap:wrap;gap:0 20px}
 #report .case-file .case-links button{border:0;border-radius:0;cursor:pointer;background:none;padding:4px 0;min-height:42px;color:#245577;box-shadow:none;font:750 14px/1.2 Inter;transform:none}
 .case-links button:hover,.case-scan:hover span{text-decoration:underline}
-@media (pointer:coarse){.case-file #againbtn kbd{display:none}}
+@media (pointer:coarse){#report .case-file #fracturebtn{grid-column:1/-1;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:3px 8px;margin-top:9px;padding:8px;min-height:39px;box-shadow:none;background:#e6eff5;color:#16466b;border:1px solid #9cb6c9;border-radius:6px;font:800 14px/1.3 Inter,sans-serif;text-shadow:none;text-transform:none;letter-spacing:0}
+#report .case-file #fracturebtn::before{content:"▶";font-size:11px}
+#report .case-file #fracturebtn span{font-weight:600}
+#report .case-file #fracturebtn:hover{background:#cfe4f2}
+#report .board:not(.case-file) #fracturebtn span{display:none}
+.case-file #againbtn kbd{display:none}}
 @media (max-width:780px){
   .case-main{grid-template-columns:minmax(0,1fr) 132px;column-gap:16px}
   #report .case-file .paper{padding:0 18px 6px}
@@ -1464,6 +1476,9 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
 .large-text #title :is(.daily-main strong,.daily-main small,.ctrls){white-space:normal}
 /* RIDER_CSS */
 /* POLISH_CSS */
+@media(min-width:840px) and (min-height:520px){
+  #xtag{top:23%;height:max-content;bottom:auto;left:20px;transform:none;max-width:21vw;text-align:left;border-left:3px solid #8de3ff;padding:5px 10px;background:linear-gradient(90deg,#061a32e6,transparent)}
+}
 </style>
 </head>
 <body>
@@ -1540,7 +1555,7 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
     <div id="rescue-strip" hidden><svg width="15" height="16" viewBox="0 0 20 22" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M10 0 19 4V10 Q18 18 10 22 Q2 18 1 10V4Z M8.5 5V8.5H5V11.5H8.5V15H11.5V11.5H15V8.5H11.5V5Z"/></svg><span></span><b></b></div>
   </div>
   <div id="air-panel" hidden><strong id="air-mode">Air control</strong><div id="air-meter" aria-hidden="true"><i></i></div><div id="air-keys" aria-hidden="true"></div><div id="air-call" hidden></div></div>
-  <div id="xtag">X-RAY</div>
+  <div id="xtag">X-RAY<small id="scan-detail"></small></div>
   <div id="pop"></div>
 </div>
 <div id="flash"></div>
@@ -1876,6 +1891,7 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
     <label>Sound <input id="volume" type="range" min="0" max="100" step="5"></label>
     <label>Music <input id="music" type="checkbox"></label>
     <label>Voice captions <input id="captions" type="checkbox"></label>
+    <label>In-run X-rays <select id="fracture-view"><option value="cinematic">Cinematic</option><option value="standard">Standard</option><option value="off">Off</option></select></label>
     <label>Impact effects <select id="impact-detail"><option value="graphic">Graphic</option><option value="standard">Standard</option></select></label>
     <label>Landing guide <input id="landing-guide" type="checkbox"></label>
     <label>Bail Focus · slow the approach <input id="bail-focus" type="checkbox"></label>
