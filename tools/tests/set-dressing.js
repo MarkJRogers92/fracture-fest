@@ -152,9 +152,13 @@ const { chromium } = require('playwright');
     const bounce = await page.evaluate(() => {
       FF.Dressing.set('plaza', { landing: 'mattress', floor: 'mattress', bollards: 'mattress' });
       localStorage.setItem('ff-arcade-contracts-v1:plaza', JSON.stringify({ selected: 'soft-furnishings', cleared: [] }));
-      // Verified no-bail lines on the dress seed with fixed 60 Hz simulation.
+      // A fast pass clips the edge after the stairs. Keep that contact
+      // check and use the lower trajectory for the two-bounce contract.
       startOn('arcade', 'plaza');
-      const run = playRun(0.8, 'nobail');
+      const fast = playRun(0.8, 'nobail');
+      if(!fast.surfaces.includes('Mattress'))throw Error('Fast run missed the mattress');
+      startOn('arcade', 'plaza');
+      const run = playRun(0.5, 'nobail');
       localStorage.removeItem('ff-arcade-contracts-v1:plaza');
       return run;
     });

@@ -10,3 +10,7 @@ Three new Roadshow venues bring the picker to 29. The new jump button focuses Co
 - The three locations add nine Stunt Book stamps and 72 written Kit and June calls. No audio downloads or save migration are required.
 
 Run the build and Node suite from [the project guide](HANDOFF.md). Browser checks include `worlds.js` for launch, Scout, scoring and replay, `spills.js` for impacts, rewind and restart, `premiere.js` and `menus.js` for the venue drawer, and `first-crash-warm.js` for cold starts.
+
+### Regression fixes
+
+The replay ramp uses recorded time on moving frames, so an X-ray already in slow motion still decelerates into the strongest impact. Frozen hit-stop keeps its original duration. The Set Dressing test checks both the glancing contact at 80% and the lower 50% approach that lands on the mattress. It still requires two paid bounces and a completed contract.

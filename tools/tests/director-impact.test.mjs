@@ -91,3 +91,12 @@ test('a large number of fine shards does not eclipse a harder prop impact', () =
   run.mall={sprays:[{t:3,position:{x:-2,y:1.6,z:5},spray:Array(260).fill({}),impulse:32}]};
   assert.equal(context.makeCrashReel(run).moments.find(s=>s.id==='wreck').breakTime,2.7);
 });
+
+test('the impact ramp slows moving X-ray footage and preserves frozen hit-stop',()=>{
+  const run=fixture();
+  for(const f of run.frames) f.sim=Math.min(f.time,4)*.16+Math.max(0,f.time-4.1)*.16;
+  const cut=context.makeCrashReel(run);
+  const at=t=>cut.frames.find(f=>Math.abs(f.originalTime-t)<1e-6).time;
+  assert.ok(at(4)-at(3.9)>.25,'moving frames should be in slow motion');
+  assert.ok(Math.abs(at(4.1)-at(4)-.1)<1e-6,'do not lengthen hit-stop');
+});

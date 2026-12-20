@@ -187,12 +187,12 @@ function makeCrashReel(source) {
     for (const [i, f] of poses.entries()) {
       if (i) {
         const p = poses[i - 1], t = (p.time + f.time) / 2;
-        // Ease into slow motion before contact. Only stretch time the physics
-        // actually advanced, so recorded hit-stop never becomes a long freeze.
+        // Apply the ramp to recorded time even during an in-run X-ray.
+        // A frozen pose (hit-stop) keeps its original duration.
         const d = Math.abs(t - shot.at);
         const weight = settings.motion ? 0 : hit ? 2.3 * (1 - THREE.MathUtils.smoothstep(d, .045, .37))
           : stunt ? .85 * (1 - THREE.MathUtils.smoothstep(d, .06, .42)) : 0;
-        clock += f.time - p.time + weight * Math.min(f.time - p.time, Math.max(0, f.sim - p.sim));
+        clock += (f.time - p.time) * (f.sim > p.sim ? 1 + weight : 1);
       }
       const pose = { ...f, shot: f.time < shot.leadUntil ? shot.lead : shot, time: clock, originalTime: f.time };
       frames.push(pose); part.push(pose);
