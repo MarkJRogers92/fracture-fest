@@ -57,6 +57,15 @@ const VIEWS = [
           const T = FF.texts.find(t => t.life > 0);
           out.push({depth, nx, ny, box: bounds(T)});
         }
+        // A camera cut can leave a word far outside the view. It must fade, not pile up in the corner over the score.
+        for (const [nx, ny] of [[1.9, 0], [-1.9, .4], [.2, 2.1]]) {
+          v.set(nx, ny, .5).unproject(camera).sub(camera.position).setLength(6).add(camera.position);
+          for (const T of FF.texts) { T.life = 0; T.s.visible = false; }
+          FF.spawnText(v, 'SNAP!', 'left behind', '#ff5a5a', true);
+          FF.advance(.3, 30, false);
+          const T = FF.texts.find(t => t.life > 0);
+          if (T.s.visible && T.s.material.opacity > .01) throw Error(`A word left behind at (${nx}, ${ny}) was dragged back on screen`);
+        }
         if (W < H) {
           // On portrait screens, a word can be on screen but completely behind the air card.
           FF.key('Space'); FF.advance(1/30, 30, false); FF.G.charge = .85; FF.key('Space', 'keyup');

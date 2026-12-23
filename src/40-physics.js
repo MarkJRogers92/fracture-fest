@@ -101,6 +101,27 @@ function buildPhysics() {
   Destruction.reset();
 }
 
+// The ground outside the course joins the world only when a rider or cart comes within a metre of the edge, or is
+// already past it. A run that stays on the course is untouched: even a distant collider changes how a tumble plays out.
+const outfieldIn = new WeakSet();
+function enterOutfield(w, ...bodies) {
+  const field = courseGroup.userData.outfield;
+  if (!field || outfieldIn.has(w)) return;
+  const leaving = body => {
+    const { x, y, z } = body.translation();
+    if (field.floors.some(([x0, x1, z0, z1]) => x > x0 + 1 && x < x1 - 1 && z > z0 + 1 && z < z1 - 1)) return false;
+    return y < Math.max(field.top, courseGroup.userData.landAt?.(x, z) ?? field.top) + 2.5;
+  };
+  if (!bodies.some(leaving)) return;
+  outfieldIn.add(w);
+  // Loose props that already dropped past the edge stay gone. New ground would throw them back up.
+  w.forEachRigidBody(b => { if (b.isDynamic() && b.translation().y < field.top - 0.5) b.setEnabled(false); });
+  for (const desc of field.ground) {
+    const { handle } = w.createCollider(desc.setCollisionGroups(groups(GRP.WORLD, 0xffff)));
+    if (w === world || !surfByHandle.has(handle)) surfByHandle.set(handle, field.surf);
+  }
+}
+
 function setRiderGroups(g) { for (const c of riderColliders) c.setCollisionGroups(g); }
 
 // soft cone + twist limits for ball joints (Rapier's JS ball joint has no limits)

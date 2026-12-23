@@ -1,12 +1,18 @@
 # Fracture Fest
 
-[Play Fracture Fest](https://markjrogers92.github.io/fracture-fest/) · [2.17.0 build notes](HANDOFF-2.17.0.md) · [Development guide](AGENTS.md)
+[Play Fracture Fest](https://markjrogers92.github.io/fracture-fest/) · [2.18.0 build notes](HANDOFF-2.18.0.md) · [Development guide](AGENTS.md)
 
 GitHub Pages is the official home of Fracture Fest. Challenges, ghost races and setups all open here. For an offline copy from GitHub, run `npm ci` and `npm run build` in the project folder. This creates **index.html** at the root. The ready-to-host build is in **dist/**.
 
 Open **index.html** in a current desktop Chrome or Mac Safari browser. After the splash screen, press any key (or tap, or press a controller button) to start. Choose **Crash Arcade**, **Safety Trials** or **Career**, select a course or contract and start your run. The built game runs offline with no installation or local server.
 
 Use the arrows to browse courses or select the course picture to see the whole lineup. Your ride button opens vehicles and the collection. **Stunt Book** is beside **Scout** in Crash Arcade. **All modes** opens the same menu from all three tabs. Choose a game under Stunts & tours, Rescue, Multiplayer or Challenges. Hall of Shame and FF TV are at the bottom. Back returns to the setup you left. Escape or the controller back button closes an open panel.
+
+## New in 2.18.0 · Out of the Park
+
+Every course now has solid ground beyond its edge. Clear the wall and you land on grass, snow or sand, roll down a real hillside and wait for the paramedic. Your first landing outside earns **Out of the Park** and 1,500 style points in Crash Arcade. Go over the rail on the Cruise Ship for **Man Overboard**.
+
+The bare ring around the small venues is gone, trees stand on the hills instead of hovering above them, and comic words no longer pile up in the corner after the camera cuts to a fracture.
 
 ## New in 2.17.0 · Refinements
 

@@ -952,5 +952,9 @@ function selectCourse(id) {
   STATIC = cached.static; PROPS = cached.props;
   courseGroup.visible = true;
 }
-function groundAt(x, z) { return activeCourse.groundAt(x, z); }
+// The hills around the course count as ground too.
+function groundAt(x, z) {
+  const land = courseGroup?.userData.landAt?.(x, z) ?? 0;
+  return land > 0 ? Math.max(land, activeCourse.groundAt(x, z)) : activeCourse.groundAt(x, z);
+}
 selectCourse('plaza');

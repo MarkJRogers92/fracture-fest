@@ -671,7 +671,7 @@ function launch() {
   if (Dispatch.active) Dispatch.push();
   const speed = (4.5 + G.charge * 9) * (Vehicles.current.speed ?? 1) * Mutators.launch() * (RUN.odKit ? DriveKit.speed(RUN.odKit) : 1) * (RUN.bossFx?.mod.speed ?? 1);
   cartBody.setLinvel({ x: Math.sin(G.aimYaw) * speed, y: 0, z: Math.cos(G.aimYaw) * speed }, true);
-  G.state = 'rolling'; G.bailFocusActive = false; G.releaseT = 0; G.huckFrom = null; G.bailQueued = null; G.bailTicks = 0; G.bailOpenCue = false; G.approachAccel = 0; G.approachT = null; AU.whoosh(); setFace('happy'); aimArrow.visible = false; aimPips.visible = false;
+  G.state = 'rolling'; G.bailFocusActive = false; G.releaseT = 0; G.outfieldPop = 0; G.huckFrom = null; G.bailQueued = null; G.bailTicks = 0; G.bailOpenCue = false; G.approachAccel = 0; G.approachT = null; AU.whoosh(); setFace('happy'); aimArrow.visible = false; aimPips.visible = false;
   SFX.takeoff(G.charge);
   if (Dispatch.active) { Dispatch.fall(); Dispatch.guide(); }
   else if (isSafety()) { Rescue.launch(); updateSafetyRide(); }
@@ -868,6 +868,7 @@ function bodyAxes() {
   return { up: _ra.set(0, 1, 0).applyQuaternion(_q), front: _rb.set(0, 0, 1).applyQuaternion(_q), left: _rc.set(1, 0, 0).applyQuaternion(_q) };
 }
 function canCrawl() {
+  if (RUN.outfield === 'Man Overboard') return false;   // nothing to push against at sea
   const chest = RB.chest.translation(), up = bodyAxes().up;
   const length = Math.hypot(up.x, up.z);
   if (length < 0.7) return false;
@@ -1031,6 +1032,7 @@ function onImpact(part, dv, surf, into) {
   const P = PARTS[part], rad = P.col.r || 0.1;
   const cpt = pos.clone().addScaledVector(dir, rad);
   RUN.surfaces.add(surf.name);
+  if (surf.outfield && RUN.outfield === undefined && !isSafety()) { RUN.outfield = surf.water ? 'Man Overboard' : 'Out of the Park'; G.outfieldPop = 0.7; }
   RUN.hits[surf.name] = (RUN.hits[surf.name] || 0) + 1;
   activeCourse.onHit?.(surf, v, cpt);
   Dressing.hit(surf, v, cpt); Cascade.impact(surf, dv, cpt);
@@ -1051,6 +1053,7 @@ function onImpact(part, dv, surf, into) {
   const landing = into?.lengthSq() > .5 ? into.normalize() : dir;
   RiderMotion.impact(landing, v);
   if (surf.water || surf.brush) CrashKit.soak(part);
+  if (surf.outfield && surf.water && v > 1.5 && !settings.motion) { spawnDust(cpt, 6, v, 0xe4f6ff); spawnRing(cpt, 1.1, 0xe4f6ff); }
   CrashKit.impact(part, v, surf, cpt, dir, tier);
   if (tier >= 3) { const hv = RB.head.linvel(); Outfits.knock(V3(hv.x, hv.y, hv.z)); }   // a broken bone knocks the hat clean off
   if (isSafety() && RUN.hitLog && RUN.hitLog.length < 40) RUN.hitLog.push([+G.simT.toFixed(2), part, +v.toFixed(1), +protectedSpeed.toFixed(1), tier]);
@@ -1198,6 +1201,7 @@ function physicsStep(simDt) {
     }
     Destruction.beforeStep();
     if(RUN.demolition)ChainReaction.beforeStep();
+    enterOutfield(world, RB.chest, cartBody);
     world.step(eq);
     G.simT += h;
     if (G.state !== 'settle') SafetyAir.step(h);
@@ -1325,6 +1329,9 @@ function updateFX(dt, sdt, t) {
       const halfY = (.5 * cos + sin) * sc / depth * camera.projectionMatrix.elements[5];
       const edge = Math.max(0, .97 - half), edgeY = Math.max(0, .97 - halfY);
       const ox = _textNdc.x, oy = _textNdc.y;
+      // Nudge a word back from the edge, but do not drag one in from a place the camera has cut away from:
+      // old words used to pile up in the corner over the score.
+      if (!T.follow && Math.max(Math.abs(ox), Math.abs(oy)) > 1.25) { T.s.material.opacity = 0; T.s.visible = T.life > 0; continue; }
       _textNdc.x = clamp(ox, -edge, edge);
       _textNdc.y = clamp(oy, -edgeY, edgeY);
       // On portrait phones the air card spans most of the screen. Let free words
@@ -2896,6 +2903,9 @@ function updateFrame(dt) {
       }
     }
     updateBailCue();
+    // The first landing outside the course gets its banner once any fracture close-up has cleared.
+    if (G.outfieldPop > 0 && !(G.cut?.t > 0) && (G.outfieldPop -= dt) <= 0 && RUN.outfield)
+      HUD.pop(RUN.outfield.toUpperCase(), RUN.outfield === 'Man Overboard' ? 'the buffet is that way' : 'landed clean off the course');
     if (G.state === 'ragdoll') {
       G.releaseT += dt * G.timeScale;
       RUN.maxAir = Math.max(RUN.maxAir, G.simT - RUN.lastContact);
@@ -3052,6 +3062,6 @@ window.__boot?.(1, 'Ready');
 const RIDE_CONTACT = { cart: 0.55, wheelchair: 0.45, wagon: 0.6, chair: 0.42, gurney: 0.8, scooter: 0.58 };
 Look.contact.add(cartGroup, () => RIDE_CONTACT[Vehicles.current.id] ?? 0.55, 'ride');
 Look.contact.add(RV.pelvis.g, 0.34, 'rider', { rest: 0.12, when: () => !(Replay.active ? Replay.riderAttached : G.riderAttached) });
-window.FF = { ChainReaction, spawnText, RiderStudio, RiderMotion, get cachedCourses(){ return [...courseCache.keys()]; }, THREE, Wreck, PressClub, AutoVideo, get Studio(){return Studio}, get Party(){return Party}, Hall, BadTV, Freestyle, Cascade, Dispatch, Themes, DoubleTake, Rescue, Bowling, Barn, CrashKit, Aftertouch, TrialSkills, StuntSchool, Banter, Style, Airport, Destruction, Circuit, Warm, courseChallenges, Look, Ambient, MAT, macroVar, antialiasPass, icon, RV, Wardrobe, Outfits, chooseRide, Stats, Toast, setXray, setRiderStyle: rider => { settings.rider = rider; applySettings(); }, Rank, SaveFile, Friends, refreshTitle: () => updateCoursePicker(), get courseGroup() { return courseGroup; }, get STATIC() { return STATIC; }, setFace, get face() { return currentFace; }, CalledShot, Dressing, SafetyMat, Medic, Guard, Attendant, Fans, Drill, Wind, Scars, get texts() { return FX.texts; }, Tutorial, UI, Career, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails, Mall, Glass, MALL: { TOP: MALL_TOP, LIP: MALL_LIP, LIP_Y: MALL_LIP_Y, HALF: MALL_HALF, FOUNTAIN: MALL_FOUNTAIN, FOOD: MALL_FOOD, WINDOW_Z: MALL_WINDOW_Z } };
+window.FF = { ChainReaction, spawnText, groundAt, RiderStudio, RiderMotion, get cachedCourses(){ return [...courseCache.keys()]; }, THREE, Wreck, PressClub, AutoVideo, get Studio(){return Studio}, get Party(){return Party}, Hall, BadTV, Freestyle, Cascade, Dispatch, Themes, DoubleTake, Rescue, Bowling, Barn, CrashKit, Aftertouch, TrialSkills, StuntSchool, Banter, Style, Airport, Destruction, Circuit, Warm, courseChallenges, Look, Ambient, MAT, macroVar, antialiasPass, icon, RV, Wardrobe, Outfits, chooseRide, Stats, Toast, setXray, setRiderStyle: rider => { settings.rider = rider; applySettings(); }, Rank, SaveFile, Friends, refreshTitle: () => updateCoursePicker(), get courseGroup() { return courseGroup; }, get STATIC() { return STATIC; }, setFace, get face() { return currentFace; }, CalledShot, Dressing, SafetyMat, Medic, Guard, Attendant, Fans, Drill, Wind, Scars, get texts() { return FX.texts; }, Tutorial, UI, Career, Backdrop, Lighting, SafetyAir, Iron, G, RB, AU, composer, gtao, bloom, renderer, scene, sun, get mode() { return mode; }, get course() { return activeCourse; }, get cart() { return cartBody; }, get run() { return RUN; }, get world() { return world; }, camera, Replay, Safety, Gear, MeshyRider, Aerial, Contracts, Ghost, Vehicles, Tricks, Mutators, SCORE_TUNE, Daily, Unlocks, SFX, Crowd, Trails, Mall, Glass, MALL: { TOP: MALL_TOP, LIP: MALL_LIP, LIP_Y: MALL_LIP_Y, HALF: MALL_HALF, FOUNTAIN: MALL_FOUNTAIN, FOOD: MALL_FOOD, WINDOW_Z: MALL_WINDOW_Z } };
 FF.advance = (sec, fps = 60, render = true) => { for (let i = 0; i < sec * fps; i++) { if (G.state === 'report' && !Replay.active) { if (Medic.busy) Medic.update(1 / fps); if (Attendant.busy) Attendant.update(1 / fps); if (Guard.busy) Guard.update(1 / fps); } update(1 / fps); } if (render) { composer.render(1 / fps); Guard.drawFeed(); } };
 FF.key = (code, type = 'keydown') => dispatchEvent(new KeyboardEvent(type, { code }));

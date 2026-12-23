@@ -170,7 +170,7 @@ const Medic = (() => {
       }
       if (playing !== 'idle' && clock > backAt) fade('idle');
       // the rider has come to rest: once any reaction has played out, go and check on them
-      if (after && RUN && ranFor !== RUN && clock > backAt - 0.6 && RB.chest.translation().y > -3) {
+      if (after && RUN && RUN.outfield !== 'Man Overboard' && ranFor !== RUN && clock > backAt - 0.6 && RB.chest.translation().y > -3) {
         ranFor = RUN;
         const p = RB.pelvis.translation();
         if (!root.visible || Math.hypot(p.x - root.position.x, p.z - root.position.z) > 14) {

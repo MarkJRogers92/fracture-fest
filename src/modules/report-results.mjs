@@ -12,6 +12,7 @@ export function arcadeBonuses(run, lipName) {
   if (run.surfaces.has('Traffic cone')) b.push(['Cone Zone', 'Scattered the cones', 200]);
   if (run.concussion >= 3) b.push(['Seeing Stars', 'Grade 3 concussion', 800]);
   if (run.huck) b.push(['Huck It', `Perfect bail at the ${lipName}`, 750]);
+  if (run.outfield) b.push([run.outfield, 'Landed outside the course', 1500]);
   if (run.airSteerSeconds >= 0.50 && run.airFlailSeconds >= 0.34 && run.fractures >= 2) b.push(['Air Mail', 'Guided a flailing landing into two fractures', 600]);
   if (run.huck && run.sideBail && run.surfaces.size >= 3) b.push(['Side Hustle', 'Side huck into three different surfaces', 500]);
   // hype already multiplied points during the run; the end bonus is smaller on top

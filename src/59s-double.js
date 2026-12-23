@@ -320,6 +320,7 @@ const DoubleTake = (() => {
         p.b.setNextKinematicTranslation(tmpP); p.b.setNextKinematicRotation(tmpQ);
       }
     }
+    enterOutfield(b.copy,b.rider.chest,b.cart);
     b.copy.step(b.queue); b.t+=h;
     if(b.t>=saved.ignore&&!b.colliding) {
       b.colliding=true;
