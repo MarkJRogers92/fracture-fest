@@ -1,5 +1,6 @@
 // A rider thrown clear of a course lands on real ground, on every course, and the report still arrives.
-// Riders used to sink through the grass around the small venues and end the run in the void.
+// Riders used to sink through the grass around the small venues and end the run in the void,
+// or come to rest on a floor that runs on underneath a hill, out of sight.
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const {pathToFileURL} = require('node:url');
@@ -23,7 +24,10 @@ const url = process.env.FF_TEST_URL || pathToFileURL(process.env.FF_TEST_HTML ||
     assert.ok(ids.length > 20, 'found only ' + ids.length + ' courses');
     // Two spots just past the floor of a small venue, then two in the hills.
     const spots = [[21, 6], [0, 36], [-88, 10], [52, 118]];
-    for (const [n, id] of ids.entries()) {
+    const drops = ids.map((id, n) => [id, spots[n % spots.length]]);
+    // The floors of these three run on underneath the drawn hills.
+    const hills = [['loading-dock', [0, 112]], ['plaza', [0, 85]], ['garage', [-50, 104]]];
+    for (const [id, spot, hill] of [...drops, ...hills.map(h => [...h, true])]) {
       const row = await page.evaluate(([id, [x, z]]) => {
         const step = t => FF.advance(t, 60, false);
         document.querySelector('#course-picker [data-course="' + id + '"]').click();
@@ -43,13 +47,13 @@ const url = process.env.FF_TEST_URL || pathToFileURL(process.env.FF_TEST_HTML ||
         const out = {id, low, above: p.y - land, at: [p.x, p.z].map(Math.round), outfield: FF.run.outfield, hit: [...FF.run.surfaces], state: FF.G.state, report: document.querySelector('#report').textContent};
         document.querySelector('#coursesbtn').click(); step(.1);
         return out;
-      }, [id, spots[n % spots.length]]);
+      }, [id, spot]);
       const {report, ...short} = row;
       console.log(JSON.stringify(short));
       if (row.state !== 'report') problems.push(id + ': no report');
       if (row.low < -1) problems.push(`${id}: the rider fell to ${row.low.toFixed(1)} m`);
       // Three courses have floors wide enough to reach the spot used here.
-      if (!row.outfield && !['plaza', 'loading-dock', 'carwash'].includes(id)) problems.push(id + ': landing outside was not noticed');
+      if (!row.outfield && (hill || !['plaza', 'loading-dock', 'carwash'].includes(id))) problems.push(id + ': landing outside was not noticed');
       if (row.outfield && !new RegExp(row.outfield, 'i').test(report)) problems.push(id + ': no bonus on the report');
       if (row.outfield && row.outfield !== 'Man Overboard' && Math.abs(row.above) > 1.2) problems.push(`${id}: the rider rests ${row.above.toFixed(2)} m from the drawn ground`);
     }

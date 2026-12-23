@@ -102,15 +102,17 @@ function buildPhysics() {
 }
 
 // The ground outside the course joins the world only when a rider or cart comes within a metre of the edge, or is
-// already past it. A run that stays on the course is untouched: even a distant collider changes how a tumble plays out.
+// already past it. Adding it any sooner would change every run: even a distant collider alters how a tumble plays out.
+// Three courses have floors that run on underneath the drawn hills, so the foot of a hill counts as the edge too.
 const outfieldIn = new WeakSet();
 function enterOutfield(w, ...bodies) {
   const field = courseGroup.userData.outfield;
   if (!field || outfieldIn.has(w)) return;
   const leaving = body => {
-    const { x, y, z } = body.translation();
-    if (field.floors.some(([x0, x1, z0, z1]) => x > x0 + 1 && x < x1 - 1 && z > z0 + 1 && z < z1 - 1)) return false;
-    return y < Math.max(field.top, courseGroup.userData.landAt?.(x, z) ?? field.top) + 2.5;
+    const { x, y, z } = body.translation(), landAt = courseGroup.userData.landAt;
+    const hill = landAt && [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, k]) => landAt(x + i, z + k) > 0);
+    if (!hill && field.floors.some(([x0, x1, z0, z1]) => x > x0 + 1 && x < x1 - 1 && z > z0 + 1 && z < z1 - 1)) return false;
+    return y < Math.max(field.top, landAt?.(x, z) ?? field.top) + 2.5;
   };
   if (!bodies.some(leaving)) return;
   outfieldIn.add(w);
