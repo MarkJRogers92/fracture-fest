@@ -42,11 +42,18 @@ const COURSES = (process.env.FF_COURSES || 'plaza,loading-dock,skatepark').split
         if (!FF.G.xrayOn) return { xray: false };
         const scarsAtBreak = FF.Scars.count;
         const label = FF.texts.find(t => t.life > 0 && t.follow);
-        let maxGap = 0;
+        // The pool can reuse this sprite for a different impact after the break ends.
+        const part = label?.follow ?? null;
+        let maxGap = 0, samples = 0;
         for (let i = 0; i < 12; i++) {
           FF.advance(1 / 60, 60, false);
-          // near the screen edge the word is pulled back on screen on purpose, so only measure it while the bone is well inside
-          if (label && label.life > 0 && Math.abs(new FF.THREE.Vector3().copy(FF.RB[label.follow].translation()).project(FF.camera).x) < 0.8) { const b = FF.RB[label.follow].translation(); maxGap = Math.max(maxGap, Math.hypot(label.s.position.x - b.x, label.s.position.y - b.y, label.s.position.z - b.z)); }
+          if (!part || label.life <= 0 || label.follow !== part) throw Error(course + ': break label lost its part during tracking');
+          // Near the edge the word is deliberately pulled back on screen.
+          const b = FF.RB[part].translation();
+          if (Math.abs(new FF.THREE.Vector3().copy(b).project(FF.camera).x) < 0.8) {
+            samples++;
+            maxGap = Math.max(maxGap, Math.hypot(label.s.position.x - b.x, label.s.position.y - b.y, label.s.position.z - b.z));
+          }
         }
         FF.advance(1 / 60, 60, true);
         const src = FF.renderer.domElement, c = document.createElement('canvas'); c.width = 240; c.height = 135;
@@ -62,11 +69,12 @@ const COURSES = (process.env.FF_COURSES || 'plaza,loading-dock,skatepark').split
         const xrayAmount = FF.G.xray;
         for (let i = 0; i < 400 && FF.G.xrayOn; i++) FF.advance(1 / 60, 60, false);
         FF.advance(0.5, 60, false);
-        return { xray: true, xrayAmount: +xrayAmount.toFixed(2), part: label?.follow ?? null, maxGap: +maxGap.toFixed(2), scarsAtBreak, scarsAfter: FF.Scars.count, navy: +(navy / n).toFixed(2), red, white };
+        return { xray: true, xrayAmount: +xrayAmount.toFixed(2), part, samples, maxGap: +maxGap.toFixed(2), scarsAtBreak, scarsAfter: FF.Scars.count, navy: +(navy / n).toFixed(2), red, white };
       }, course);
       rows.push({ course, ...r });
       assert.ok(r.xray, `${course}: an x-ray break happened`);
       assert.ok(r.part, `${course}: the break label follows a part`);
+      assert.ok(r.samples > 0, `${course}: measured the label while the bone was on screen`);
       assert.ok(r.maxGap < 0.6, `${course}: label stays on the bone (gap ${r.maxGap} m)`);
       assert.ok(r.scarsAtBreak >= 1 && r.scarsAfter >= 1, `${course}: a crack mark is left at the impact`);
       assert.ok(r.navy > 0.55, `${course}: background is a navy film (${r.navy})`);
