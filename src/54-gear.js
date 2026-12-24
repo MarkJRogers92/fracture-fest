@@ -138,12 +138,12 @@ const Gear = (() => {
     shop = document.createElement('dialog');
     shop.className = 'gear-shop';
     shop.setAttribute('aria-labelledby', 'gear-title');
-    shop.innerHTML = `<header><h2 id="gear-title">Gear Shop</h2><strong class="gear-wallet"></strong></header>
-      <div class="gear-tabs" role="tablist" aria-label="Shop sections">
-        <button type="button" role="tab" id="gear-tab-safety" data-gear-tab="safety" aria-controls="gear-panel-safety">Safety Gear</button>
+    shop.innerHTML = `<header><h2 id="gear-title">Shop</h2><strong class="gear-wallet"></strong></header>
+      <div class="gear-tabs" role="tablist" aria-label="Shop sections" hidden>
+        <button type="button" role="tab" id="gear-tab-safety" data-gear-tab="safety" aria-controls="gear-panel-safety" hidden>Safety Gear</button>
         <button type="button" role="tab" id="gear-tab-wardrobe" data-gear-tab="wardrobe" aria-controls="gear-panel-wardrobe">Wardrobe</button>
       </div>
-      <section role="tabpanel" id="gear-panel-safety" data-gear-panel="safety" aria-labelledby="gear-tab-safety">
+      <section role="tabpanel" id="gear-panel-safety" data-gear-panel="safety" aria-labelledby="gear-tab-safety" hidden>
       <fieldset class="gear-kit"><legend>Safety loadout</legend>
         <div>${Object.entries(kits).map(([id, profile]) => `<button type="button" class="quiet" data-gear-kit="${id}">${profile.name}</button>`).join('')}</div>
         <p id="gear-kit-effect"></p>
@@ -247,8 +247,8 @@ const Gear = (() => {
     document.body.append(shop);
   }
 
-  function showTab(which) {
-    tab = which === 'wardrobe' && typeof Wardrobe !== 'undefined' ? 'wardrobe' : 'safety';
+  function showTab() {
+    tab = typeof Wardrobe !== 'undefined' ? 'wardrobe' : 'safety';
     for (const button of tabs) {
       const on = button.dataset.gearTab === tab;
       button.setAttribute('aria-selected', String(on)); button.tabIndex = on ? 0 : -1;
@@ -260,20 +260,19 @@ const Gear = (() => {
     refresh();
   }
 
-  // tab: 'safety' or 'wardrobe'; without one, the last tab used, or the Wardrobe outside Safety and Career
-  function open(onChange, which) {
+  // Unified Shop always opens directly to the Wardrobe.
+  function open(onChange) {
     if (!shop) buildShop();
     if (shop.open) return;
     readWallet();
     afterPurchase = typeof onChange === 'function' ? onChange : undefined;
     // achievements an older save already proves (an Iron Patient best, the gold circuit) unlock their Wardrobe items here
     const earned = typeof Stats !== 'undefined' ? Stats.sync() : [];
-    const inSafety = typeof isSafety === 'function' && isSafety(), inCareer = typeof Career !== 'undefined' && Career.active;
-    showTab(which ?? tab ?? (!inSafety && !inCareer ? 'wardrobe' : 'safety'));
+    showTab();
     shop.showModal();
-    // start at the top, on the open tab: Done's autofocus would scroll a phone to the bottom of the list
+    // start at the top: Done's autofocus would scroll a phone to the bottom of the list
     shop.scrollTop = 0;
-    tabs.find(button => button.dataset.gearTab === tab)?.focus({ preventScroll: true });
+    (panels.wardrobe.querySelector('button') || shop.querySelector('.gear-close'))?.focus({ preventScroll: true });
     UI.sound('open'); UI.arrive(shop);
     if (earned.length && typeof Toast !== 'undefined') Toast.achievements(earned, 200);
   }

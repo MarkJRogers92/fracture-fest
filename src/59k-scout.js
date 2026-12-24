@@ -84,18 +84,28 @@ const Scout = (() => {
     $('scout-tip').textContent = isSafety() ? safe : tip;
     [...$('scout-steps').children].forEach((el, i) => el.classList.toggle('selected', i === index));
   }
-  function open() {
-    if (G.state !== 'title' || Career.viewing || dialog.open) return;
+  let fromPause = false;
+  function open(pause = false) {
+    if (dialog.open) return;
+    if (!pause && (G.state !== 'title' || Career.viewing)) return;
+    if (pause && (Replay.active || DoubleTake.active)) return;
+    fromPause = pause;
     index = 0; change(0);
-    $('scout-play').textContent = $('startbtn').textContent;
+    $('scout-play').textContent = pause ? 'Resume' : $('startbtn').textContent;
     document.body.classList.add('scouting');
     dialog.showModal();
   }
   function close(play = false) {
     document.body.classList.remove('scouting');
     dialog.close();
+    if (fromPause) {
+      fromPause = false;
+      if (play) $('pause')?.open && $('pause').close();
+      else $('pause')?.open && $('pm-scout')?.focus({ preventScroll: true });
+      return;
+    }
     if (play) begin();
-    else $('scout-open').focus({ preventScroll: true });
+    else ($('venue-change') || $('startbtn'))?.focus({ preventScroll: true });
   }
   function view(dt) {
     elapsed += dt;
@@ -108,7 +118,8 @@ const Scout = (() => {
     sky.position.copy(camera.position);
     placeSunShadows(focus);
   }
-  $('scout-open').onclick = open;
+  $('scout-open').onclick = () => open(false);
+  $('pm-scout')?.addEventListener('click', () => open(true));
   $('scout-close').onclick = () => close();
   $('scout-play').onclick = () => close(true);
   $('scout-next').onclick = () => change(1);

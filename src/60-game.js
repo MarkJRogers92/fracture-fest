@@ -104,7 +104,7 @@ const isSafety = () => mode === 'safety';
 import { makeFlightInput, directionPose, chargeRate, firstFlightScale } from './modules/simple-controls.mjs';
 const flightInput = makeFlightInput();
 function simpleArcade() {
-  return settings.arcadeControls === 'simple' && !isSafety() && !Dispatch.active;
+  return false;
 }
 function rememberFlightDirection() {
   if (flightInput.held) flightInput.remember(steerInput(), foreAftInput());
@@ -324,12 +324,12 @@ function bailPress() {
   if (simpleArcade()) flightInput.press(steerInput(), foreAftInput());
   if (G.bailQueued) return;
   const p = cartBody.translation(), timing = bailTiming(p);
-  Style.prepare(); Freestyle.commit();
-  Replay.markBailPress();
   const queue = timing.phase === 'open' || (timing.phase === 'approach' && timing.lead <= HUCK_READY_S);
-  if (!queue) { releaseRider(true); return; }
   const perfect = timing.phase === 'open';
-  G.bailQueued = { perfect, t: G.simT, side: steerInput(), loaded: !!brakeInput() };   // lock both controls on press
+  Style.prepare(perfect); Freestyle.commit();
+  Replay.markBailPress();
+  if (!queue) { releaseRider(true); return; }
+  G.bailQueued = { perfect, t: G.simT, side: steerInput(), loaded: perfect || !!brakeInput() };   // lock both controls on press
   if (!perfect) {
     RUN.bailTiming = { early: true, s: timing.lead };
     HUD.pop('TOO EARLY', `early by ${timing.lead.toFixed(2)} s · bailing at the ${activeCourse.lipName}`);
@@ -440,46 +440,27 @@ function bailFocusEnabled() {
 }
 function showRollHint() {
   const meter = '<div id="bail-meter" aria-hidden="true"><i></i></div>';
-  if (simpleArcade()) {
-    HUD.hint(`<span id="focus-hint">Hold ${safetyKey('Space','A','Bail')} on orange</span>${meter}`);
-    return;
-  }
-  const load = RUN.style && Coach.show('load') ? 'Hold ' + safetyKey('Shift','LT','Load') : '';
   if (bailFocusEnabled()) {
-    const cue = load ? load + ' to load' : 'Watch for orange';
-    HUD.hint(`<span id="focus-hint">${cue}</span>${meter}`);
+    HUD.hint(`<span id="focus-hint">Watch for orange</span>${meter}`);
     return;
   }
-  const extra = load ? ' · ' + load + ' ' + Vehicles.signatureHint() : RUN.style ? '' : ' · Steer to kick sideways';
-  HUD.hint(`Lean the ${Vehicles.current.noun} · Bail when the ${activeCourse.lipName} turns orange${meter}<small class="key-hint">${safetyKey('Space','A','Tap Bail')} to bail${extra}</small>`);
+  const ride = RUN.style ? Vehicles.signatureHint() : '';
+  const extra = ride ? ' · ' + ride : '';
+  HUD.hint(`Lean the ${Vehicles.current.noun} · Bail when the ${activeCourse.lipName} turns orange${meter}<small class="key-hint">${safetyKey('Space','A','Tap Bail')} + arrow for trick bail${extra}</small>`);
 }
 // Keep the next action in the existing hint, even when the air card fades over the rider.
 function airHint(action) {
   const flail = safetyKey('Space','A','Flail'), pose = safetyKey('Shift','LT','Pose');
   if (action === 'spent') return '';
-  if (simpleArcade()) {
-    const touch = coarsePointer.matches && !G.padSeen;
-    if (action === 'pose') return 'Pose locked · ' + safetyKey('Arrows','Left stick','Arrows') + ' to steer';
-    if (action === 'flail' || action === 'both') {
-      const release = touch ? 'Lift your finger' : 'Release '+flail;
-      return release+' for '+Style.entries[flightInput.next][0];
-    }
-    return touch ? 'Hold Flail · Lift to pose' : 'Hold '+flail+' to flail · Release to pose';
+  if (action === 'flail' || action === 'both') {
+    return `<span class="air-sub">${G.padSeen ? 'Left stick flips or rolls' : 'Arrows flip or roll'} · Tap ${flail} on impact to bounce</span>`;
   }
-  if (action === 'free') return `<span class="air-sub">Hold ${pose} for a free pose</span>`;
-  if (action === 'both') return `<span class="air-sub">Release ${flail} to pose</span>`;
-  if (action === 'flail') {
-    const next = Coach.show('pose') ? safetyKey('Release Space, then hold Shift to pose', 'Release A, then hold LT to pose', 'Release Flail, then hold Pose') : `Release ${flail} to steer`;
-    return `<span class="air-sub">${next}</span>`;
-  }
-  if (action === 'pose') return `<span class="air-sub">Release ${pose} before impact</span>`;
+  if (action === 'pose') return `<span class="air-sub">Holding ${pose} pose · Tap ${flail} on impact to bounce</span>`;
   const tricks = RUN.style ? [
-    Coach.show('pose') && safetyKey('Hold Shift to pose', 'Hold LT to pose', 'Hold Pose') + ' · Release before impact',
-    Coach.show('rebound') && `Tap ${safetyKey('Shift','LT','Bounce')} on the rebound cue`,
-  ].filter(Boolean) : [];
-  // A + stick is a flip. Steering on a controller uses the stick by itself.
+    `Hold ${flail} + arrow to flip · ${pose} to pose`,
+    `Tap ${flail} on impact to bounce (+ arrow to aim)`,
+  ] : [];
   const steer = G.padSeen ? 'Use the left stick to steer your landing' : 'Arrows alone steer your landing';
-  // Touch has less room and a separate Bounce cue at impact.
   const tip = coarsePointer.matches && !G.padSeen ? tricks[0] : tricks.join('<br>');
   return `<span class="air-sub">${tip || steer}</span>`;
 }
@@ -698,7 +679,7 @@ function releaseRider(bail, cause = bail ? 'bail' : 'unknown') {
     if (s < 0.6) HUD.pop(early ? 'TOO EARLY' : 'TOO LATE', `${early ? 'early' : 'late'} by ${s.toFixed(2)} s`);
   }
   const sideBail = queued ? queued.side : bail ? steerInput() : 0;
-  const move = bail && Vehicles.signatureBail(queued ? queued.loaded : brakeInput(), sideBail);
+  const move = bail && Vehicles.signatureBail(huck || (queued ? queued.loaded : brakeInput()), sideBail);
   const kick = sideBail * (huck ? 3.7 : 2.8) * (RUN.odKit ? DriveKit.side(RUN.odKit) : 1) + (move?.kick || 0);
   if (Math.abs(sideBail) > 0.2) RUN.sideBail = true;
   const dockSpill = !bail && activeCourse.id === "loading-dock";
@@ -1626,6 +1607,7 @@ function showReport() {
     repeated || best === baseTotal ? 'Includes stunt payout +' + fmt(contract.bonus[2]) : 'Course score ' + fmt(baseTotal)) : '';
   const when = RUN.admitted.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
   const chartCount = `${inj.length} injur${inj.length === 1 ? 'y' : 'ies'} · ${RUN.fractures} fracture${RUN.fractures === 1 ? '' : 's'}`;
+  const freeArcade = !Circuit.active && !Career.active && !Daily.active && !LaneParty.active && !Wreck.active && !StuntSchool.current;
   $('report').innerHTML = `<div class="board case-file"><div class="paper" tabindex="-1">
     <header class="case-head">
       <div><div class="case-brand"><i aria-hidden="true"></i>Civic General Hospital</div>
@@ -1645,6 +1627,7 @@ function showReport() {
         <div class="report-actions">
           ${Circuit.active ? '<button class="btn" id="tour-next" data-pad-default>'+(Wreck.active?(Circuit.leg===3?'New event':'Next take'):Circuit.overdrive?Circuit.nextLabel:Circuit.leg===Circuit.length?'New tour':Circuit.terminal?'Pick perk':'Pick boost')+'</button>' : ''}
           <button class="btn" id="againbtn">Retry<kbd>R</kbd></button>${Replay.reportButtons()}
+          ${freeArcade ? '<button class="quiet" id="nextcoursebtn">Next course ›</button>' : ''}
           <button class="quiet" id="coursesbtn">${Circuit.active?'Exit tour':'Courses'}</button>
         </div>
       </div>
@@ -1782,8 +1765,15 @@ function showReportLayer() {
   const again = $('againbtn');
   if (again) { again.disabled = !!Circuit.overdrive; again.onclick = Circuit.overdrive ? null : startRun; }
   $('coursesbtn').onclick = () => openCoursePicker(true);
+  const nextCourseBtn = $('nextcoursebtn');
+  if (nextCourseBtn) nextCourseBtn.onclick = () => {
+    if (Mutators.has('chain')) Mutators.force(null);
+    cycleCourse(1);
+    startRun();
+    Arrival.play();
+  };
   Replay.bindReport();
-  if(!(typeof Studio!=='undefined'&&Studio.active||typeof Party!=='undefined'&&Party.active))DoubleTake.offer();
+  if (DoubleTake.dedicated && !(typeof Studio!=='undefined'&&Studio.active||typeof Party!=='undefined'&&Party.active)) DoubleTake.offer();
   $('report').querySelector('.paper').focus({ preventScroll: true });
   $('hud').classList.add('hidden'); $('settingsbtn').hidden = true; updateTouchControls(); quietBeds(); AU.ding();
   // the crowd's verdict: a cheer for a carnage-filled run or a clean Safety medal, a wince for a quiet one
@@ -1880,9 +1870,7 @@ $('ride-skin').onchange = () => {
 };
 function updateControlTip() {
   const key = safetyKey('Space','A','Bail'), pose = safetyKey('Shift','LT','Pose');
-  $('control-tip').textContent = settings.arcadeControls === 'simple'
-    ? 'Slower charge. Hold '+key+' on orange. Add a direction if you like. Release to pose.'
-    : 'Release '+safetyKey('Space','A','Flail')+' after bailing. Hold '+pose+' to pose. Add a direction to change the pose.';
+  $('control-tip').textContent = 'Tap '+key+' on orange (+ arrow for trick bail). Hold '+key+' + arrow to flip. Tap '+key+' on impact to bounce. '+pose+' poses.';
 }
 function changeSettings() {
   settings.quality = $('quality').value;
@@ -2036,6 +2024,7 @@ for(const [id,[name,title,tip,prop,bed,ground,accent,trim]] of Object.entries(Ro
 }
 const courseButtons = [...document.querySelectorAll('[data-course]')];
 for (const button of courseButtons) {
+  button.dataset.group = Object.hasOwn(Roadshow.routes, button.dataset.course) ? 'roadtrip' : 'classic';
   const label = button.querySelector('small');
   label.dataset.detail = label.textContent;
 }
@@ -2186,11 +2175,16 @@ function updateCoursePicker() {
   updateMutatorPicker();
   for (const button of modeButtons) button.setAttribute('aria-pressed', button.dataset.mode === (Career.viewing ? 'career' : mode));
   const career = Career.viewing;
-  // First visit keeps the one-click Arcade start in focus. All modes still
-  // lists Overdrive, and returning players can always resume their tour.
-  $('overdrivebtn').hidden = career || isSafety() || (Tutorial.unseen && !Stats.runs() && !Overdrive.hasSave());
+  const tabOd = $('tab-overdrive');
+  if (tabOd) {
+    const hasOd = Overdrive.hasSave();
+    tabOd.classList.toggle('has-save', hasOd);
+    tabOd.innerHTML = hasOd ? 'Overdrive<span class="od-dot" title="Resume tour"></span>' : 'Overdrive';
+    tabOd.setAttribute('aria-label', hasOd ? 'Overdrive, resume saved tour' : 'Overdrive');
+  }
+  $('overdrivebtn').hidden = true;
   $('career-board').hidden = !career;
-  for (const id of ['ride-picker', 'course-picker', 'course-goals']) $(id).hidden = career;
+  for (const id of ['ride-picker', 'course-picker', 'course-goals']) $(id).hidden = career || (id === 'course-picker' && Home.category === 'chain');
   if (career) { $('mutator-picker').hidden = true; Career.render($('career-board')); }
   for (const button of courseButtons) {
     const only = COURSES[button.dataset.course].ride;
@@ -2225,10 +2219,15 @@ function updateCoursePicker() {
     $('overdrivebtn').querySelector('.od-tab').textContent = Overdrive.hasSave() ? 'Continue tour' : 'Perk tour';
   }
   $('course-goals').innerHTML = isSafety() ? Safety.previewHTML(activeCourse.id) : challengesChipHTML(activeCourse.id, best);
+  const dailyHome = $('daily-home');
+  if (dailyHome) {
+    dailyHome.hidden = career || isSafety();
+    dailyHome.innerHTML = !career && !isSafety() ? Daily.previewHTML() : '';
+  }
   Premiere.previews();
   if (!isSafety()) Contracts.bindPreview($('course-goals'), activeCourse.id);
-  const dailyButton = $('dailybtn');
-  if (dailyButton) dailyButton.onclick = () => Premiere.play('arcade',startDailyShift);
+  const dailyButton = dailyHome?.querySelector('#dailybtn') || $('dailybtn');
+  if (dailyButton) dailyButton.onclick = () => { Home.close(); if (Career.viewing || mode !== 'arcade') chooseMode('arcade'); startDailyShift(); };
   const ironButton = $('ironbtn');
   if (ironButton) ironButton.onclick = () => { if(Iron.unlocked())Premiere.play('safety',startIron); };
   const drillButton = $('drillbtn');
@@ -2244,8 +2243,8 @@ function updateCoursePicker() {
   $('startbtn').textContent = startLabel;
   $('startbtn').setAttribute('aria-label', career ? `${startLabel}: ${Career.selected.name}` : `${startLabel} at ${activeCourse.name}`);
   $('learnbtn').hidden = career;
-  $('learnbtn').textContent = Tutorial.pendingSafety() ? 'Safety lesson' : 'Controls';
-  $('learnbtn').setAttribute('aria-label', Tutorial.pendingSafety() ? 'Continue Safety lesson' : 'Learn the controls');
+  $('learnbtn').textContent = 'Controls';
+  $('learnbtn').setAttribute('aria-label', 'Learn the controls');
 }
 function positionIdleRider() {
   G.riderAttached = true;
@@ -2269,7 +2268,7 @@ function chooseCourse(id, force = false, persistRide = true) {
 }
 function cycleCourse(direction) {
   const filtered=$('course-picker').classList.contains('unfinished');
-  const available = courseButtons.filter(button => !button.disabled && !button.hidden && !(filtered && button.classList.contains('mastered')));
+  const available = courseButtons.filter(button => !button.disabled && !button.hidden && !button.classList.contains('cat-hidden') && !(filtered && button.classList.contains('mastered')));
   const focused=filtered && available.includes(document.activeElement) ? document.activeElement.dataset.course : activeCourse.id;
   const current = available.findIndex(button => button.dataset.course === focused);
   const index = (current + direction + available.length) % available.length;
@@ -2367,6 +2366,8 @@ $('partybtn').onclick = () => {
   $('lane-party').querySelector('[data-bowlers]').focus({preventScroll: true});
 };
 $('overdrivebtn').onclick = () => Circuit.overdriveMenu($('overdrivebtn'));
+$('tab-overdrive')?.addEventListener('click', () => { Home.close(); Circuit.overdriveMenu($('tab-overdrive')); });
+$('party-open')?.addEventListener('click', () => { Home.close(); if (Career.viewing) chooseMode('arcade'); Party.open(); });
 function startDailyShift() {
   const plan = Daily.begin();
   chooseCourse(plan.course);
@@ -2398,8 +2399,8 @@ function actionDown() {
   else if (isSafety() && (G.state === 'rolling' || G.state === 'ragdoll')) G.wantsBrace = true;
   else if (G.state === 'rolling') bailPress();
   else if (G.state === 'ragdoll') {
+    if (RUN?.style?.window > 0 && RUN.style.window >= G.simT) Rebound.press();
     G.wantsFlail = true;
-    if (simpleArcade() && Aerial.airborne()) flightInput.press(steerInput(), foreAftInput());
   }
   else if (G.state === 'settle' && G.endT > 0.35) G.reportPending = true;
   else if (G.state === 'report') retryFromReport();
@@ -2453,8 +2454,6 @@ addEventListener('keydown', e => {
   if (!code) { if (e.code==='Space' && isDriving()) e.preventDefault(); return; }
   if (isDriving() && code.startsWith('Arrow')) e.preventDefault();
   if (Dressing.key(e)) return;
-  if (!e.repeat && (code === 'ShiftLeft' || code === 'ShiftRight')) Rebound.press();
-  if (!e.repeat) Aftertouch.press(code);
   G.keys[code] = true;
   rememberFlightDirection();
   if (e.repeat) return;
@@ -2484,9 +2483,8 @@ for (const button of document.querySelectorAll('[data-drive]')) {
     if (pauseDialog.open || !isDriving() || touchPresses.has(code)) return;
     touchPresses.set(code, e.pointerId);
     button.setPointerCapture(e.pointerId);
-    if (code === 'ShiftLeft') Rebound.press();
-    G.keys[code] = true; Aftertouch.press(code); rememberFlightDirection();
-    if (code === 'Space') { actionDown(); if (simpleArcade() && G.state==='ragdoll') updateTouchControls(); }
+    G.keys[code] = true; rememberFlightDirection();
+    if (code === 'Space') { actionDown(); }
   };
   const release = (e, launchIfCharging) => {
     if (touchPresses.get(code) !== e.pointerId) return;
@@ -2519,23 +2517,17 @@ function updateTouchControls() {
   $('touch-back').hidden = !directions;
   const downhill = isSafety() && G.state === 'rolling' && ['garage','ramp'].includes(activeCourse.id);
   $('touch-controls').classList.toggle('downhill', downhill);
-  $('touch-brake').hidden = !(G.state==='rolling'&&(isSafety()||style) || falling&&(Circuit.care||style));
-  $('touch-brake').textContent=falling ? Circuit.care?'Recover':RUN?.style?.window>0?'Bounce':'Pose' : isSafety()?'Brake':'Load';
-  $('touch-action').textContent = G.state === 'aim' ? (isSafety() ? 'Push' : 'Hold to charge') : isSafety() ? (G.state === 'rolling' && flightStage() ? Circuit.care?'Send cart':'Brace in the air' : downhill ? 'Brace' : 'Hold to brace') : G.state === 'rolling' ? 'Bail' : 'Hold to flail';
-  if (simpleArcade()) {
-    const charge = safetyKey('Space','A','Charge'), bail = safetyKey('Space','A','Bail');
-    $('title-controls').innerHTML = `Hold <kbd>${charge}</kbd> and release to roll. Hold <kbd>${bail}</kbd> on orange. Release to pose.`;
-    if (falling || G.state === 'rolling') $('touch-action').textContent = falling && G.actionHeld ? 'Lift to pose' : falling ? 'Flail' : 'Bail';
-    return;
-  }
+  $('touch-brake').hidden = !(G.state==='rolling'&&isSafety() || falling&&(Circuit.care||style));
+  $('touch-brake').textContent=falling ? Circuit.care?'Recover':'Pose' : 'Brake';
+  const bounceOpen = falling && RUN?.style?.window > 0 && RUN.style.window >= G.simT;
+  $('touch-action').textContent = G.state === 'aim' ? (isSafety() ? 'Push' : 'Hold to charge') : isSafety() ? (G.state === 'rolling' && flightStage() ? Circuit.care?'Send cart':'Brace in the air' : downhill ? 'Brace' : 'Hold to brace') : G.state === 'rolling' ? 'Bail' : bounceOpen ? 'Bounce!' : 'Hold to flail';
   if (isSafety()) {
     if (Dispatch.active) Dispatch.touch();
     $('title-controls').innerHTML = `Hold <kbd>${pushKey()}</kbd> and release to start rolling. Your rider stays seated until a drop or impact throws them out.`;
     return;
   }
   const charge = safetyKey('Space','A','Charge'), bail = safetyKey('Space','A','Bail');
-  const pose = safetyKey('Shift','LT','Pose');
-  $('title-controls').innerHTML = `Hold <kbd>${charge}</kbd> and release to roll. Tap <kbd>${bail}</kbd> on orange. Hold <kbd>${pose}</kbd> in the air to pose.`;
+  $('title-controls').innerHTML = `Hold <kbd>${charge}</kbd> to launch · Tap <kbd>${bail}</kbd> on orange to bail · Tap <kbd>${bail}</kbd> on impact to bounce.`;
 }
 $('touch-report').onclick = () => {
   if (G.state === 'settle' && G.endT > 0.35 && !pauseDialog.open) G.reportPending = true;
@@ -2609,7 +2601,7 @@ function pollGamepad(dt) {
       if (just(1)) Home.close(true);
       else if (just(9)) begin();
       else if (just(8) || just(3)) openSettings();
-      else if (just(2)) chooseMode(isSafety() ? 'arcade' : 'safety');
+      else if (just(2)) chooseMode(Career.viewing ? 'arcade' : 'career');
       else if (!isSafety() && challengesOpen && (just(4) || just(5))) Contracts.cyclePreview($('course-goals'), just(5) ? 1 : -1);
       else if (just(0)) begin();
       previousPad = pressed; return;
@@ -2633,7 +2625,6 @@ function pollGamepad(dt) {
       padForward = pressed[12] ? 1 : pressed[13] ? -1 : Math.abs(vertical) > 0.24 ? vertical : 0;
       rememberFlightDirection();
       const trigger = (pad.buttons[6]?.value ?? 0) > 0.3;
-      if (trigger && !padBrake) Rebound.press();
       padBrake = trigger;
       if (just(0)) { padOwnsCharge = isDriving(); actionDown(); }
       if (padOwnsCharge && !pressed[0] && previousPad[0]) { padOwnsCharge = false; actionUp(); }

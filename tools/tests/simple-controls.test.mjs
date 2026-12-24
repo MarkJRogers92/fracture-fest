@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { makeFlightInput, directionPose, chargeRate, firstFlightScale } from '../../src/modules/simple-controls.mjs';
 
 test('Simple slows the meter. Advanced keeps the existing rate', () => {
-  assert.equal(chargeRate(false), 1.15);
+  assert.equal(chargeRate(false), 1.0);
   assert.equal(chargeRate(true), .65);
 });
 test('Simple uses the same four poses and analog dead zone as a manual pose', () => {

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fracture Fest</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2315233a'/%3E%3Cpath fill='%23ffca32' d='M15 3h11l-9 11h8L7 30l5-12H5z'/%3E%3C/svg%3E">
-<meta name="application-version" content="2.19.0">
+<meta name="application-version" content="2.20.0">
 <meta name="claude:search" content="Fracture Fest is a 3D ragdoll physics crash game: launch a shopping cart or a hospital wheelchair down stairs, ramps, a parking garage and a car wash, bail at the edge and score points for every bruise and broken bone. It has a Crash Arcade with combos, air tricks, mutators and a daily challenge, and Safety Trials where you brake and brace to land softly. Cartoon city courses with an X-ray hit camera and an ER report card. Similar to stair-dismount and ragdoll stunt games.">
 <script>
   let reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1633,7 +1633,7 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
         </g>
       </svg></span></h1>
       <p class="tagline" id="tagline">Shopping cart. Questionable judgment.</p></div>
-        <button type="button" id="overdrivebtn" aria-haspopup="dialog" aria-label="Overdrive">
+        <button type="button" id="overdrivebtn" hidden aria-haspopup="dialog" aria-label="Overdrive">
           <svg viewBox="0 0 272 106" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
             <defs><linearGradient id="od-ink" x1="0" x2=".94" y1=".6" y2=".22"><stop stop-color="#101b2e"/><stop offset=".6" stop-color="#152a41"/><stop offset="1" stop-color="#405674"/></linearGradient>
               <pattern id="od-flag" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="skewX(-24)"><path d="M0 0h8v8H0zm8 8h8v8H8z" fill="white"/></pattern>
@@ -1656,16 +1656,17 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
       </div>
       <div id="mode-picker" role="group" aria-label="Game mode">
         <button type="button" data-mode="arcade" aria-pressed="true">Crash Arcade</button>
-        <button type="button" data-mode="safety" aria-pressed="false">Safety Trials</button>
+        <button type="button" id="tab-overdrive" aria-haspopup="dialog">Overdrive</button>
         <button type="button" data-mode="career" aria-pressed="false">Career</button>
-
-        <button id="more-modes" type="button" aria-expanded="false" aria-controls="mode-drawer"><svg width="16" height="16" aria-hidden="true" viewBox="0 0 16 16" fill="currentColor"><path d="M1 1h6v6H1zm8 0h6v6H9zM1 9h6v6H1zm8 0h6v6H9z"/></svg>All modes</button>
+        <button type="button" id="party-open" aria-haspopup="dialog" aria-label="Party Play and Ghost Battle" title="Party Play &amp; Ghost Battle"><svg width="16" height="16" aria-hidden="true" viewBox="0 0 24 20" fill="currentColor"><circle cx="8" cy="6" r="4"/><path d="M1 19a7 8 0 0 1 14 0zm14-8a6 7 0 0 1 8 8h-6q0-6-2-8M14 3a4 4 0 1 1 0 6q2-3 0-6"/></svg><span>Party</span></button>
+        <button type="button" data-mode="safety" aria-pressed="false" hidden>Safety Trials</button>
+        <button id="more-modes" type="button" hidden aria-expanded="false" aria-controls="mode-drawer">All modes</button>
       </div>
       <section id="mode-drawer" hidden aria-label="All modes">
         <button class="drawer-back" type="button">‹ Back</button>
-        <div class="alt-modes">        <button type="button" hidden id="carebtn" aria-haspopup="dialog" aria-label="Critical Condition">✚ Critical Condition<small>Five rescues on one health bar</small></button>
-        <button id="circuitbtn" type="button" aria-haspopup="dialog" aria-label="Crash Circuit"><svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path d="M1 1h2v18H1zM4 2h4v4H4zm8 0h4v4h-4zM8 6h4v4H8zm8 0h3v4h-3zM4 10h4v4H4zm8 0h4v4h-4z"/></svg>Crash Circuit<small>Tour the courses and draft perks</small></button>
-        <button type="button" id="partybtn" aria-label="Lane Party, two to four players"><svg viewBox="0 0 24 20" width="18" aria-hidden="true" fill="currentColor"><circle cx="8" cy="6" r="4"/><path d="M1 19a7 8 0 0 1 14 0zm14-8a6 7 0 0 1 8 8h-6q0-6-2-8M14 3a4 4 0 1 1 0 6q2-3 0-6"/></svg>Lane Party<small>Two to four players</small></button></div>
+        <div class="alt-modes"><button type="button" hidden id="carebtn" aria-haspopup="dialog" aria-label="Critical Condition">Critical Condition</button>
+        <button id="circuitbtn" type="button" hidden aria-haspopup="dialog" aria-label="Crash Circuit">Crash Circuit</button>
+        <button type="button" id="partybtn" hidden aria-label="Lane Party, two to four players">Lane Party</button></div>
         <div id="skill-choice"></div>
         <div id="special-play"></div>
       </section>
@@ -1683,8 +1684,15 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
         <section id="venue-drawer" hidden aria-label="Course selection">
           <div id="course-tools">
             <button type="button" class="drawer-back">‹ Back</button>
+            <div id="course-cats" role="group" aria-label="Course category">
+              <button type="button" data-cat="all" aria-pressed="true">All</button>
+              <button type="button" data-cat="classic" aria-pressed="false">Classics</button>
+              <button type="button" data-cat="roadtrip" aria-pressed="false">Road Trip</button>
+              <button type="button" data-cat="chain" aria-pressed="false">Chain Reaction</button>
+            </div>
             <button type="button" id="unfinished-courses" hidden aria-controls="course-picker" aria-pressed="false">Unfinished</button>
           </div>
+          <div id="chain-picker" hidden role="group" aria-label="Chain Reaction demolition runs"></div>
           <div id="course-picker" role="group" aria-label="Course">
         <button class="course" type="button" data-course="plaza" aria-label="Civic Center Steps" aria-pressed="true"><svg class="venue" viewBox="0 0 144 64" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
           <defs><linearGradient id="sky-plaza" x2="0" y2="1"><stop stop-color="#479ed8"/><stop offset="1" stop-color="#a6f7fa"/></linearGradient></defs>
@@ -1790,15 +1798,14 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
         <div class="venue-line">
           <button type="button" id="rider-change" aria-haspopup="dialog" aria-controls="roster"><img alt=""><span>Rider<small></small></span><i></i></button>
           <button id="ride-change" type="button" aria-controls="ride-drawer" aria-expanded="false"><span>Ride</span><i></i></button>
-          <button id="practice-open" type="button" aria-controls="practice-drawer" aria-expanded="false">Practice &amp; tips</button>
+          <button type="button" id="schoolbtn" class="ff-school-open" aria-haspopup="dialog"><svg viewBox="0 0 24 20" width="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 5Q7 2 2 3v13q5-1 10 2 5-3 10-2V3q-5-1-10 2v13"/><path d="m4.5 8 5 1m-5 2 5 1M14 8l5-1"/></svg><span>Stunt Book</span></button>
         </div>
-        <section id="practice-drawer" hidden aria-label="Practice and tips">
+        <div id="practice-drawer" hidden aria-label="Practice and tips">
           <button class="drawer-back" type="button">‹ Back</button>
           <div id="practice-links">
-          <button type="button" id="schoolbtn" class="ff-school-open" aria-haspopup="dialog"><svg viewBox="0 0 24 20" width="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 5Q7 2 2 3v13q5-1 10 2 5-3 10-2V3q-5-1-10 2v13"/><path d="m4.5 8 5 1m-5 2 5 1M14 8l5-1"/></svg>Stunt Book</button>
-        <button type="button" id="scout-open" aria-haspopup="dialog"><svg viewBox="0 0 24 18" width="19" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 9Q12-6 23 9Q12 24 1 9Z"/><circle cx="12" cy="9" r="3"/></svg>Scout</button>
+            <button type="button" id="scout-open" hidden aria-haspopup="dialog">Scout</button>
           </div>
-        </section>
+        </div>
         <section id="ride-drawer" hidden aria-label="Ride and collection">
           <button class="drawer-back" type="button">‹ Back</button>
           <div class="skin-pick">
@@ -1832,12 +1839,13 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
         <button type="button" data-bowlers="4" aria-label="Start a four-player match">4P</button>
       </section>
       <div id="course-goals"></div>
-      <p class="ctrls" id="title-controls">Hold <kbd>Space</kbd> and release to roll. Tap <kbd>Space</kbd> on orange. Hold <kbd>Shift</kbd> in the air to pose.</p>
+      <div id="daily-home"></div>
+      <p class="ctrls" id="title-controls">Hold <kbd>Space</kbd> to launch · Tap <kbd>Space</kbd> on orange to bail · Tap <kbd>Space</kbd> on impact to bounce.</p>
     </div>
     <div class="menu-actions">
       <button class="btn" id="startbtn" type="button" data-pad-default>Crash now</button>
       <button class="quiet" id="learnbtn" type="button" aria-label="Learn the controls">Controls</button>
-      <button class="quiet" id="gearbtn" type="button" hidden><span aria-hidden="true">Shop</span><span class="vh">Gear Shop, </span><svg class="ico" aria-hidden="true"><use href="#i-coin"/></svg><span data-gear-balance></span><span class="vh"> credits</span></button>
+      <button class="quiet" id="gearbtn" type="button" hidden><span aria-hidden="true">Shop</span><span class="vh">Shop, </span><svg class="ico" aria-hidden="true"><use href="#i-coin"/></svg><span data-gear-balance></span><span class="vh"> credits</span></button>
       <button class="quiet" id="statsbtn" type="button">Medical File</button>
     </div>
   </div>
@@ -1903,13 +1911,14 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
     <button class="pm" id="pm-restart" type="button">Restart run <small>R</small></button>
     <button class="pm" id="pm-settings" type="button">Settings</button>
     <button class="pm" id="pm-controls" type="button">Controls</button>
+    <button class="pm" id="pm-scout" type="button" aria-haspopup="dialog">Scout course</button>
     <button class="pm ff-school-open" id="pm-school" type="button" aria-haspopup="dialog" hidden>Stunt Book</button>
     <button class="pm" id="pm-tutorial" type="button">Play the tutorial</button>
     <button class="pm pm-quit" id="exit-run" type="button">Quit to courses</button>
   </div>
   <div class="pause-pane" id="pause-settings" hidden>
-    <label>Arcade controls <select id="arcade-controls" aria-describedby="control-tip"><option value="advanced">Advanced</option><option value="simple">Simple</option></select></label>
-    <p id="control-tip"></p>
+    <label hidden>Arcade controls <select id="arcade-controls" aria-describedby="control-tip"><option value="advanced">Advanced</option><option value="simple">Simple</option></select></label>
+    <p id="control-tip" hidden></p>
     <label>Graphics <select id="quality"><option value="adaptive">Adaptive · adjusts between runs</option><option value="stable">Stable · reduced effects</option><option value="performance">Performance</option><option value="balanced">Balanced</option><option value="high">High</option></select></label>
     <label>Time of day <select id="tod"><option value="auto">Course default · sun sets as you play</option><option value="day">Midday</option><option value="golden">Golden hour</option><option value="sunset">Sunset</option><option value="dusk">Dusk</option></select></label>
     <label>Rider <select id="rider-style"><option value="meshy">Shaggy</option><!-- TRIPO_RIDERS --><option value="patient">The Patient</option><option value="classic">Classic</option></select></label>
@@ -1950,21 +1959,13 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
     <table class="help-table">
       <thead><tr><th></th><th>Keyboard</th><th>Controller</th></tr></thead>
       <tbody>
-        <tr><td>Start rolling</td><td><kbd>Space</kbd> hold, release</td><td><kbd>A</kbd> hold, release</td></tr>
-        <tr><td>Steer, guide</td><td><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></td><td>Left stick, d-pad</td></tr>
-        <tr class="style-key"><td>Load before bailing</td><td>Hold <kbd>Shift</kbd> until loaded</td><td>Hold <kbd>LT</kbd></td></tr>
-        <tr class="arcade-key simple-step"><td>Bail on orange</td><td>Hold <kbd>Space</kbd>. Add an arrow for a flip or roll.</td><td>Hold <kbd>A</kbd> and move the left stick.</td></tr>
-        <tr class="arcade-key simple-step"><td>Auto pose</td><td>Release <kbd>Space</kbd>. Your last direction picks the pose.</td><td>Release <kbd>A</kbd> to pose.</td></tr>
-        <tr class="arcade-key manual-step"><td>Bail</td><td>Tap <kbd>Space</kbd></td><td>Tap <kbd>A</kbd></td></tr>
-        <tr class="arcade-key manual-step"><td>Flail in the air</td><td>Hold <kbd>Space</kbd>. Add an arrow to flip or roll.</td><td>Hold <kbd>A</kbd>. Move the left stick to flip or roll.</td></tr>
-        <tr class="style-key manual-step"><td>Pose for style</td><td>Release <kbd>Space</kbd>, then hold <kbd>Shift</kbd>. Arrows change the pose.</td><td>Release <kbd>A</kbd>, then hold <kbd>LT</kbd>. The left stick changes the pose.</td></tr>
-        <tr class="arcade-key pose-choices"><td>Pose choices</td><td colspan="2">↑ High Dive · ↓ Tuck · ← → Flying Kick · No direction for Starfish</td></tr>
-        <tr class="style-key" id="help-roll"><td>Aftertouch · 2 rolls</td><td>Tap an arrow after impact. Hit again for +250, or hit a different surface for +500.</td><td>Flick the left stick</td></tr>
-        <tr class="style-key"><td>Rebound after impact</td><td>Release, then tap <kbd>Shift</kbd> on cue</td><td>Tap <kbd>LT</kbd> again</td></tr>
-        <tr class="trial-key"><td>Brake</td><td><kbd>Shift</kbd></td><td><kbd>LT</kbd></td></tr>
-        <tr class="trial-key"><td>Safety: line up in the air</td><td><kbd>←</kbd> <kbd>→</kbd></td><td>Left stick ← →</td></tr>
-        <tr class="trial-key"><td>Safety: tip your body</td><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Left stick ↑ ↓</td></tr>
-        <tr class="trial-key"><td>Safety · brace on green ring</td><td>Hold <kbd>Space</kbd></td><td>Hold <kbd>A</kbd></td></tr>
+        <tr><td>Charge &amp; launch</td><td>Hold <kbd>Space</kbd>, release</td><td>Hold <kbd>A</kbd>, release</td></tr>
+        <tr><td>Aim &amp; steer</td><td><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></td><td>Left stick, d-pad</td></tr>
+        <tr><td>Bail on orange</td><td>Tap <kbd>Space</kbd> (+ arrow for trick bail)</td><td>Tap <kbd>A</kbd> (+ stick)</td></tr>
+        <tr><td>Flip / spin in air</td><td>Hold <kbd>Space</kbd> + arrow</td><td>Hold <kbd>A</kbd> + left stick</td></tr>
+        <tr><td>Impact bounce</td><td>Tap <kbd>Space</kbd> (+ arrow to aim)</td><td>Tap <kbd>A</kbd> (+ stick)</td></tr>
+        <tr><td>Pose (optional)</td><td>Hold <kbd>Shift</kbd> (+ arrow for pose)</td><td>Hold <kbd>LT</kbd> (+ stick)</td></tr>
+        <tr hidden id="help-roll"><td></td><td></td><td></td></tr>
         <tr><td>Retry</td><td><kbd>R</kbd></td><td><kbd>Y</kbd></td></tr>
         <tr><td>Pause</td><td><kbd>Esc</kbd> <kbd>P</kbd></td><td><kbd>Start</kbd></td></tr>
         <tr><td>Replay camera path</td><td>E edits · drag to orbit · K pins an angle</td><td>LT edits · right stick aims · RT pins</td></tr>

@@ -52,6 +52,9 @@ const Premiere=(()=>{
   document.addEventListener('visibilitychange', refreshSpotlight);
   setInterval(refreshSpotlight, 60000);
   $('overdrivebtn').after(tile('company-feature','studio',true),tile('save-feature','save',true));
+  $('company-feature').hidden = true;
+  $('save-feature').hidden = true;
+  tonight.hidden = true;
   document.querySelector('#title .tv-head').after(tonight);
   const drawer=$('mode-drawer'), back=drawer.querySelector('.drawer-back');
   const details=document.createElement('dialog');
@@ -72,7 +75,7 @@ const Premiere=(()=>{
   }
   function previews(){
     refreshSpotlight();
-    $('special-play').innerHTML=Daily.previewHTML()+Drill.previewHTML()+Iron.cardHTML();
+    $('special-play').innerHTML='';
   }
   function brief(key,button){
     trigger=button;
@@ -203,9 +206,9 @@ const Premiere=(()=>{
   #title .premiere b{font:400 clamp(13px,1.25vw,17px)/1.14 Bungee,sans-serif;display:block;letter-spacing:-.025em;text-shadow:0 2px #1117}
   #title .premiere small{display:block;margin-top:4px;font:600 12px/1.24 Inter,sans-serif;color:#fff}
   #title .premiere svg{width:52px;max-height:48px;filter:drop-shadow(1px 3px 0 #14172d70)}
-  #title .premiere.featured{display:none;min-width:0;width:39%;margin:0 4px 0 0;flex:none;aspect-ratio:2.58;flex-direction:row;text-align:left;padding:3% 2%;transform:skewX(-6deg)}
+  #title .premiere.featured{display:none!important;min-width:0;width:39%;margin:0 4px 0 0;flex:none;aspect-ratio:2.58;flex-direction:row;text-align:left;padding:3% 2%;transform:skewX(-6deg)}
   #title .premiere.featured svg{width:31%;flex:none}
-  #title[data-screen=career] #company-feature,#title[data-screen=safety] #save-feature{display:flex}
+  #title #tonight-pill{display:none!important}
   @media(max-width:710px),(max-height:559px){
     #title .premiere.featured small{display:none}
     #title .premiere.featured b{font-size:clamp(10px,3vw,14px)}

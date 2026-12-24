@@ -54,13 +54,11 @@ async function featured(){
     const saved=()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
     const restore=async record=>{
       await page.evaluate(([k,r])=>localStorage.setItem(k,JSON.stringify(r)),[key,record]);
-      await click('#overdrivebtn');await fit();await click('#od-resume');
+      await click('#tab-overdrive');await fit();await click('#od-resume');
     };
     const quit=async()=>{await click('#settingsbtn');await click('#exit-run')};
     const scores=()=>page.evaluate(()=>['ff-circuit-v1','ff-course-records-v1','ff-safety-records-v1','ff-ghost-v1'].map(k=>localStorage.getItem(k)));
-    await click('#more-modes');await click('#circuitbtn');await fit();await click('#overdrive-card');await fit();
-    await click('#tour-back');assert.equal(await page.evaluate(()=>document.activeElement.id),'overdrive-card');
-    await click('#tour-back');if(await page.isVisible('#mode-drawer'))await click('#mode-drawer .drawer-back');await click('#overdrivebtn');await page.fill('#od-seed','gofast');
+    await click('#tab-overdrive');await fit();await page.fill('#od-seed','gofast');
     await click('#od-start');
     assert.deepEqual(await state(),['aim',1,'plaza',3,true,true]);
     const before=await scores();
@@ -83,7 +81,7 @@ async function featured(){
           air++;
           if(air===3)key('ArrowDown');
           if(air===18){up('ShiftLeft');key('Space')}
-          if(!rebound&&FF.run.style.window>G.simT){up('Space');key('ShiftLeft');rebound=true}
+          if(!rebound&&FF.run.style.window>G.simT){up('Space');key('Space');up('Space');rebound=true}
         }
         FF.advance(1/60,60,false);
       }
@@ -105,7 +103,7 @@ async function featured(){
     const snapshot=await saved();
     assert.equal(snapshot.actions.at(-1),perk);
     await click('#tour-back');await click('#coursesbtn');
-    await click('#overdrivebtn');await fit();await click('#od-start');await fit();
+    await click('#tab-overdrive');await fit();await click('#od-start');await fit();
     assert.deepEqual(await saved(),snapshot);
     await click('#od-resume');await fit();
     assert.ok(await page.locator('[data-od-buy="'+perk+'"]').isDisabled());
@@ -130,7 +128,7 @@ async function featured(){
     assert.equal((await saved()).actions.at(-1),'@rent');
     assert.ok(await page.locator('#od-rent').isDisabled());
     await click('#tour-back');await click('#tour-back');
-    await click('#overdrivebtn');await click('#od-resume');
+    await click('#tab-overdrive');await click('#od-resume');
     assert.ok(await page.locator('#od-rent').isDisabled());
     await click('[data-od-route="0"]');
     const loan=await page.evaluate(()=>[FF.Circuit.rentalRide,FF.Vehicles.current.id,FF.run.bossFx]);

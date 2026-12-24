@@ -459,9 +459,8 @@ const Vehicles = (() => {
   };
   const canLoad = () => RUN.style && !RUN.rideMove && !Circuit.stunt && !Dispatch.active;
   function signatureHint() {
-    if (!canLoad()) return 'to load a trick';
-    const action = current.id === 'scooter' ? 'to boost' : current.id === 'gurney' ? 'to ram' : current.id === 'wagon' ? '+ side bail' : '+ bail';
-    return action + ' · ' + moves[current.id][0];
+    if (!canLoad()) return '';
+    return moves[current.id][0];
   }
   function creditMove() {
     const [title, sub, color, pts] = moves[current.id];
@@ -506,7 +505,6 @@ const Vehicles = (() => {
         if (AU.ctx) AU.tone('triangle', 320, 680, 0.14, 0.2);
         return { lift: 1.85 };
       case 'chair':
-        if (RUN.style.load < 0.08) return;
         creditMove();
         if (AU.ctx) AU.tone('triangle', 420, 880, 0.14, 0.24);
         return { yaw: 4.5 };

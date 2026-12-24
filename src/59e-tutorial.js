@@ -1,19 +1,15 @@
 // ================= GUIDED TUTORIAL =================
-// A first run in two parts. Crash Arcade on the Civic Center Steps: charge and launch, bail at the lip, flip in
-// the air, score the damage. Then Safety Trials: launch at the landing and brace as the ring closes. At each step
-// the clock slows almost to a stop and a card says what to press; doing it lets time run again.
+// A crisp 4-step Crash Arcade tutorial on Civic Center Steps:
+// charge and launch, bail on orange, flip in the air, and score the damage.
 const Tutorial = (() => {
   const KEY = 'ff-tutorial-v1';
-  const TOTAL = 7;
+  const TOTAL = 4;
   const CARDS = {
     charge: { n: 1, title: 'Charge and launch', body: k => `Hold <kbd>${k.charge}</kbd> to build power. Release to launch.` },
-    bail: { n: 2, title: 'Bail now!', body: k => `${simpleArcade() ? 'Hold' : 'Press'} <kbd>${k.bail}</kbd> as the lip turns orange for extra height.`, slow: 0.04 },
-    flip: { n: 3, title: 'Flip it', body: k => simpleArcade() ? `Hold <kbd>${k.bail}</kbd> and ${k.steer} to flip. Release <kbd>${k.bail}</kbd> to pose.` : `Hold <kbd>${k.flail}</kbd> and ${k.steer} to flip or twist.`, slow: 0.06 },
+    bail: { n: 2, title: 'Bail now!', body: k => `Tap <kbd>${k.bail}</kbd> as the lip turns orange (+ arrow for a trick bail).`, slow: 0.04 },
+    flip: { n: 3, title: 'Flip it', body: k => `Hold <kbd>${k.flail}</kbd> and ${k.steer} to flip or twist. Tap <kbd>${k.bail}</kbd> on impact to bounce.`, slow: 0.06 },
     crash: { n: 4, title: 'Score the damage', body: () => 'Every break scores. Bigger hits, tricks and a loud crowd multiply it.' },
-    aim2: { n: 5, title: 'Safety Trials', body: k => `Aim at the ✚ over the blue mat. Hold <kbd>${k.push}</kbd> and release in the gold band to roll the cart. The top step throws you out automatically.` },
-    tip: { n: 6, title: 'Feet down', body: k => `You are tumbling forward. ${k.tip} to tip back and get your feet under you.`, slow: 0.07 },
-    brace: { n: 7, title: 'Brace!', body: k => `The ring is closing on your landing. Hold <kbd>${k.brace}</kbd> now to brace.`, slow: 0.05 },
-    done: { title: 'Certified reckless', body: () => 'Tutorial complete. Pick any course or try a contract.' },
+    done: { title: 'Certified reckless', body: () => 'Tutorial complete. Pick any course, try Overdrive, or start Career.' },
   };
   function inputDevice() { return UI.padMode ? 'pad' : coarsePointer.matches ? 'touch' : 'keys'; }
   const prompts = {
@@ -25,9 +21,14 @@ const Tutorial = (() => {
         steer:'press an arrow key or '+['KeyW','KeyA','KeyS','KeyD'].map(Bindings.label).join(''), tip:'Hold <kbd>↓</kbd>' };
     },
   };
-  let tipShown = false, active = false, step = '', device = '', scale = 1, shownT = 0, hideT = 0, card = null;
+  let active = false, step = '', device = '', scale = 1, shownT = 0, hideT = 0, card = null;
   let normalSpeed = false, trainingRules = false, returnTo = null;
-  function progress() { try { return localStorage.getItem(KEY); } catch { return null; } }
+  function progress() {
+    try {
+      const v = localStorage.getItem(KEY);
+      return v === 'safety' ? 'done' : v;
+    } catch { return null; }
+  }
   function save(value) { try { localStorage.setItem(KEY, value); } catch {} }
   function canContinue() { return active && CARDS[step]?.slow && shownT >= 2.5 && !normalSpeed; }
   function resumeSpeed() {
@@ -85,18 +86,17 @@ const Tutorial = (() => {
     beforeCareer = null;
     Daily.end(); Iron.end(); Drill.end(); Career.leave(); Career.viewing = false;
     active = true;
-    const target = isSafety() || progress() === 'safety' ? 'safety' : 'arcade';
-    if (mode !== target) chooseMode(target);
+    if (mode !== 'arcade') chooseMode('arcade');
     if (Vehicles.current.id !== 'cart') chooseRide('cart', false);
     if (activeCourse.id !== 'plaza') chooseCourse('plaza', true, false);
     showLayer('title', false);
     startRun();
     return true;
   }
-  function finish(completed = true, later = false) {
+  function finish(completed = true) {
     const hadFocus = card?.contains(document.activeElement);
     active = false; scale = 1;
-    save(later ? 'safety' : 'done');
+    save('done');
     hide('');
     if (completed) { show('done'); hideT = 4.5; }
     else if (hadFocus && isDriving()) canvas.focus({ preventScroll: true });
@@ -110,18 +110,13 @@ const Tutorial = (() => {
     }
     hide('');
     Mutators.force([]); trainingRules = true;
-    show(isSafety() ? 'aim2' : 'charge');
+    show('charge');
   }
   function leave() {
     if (active) finish(false);
     hide(''); trainingRules = false;
     const previous = returnTo; returnTo = null;
     return previous;
-  }
-  function nextPart() {
-    save('safety');
-    chooseMode('safety'); chooseCourse('plaza', true, false);
-    startRun();
   }
   const steering = () => Math.abs(steerInput()) > 0.3 || Math.abs(foreAftInput()) > 0.3;
 
@@ -164,29 +159,9 @@ const Tutorial = (() => {
       case 'air': if (G.state === 'settle' || G.state === 'report') show('crash'); break;
       case 'crash':
         if (G.state === 'report' && !Replay.active && shownT > 0.4) {
-          show('crash', '<button type="button" class="btn" id="tut-next" data-pad-default>Next: Safety Trials</button><button type="button" class="quiet" id="tut-later">Finish later</button>');
-          step = 'part2';
-          $('tut-next').onclick = () => { hide('aim2'); nextPart(); };
-          $('tut-later').onclick = () => finish(false, true);
+          finish(true);
         }
         break;
-      case 'part2': if (G.state !== 'report') { if (isSafety()) show('aim2'); else finish(false); } break;
-      case 'aim2': if (G.state === 'rolling') { tipShown = false; hide('fall'); } break;
-      case 'fall':
-        if (isSafety() && G.state === 'ragdoll' && Aerial.airborne() && Aerial.landIn() < 0.6) show('brace');
-        else if (isSafety() && G.state === 'ragdoll' && Aerial.airborne() && !tipShown && G.releaseT > 0.12) { tipShown = true; show('tip'); }
-        else if (G.state === 'settle' || G.state === 'report') finish();
-        break;
-      case 'tip':
-        want = CARDS.tip.slow;
-        if (Aerial.tipping() || shownT > 3) { hide('fall'); want = 1; }
-        else if (!Aerial.airborne() || Aerial.landIn() < 0.6) hide('fall');
-        break;
-      case 'brace':
-        want = CARDS.brace.slow;
-        if (G.wantsBrace || G.braced || (shownT > 0.25 && !Aerial.airborne())) { hide('land'); want = 1; }
-        break;
-      case 'land': if (G.state === 'settle' || G.state === 'report') finish(); break;
 
     }
     // ease into the slow-down so it reads as the clock winding down, and snap back once the player acts
@@ -196,7 +171,7 @@ const Tutorial = (() => {
   return {
     start, onStart, update, finish, leave, canContinue, resumeSpeed,
     get unseen() { return !progress(); },
-    pendingSafety: () => progress() === 'safety',
+    pendingSafety: () => false,
     shouldStart: () => new URLSearchParams(location.search).has('tutorial') && !active && progress() !== 'done',
     get active() { return active && step !== 'done'; },
     scale: () => scale,

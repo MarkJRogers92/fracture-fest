@@ -1,12 +1,21 @@
 # Fracture Fest
 
-[Play Fracture Fest](https://markjrogers92.github.io/fracture-fest/) · [2.19.0 build notes](HANDOFF-2.19.0.md) · [Development guide](AGENTS.md)
+[Play Fracture Fest](https://markjrogers92.github.io/fracture-fest/) · [2.20.0 build notes](HANDOFF-2.20.0.md) · [Development guide](AGENTS.md)
 
 GitHub Pages is the official home of Fracture Fest. Challenges, ghost races and setups all open here. For an offline copy from GitHub, run `npm ci` and `npm run build` in the project folder. This creates **index.html** at the root. The ready-to-host build is in **dist/**.
 
-Open **index.html** in a current desktop Chrome or Mac Safari browser. After the splash screen, press any key (or tap, or press a controller button) to start. Choose **Crash Arcade**, **Safety Trials** or **Career**, select a course or contract and start your run. The built game runs offline with no installation or local server.
+Open **index.html** in a current desktop Chrome or Mac Safari browser. After the splash screen, press any key (or tap, or press a controller button) to start. Choose **Crash Arcade**, **Overdrive** or **Career**, or open **Party** for local multiplayer and ghost links. The built game runs offline with no installation or local server.
 
-Use the arrows to browse courses or select the course picture to see the whole lineup. Your ride button opens vehicles and the collection. **Stunt Book** is beside **Scout** in Crash Arcade. **All modes** opens the same menu from all three tabs. Choose a game under Stunts & tours, Rescue, Multiplayer or Challenges. Hall of Shame and FF TV are at the bottom. Back returns to the setup you left. Escape or the controller back button closes an open panel.
+Use the arrows to browse courses or select the course picture to filter by **All**, **Classics**, **Road Trip** or **Chain Reaction**. Your ride button opens vehicles and the collection, and **Stunt Book** sits right beside it. **Controls**, **Shop** and **Medical File** sit along the bottom bar; **Scout course** is inside Pause. Escape or the controller back button closes an open panel.
+
+## New in 2.20.0 · Main Event
+
+Fracture Fest is now focused around **Crash Arcade**, **Overdrive** and **Career**, with **Party** tucked cleanly beside them and **Daily Shift** folded straight into the Crash Arcade home screen.
+
+- **Cleaner course picker & report loop.** Browse **Classics**, the 17 upgraded **Road Trip** venues, or jump straight into the 6 **Chain Reaction** demolition runs. After a Crash Arcade run, **Next course ›** jumps straight into the next venue alongside **Retry** and **Watch replay**.
+- **2.19 Career refresh.** All 9 former Safety contracts are now Crash and Chain Reaction contracts featuring Undertow Waterpark, Black Friday Superstore, Lucky Break Casino, Wedding Reception, Cruise Ship, Avalanche Ski Lodge, Copperhead Scrapyard, Kepler Science Museum and Construction Site. Existing Career saves keep all progress.
+- **Unified Shop.** **Shop** opens straight to the Wardrobe with your shared credit balance — no separate Safety Gear tab.
+- **One skillful control scheme.** Hold **Space** to launch, tap **Space** on orange (+ optional arrow for trick bails — no pre-bail Load hold), steer with arrows, hold **Space** + arrow to flip/roll, and tap **Space** on impact (+ optional arrow to aim) for a merged **Impact Bounce**. **Shift** stays available as an optional Pose key. The tutorial is now a quick 4-step Crash Arcade intro.
 
 ## New in 2.19.0 · Fresh Paint
 

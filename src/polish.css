@@ -20,4 +20,52 @@
 #title .next-up:is(:hover,:focus-visible){border-color:#92ffdc;background:#15565b}
 #title .trial-target{color:#92ffdc}
 #career-board .next-up{margin-bottom:8px}
-@media(max-width:620px){#title .chip-row{gap:6px}#title .next-up{gap:6px;font-size:12px;padding:6px 8px;min-height:38px}#title .next-up span{font-size:10px}#title .chip-row .course-best{order:3}}
+#title #mode-picker #tab-overdrive{background:linear-gradient(120deg,#1a2e4d,#272047);color:#ffe48a;border-color:#705fa5}
+#title #mode-picker #tab-overdrive:hover,#title #mode-picker #tab-overdrive:focus-visible{background:linear-gradient(120deg,#26406b,#382e66);border-color:#ffd759}
+#title #mode-picker #tab-overdrive.has-save{border-color:#ffd759;color:#fff}
+#title #mode-picker #tab-overdrive .od-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:#ffd759;margin-left:5px;vertical-align:middle}
+#title #mode-picker #party-open{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;padding:7px 11px;background:#221738e6;color:#f5c2ff;border-color:#7c4ba3}
+#title #mode-picker #party-open:hover,#title #mode-picker #party-open:focus-visible{background:#342154;border-color:#f5c2ff}
+#title #mode-picker [hidden],#title #venue-drawer [hidden],#title #daily-home:empty,#title #daily-home[hidden]{display:none!important}
+#title #mode-picker{display:flex;gap:5px}
+#title #mode-picker button[data-mode],#title #mode-picker #tab-overdrive{flex:1 1 0;min-height:40px}
+#title .venue-line #schoolbtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:6px 12px;border:1px solid #7386a1;border-radius:8px;background:#192b42;color:#fff;font:800 13px/1.15 Inter,system-ui;cursor:pointer;white-space:nowrap}
+#title .venue-line #schoolbtn:hover,#title .venue-line #schoolbtn:focus-visible{border-color:#ffd23f;background:#254365}
+#title .venue-line #schoolbtn svg{color:#ffd23f;flex:none}
+#title #course-picker .course.cat-hidden{display:none!important}
+#title #course-tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:8px}
+#title #course-cats{display:inline-flex;flex-wrap:wrap;gap:4px;margin-right:auto}
+#title #course-cats button{min-height:36px;padding:5px 10px;border:1px solid #4c627e;border-radius:999px;background:#122036;color:#d6e3f5;font:800 12px/1 Inter,system-ui;cursor:pointer}
+#title #course-cats button:hover{border-color:#fff}
+#title #course-cats button[aria-pressed=true]{background:#ffd759;color:#141827;border-color:#ffea96}
+#title #chain-picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:4px}
+#title #chain-picker button{padding:11px 10px;text-align:left;background:#182b44;color:#fff;border:1px solid #354d67;border-top:4px solid var(--mark);border-radius:6px;cursor:pointer;min-height:66px}
+#title #chain-picker button:hover,#title #chain-picker button:focus-visible{background:#264566;outline:2px solid var(--mark)}
+#title #chain-picker strong{display:block;font:400 15px/1.15 Bungee,system-ui;color:var(--mark)}
+#title #chain-picker small{display:block;margin-top:4px;font:600 12px/1.2 Inter,system-ui;color:#dce8f8}
+#title #daily-home{margin:6px 0 4px}
+#title #daily-home .daily-shift{margin:0;padding:7px 10px;border-radius:8px;background:linear-gradient(100deg,#122238,#1b2844);border:1px solid #4f6789}
+#title #daily-home .daily-row{display:flex;align-items:center;gap:8px;flex-wrap:nowrap}
+#title #daily-home .daily-main{min-width:0;flex:1 1 auto}
+#title #daily-home .daily-main strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+#title #daily-home .daily-main small.daily-rules,#title #daily-home .daily-main small.daily-set{display:none}
+#title #daily-home #dailybtn{min-height:36px;padding:6px 14px;background:#ffcf4c;color:#10172a;border:0;border-radius:6px;font:800 12px Inter,system-ui;cursor:pointer}
+#title #daily-home #dailybtn:hover{background:#ffe07e}
+#title #daily-home .daily-toggle{min-width:34px;min-height:34px;padding:0}
+#title[data-drawer] #daily-home,#title[data-screen=career] #daily-home{display:none!important}
+.gear-shop .gear-tabs[hidden],.gear-shop [data-gear-panel][hidden]{display:none!important}
+.gear-shop.wardrobe .ward-intro{margin-top:6px!important}
+@media(max-width:620px){
+  #title .chip-row{gap:6px}#title .next-up{gap:6px;font-size:12px;padding:6px 8px;min-height:38px}#title .next-up span{font-size:10px}#title .chip-row .course-best{order:3}
+  #title #mode-picker #party-open span{display:none}
+  #title #mode-picker #party-open{padding-inline:9px;min-height:44px}
+  #title #course-cats button{min-height:40px;font-size:11px;padding:4px 9px}
+  #title #chain-picker{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  #title #daily-home .daily-dots{display:none}
+  #title #daily-home .daily-row{flex-wrap:wrap}
+  #title #daily-home #dailybtn{min-height:40px}
+}
+@media(max-height:520px){
+  #title #daily-home .daily-kicker{display:none}
+  #title #daily-home .daily-shift{padding:4px 8px}
+}

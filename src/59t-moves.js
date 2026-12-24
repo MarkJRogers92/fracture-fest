@@ -2,13 +2,13 @@
 // over a bail, air trick, rebound, or directional roll. Each move pays once.
 const Freestyle = (() => {
   const moves = {
-    wheelie: ['Wheelie','Hold ↓ on the approach without Load to lift the front wheels.',250],
-    drift: ['Powerslide','Hold Load and steer left or right until the ride skids.',300],
+    wheelie: ['Wheelie','Hold ↓ on the approach to lift the front wheels.',250],
+    drift: ['Powerslide','Hold Shift and steer left or right until the ride skids.',300],
     vault: ['Vault','Bail while the front wheels are up for an extra lift.',450],
-    split: ['Split Kick','Load, then bail sideways on orange. The ride kicks the other way.',550],
-    grab: ['Grab','After Vault or Split Kick, release Flail and hold Pose + ↓ to grab your shins.',600],
-    cork: ['Corkscrew','Release Pose after a Grab. Hold Flail + a direction for a full flip or roll in the same flight.',1000],
-    slide: ['Floor Burn','Hold Flail as you start an Aftertouch roll. Slide at least 1 m.',450],
+    split: ['Split Kick','Bail sideways on orange. The ride kicks the other way.',550],
+    grab: ['Grab','After Vault or Split Kick, hold Pose (Shift) + ↓ to grab your shins.',600],
+    cork: ['Corkscrew','After a Grab, hold Space + a direction for a full flip or roll.',1000],
+    slide: ['Floor Burn','Hold Space on an aimed bounce. Slide at least 1 m.',450],
   };
   // Use one existing feed line for a link to the next move. The bail and
   // rebound prompts retain their full space, even in phone landscape.

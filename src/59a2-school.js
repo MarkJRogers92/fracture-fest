@@ -10,8 +10,8 @@ const StuntSchool=(()=>{
   const canStart=()=>G.state==='title'&&(!isSafety()&&!Career.viewing||Home.catalog)&&!Daily.active&&!Tutorial.active&&!Circuit.active&&!$('pause').open;
   const bails=['eject','dive','cannon','side'],poses=['star','reach','tuck','kick'];
   const groups=[
-    ['Loaded bails',bails,'#7fe7ff'],['Air poses',poses,'#67efbe'],
-    ['Second chance',['rebound'],'#ffaf85'],
+    ['Perfect bails',bails,'#7fe7ff'],['Air poses',poses,'#67efbe'],
+    ['Impact bounce',['rebound'],'#ffaf85'],
     ['Rotations',['front','back','roll','spin'],'#c6acff'],
     ['Signatures',Object.keys(signatures),'#ffdc71'],
   ];
@@ -19,25 +19,23 @@ const StuntSchool=(()=>{
   const combo=(id,key)=>dirs[id]?(dirs[id].length>1?'← / →':dirs[id])+' + '+key:key;
   const name=id=>entries[id][0];
   const sequence=id=>signatures[id]?.slice(2)??[id];
-  const keyboard={charge:'Space',bail:'Space',flail:'Space',load:'Shift',pose:'Shift',bounce:'Shift',retry:'R'};
-  const gamepad={charge:'A',bail:'A',flail:'A',load:'LT',pose:'LT',bounce:'LT',retry:'Y'};
+  const keyboard={charge:'Space',bail:'Space',flail:'Space',load:'Shift',pose:'Shift',bounce:'Space',retry:'R'};
+  const gamepad={charge:'A',bail:'A',flail:'A',load:'LT',pose:'LT',bounce:'A',retry:'Y'};
   const touch={charge:'Charge',bail:'Bail',flail:'Flail',load:'Load',pose:'Pose',bounce:'Bounce',retry:'Restart'};
   const keys=()=>UI.padMode||G.padSeen?gamepad:coarsePointer.matches?touch:bindingsForSchool();
   function bindingsForSchool(){
     return Object.fromEntries(Object.entries(keyboard).map(([id,key])=>[id,key==='R'?Bindings.label('KeyR'):Bindings.text(key)]));
   }
-  // Route cards and in-flight prompts describe the same inputs, including the release
-  // between holding a pose and tapping the rebound button on a hard landing.
+  // Route cards and in-flight prompts describe the unified Space + Arrows (+ optional Shift Pose) inputs.
   function steps(id,k){
-    const seq=sequence(id),launch=id==='spin'?'side':seq[0],load=bails.includes(launch);
+    const seq=sequence(id),launch=id==='spin'?'side':seq[0],perfect=bails.includes(launch);
     const list=[['Charge',`Hold ${k.charge}, then release near full power to start rolling.`]];
-    if(load)list.push(['Load',`While rolling, hold ${k.load} for 0.2 s. Let go once loaded.`]);
-    const bail=load?combo(launch,k.bail):k.bail;
-    list.push([load?name(launch):'Bail',`At the orange cue, tap ${bail}${launch==='eject'?' with no direction':''}. Release ${k.bail}.`]);
+    const bail=perfect?combo(launch,k.bail):k.bail;
+    list.push([perfect?name(launch):'Bail',`At the orange cue, tap ${bail}${launch==='eject'?' with no direction':''}.`]);
     for(const move of seq){
       if(bails.includes(move))continue;
       if(move==='rebound'){
-        list.push(['Rebound',`Release ${k.pose} before impact. At the cue after a hard hit, tap ${k.bounce}${k.pose===k.bounce?' again':''} within 0.55 s to bounce up.`]);
+        list.push(['Impact bounce',`At the cue after a hard hit, tap ${k.bounce} (+ arrow to aim) within 0.65 s to bounce up.`]);
       }else if(poses.includes(move)||move==='pose'){
         const neutral=move==='star'||move==='pose';
         list.push([move==='pose'?'Any pose':name(move),`${move==='pose'?'On the bounce':'In the air'}, hold ${neutral?k.pose:combo(move,k.pose)}${neutral?' with no direction':''} for 0.16 s.`]);
@@ -82,7 +80,7 @@ const StuntSchool=(()=>{
   const points=id=>signatures[id]?'1,000':entries[id][2];
   function book(){
     const counts=progress(),all=Object.values(counts),k=keys();
-    const bounce=k===touch?'Release Pose before impact. Tap Bounce on cue.':`Release ${k.pose} before impact. Tap it again on cue.`;
+    const bounce=`Tap ${k.bounce} (+ arrow to aim) on impact.`;
     const list=groups.map(([title,ids,ink])=>`<section style="--stunt-ink:${ink}">
       <h3>${title} <span>${ids.filter(id=>counts[id]).length} / ${ids.length}</span></h3>
       <div class="school-grid">${ids.map(id=>{
@@ -96,10 +94,9 @@ const StuntSchool=(()=>{
       <div class="school-track" aria-hidden="true">${all.map(n=>`<i data-level="${rank(n)}"></i>`).join('')}</div>
       <p>${canStart()?'Pick a move to practice on this course.':'Pick a move to see the controls.'} Earn each move once per completed run. Bronze at 1, Silver at 3, Gold at 5.</p>
       ${current?`<button type="button" class="quiet" data-end-lesson>End lesson · ${name(current)}</button>`:''}
-      <p><b>Aftertouch · 2 rolls</b> In free Arcade and Overdrive, ${keys()===gamepad?'flick the left stick':'tap an arrow'} at the roll cue after impact. Hit again for 250 points, or hit a different surface for 500. A rebound takes priority.</p>
       ${list}
       ${Freestyle.guideHTML()}
-      <p>Mix moves for up to 6× Style. The first signature per run adds 1,000 before the multiplier. Collect in Crash Arcade, Stunt Circuit, Crash Crown and Overdrive.</p>
+      <p>Mix moves for up to 6× Style. The first signature per run adds 1,000 before the multiplier. Collect in Crash Arcade and Overdrive.</p>
     </div>`;
   }
   function detail(id){
@@ -199,14 +196,12 @@ const StuntSchool=(()=>{
       if(G.bailQueued)return 'Bail locked in';
       const bail=current==='spin'?'side':id;
       if(!bails.includes(bail))return 'On orange · '+k.bail;
-      if(t.load<.2)return 'Hold '+k.load+' to load';
-      if(brakeInput())return 'Loaded · release '+k.load;
       return 'Orange · '+combo(bail,k.bail);
     }
     if(missed(t,id)||G.state==='settle')return name(current)+' · '+(k.retry==='Restart'?'Pause to retry':k.retry+' to retry');
-    if(id==='rebound')return t.held?'Release '+k.pose:'Hit → tap '+k.bounce;
+    if(id==='rebound')return 'Hit → tap '+k.bounce+' (+ arrow)';
     if(id==='spin')return 'Let go · twist 360°';
-    if(id==='pose'||poses.includes(id))return G.wantsFlail?'Release '+k.flail:'Hold '+combo(id,k.pose);
+    if(id==='pose'||poses.includes(id))return 'Hold '+combo(id,k.pose);
     return 'Hold '+combo(id,k.flail);
   }
   function recap(t){
@@ -218,9 +213,9 @@ const StuntSchool=(()=>{
       tip='Lesson complete · '+(medal==='Untried'?'Move landed':medal);
     }
     else if(!id)tip='Only your first signature counts. Try this chain first.';
-    else if(missed(t,id))tip='Load before bailing. Follow the direction cue on orange, then keep the chain in order.';
-    else if(id==='rebound')tip=`Release ${k.pose} before impact and tap ${k.bounce} at the cue.`;
-    else if(poses.includes(id)||id==='pose')tip=`Release ${k.flail}, then hold ${combo(id,k.pose)} in the air.`;
+    else if(missed(t,id))tip='Follow the direction cue on orange, then keep the chain in order.';
+    else if(id==='rebound')tip=`Tap ${k.bounce} (+ arrow to aim) at the impact cue.`;
+    else if(poses.includes(id)||id==='pose')tip=`Hold ${combo(id,k.pose)} in the air.`;
     else tip='Try more speed and bail right on orange for extra airtime.';
     return `<section class="tour-score school-result"><div><span>Stunt School · ${name(current)}</span><b>${success?'Landed':'Retry'}</b></div><div>${tip}</div></section>`;
   }

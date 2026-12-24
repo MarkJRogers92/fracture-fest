@@ -33,47 +33,49 @@ const Career = (() => {
   const spin = { label: 'Land a flat spin', test: c => (c.run.tricks || []).some(t => t.kinds.includes('spin')), progress: c => c.run.huck ? '' : 'needs a perfect bail' };
   const spinFeet = { label: 'Land a flat spin on your feet', test: c => (c.run.tricks || []).some(t => t.kinds.includes('spin') && t.landing === 'STUCK IT') };
   const thrown = m => ({ label: `Thrown ${m} m`, test: c => (c.run.throwDist ?? 0) >= m, progress: c => `${(c.run.throwDist ?? 0).toFixed(1)} m` });
+  const scattered = (n, label) => ({ label, test: c => (c.run.trip?.seen?.size ?? 0) >= n, progress: c => `${c.run.trip?.seen?.size ?? 0} of ${n}` });
+  const chainBest = n => ({ label: `${n}× demolition chain`, test: c => (c.run.demolition?.best ?? 0) >= n, progress: c => `best ${c.run.demolition?.best ?? 0}× of ${n}×` });
   const both = (a, b) => ({ label: `${a.label} + ${b.label.replace(/^./, ch => ch.toLowerCase())}`, test: c => a.test(c) && b.test(c),
     progress: c => [a, b].filter(g => !g.test(c) && g.progress).map(g => g.progress(c)).filter(Boolean).join(' · ') });
 
   const CHAPTERS = [
-    { n: 1, name: 'Orientation Week', stars: 0, blurb: 'Learn the steps, the yard and the paperwork.' },
-    { n: 2, name: 'Night Shift', stars: 9, blurb: 'The skatepark and the parkade, with new tricks to learn.' },
-    { n: 3, name: 'Discharged Early', stars: 22, blurb: 'Wheelchairs, foam and the hospital ramp.' },
-    { n: 4, name: 'Hall of Pain', stars: 38, blurb: 'Only the toughest patients get a plaque.' },
+    { n: 1, name: 'Orientation Week', stars: 0, blurb: 'Learn the steps, the yard and the doorbusters.' },
+    { n: 2, name: 'Night Shift', stars: 9, blurb: 'Skateparks, high-stakes casinos and ruined weddings.' },
+    { n: 3, name: 'Road Trip', stars: 22, blurb: 'Cruise ships, ski slopes and demolition runs.' },
+    { n: 4, name: 'Hall of Pain', stars: 38, blurb: 'Chain reactions and the biggest bills in town.' },
     { n: 5, name: 'Outpatients', stars: 45, blurb: 'Borrowed rides: a kids\' wagon, an office chair and a gurney. Career lends them even if they are still locked.' },
   ];
   const C = (ch, id, name, brief, mode, course, ride, goals, mutators) => ({ ch, id, name, brief, mode, course, ride, goals, mutators });
   const CONTRACTS = [
     C(1, 'first-day', 'First Day', 'Show the staff what a shopping cart can do on the Civic Center Steps.', 'arcade', 'plaza', 'cart', [score(5000), score(12000), score(25000)]),
-    C(1, 'briefing', 'Safety Briefing', 'Aim for the blue mat. The top step throws your rider out automatically.', 'safety', 'plaza', 'cart', medals),
+    C(1, 'briefing', 'Splash Landing', 'Ride the Undertow Waterpark jets straight into the pool floats.', 'arcade', 'splash', 'cart', [scattered(1, 'Scatter a pool float'), score(10000), both(huck, score(18000))]),
     C(1, 'perfect-bail', 'Textbook Bail', 'Bail as the lip turns orange and huck yourself off the top step.', 'arcade', 'plaza', 'cart', [huck, both(huck, breaks(2)), both(huck, score(30000))]),
     C(1, 'freight', 'Freight Delivery', 'Aim for the cardboard freight below the loading dock.', 'arcade', 'loading-dock', 'cart', [score(6000), box, both(box, score(24000))]),
-    C(1, 'handle-care', 'Handle With Care', 'The rider flies off the dock. Guide them onto the mat and brace on the green ring.', 'safety', 'loading-dock', 'cart', medals),
+    C(1, 'handle-care', 'Doorbuster', 'Dodge the Black Friday carts and smash into the TV stacks.', 'arcade', 'superstore', 'cart', [scattered(1, 'Scatter a TV box'), scattered(3, 'Scatter 3 TV boxes'), score(22000)]),
     C(1, 'frequent-flyer', 'Frequent Flyer', 'Hang time. As much of it as you can.', 'arcade', 'plaza', 'cart', [air(1.0), air(1.6), air(2.2)]),
     C(2, 'drop-in', 'Drop In', 'The drainpipe skatepark is open late.', 'arcade', 'skatepark', 'cart', [score(8000), turns(1), both(turns(1), score(30000))]),
-    C(2, 'skate-safe', 'Skate Safe', 'Ride through the bowl. Carry your rider across the green line on the far side.', 'safety', 'skatepark', 'cart', medals),
-    C(2, 'trick-ticket', 'Trick Ticket', 'Bullet Time is on. Keep the bail action held, add an arrow, and hold it right through the slow motion: the flip goes round twice.', 'arcade', 'skatepark', 'cart', [turns(1), turns(2), both(turns(2), mixedTrick)], ['bullet']),
+    C(2, 'skate-safe', 'Cash Out', 'Bump off the Lucky Break diamonds and blow up the chip stacks.', 'arcade', 'royal', 'cart', [scattered(1, 'Scatter a chip stack'), turns(1), score(25000)]),
+    C(2, 'trick-ticket', 'Trick Ticket', 'Bullet Time is on. Hold Space and an arrow through the slow motion for a double flip.', 'arcade', 'skatepark', 'cart', [turns(1), turns(2), both(turns(2), mixedTrick)], ['bullet']),
     C(2, 'level-up', 'Level Up', 'Make enough noise to wake the cars below the roof deck.', 'arcade', 'garage', 'cart', [score(10000), alarm, both(alarm, score(40000))]),
-    C(2, 'parking', 'Parking Enforcement', 'Aim all the way right into EXIT. Push gently, then hold the brake through the green line.', 'safety', 'garage', 'cart', medals),
+    C(2, 'parking', 'Crash the Wedding', 'Send the cake tiers and champagne tower across the reception floor.', 'arcade', 'wedding', 'cart', [scattered(1, 'Knock a cake tier loose'), scattered(2, 'Knock 2 cake tiers loose'), both(huck, score(26000))]),
     C(2, 'moonlighting', 'Moonlighting', 'Low gravity, long falls. Make the most of it.', 'arcade', 'garage', 'cart', [air(1.5), air(2.5), both(air(2.5), score(30000))], ['moon']),
     C(3, 'rinse', 'Rinse Cycle', 'The car wash ski jump. Mind the brushes.', 'arcade', 'carwash', 'cart', [score(10000), score(22000), score(40000)]),
-    C(3, 'suds-safety', 'Suds Safety', 'Use the ramp to land your rider on the blue mat in the foam pit.', 'safety', 'carwash', 'cart', medals),
+    C(3, 'suds-safety', 'All at Sea', 'Ride the rolling cruise deck straight into the buffet trolleys.', 'arcade', 'cruise', 'cart', [scattered(1, 'Scatter a buffet trolley'), scattered(2, 'Scatter 2 buffet trolleys'), score(30000)]),
     C(3, 'wheels', 'Wheels of Fortune', 'Steer as you bail at the lip to kick the chair sideways.', 'arcade', 'plaza', 'wheelchair', [score(8000), sideHuck, both(sideHuck, score(32000))]),
     C(3, 'mercy', 'Mercy Me', 'Ride the hospital ramp and aim for a gurney.', 'arcade', 'ramp', 'wheelchair', [score(8000), gurney, both(gurney, score(30000))]),
-    C(3, 'accessible', 'Accessible Exit', 'Hold the brake down both ramps. Roll the wheelchair into the green box.', 'safety', 'ramp', 'wheelchair', medals),
-    C(3, 'feet-first', 'Feet First', 'The throw tumbles you forward. Hold ↓ in the air to tip back and get your feet under you.', 'safety', 'plaza', 'cart', [feetFirst, both(feetFirst, perfectBrace), both(both(feetFirst, perfectBrace), medal('Gold'))]),
+    C(3, 'accessible', 'Last Lift', 'Slip past the snowcat and launch a row of sleds down the lodge.', 'arcade', 'lodge', 'cart', [scattered(1, 'Dislodge a sled'), scattered(3, 'Dislodge 3 sleds'), score(32000)]),
+    C(3, 'feet-first', 'Rubber Avalanche', 'Chain Reaction! Release the wrecking ball and bring down the tire tower.', 'arcade', 'scrapyard', 'cart', [chainBest(2), chainBest(3), score(35000)], ['chain']),
     C(4, 'head-case', 'Head Case', 'Big Head is on. Use it.', 'arcade', 'loading-dock', 'cart', [concussed, both(concussed, score(20000)), score(40000)], ['bighead']),
     C(4, 'full-house', 'Full House', 'The parking garage needs eight diagnoses, a car alarm and a full chart.', 'arcade', 'garage', 'cart', [injuries(8), both(injuries(8), alarm), injuries(18)]),
     C(4, 'glass', 'Glass Bones', 'Everything breaks. Make it count.', 'arcade', 'carwash', 'cart', [breaks(4), breaks(8), both(breaks(8), score(45000))], ['glass']),
-    C(4, 'iron-lung', 'Iron Lung', 'Cross the green line past the bowl. For full marks, finish with zero damage.', 'safety', 'skatepark', 'cart', [condition(80), condition(92), condition(100)]),
+    C(4, 'iron-lung', 'Meteor Shower', 'Chain Reaction! Trigger the museum rig and link hits before the clock resets.', 'arcade', 'museum', 'cart', [chainBest(2), chainBest(4), score(45000)], ['chain']),
     C(4, 'big-one', 'The Big One', 'Clip a brush, reach the foam and score 55,000 course points.', 'arcade', 'carwash', 'cart', [brush, both(brush, foam), both(both(brush, foam), score(55000))]),
     C(4, 'final-sale', 'Final Sale', 'Down the mall escalator and off the mezzanine. Everything must go.', 'arcade', 'mall', 'cart', [score(15000), score(35000), score(65000)]),
-    C(4, 'wishing-well', 'Wishing Well', 'Land on the crash mat in the fountain. The water is no softer than it looks.', 'safety', 'mall', 'cart', medals),
+    C(4, 'wishing-well', 'Steel Rain', 'Chain Reaction! Break the beam at the construction site to drop the pipe rack.', 'arcade', 'site', 'cart', [chainBest(2), chainBest(3), score(50000)], ['chain']),
     C(4, 'shopfitter', 'Shopfitter', 'Glass everywhere. Leave none of it standing.', 'arcade', 'mall', 'cart', [panes(1), panes(3), both(shopWindow, panes(3))]),
     C(4, 'chief', 'Chief of Medicine', 'Back where it started. Set the record the residents talk about.', 'arcade', 'plaza', 'cart', [score(35000), score(55000), score(80000)]),
     C(5, 'joyride', 'Joyride', 'A kids\' wagon off the loading dock. Steer as you bail to kick it over sideways.', 'arcade', 'loading-dock', 'wagon', [score(8000), sideHuck, both(sideHuck, box)]),
-    C(5, 'hot-desk', 'Hot Desk', 'Bail from the office chair at the lip and it sends you spinning flat. Ride it all the way round.', 'arcade', 'plaza', 'chair', [huck, spin, spinFeet]),
+    C(5, 'hot-desk', 'Hot Desk', 'Bail sideways from the office chair on orange and ride the flat spin all the way round.', 'arcade', 'plaza', 'chair', [huck, spin, spinFeet]),
     C(5, 'stat', 'Stat!', 'Full charge down the parkade on a gurney. Nobody stops a gurney.', 'arcade', 'garage', 'gurney', [thrown(20), thrown(25), both(thrown(25), score(30000))]),
   ];
   const byId = Object.fromEntries(CONTRACTS.map(c => [c.id, c]));
@@ -154,7 +156,7 @@ const Career = (() => {
   }
   function rewardsHTML(total) {
     const paints = Unlocks.PAINTS.filter(p => p.career);
-    return `<p class="career-rewards">Career paint: ${paints.map(p => `<span class="${total >= p.career ? 'got' : ''}" title="${p.name}">${total >= p.career ? '' : '🔒 '}${p.name} <small>★ ${p.career}</small></span>`).join('')} · Each new star pays ${CREDITS_PER_STAR} Gear Shop credits.</p>`;
+    return `<p class="career-rewards">Career paint: ${paints.map(p => `<span class="${total >= p.career ? 'got' : ''}" title="${p.name}">${total >= p.career ? '' : '🔒 '}${p.name} <small>★ ${p.career}</small></span>`).join('')} · Each new star pays ${CREDITS_PER_STAR} Shop credits.</p>`;
   }
   function render(root) {
     root.innerHTML = boardHTML();
@@ -208,7 +210,7 @@ const Career = (() => {
     const html = `<section class="career-result"><header><span>Career contract</span><b>${c.name}</b>${starRow(Math.max(before, got))}</header>
       <p>This run: ${thisRun}/3 · Best: ${got}/3</p>
       <ol>${c.goals.map((g, i) => `<li class="${met[i] ? 'met' : ''}" style="--d:${i * 0.055}s"><i>${met[i] ? '★' : '☆'}</i>${g.label}${!met[i] ? progressNote(g, ctx) : ''}</li>`).join('')}</ol>
-      <p>${gained ? `<strong>+${gained} ★</strong> · ` : ''}${credits ? `+${credits} Gear credits · ` : ''}Career ★ ${totalAfter} / ${CONTRACTS.length * 3}${news.length ? ` · <strong>Unlocked</strong> ${news.join(' · ')}` : ''}</p>
+      <p>${gained ? `<strong>+${gained} ★</strong> · ` : ''}${credits ? `+${credits} Shop credits · ` : ''}Career ★ ${totalAfter} / ${CONTRACTS.length * 3}${news.length ? ` · <strong>Unlocked</strong> ${news.join(' · ')}` : ''}</p>
       <div class="career-actions">${next ? `<button type="button" class="btn" id="career-next">Next: ${next.name}</button>` : ''}<button type="button" class="quiet" id="career-back">Career board</button></div></section>`;
     return { html, gained, thisRun, next, best: got, stamp: got === 3 ? 'gold' : got ? null : 'fail' };
   }

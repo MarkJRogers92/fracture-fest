@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<link rel="modulepreload" href="game.js?v=2.19.0">
+<link rel="modulepreload" href="game.js?v=2.20.0">
 <link rel="preload" href="rapier.wasm" as="fetch" crossorigin>
 <link rel="preload" href="models/rider.json" as="fetch" crossorigin>
 <link rel="preload" href="models/rider-0.jpg" as="fetch" crossorigin>
@@ -10,7 +10,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fracture Fest</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2315233a'/%3E%3Cpath fill='%23ffca32' d='M15 3h11l-9 11h8L7 30l5-12H5z'/%3E%3C/svg%3E">
-<meta name="application-version" content="2.19.0">
+<meta name="application-version" content="2.20.0">
 <meta name="claude:search" content="Fracture Fest is a 3D ragdoll physics crash game: launch a shopping cart or a hospital wheelchair down stairs, ramps, a parking garage and a car wash, bail at the edge and score points for every bruise and broken bone. It has a Crash Arcade with combos, air tricks, mutators and a daily challenge, and Safety Trials where you brake and brace to land softly. Cartoon city courses with an X-ray hit camera and an ER report card. Similar to stair-dismount and ragdoll stunt games.">
 <script>
   let reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1707,7 +1707,55 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
 #title .next-up:is(:hover,:focus-visible){border-color:#92ffdc;background:#15565b}
 #title .trial-target{color:#92ffdc}
 #career-board .next-up{margin-bottom:8px}
-@media(max-width:620px){#title .chip-row{gap:6px}#title .next-up{gap:6px;font-size:12px;padding:6px 8px;min-height:38px}#title .next-up span{font-size:10px}#title .chip-row .course-best{order:3}}
+#title #mode-picker #tab-overdrive{background:linear-gradient(120deg,#1a2e4d,#272047);color:#ffe48a;border-color:#705fa5}
+#title #mode-picker #tab-overdrive:hover,#title #mode-picker #tab-overdrive:focus-visible{background:linear-gradient(120deg,#26406b,#382e66);border-color:#ffd759}
+#title #mode-picker #tab-overdrive.has-save{border-color:#ffd759;color:#fff}
+#title #mode-picker #tab-overdrive .od-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:#ffd759;margin-left:5px;vertical-align:middle}
+#title #mode-picker #party-open{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;padding:7px 11px;background:#221738e6;color:#f5c2ff;border-color:#7c4ba3}
+#title #mode-picker #party-open:hover,#title #mode-picker #party-open:focus-visible{background:#342154;border-color:#f5c2ff}
+#title #mode-picker [hidden],#title #venue-drawer [hidden],#title #daily-home:empty,#title #daily-home[hidden]{display:none!important}
+#title #mode-picker{display:flex;gap:5px}
+#title #mode-picker button[data-mode],#title #mode-picker #tab-overdrive{flex:1 1 0;min-height:40px}
+#title .venue-line #schoolbtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:6px 12px;border:1px solid #7386a1;border-radius:8px;background:#192b42;color:#fff;font:800 13px/1.15 Inter,system-ui;cursor:pointer;white-space:nowrap}
+#title .venue-line #schoolbtn:hover,#title .venue-line #schoolbtn:focus-visible{border-color:#ffd23f;background:#254365}
+#title .venue-line #schoolbtn svg{color:#ffd23f;flex:none}
+#title #course-picker .course.cat-hidden{display:none!important}
+#title #course-tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:8px}
+#title #course-cats{display:inline-flex;flex-wrap:wrap;gap:4px;margin-right:auto}
+#title #course-cats button{min-height:36px;padding:5px 10px;border:1px solid #4c627e;border-radius:999px;background:#122036;color:#d6e3f5;font:800 12px/1 Inter,system-ui;cursor:pointer}
+#title #course-cats button:hover{border-color:#fff}
+#title #course-cats button[aria-pressed=true]{background:#ffd759;color:#141827;border-color:#ffea96}
+#title #chain-picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:4px}
+#title #chain-picker button{padding:11px 10px;text-align:left;background:#182b44;color:#fff;border:1px solid #354d67;border-top:4px solid var(--mark);border-radius:6px;cursor:pointer;min-height:66px}
+#title #chain-picker button:hover,#title #chain-picker button:focus-visible{background:#264566;outline:2px solid var(--mark)}
+#title #chain-picker strong{display:block;font:400 15px/1.15 Bungee,system-ui;color:var(--mark)}
+#title #chain-picker small{display:block;margin-top:4px;font:600 12px/1.2 Inter,system-ui;color:#dce8f8}
+#title #daily-home{margin:6px 0 4px}
+#title #daily-home .daily-shift{margin:0;padding:7px 10px;border-radius:8px;background:linear-gradient(100deg,#122238,#1b2844);border:1px solid #4f6789}
+#title #daily-home .daily-row{display:flex;align-items:center;gap:8px;flex-wrap:nowrap}
+#title #daily-home .daily-main{min-width:0;flex:1 1 auto}
+#title #daily-home .daily-main strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+#title #daily-home .daily-main small.daily-rules,#title #daily-home .daily-main small.daily-set{display:none}
+#title #daily-home #dailybtn{min-height:36px;padding:6px 14px;background:#ffcf4c;color:#10172a;border:0;border-radius:6px;font:800 12px Inter,system-ui;cursor:pointer}
+#title #daily-home #dailybtn:hover{background:#ffe07e}
+#title #daily-home .daily-toggle{min-width:34px;min-height:34px;padding:0}
+#title[data-drawer] #daily-home,#title[data-screen=career] #daily-home{display:none!important}
+.gear-shop .gear-tabs[hidden],.gear-shop [data-gear-panel][hidden]{display:none!important}
+.gear-shop.wardrobe .ward-intro{margin-top:6px!important}
+@media(max-width:620px){
+  #title .chip-row{gap:6px}#title .next-up{gap:6px;font-size:12px;padding:6px 8px;min-height:38px}#title .next-up span{font-size:10px}#title .chip-row .course-best{order:3}
+  #title #mode-picker #party-open span{display:none}
+  #title #mode-picker #party-open{padding-inline:9px;min-height:44px}
+  #title #course-cats button{min-height:40px;font-size:11px;padding:4px 9px}
+  #title #chain-picker{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  #title #daily-home .daily-dots{display:none}
+  #title #daily-home .daily-row{flex-wrap:wrap}
+  #title #daily-home #dailybtn{min-height:40px}
+}
+@media(max-height:520px){
+  #title #daily-home .daily-kicker{display:none}
+  #title #daily-home .daily-shift{padding:4px 8px}
+}
 
 /* Set Dressing keeps the main controls compact. The library opens only on request. */
 #dress-panel .dp-library {
@@ -1925,7 +1973,7 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
         </g>
       </svg></span></h1>
       <p class="tagline" id="tagline">Shopping cart. Questionable judgment.</p></div>
-        <button type="button" id="overdrivebtn" aria-haspopup="dialog" aria-label="Overdrive">
+        <button type="button" id="overdrivebtn" hidden aria-haspopup="dialog" aria-label="Overdrive">
           <svg viewBox="0 0 272 106" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
             <defs><linearGradient id="od-ink" x1="0" x2=".94" y1=".6" y2=".22"><stop stop-color="#101b2e"/><stop offset=".6" stop-color="#152a41"/><stop offset="1" stop-color="#405674"/></linearGradient>
               <pattern id="od-flag" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="skewX(-24)"><path d="M0 0h8v8H0zm8 8h8v8H8z" fill="white"/></pattern>
@@ -1948,16 +1996,17 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
       </div>
       <div id="mode-picker" role="group" aria-label="Game mode">
         <button type="button" data-mode="arcade" aria-pressed="true">Crash Arcade</button>
-        <button type="button" data-mode="safety" aria-pressed="false">Safety Trials</button>
+        <button type="button" id="tab-overdrive" aria-haspopup="dialog">Overdrive</button>
         <button type="button" data-mode="career" aria-pressed="false">Career</button>
-
-        <button id="more-modes" type="button" aria-expanded="false" aria-controls="mode-drawer"><svg width="16" height="16" aria-hidden="true" viewBox="0 0 16 16" fill="currentColor"><path d="M1 1h6v6H1zm8 0h6v6H9zM1 9h6v6H1zm8 0h6v6H9z"/></svg>All modes</button>
+        <button type="button" id="party-open" aria-haspopup="dialog" aria-label="Party Play and Ghost Battle" title="Party Play &amp; Ghost Battle"><svg width="16" height="16" aria-hidden="true" viewBox="0 0 24 20" fill="currentColor"><circle cx="8" cy="6" r="4"/><path d="M1 19a7 8 0 0 1 14 0zm14-8a6 7 0 0 1 8 8h-6q0-6-2-8M14 3a4 4 0 1 1 0 6q2-3 0-6"/></svg><span>Party</span></button>
+        <button type="button" data-mode="safety" aria-pressed="false" hidden>Safety Trials</button>
+        <button id="more-modes" type="button" hidden aria-expanded="false" aria-controls="mode-drawer">All modes</button>
       </div>
       <section id="mode-drawer" hidden aria-label="All modes">
         <button class="drawer-back" type="button">‹ Back</button>
-        <div class="alt-modes">        <button type="button" hidden id="carebtn" aria-haspopup="dialog" aria-label="Critical Condition">✚ Critical Condition<small>Five rescues on one health bar</small></button>
-        <button id="circuitbtn" type="button" aria-haspopup="dialog" aria-label="Crash Circuit"><svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path d="M1 1h2v18H1zM4 2h4v4H4zm8 0h4v4h-4zM8 6h4v4H8zm8 0h3v4h-3zM4 10h4v4H4zm8 0h4v4h-4z"/></svg>Crash Circuit<small>Tour the courses and draft perks</small></button>
-        <button type="button" id="partybtn" aria-label="Lane Party, two to four players"><svg viewBox="0 0 24 20" width="18" aria-hidden="true" fill="currentColor"><circle cx="8" cy="6" r="4"/><path d="M1 19a7 8 0 0 1 14 0zm14-8a6 7 0 0 1 8 8h-6q0-6-2-8M14 3a4 4 0 1 1 0 6q2-3 0-6"/></svg>Lane Party<small>Two to four players</small></button></div>
+        <div class="alt-modes"><button type="button" hidden id="carebtn" aria-haspopup="dialog" aria-label="Critical Condition">Critical Condition</button>
+        <button id="circuitbtn" type="button" hidden aria-haspopup="dialog" aria-label="Crash Circuit">Crash Circuit</button>
+        <button type="button" id="partybtn" hidden aria-label="Lane Party, two to four players">Lane Party</button></div>
         <div id="skill-choice"></div>
         <div id="special-play"></div>
       </section>
@@ -1975,8 +2024,15 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
         <section id="venue-drawer" hidden aria-label="Course selection">
           <div id="course-tools">
             <button type="button" class="drawer-back">‹ Back</button>
+            <div id="course-cats" role="group" aria-label="Course category">
+              <button type="button" data-cat="all" aria-pressed="true">All</button>
+              <button type="button" data-cat="classic" aria-pressed="false">Classics</button>
+              <button type="button" data-cat="roadtrip" aria-pressed="false">Road Trip</button>
+              <button type="button" data-cat="chain" aria-pressed="false">Chain Reaction</button>
+            </div>
             <button type="button" id="unfinished-courses" hidden aria-controls="course-picker" aria-pressed="false">Unfinished</button>
           </div>
+          <div id="chain-picker" hidden role="group" aria-label="Chain Reaction demolition runs"></div>
           <div id="course-picker" role="group" aria-label="Course">
         <button class="course" type="button" data-course="plaza" aria-label="Civic Center Steps" aria-pressed="true"><svg class="venue" viewBox="0 0 144 64" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
           <defs><linearGradient id="sky-plaza" x2="0" y2="1"><stop stop-color="#479ed8"/><stop offset="1" stop-color="#a6f7fa"/></linearGradient></defs>
@@ -2082,15 +2138,14 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
         <div class="venue-line">
           <button type="button" id="rider-change" aria-haspopup="dialog" aria-controls="roster"><img alt=""><span>Rider<small></small></span><i></i></button>
           <button id="ride-change" type="button" aria-controls="ride-drawer" aria-expanded="false"><span>Ride</span><i></i></button>
-          <button id="practice-open" type="button" aria-controls="practice-drawer" aria-expanded="false">Practice &amp; tips</button>
+          <button type="button" id="schoolbtn" class="ff-school-open" aria-haspopup="dialog"><svg viewBox="0 0 24 20" width="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 5Q7 2 2 3v13q5-1 10 2 5-3 10-2V3q-5-1-10 2v13"/><path d="m4.5 8 5 1m-5 2 5 1M14 8l5-1"/></svg><span>Stunt Book</span></button>
         </div>
-        <section id="practice-drawer" hidden aria-label="Practice and tips">
+        <div id="practice-drawer" hidden aria-label="Practice and tips">
           <button class="drawer-back" type="button">‹ Back</button>
           <div id="practice-links">
-          <button type="button" id="schoolbtn" class="ff-school-open" aria-haspopup="dialog"><svg viewBox="0 0 24 20" width="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 5Q7 2 2 3v13q5-1 10 2 5-3 10-2V3q-5-1-10 2v13"/><path d="m4.5 8 5 1m-5 2 5 1M14 8l5-1"/></svg>Stunt Book</button>
-        <button type="button" id="scout-open" aria-haspopup="dialog"><svg viewBox="0 0 24 18" width="19" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 9Q12-6 23 9Q12 24 1 9Z"/><circle cx="12" cy="9" r="3"/></svg>Scout</button>
+            <button type="button" id="scout-open" hidden aria-haspopup="dialog">Scout</button>
           </div>
-        </section>
+        </div>
         <section id="ride-drawer" hidden aria-label="Ride and collection">
           <button class="drawer-back" type="button">‹ Back</button>
           <div class="skin-pick">
@@ -2124,12 +2179,13 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
         <button type="button" data-bowlers="4" aria-label="Start a four-player match">4P</button>
       </section>
       <div id="course-goals"></div>
-      <p class="ctrls" id="title-controls">Hold <kbd>Space</kbd> and release to roll. Tap <kbd>Space</kbd> on orange. Hold <kbd>Shift</kbd> in the air to pose.</p>
+      <div id="daily-home"></div>
+      <p class="ctrls" id="title-controls">Hold <kbd>Space</kbd> to launch · Tap <kbd>Space</kbd> on orange to bail · Tap <kbd>Space</kbd> on impact to bounce.</p>
     </div>
     <div class="menu-actions">
       <button class="btn" id="startbtn" type="button" data-pad-default>Crash now</button>
       <button class="quiet" id="learnbtn" type="button" aria-label="Learn the controls">Controls</button>
-      <button class="quiet" id="gearbtn" type="button" hidden><span aria-hidden="true">Shop</span><span class="vh">Gear Shop, </span><svg class="ico" aria-hidden="true"><use href="#i-coin"/></svg><span data-gear-balance></span><span class="vh"> credits</span></button>
+      <button class="quiet" id="gearbtn" type="button" hidden><span aria-hidden="true">Shop</span><span class="vh">Shop, </span><svg class="ico" aria-hidden="true"><use href="#i-coin"/></svg><span data-gear-balance></span><span class="vh"> credits</span></button>
       <button class="quiet" id="statsbtn" type="button">Medical File</button>
     </div>
   </div>
@@ -2195,13 +2251,14 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
     <button class="pm" id="pm-restart" type="button">Restart run <small>R</small></button>
     <button class="pm" id="pm-settings" type="button">Settings</button>
     <button class="pm" id="pm-controls" type="button">Controls</button>
+    <button class="pm" id="pm-scout" type="button" aria-haspopup="dialog">Scout course</button>
     <button class="pm ff-school-open" id="pm-school" type="button" aria-haspopup="dialog" hidden>Stunt Book</button>
     <button class="pm" id="pm-tutorial" type="button">Play the tutorial</button>
     <button class="pm pm-quit" id="exit-run" type="button">Quit to courses</button>
   </div>
   <div class="pause-pane" id="pause-settings" hidden>
-    <label>Arcade controls <select id="arcade-controls" aria-describedby="control-tip"><option value="advanced">Advanced</option><option value="simple">Simple</option></select></label>
-    <p id="control-tip"></p>
+    <label hidden>Arcade controls <select id="arcade-controls" aria-describedby="control-tip"><option value="advanced">Advanced</option><option value="simple">Simple</option></select></label>
+    <p id="control-tip" hidden></p>
     <label>Graphics <select id="quality"><option value="adaptive">Adaptive · adjusts between runs</option><option value="stable">Stable · reduced effects</option><option value="performance">Performance</option><option value="balanced">Balanced</option><option value="high">High</option></select></label>
     <label>Time of day <select id="tod"><option value="auto">Course default · sun sets as you play</option><option value="day">Midday</option><option value="golden">Golden hour</option><option value="sunset">Sunset</option><option value="dusk">Dusk</option></select></label>
     <label>Rider <select id="rider-style"><option value="meshy">Shaggy</option><option value="zero">Double Zero</option><option value="punk">Riot Ruby</option><option value="crew">Nervous Ned</option><option value="gram">Gran Slam</option><option value="pops">Pops</option><option value="disco">Disco Lou</option><option value="patient">The Patient</option><option value="classic">Classic</option></select></label>
@@ -2242,21 +2299,13 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
     <table class="help-table">
       <thead><tr><th></th><th>Keyboard</th><th>Controller</th></tr></thead>
       <tbody>
-        <tr><td>Start rolling</td><td><kbd>Space</kbd> hold, release</td><td><kbd>A</kbd> hold, release</td></tr>
-        <tr><td>Steer, guide</td><td><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></td><td>Left stick, d-pad</td></tr>
-        <tr class="style-key"><td>Load before bailing</td><td>Hold <kbd>Shift</kbd> until loaded</td><td>Hold <kbd>LT</kbd></td></tr>
-        <tr class="arcade-key simple-step"><td>Bail on orange</td><td>Hold <kbd>Space</kbd>. Add an arrow for a flip or roll.</td><td>Hold <kbd>A</kbd> and move the left stick.</td></tr>
-        <tr class="arcade-key simple-step"><td>Auto pose</td><td>Release <kbd>Space</kbd>. Your last direction picks the pose.</td><td>Release <kbd>A</kbd> to pose.</td></tr>
-        <tr class="arcade-key manual-step"><td>Bail</td><td>Tap <kbd>Space</kbd></td><td>Tap <kbd>A</kbd></td></tr>
-        <tr class="arcade-key manual-step"><td>Flail in the air</td><td>Hold <kbd>Space</kbd>. Add an arrow to flip or roll.</td><td>Hold <kbd>A</kbd>. Move the left stick to flip or roll.</td></tr>
-        <tr class="style-key manual-step"><td>Pose for style</td><td>Release <kbd>Space</kbd>, then hold <kbd>Shift</kbd>. Arrows change the pose.</td><td>Release <kbd>A</kbd>, then hold <kbd>LT</kbd>. The left stick changes the pose.</td></tr>
-        <tr class="arcade-key pose-choices"><td>Pose choices</td><td colspan="2">↑ High Dive · ↓ Tuck · ← → Flying Kick · No direction for Starfish</td></tr>
-        <tr class="style-key" id="help-roll"><td>Aftertouch · 2 rolls</td><td>Tap an arrow after impact. Hit again for +250, or hit a different surface for +500.</td><td>Flick the left stick</td></tr>
-        <tr class="style-key"><td>Rebound after impact</td><td>Release, then tap <kbd>Shift</kbd> on cue</td><td>Tap <kbd>LT</kbd> again</td></tr>
-        <tr class="trial-key"><td>Brake</td><td><kbd>Shift</kbd></td><td><kbd>LT</kbd></td></tr>
-        <tr class="trial-key"><td>Safety: line up in the air</td><td><kbd>←</kbd> <kbd>→</kbd></td><td>Left stick ← →</td></tr>
-        <tr class="trial-key"><td>Safety: tip your body</td><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Left stick ↑ ↓</td></tr>
-        <tr class="trial-key"><td>Safety · brace on green ring</td><td>Hold <kbd>Space</kbd></td><td>Hold <kbd>A</kbd></td></tr>
+        <tr><td>Charge &amp; launch</td><td>Hold <kbd>Space</kbd>, release</td><td>Hold <kbd>A</kbd>, release</td></tr>
+        <tr><td>Aim &amp; steer</td><td><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></td><td>Left stick, d-pad</td></tr>
+        <tr><td>Bail on orange</td><td>Tap <kbd>Space</kbd> (+ arrow for trick bail)</td><td>Tap <kbd>A</kbd> (+ stick)</td></tr>
+        <tr><td>Flip / spin in air</td><td>Hold <kbd>Space</kbd> + arrow</td><td>Hold <kbd>A</kbd> + left stick</td></tr>
+        <tr><td>Impact bounce</td><td>Tap <kbd>Space</kbd> (+ arrow to aim)</td><td>Tap <kbd>A</kbd> (+ stick)</td></tr>
+        <tr><td>Pose (optional)</td><td>Hold <kbd>Shift</kbd> (+ arrow for pose)</td><td>Hold <kbd>LT</kbd> (+ stick)</td></tr>
+        <tr hidden id="help-roll"><td></td><td></td><td></td></tr>
         <tr><td>Retry</td><td><kbd>R</kbd></td><td><kbd>Y</kbd></td></tr>
         <tr><td>Pause</td><td><kbd>Esc</kbd> <kbd>P</kbd></td><td><kbd>Start</kbd></td></tr>
         <tr><td>Replay camera path</td><td>E edits · drag to orbit · K pins an angle</td><td>LT edits · right stick aims · RT pins</td></tr>
@@ -2277,7 +2326,7 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
 </div>
 <div id="report" class="hidden" inert></div>
 <script>window.__ffFiles = {"rapier":"rapier.wasm","models":{"meshy-rider-glb":"models/rider.json","meshy-medic-glb":"models/medic.json","meshy-patient-glb":"models/patient.json","tripo-zero-glb":"models/zero.json","tripo-punk-glb":"models/punk.json","tripo-crew-glb":"models/crew.json","tripo-gram-glb":"models/gram.json","tripo-pops-glb":"models/pops.json","tripo-disco-glb":"models/disco.json","meshy-guard-glb":"models/guard.json","meshy-attendant-glb":"models/attendant.json","meshy-crown-glb":"models/crown.json","meshy-rocket-glb":"models/rocket-pack.json","meshy-fan-a-glb":"models/fan-a.json","meshy-fan-b-glb":"models/fan-b.json","meshy-fan-c-glb":"models/fan-c.json","meshy-fan-d-glb":"models/fan-d.json","meshy-fan-e-glb":"models/fan-e.json"},"sfx":["amb_airport","amb_barn","amb_bowling","amb_carwash","amb_garage","amb_plaza","amb_ramp","amb_skate","amb_yard","bench","birds","bullet","car","cart","cast_reactions","cheer","crack1","crack2","fall","foam","glass","hit_chair","hit_gurney","hit_wagon","mall_amb","mall_chime","oof","ooh","pa_aisle","pa_cart","pa_escalator","pa_paramedic","pa_sale","ribs","rider_v1","roll_chair","roll_gurney","roll_wagon","scream","slam","splash","vo_arm","vo_back","vo_breathe","vo_chair","vo_gurney","vo_head","vo_leg","vo_meant","vo_okay","vo_ow","vo_wagon","whoosh"],"voice":["008c28eb","00b68031","00f58895","01350433","02dea0fe","03054fc5","0335fd99","03e164a5","03f57904","046d0789","056bafe5","05b169ff","05c60159","07334926","0742368f","07561346","093d2d1f","096c78d4","0a3c7a2a","0bb46bbc","0be1d468","0c657ff3","0d0d2fcc","0e666f44","111791fe","11ffdb32","130b0cce","133f9457","145fe4e5","14f0de12","15432a3b","166366be","168fe363","16f075d2","171028c1","1753645e","190ba82f","19412e58","19e2fa09","19ff484c","1aa3d587","1ab8a13c","1ba3567b","1bf9d8a8","1c2510b0","1c4412f4","1d538ec4","1faf11f3","21b60655","21ba9a54","21bb985c","229df78a","22a99931","22b988c0","22c9f0c6","23cc2e9e","24b19948","262f7fd6","265ad682","26a81cdd","2821f978","2959052c","29817f5b","29e4ad66","2c475377","2e232bd1","2e934a10","2eb972f9","2fa487fd","2fdfa009","300abd66","301147a0","312c14e0","3183ea37","32b45e9e","331b6d4d","3368bfb6","33852a72","34f4c3f9","38680d77","393c5220","3a0e3b59","3aa3b731","3aad4908","3c609b3e","3cbe0840","3cc28ecb","3f2e8c5d","3f6d8795","3f7f71f4","4005d540","402ee209","413f3ac2","41a3db98","42fdcffe","43ffa8fc","447491c9","44cf3da9","45b3354a","46a9f836","47b4ca9c","4809774f","4a4366ab","4b86541d","4bdecd13","4de9d3d8","4ecbaeaa","4f61a1a5","4f8007a3","50c518c0","51741b92","52f48511","530c5528","531c4791","53d2c289","5458f859","545c0e57","54df920e","57a60e6b","57d2a4a6","58387a5e","5862b911","59f24aa2","5c2ec34a","5c461f45","5de1ea12","5f342af2","61028356","6147ca54","61a4b009","62b43cef","64282315","6460a2a0","64ab7822","657e4443","65b94488","65d26cf8","6644977a","66ee0242","6702ee1e","67411e2a","675d0215","67eb188a","68be3ff5","69456552","6adf962d","6bd19cf3","6bfe94df","6c013faf","6c4be067","6cc87b86","6d2068ff","6e0b7069","6e12b24c","6f4db280","6fc08767","6fc4601c","708e1b75","7113c820","7131c53d","71add475","72920a21","7318ba3a","73d5cbad","74733866","74fa2ca2","762e7896","76a79470","76ac8cc0","786abcc5","787e514e","78f406f9","78f9ccc1","79fa3250","7b81d6aa","7cecc94a","7d95b116","7e4d42f9","7fdd2edb","7fddf81e","81517bb9","82a0ff5c","82ccbe5c","82f53cef","8353f49e","837654fd","84835f83","8487ebcc","84914a34","858ffbfb","85ee19ad","865e684d","86c5e37c","8758a6a2","8808b48c","88699a8f","892a5ef9","8a068cfc","8ba891af","8c96260d","8cada690","8d729ed5","8f0c526f","8fa9dc76","8feb9030","91183969","91199bb3","913cf1a2","915106c3","9225561b","92d405de","932964d1","93b92adc","941eb711","94a3c867","94d6fca6","94deb2ac","953f10e6","95ec9d35","961551cb","96aa5828","9713271a","97882b2f","98a0147d","98c810d3","99bac62d","99fc6dae","9b64e6bc","9c78a74e","9c88798e","9cda6590","9eac869a","9f2d4335","9f436617","a0046244","a05686b7","a2579709","a3f8558e","a505ae44","a56b05e0","a6e729df","a7d8b4a4","a82553e8","a8314de5","aad8f067","ab12d670","ab877757","ac2a1a66","ac44f10a","ad0178d1","ad37cd05","ae4bbe8e","af24accf","afb60fb3","b0280795","b0352832","b1df8013","b21f2a77","b2e8c687","b372602e","b5779453","b5bb0dec","b69bcd96","b6a54e08","b6c9f04a","b6edf4f0","b6fd1734","b71efd67","b796c0f6","b7f54f88","b80b62fc","ba50d85f","ba63074b","bbe1f3ee","bbe26e06","bc46687b","bca4d9a9","bcf262ec","bd073541","bd179eac","bf1c637a","bfcc6cc4","c00eb5dd","c078d8ae","c0a0d5a3","c2dcdb6a","c38191e0","c44bd204","c4f0212e","c508a10d","c6b8e24a","c6eec07e","c74af6ac","c853c7f8","c9dea388","ca3486bf","ca3a531f","caa680ed","cb0c7311","cbdbd2b5","cc0de3c7","cc2e8b85","cd8167a0","cdc9e2c5","cf595f23","cf5f06a2","cf8fced1","cfe627fe","cff34915","d0f3ed58","d1ab7ab4","d2887531","d33d627b","d4eff295","d5ac7d12","d60a3518","d7013f10","d761fbf7","d775bdb8","d82992fa","d8c0a86f","d905f806","d9fd0fe2","da5da124","da7ef57b","db6482b2","db991758","dbab1af8","dd658adc","de24f746","de4ab57e","de82de78","df085768","dfd8b3d2","e024f457","e05e71ab","e275e246","e29b6ce3","e37ac251","e37c35b0","e3a8c843","e4769767","e4ac1e4d","e562e1f3","e7ce00e8","e7f80014","e873036b","ea3470a6","eabbcc32","eb1094b1","eb86837c","eb8e3f4f","ebf820bd","ec06b937","ed5df80c","ed8a13ab","ee6a5956","eed5e552","ef226a61","efc2de64","f0c8cc1c","f0ea0d33","f14bb49f","f1cce25a","f1dc6e81","f22784ce","f23e9181","f280d1c7","f3d5f0f2","f41e8b22","f4bd8e54","f516be8c","f558d5ed","f58c7a03","f5a644fd","f5e0cec8","f7927a74","f87b3bf5","f8bc971d","f8f34ef2","fa54ebe9","fa74a6b6","fa78ffdb","faf034fe","fb940e24","fbd785be","fd5b1883","fe0f89cf","fe68dd8e","fef81d65","ff3c9103","ff8d45c6"]};</script>
-<script type="module" src="game.js?v=2.19.0"></script>
+<script type="module" src="game.js?v=2.20.0"></script>
 <!--
 Three.js
 The MIT License

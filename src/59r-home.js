@@ -1,9 +1,52 @@
 // The original venue and ride buttons remain the source of availability, art and medals.
 const Home = (() => {
-  const panes = new Map([['venue-change','venue-drawer'],['ride-change','ride-drawer'],['practice-open','practice-drawer'],['more-modes','mode-drawer']]);
-  let open = '';
+  const panes = new Map([['venue-change','venue-drawer'],['ride-change','ride-drawer']]);
+  let open = '', category = 'all';
   const menu = $('title').querySelector('.menu-content');
   const hear = $('hear-rider'), sample = $('voice-sample');
+  const chainPicker = $('chain-picker'), catButtons = [...document.querySelectorAll('#course-cats [data-cat]')];
+  let chainBuilt = false;
+  function buildChainPicker() {
+    if (chainBuilt || !chainPicker) return;
+    chainBuilt = true;
+    for (const [id, set] of Object.entries(ChainReaction.sets)) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.chain = id;
+      b.style.setProperty('--mark', '#' + set.color.toString(16).padStart(6, '0'));
+      b.innerHTML = `<strong>${set.name}</strong><small>${COURSES[id].name}</small>`;
+      b.onclick = () => {
+        close();
+        enableGameAudio();
+        chooseCourse(id);
+        Mutators.force(['chain']);
+        showLayer('title', false);
+        startRun();
+        Arrival.play();
+      };
+      chainPicker.append(b);
+    }
+  }
+  function setCategory(next) {
+    category = next;
+    for (const b of catButtons) b.setAttribute('aria-pressed', String(b.dataset.cat === category));
+    const isChain = category === 'chain';
+    if (isChain) buildChainPicker();
+    if (chainPicker) chainPicker.hidden = !isChain;
+    picker.hidden = isChain;
+    for (const b of courseButtons) {
+      const group = b.dataset.group || 'classic';
+      const hideGroup = category !== 'all' && group !== category;
+      b.classList.toggle('cat-hidden', hideGroup);
+    }
+    unfinished.hidden = isChain || !picker.querySelector('.course:not(.mastered):not([hidden]):not(.cat-hidden)');
+    if (isChain) filterCourses(false);
+    const jump = $('venue-jump');
+    if (jump) jump.hidden = isChain || category === 'classic';
+    const ah = $('after-hours');
+    if (ah) ah.hidden = isChain;
+  }
+  for (const b of catButtons) b.onclick = () => setCategory(b.dataset.cat);
   function syncVoice() {
     Banter.stopPreview();
     hear.hidden = !riderLines[settings.rider];
@@ -51,8 +94,9 @@ const Home = (() => {
         button.setAttribute('aria-description',done+' of '+count+' challenges cleared');
       }
     }
-    unfinished.hidden=!left||left===total;
+    unfinished.hidden = category === 'chain' || !left || left === total;
     unfinished.textContent='Unfinished · '+left;
+    setCategory(category);
   }
   function close(refocus=false) {
     if (!open) return false;
@@ -107,12 +151,6 @@ const Home = (() => {
     const safe=isSafety(), id=activeCourse.id;
     $('title').dataset.screen=career?'career':safe?'safety':'arcade';
     $('home-setup').hidden = career;
-    // Keep the Safety lesson on the action bar. Arcade groups the tutorial,
-    // course flyover and Stunt Book together under Practice.
-    const learn = $('learnbtn');
-    $('practice-open').textContent = safe ? 'Scout course' : 'Practice & tips';
-    if (safe || career) $('startbtn').after(learn);
-    else $('practice-links').prepend(learn);
     // Career has a contract board instead of the free ride controls.
     const rider = $('rider-change');
     if (career) {
@@ -148,5 +186,5 @@ const Home = (() => {
     if(Career.viewing || mode!==target)chooseMode(target);
   }
   // Career previews borrow a vehicle and venue. A free run gets the player's actual setup.
-  return {refresh,close,route,syncVoice,filterCourses,get course(){return Career.viewing && beforeCareer ? COURSES[beforeCareer.course] : activeCourse},get catalog(){return open==='more-modes'}};
+  return {refresh,close,route,syncVoice,filterCourses,setCategory,get category(){return category},get course(){return Career.viewing && beforeCareer ? COURSES[beforeCareer.course] : activeCourse},get catalog(){return false}};
 })();

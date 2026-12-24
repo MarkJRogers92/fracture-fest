@@ -89,77 +89,33 @@ const Aftertouch = (() => {
       label: Math.abs(side) > Math.abs(lean) ? (side > 0 ? 'right' : 'left') : (lean > 0 ? 'forward' : 'back'),
     };
   }
-  // Capture even a sub-frame tap, without inheriting a held air-trick key.
-  function press(code) {
-    switch (code) {
-      case 'ArrowUp': case 'KeyW': queue(0, 1); break;
-      case 'ArrowDown': case 'KeyS': queue(0, -1); break;
-      case 'ArrowLeft': case 'KeyA': queue(-1, 0); break;
-      case 'ArrowRight': case 'KeyD': queue(1, 0); break;
-    }
-  }
-  function step(h) {
-    const t = RUN.aftertouch;
+  // Separate arrow-tap ground rolls are now merged into the Space Impact Bounce.
+  function trackBounce(dx, dz, label) {
+    const t = RUN?.aftertouch;
     if (!t || G.state !== 'ragdoll') return;
-    const tilt = Math.hypot(padSteer, padForward);
-    if (tilt < .3) padDown = false;
-    if (!padDown && tilt > .6) { padDown = true; queue(padSteer, padForward); }
-    if (pending) {
-      // Style.step runs first. A simultaneous rebound keeps both roll charges.
-      if (ready(t)) {
-        const p = RB.pelvis.translation(), v = RB.pelvis.linvel();
-        const along = v.x * pending.dx + v.z * pending.dz;
-        t.roll = { ...pending, x: p.x, z: p.z, start: G.simT, from: t.surface,
-          push: clamp(6.7 - .45 * along, 1.5, 8.5) * (RUN.odKit ? DriveKit.roll(RUN.odKit) : 1),
-          lift: clamp(2.25 - v.y, 0, 2.65) + (RUN.odKit?.roller && RUN.odKit.rails ? 1.45 : 0), points: 0 };
-        t.left--;
-        if (AU.ctx) AU.tone('triangle', 310, 130, .10, .15);
-      }
-      pending = null;
-    }
-    const r = t.roll;
-    if (!r || G.simT - r.start >= DRIVE || RUN.style.cool > G.simT) return;
-    // Front-loaded impulse with an exact integral at every time scale. Move
-    // the centre of mass as a unit and curl around it, leaving the joints and
-    // all prop collisions to Rapier. No direct pose or position changes.
-    const a = 1 - (G.simT - r.start) / DRIVE, b = Math.max(0, a - h / DRIVE);
-    const weight = a * a - b * b;
-    Aerial.spinWhole(7.8 * r.dz, -7.8 * r.dx, 1 - Math.exp(-2.7 * weight));
-    for (const k of ORDER) {
-      const body = RB[k], impulse = body.mass() * weight;
-      body.applyImpulse({ x: r.dx * r.push * impulse, y: r.lift * impulse, z: r.dz * r.push * impulse }, true);
-    }
+    const p = RB.pelvis.translation();
+    t.roll = { dx, dz, label, x: p.x, z: p.z, start: G.simT, from: t.surface || '', points: 0 };
+    if (t.left > 0) t.left--;
   }
-
+  function press() {}
+  function step() {}
+  function draw() { hide(); }
   function hide() {
     if (cue.hidden) return;
     cue.hidden = true;
     hud.classList.remove('roll-open');
     $('touch-steering').classList.remove('roll-ready');
   }
-  function draw() {
-    const t = RUN.aftertouch;
-    if (!t || G.state !== 'ragdoll' || !nearGround(t)) { hide(); return; }
-    const canRoll = ready(t);
-    if (!canRoll && (!t.roll || G.simT - t.roll.start > .75)) { hide(); return; }
-    if (cue.hidden) { cue.hidden = false; hud.classList.add('roll-open'); }
-    $('touch-steering').classList.toggle('roll-ready', !!canRoll);
-    pips.forEach((pip, i) => pip.classList.toggle('spent', i >= t.left));
-    const r = t.roll;
-    const hint = G.padSeen ? 'Flick left stick to roll' : 'Tap an arrow to roll';
-    setHudText(action, canRoll ? hint : r.points ? (r.points === 500 ? 'Bank shot +500' : 'Follow-up +250') : 'Rolling ' + r.label);
-  }
   function report() {
     const t = RUN.aftertouch;
-    if (!t || t.left === STOCK) return '';
-    const n = STOCK - t.left;
+    if (!t || (!t.hits && !t.banks)) return '';
     const hits = t.hits - t.banks;
-    const result = t.points ? [
+    const result = [
       hits && hits + ' follow-up' + (hits === 1 ? '' : 's'),
       t.banks && t.banks + ' bank shot' + (t.banks === 1 ? '' : 's'),
       '+' + fmt(t.points) + ' pts',
-    ].filter(Boolean).join(' · ') : 'Roll into another hit for bonus points';
-    return `<p class="lane-score"><b>Aftertouch · ${n} roll${n === 1 ? '' : 's'}</b> · ${result}</p>`;
+    ].filter(Boolean).join(' · ');
+    return `<p class="lane-score"><b>Impact bounce</b> · ${result}</p>`;
   }
-  return { reset, cancel, impact, step, press, draw, hide, report };
+  return { reset, cancel, impact, step, press, trackBounce, draw, hide, report };
 })();

@@ -13,19 +13,19 @@ const Style=(()=>{
     return id;
   }
   const moves={
-    eject:['Ejector','Load + bail straight up',300],
-    dive:['Superman','Load + ↑ bail for distance',350],
-    cannon:['Cannonball','Load + ↓ bail into a flip',350],
-    side:['Sidewinder','Load + side bail to spin',350],
-    star:['Starfish','Pose with no arrows',250],
+    eject:['Ejector','Bail on orange',300],
+    dive:['Superman','↑ + bail on orange for distance',350],
+    cannon:['Cannonball','↓ + bail on orange into a flip',350],
+    side:['Sidewinder','← / → + bail on orange to spin',350],
+    star:['Starfish','Pose with no arrows (Shift)',250],
     tuck:['Tuck','Pose + ↓',300],
     reach:['High Dive','Pose + ↑',300],
     kick:['Flying Kick','Pose + either side',350],
-    front:['Frontflip','Hold Flail + ↑ for one turn',450],
-    back:['Backflip','Hold Flail + ↓ for one turn',450],
-    roll:['Barrel Roll','Hold Flail + either side',400],
+    front:['Frontflip','Hold Space + ↑ for one turn',450],
+    back:['Backflip','Hold Space + ↓ for one turn',450],
+    roll:['Barrel Roll','Hold Space + either side',400],
     spin:['Flat Spin','Finish a 360° twist',450],
-    rebound:['Rebound','Tap Pose right after impact',500],
+    rebound:['Rebound','Tap Space on impact (+ arrow to aim)',500],
   };
   const signatures={
     express:['Air Mail','Superman → High Dive','dive','reach'],
@@ -61,9 +61,10 @@ const Style=(()=>{
     if(RUN.odKit)DriveKit.credit(RUN.odKit,t,pose,fresh);
     if(AU.ctx)AU.tone('triangle',360+t.mult*80,550+t.mult*120,.09,.14);
   }
-  function prepare(){
+  function prepare(perfect = false){
     const t=RUN.style;
-    if(!t||t.load<.2)return;
+    if(!t)return;
+    if(!perfect && t.load<.2)return;
     t.side=steerInput();
     t.launch=Math.abs(t.side)>.3?'side':foreAftInput()>.3?'dive':foreAftInput()<-.3?'cannon':'eject';
   }
@@ -100,9 +101,9 @@ const Style=(()=>{
   function contact(dv){
     const t=RUN.style;
     if(!t||G.state!=='ragdoll'||dv<3.2||G.releaseT<.09||G.simT<(t.cool??0)||t.rebounds>=(RUN.odKit?DriveKit.taps(RUN.odKit):Circuit.has('spring')?2:1)||t.window>0)return;
-    t.reboundDuration=RUN.odKit ? DriveKit.windowTime(RUN.odKit) : .55;
+    t.reboundDuration=RUN.odKit ? DriveKit.windowTime(RUN.odKit) : .65;
     t.window=G.simT+t.reboundDuration;
-    if(coarsePointer.matches)$('touch-brake').textContent='Bounce';
+    if(coarsePointer.matches)$('touch-action').textContent='Bounce!';
   }
   function step(h){
     const held=!!brakeInput();
@@ -123,29 +124,39 @@ const Style=(()=>{
       return;
     }
     const tapped=t.window>0 && t.reboundTap===t.window;
-    const pressed=tapped || (held&&!t.held);
     t.held=held; t.reboundTap=null;
-    if(G.state==='rolling'){
-      // Once primed, keep the load so the same thumb can move across to Bail.
-      if(!G.bailQueued && t.load<.2)t.load=held?Math.min(.2,t.load+h):0;
-      return;
-    }
+    if(G.state==='rolling') return;
     if(G.state!=='ragdoll')return;
     if(!tapped&&t.window>0&&t.window<G.simT){
       t.window=-1;
-      if(coarsePointer.matches)$('touch-brake').textContent='Pose';
+      if(coarsePointer.matches)$('touch-action').textContent='Hold to flail';
     }
-    if(t.window>0&&pressed){
+    if(t.window>0&&tapped){
       t.rebounds++;t.window=-1;t.cool=G.simT+.4;
       const boost=Math.max(2,6-RB.chest.linvel().y);
-      for(const k of ORDER)RB[k].applyImpulse({x:0,y:Math.min(10,boost)*(Circuit.has('chiro')?1.3:1)*RB[k].mass(),z:0},true);
+      const side=steerInput(), lean=foreAftInput(), tilt=Math.hypot(side,lean);
+      let dx=0, dz=0, aimed=false;
+      if(tilt>.3){
+        const facing=camera.getWorldDirection(V3());
+        const norm=Math.hypot(facing.x,facing.z)*tilt;
+        if(norm>.001){
+          dx=(facing.x*lean-facing.z*side)/norm;
+          dz=(facing.z*lean+facing.x*side)/norm;
+          aimed=true;
+          const label=Math.abs(side)>Math.abs(lean)?(side>0?'right':'left'):(lean>0?'forward':'back');
+          Aftertouch.trackBounce(dx,dz,label);
+        }
+      }
+      const push=aimed ? 5.5*(RUN.odKit?DriveKit.roll(RUN.odKit):1) : 0;
+      const up=Math.min(10,boost)*(Circuit.has('chiro')?1.3:1);
+      for(const k of ORDER)RB[k].applyImpulse({x:dx*push*RB[k].mass(),y:up*RB[k].mass(),z:dz*push*RB[k].mass()},true);
       Aerial.refill(RUN.odKit ? DriveKit.recharge(RUN.odKit) : .55);credit('rebound');
       if(RUN.odKit?.rules>=4)DriveKit.rebound(RUN.odKit,t.rebounds);
       SFX.rebound?.();
       const flip=RUN.odKit?.crooked&&t.rebounds===3;
       if(flip)RUN.odKit.invertUntil=G.simT+.33;
-      HUD.pop(flip?'GRAVITY REVERSED':'REBOUND!','air control recharged');
-      if(coarsePointer.matches)$('touch-brake').textContent='Pose';
+      HUD.pop(flip?'GRAVITY REVERSED':aimed?'AIM BOUNCE!':'BOUNCE!','air control recharged');
+      if(coarsePointer.matches)$('touch-action').textContent='Hold to flail';
       return;
     }
     // A pose is separate from the brake input, so it cannot prime a load or fire a rebound.
@@ -175,17 +186,15 @@ const Style=(()=>{
       <div>${list}</div>${t.fresh?`<div class="tv-inventory">${t.fresh} new in Stunt Book</div>`:''}
       ${t.promotions?.length?`<div class="tv-inventory">${t.promotions.join(' · ')}</div>`:''}</section>`;
   }
-  function heldHint(t){
-    if(t.load>0)return 'LOADING…';
-    if(simpleArcade()||!Coach.show('load'))return '';
-    return coarsePointer.matches?'HOLD LOAD FOR TRICKS':`HOLD ${Bindings.label('ShiftLeft').toUpperCase()} / LT TO LOAD`;
+  function heldHint(){
+    return '';
   }
   function label(){
     const t=RUN.style;
     if(!t)return '';
     if(StuntSchool.current&&!(t.window>0))return StuntSchool.coach(t);
-    if(G.state==='rolling')return t.load>=.2?'LOADED · BAIL + ARROW':heldHint(t);
-    if(t.window>0)return coarsePointer.matches?'BOUNCE NOW!':`REBOUND · ${Bindings.label('ShiftLeft').toUpperCase()} / LT`;
+    if(G.state==='rolling')return heldHint(t);
+    if(t.window>0)return coarsePointer.matches?'BOUNCE NOW!':`BOUNCE · ${Bindings.label('Space').toUpperCase()} / A`;
     const id=t.pose||t.moves.at(-1);
     return id?moves[id][0]+' · '+t.mult+'× Style':'';
   }

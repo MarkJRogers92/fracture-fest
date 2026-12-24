@@ -1,5 +1,5 @@
-// Advanced keeps the original 1.15 charge units per second.
-export const chargeRate = simple => simple ? 0.65 : 1.15;
+// Unified charge rate: snappy enough to feel responsive, steady enough to dial power %.
+export const chargeRate = simple => simple ? 0.65 : 1.0;
 
 export function directionPose(side, lean) {
   return Math.abs(side) > .3 ? 'kick' : lean > .3 ? 'reach' : lean < -.3 ? 'tuck' : 'star';
