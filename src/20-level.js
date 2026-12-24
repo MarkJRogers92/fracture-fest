@@ -275,6 +275,7 @@ const MAT = {
   cityA: std(0x9aa8ba, 0.9, 0, { map: TX.windows }), cityB: std(0xb3b6bd, 0.9, 0, { map: TX.windows }),
   hill: std(0x7d9a5c, 1), cloud: std(0xffffff, 1, 0, { emissive: 0xeef3ff, emissiveIntensity: 0.55, fog: false }),
 };
+for (const k of ['leaf', 'leafA', 'leafB', 'leafC', 'hedge']) Look.leafy(MAT[k], { glow: 0.42, fill: 0.08 });
 MAT.cityC = std(0xc9bba6, 0.9, 0, { map: TX.windows }); MAT.cityD = std(0x7f8fa3, 0.6, 0.3, { map: TX.windows });
 for (const k of ['cityA', 'cityB', 'cityC', 'cityD']) cityFacade(MAT[k]);
 // world-space macro variation (breaks up visible texture tiling) + optional mowing stripes

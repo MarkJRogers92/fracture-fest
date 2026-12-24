@@ -50,6 +50,13 @@ const Lighting = (() => {
     funeral:    [0xffcfab,0xb4b7fc,0x86517c],
   };
   Object.assign(AUTO,{scrapyard:'golden',lodge:'day',museum:'day',site:'golden',studio:'sunset',village:'golden',funeral:'sunset',wedding:'golden'});
+  // Which way the sun stands at the Road trip venues, in radians around the course (0 is straight ahead, past the
+  // landing). The original courses are composed against the light. These are lit over the shoulder, three-quarter
+  // on, so walls, props and trees show the camera their sunny side. Colour still follows the time of day.
+  const KEYS = {
+    splash: 2.25, midway: -2.2, putt: 2.4, picnic: -2.1, studio: 2.05, site: -2.0, village: 2.3, scrapyard: -2.3, lodge: 2.15, cruise: -2.05,
+    royal: 2.5, cinema: -2.5, superstore: 2.2, court: -2.2, wedding: 2.4, funeral: -2.4, museum: 2.3,
+  };
   const NAMES = { day: 'Midday', golden: 'Golden hour', sunset: 'Sunset', dusk: 'Dusk' };
   const CYCLE = ['day', 'golden', 'sunset', 'dusk'];
   const HEX = ['sun', 'hemiSky', 'hemiGround', 'top', 'mid', 'fog', 'fogSun', 'ground'];
@@ -141,6 +148,14 @@ vec3 ffFogTint( vec3 fogC ) {
     fogColor,
   #endif
     fogFactor )`);
+  // Level floors mirrored the sun and the accent lights as a white patch, wide enough to hide the landing. Roll a
+  // floor's highlight off early. Chrome, glass and rounded props keep a sharp glint.
+  const shine = 'reflectedLight.directSpecular += irradiance * specularBRDF * material.multiScatteringCompensation;';
+  if (!CH.lights_physical_pars_fragment.includes(shine)) console.warn('floor glare: light chunk changed');
+  CH.lights_physical_pars_fragment = CH.lights_physical_pars_fragment.replace(shine, `vec3 ffShine = irradiance * specularBRDF * material.multiScatteringCompensation;
+	float ffLevel = smoothstep( 0.86, 0.985, dot( geometryNormal, ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ) );
+	float ffRoll = mix( 9.0, 0.42, ffLevel );
+	reflectedLight.directSpecular += ffShine * ( ffRoll / ( ffRoll + dot( ffShine, vec3( 0.2126, 0.7152, 0.0722 ) ) ) );`);
   const hook = 'getDirectionalLightInfo( directionalLight, directLight );';
   if (!CH.lights_fragment_begin.includes(hook)) console.warn('cloud shadows: light chunk changed');
   CH.lights_fragment_begin = CH.lights_fragment_begin.replace(hook, hook + '\n\t\tdirectLight.color *= ffCloudShade();');
@@ -246,12 +261,19 @@ vec3 ffFogTint( vec3 fogC ) {
     if (hasVenue()) P = venue;
     current = P;
     SUN_DIR.set(...P.dir).normalize();
+    const key = KEYS[courseId];
+    if (key !== undefined) {
+      // High enough that a row of houses or trees shades its own feet and leaves the street in the sun.
+      SUN_DIR.y = Math.max(SUN_DIR.y, 0.62);
+      const reach = Math.sqrt(1 - SUN_DIR.y ** 2);
+      SUN_DIR.x = Math.sin(key) * reach; SUN_DIR.z = Math.cos(key) * reach;
+    }
     // The skylight has diffuse fill and a steeper key. Keep its reflection off the
     // line from the upper deck to the fountain, including with shadows disabled.
     const indoor = interiors[courseId];
-    if (indoor) { SUN_DIR.x -= 0.22; SUN_DIR.y += 0.43; SUN_DIR.normalize(); }
+    if (indoor) { if (key === undefined) SUN_DIR.x -= 0.22; SUN_DIR.y += 0.43; SUN_DIR.normalize(); }
     sun.color.setHex(P.sun); sun.intensity = P.sunI * (indoor ? 0.64 : 1);
-    hemi.color.setHex(P.hemiSky); hemi.groundColor.setHex(P.hemiGround); hemi.intensity = P.hemiI + (indoor ? 0.56 : 0);
+    hemi.color.setHex(P.hemiSky); hemi.groundColor.setHex(P.hemiGround); hemi.intensity = P.hemiI + (indoor ? 0.56 : key !== undefined ? 0.3 : 0);
     if (indoor && mode==='auto' && !hasVenue()) {
       sun.color.lerp(ca.setHex(indoor[0]),.55);
       hemi.color.lerp(ca.setHex(indoor[1]),.55);

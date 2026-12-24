@@ -7,9 +7,9 @@ const Backdrop = (() => {
   let seaStart = 0;
   function sea(t) { seaTime.value = settings.motion ? 0 : t; }
   const PALETTES = {
-    alpine: { low: 0xe2f4ff, hill: 0xbcd7ea, hill2: 0xd4e7f0, forest: 0x204551, rock: 0x627994, snow: 0xf9feff, snowLine: 46, trees: true },
+    alpine: { low: 0xe2f4ff, hill: 0xbcd7ea, hill2: 0xd4e7f0, forest: 0x204551, rock: 0x627994, snow: 0xf9feff, snowLine: 46, trees: true, pine: 'farSnowPine', pines: 1 },
     green: { low: 0x557a35, hill: 0x4a6e2e, hill2: 0x6f8c3e, forest: 0x2e4a24, rock: 0x5f646c, snow: 0xe9eef4, snowLine: 108, trees: true },
-    urban: { low: 0x6b7445, hill: 0x5b6a3a, hill2: 0x7f8250, forest: 0x34492a, rock: 0x6a6764, snow: 0xe6ebf1, snowLine: 120, trees: true },
+    urban: { low: 0x6b7445, hill: 0x5b6a3a, hill2: 0x7f8250, forest: 0x34492a, rock: 0x6a6764, snow: 0xe6ebf1, snowLine: 120, trees: true, leaf: 0xf3e4bd },
     desert: { low: 0xb89366, hill: 0xae7e50, hill2: 0xc49c6a, forest: 0x77703f, rock: 0x94593e, snow: 0, snowLine: 1e9, trees: false, mesa: true },
   };
   const CONFIG = {
@@ -146,7 +146,7 @@ const Backdrop = (() => {
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([...pos, ...apron]), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array([...col, ...tint]), 3));
     g.setIndex(idx); g.computeVertexNormals();
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, envMapIntensity: 0.5, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4 });
-    thinFog(mat);
+    thinFog(Look.leafy(mat, { glow: 0.3, fill: 0.1 }));
     const mesh = new THREE.Mesh(g, mat); mesh.receiveShadow = false; mesh.name = 'backdrop-terrain';
     return { mesh, H, rins, heightAt, hills };
   }
@@ -175,13 +175,14 @@ const Backdrop = (() => {
     courseGroup.userData.outfield = { surf, top, floors, ground };
   }
 
-  // the scene fog is tuned for the course; the backdrop takes 70% of it so ridgelines stay readable
+  // The scene fog is tuned for the course and barely shows at 100 m. The backdrop has its own softer haze that
+  // starts early, so trees step back into the distance while the ridgelines stay readable.
   function thinFog(mat) {
     const prev = mat.onBeforeCompile, prevKey = mat.customProgramCacheKey.bind(mat);
     mat.onBeforeCompile = (sh, r) => {
       prev.call(mat, sh, r);
       sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', `#ifdef USE_FOG
-      float fogF = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth * 0.5 );
+      float fogF = 1.0 - exp( - fogDensity * vFogDepth * 0.9 );
       gl_FragColor.rgb = mix( gl_FragColor.rgb, ffFogTint( fogColor ), fogF );
     #endif`);
     };
@@ -189,17 +190,14 @@ const Backdrop = (() => {
     return mat;
   }
   function trees(pal, H, heightAt, rins, cx, cz, count) {
-    const ni = list => mergeGeometries(list.map(g => g.index ? g.toNonIndexed() : g));
-    const pine = ni([new THREE.ConeGeometry(1.5, 4.6, 5).translate(0, 3.5, 0), new THREE.CylinderGeometry(0.22, 0.3, 1.4, 5).translate(0, 0.7, 0)]);
-    const round = ni([new THREE.IcosahedronGeometry(1.9, 0).translate(0, 3.4, 0), new THREE.CylinderGeometry(0.25, 0.32, 1.8, 5).translate(0, 0.9, 0)]);
-    // Both geometries are non-indexed. Bake one face normal per triangle once.
-    // Screen-space flat shading can get a zero cross product on subpixel foliage,
-    // producing invalid HDR values at the top of the mall bail view.
-    pine.computeVertexNormals(); round.computeVertexNormals();
-    const mat = new THREE.MeshStandardMaterial({ roughness: 0.95 }); thinFog(mat);
+    // Both models carry one normal per corner. Screen-space flat shading can get a zero cross product on subpixel
+    // foliage, producing invalid HDR values at the top of the mall bail view.
+    const pine = Scenery.whole(pal.pine ?? 'farPine'), round = Scenery.whole('farRound'), pines = pal.pines ?? 0.55;
+    const mat = thinFog(Look.leafy(new THREE.MeshStandardMaterial({ roughness: 0.95, vertexColors: true })));
     const out = [];
-    for (const [geo, share] of [[pine, 0.55], [round, 0.45]]) {
-      const im = new THREE.InstancedMesh(geo, mat, Math.ceil(count * share)); let n = 0;
+    for (const [geo, share] of [[pine, pines], [round, 1 - pines]]) {
+      if (!share) continue;
+      const im = new THREE.InstancedMesh(geo, mat, Math.max(1, Math.ceil(count * share))); let n = 0;
       const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color();
       for (let tries = 0; tries < count * 8 && n < im.count; tries++) {
         const a = rnd() * Math.PI * 2, i = Math.round(a / (Math.PI * 2) * (rins.length - 1)), rin = rins[i];
@@ -210,7 +208,7 @@ const Backdrop = (() => {
         m.compose(p.set(x, heightAt(x, z) - 0.3, z), q.setFromAxisAngle(_v.set(0, 1, 0), rnd() * 6.28), s.set(k, k * (0.85 + rnd() * 0.4), k));
         im.setMatrixAt(n, m); // brightness varies by a factor: an HSL lightness offset works in linear colour, where a dark green is so close to
         // zero that a small negative offset turned some trees black
-        im.setColorAt(n, c.setHex(pal.forest).offsetHSL((rnd() - 0.5) * 0.04, 0, 0).multiplyScalar(0.8 + rnd() * 0.4)); n++;
+        im.setColorAt(n, c.setHex(pal.leaf ?? 0xffffff).offsetHSL((rnd() - 0.5) * 0.04, 0, 0).multiplyScalar(0.8 + rnd() * 0.4)); n++;
       }
       im.count = n; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
       im.frustumCulled = false; out.push(im);

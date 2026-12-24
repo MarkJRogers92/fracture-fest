@@ -131,13 +131,7 @@ const Locations=(()=>{
       for(let k=0;k<5;k++)bulb(x+Math.sin(k*1.257)*r,y+Math.cos(k*1.257)*r,z,.65*r,c);
       bulb(x,y,z-.04,.65*r,gold);
     };
-    const palm=(x,z)=>{
-      C(x,2.9,z,.31,5.8,0x885037,.2);
-      for(let j=0;j<8;j++){
-        const a=j*Math.PI/4;
-        put(new THREE.IcosahedronGeometry(1,0).scale(.56,.22,1.62).rotateX(.3-j%2*.6).rotateY(a).translate(x+Math.sin(a)*1.25,5.7+j%2*.38,z+Math.cos(a)*1.25),j%2?0x317459:0x739a45);
-      }
-    };
+    const palm=(x,z,yaw=0)=>Scenery.place('palm',x,0,z,{yaw});
     function seats(x,z,w,c){
       B(x,.49,z,w,.2,.73,c);B(x,.8,z+.33,w,.94,.14,c);
       for(const s of sides){B(x+s*(w/2-.18),.38,z,.18,.76,.76,walnut);B(x+s*(w/2-.18),.78,z,.21,.09,.76,gold)}
@@ -180,14 +174,8 @@ const Locations=(()=>{
           for(let i=0;i<2+j%3;i++){
             // Pancaked cars with inset glass, bumpers and exposed wheels.
             const x=s*10.43,y=i*1.42+.51,c=[T,iron,0x498685,A][(j+i)%4];
-            solid(x,y,z,4.92,.91,2.56,c);
-            B(x,y+.666,z,2.99,.47,2.24,dark);
-            B(x,y+.91,z,3.28,.1,2.42,c);
-            B(x,y+.65,z,.18,.57,2.39,c);
-            for(const k of sides){
-              B(x+k*2.42,y-.18,z,.22,.22,2.68,iron);
-              R(x+k*1.61,y-.14,z-1.28,.32,.144,dark);
-            }
+            staticBox(x,y,z,2.46,.455,1.28,wall);
+            Scenery.place('wreck',x,y,z,{yaw:(j+i)%2*Math.PI+.05*Math.sin(j*5+i*3),tint:c});
           }
         }
       }
@@ -212,11 +200,8 @@ const Locations=(()=>{
       for(const s of sides){
         for(let j=0;j<7;j++){
           const x=s*(9+j%2*2.6),z=j*6-21;
-          pole(x,1.5,z,.35,3,walnut);
-          for(let i=0;i<3;i++){
-            const y=2.4+i*1.46,r=2.27-.43*i;
-            C(x,y,z,r,3.8,0x185253,.01);C(x,y+.53,z,r*.81,3.11,snow,.01);
-          }
+          staticCyl(x,1.5,z,1.5,.35,wall);
+          Scenery.place('snowPine',x,0,z,{yaw:j*2.1+s,scale:.86+j%3*.1});
         }
         // Chalet walls, a snow-covered gable and warm windows.
         solid(s*9.58,2.9,22,7.4,5.8,5.8,walnut,oak);
@@ -477,13 +462,9 @@ const Locations=(()=>{
       for(const s of sides){
         for(let j=0;j<4;j++){
           const x=s*9.52,z=j*9-9;
-          solid(x,2.61,z,6.47,5.22,.26,j%2?0x995335:0xc08159,oak);
-          B(x,5.19,z-.22,6.8,.3,.94,gold);
-          B(x,1.37,z-.15,1.59,2.74,.15,walnut);
+          staticBox(x,2.61,z,3.235,2.61,.13,oak);
+          Scenery.place('falseFront',x,0,z,{tint:[0xd98a52,0x5e97a3,0xb5533c,0xdcb25e][(j+(s>0)*2)%4]});
           for(const d of sides){
-            B(x+d*2,2,z-.18,1.45,1.58,.17,0x4d657f);
-            B(x+d*2,2,z-.29,.092,1.58,.06,cream);
-            B(x+d*2,2,z-.29,1.45,.092,.063,cream);
             beam(x+d*2.91,4.5,z,x+d*2.91,.12,z+3,.09,walnut);
           }
         }
@@ -491,8 +472,7 @@ const Locations=(()=>{
           const z=j*7-11,x=s*5.42;
           pole(x,3.4,z,.16,6.8,iron);
           for(const dx of sides)beam(x+dx*.68,0,z,x,1.97,z,.066,iron);
-          B(x,6.9,z,.81,.83,.97,dark);
-          B(x-s*.425,6.9,z,.085,.68,.71,cream,true);
+          Scenery.place('filmLight',x,6.98,z,{yaw:s*(Math.PI/2+.35),pitch:-.3,scale:1.12});
         }
       }
       for(let j=0;j<2;j++)for(let i=-2;i<=2;i++){
@@ -584,19 +564,14 @@ const Locations=(()=>{
       for(const s of sides){
         for(let i=0;i<7;i++){
           const z=-19+6.64*i,x=s*11.84;
-          solid(x,2.12,z,3,4.24,6.4,i%2?0xf1ad92:cream);
-          B(x,4.65,z,4.58,.87,6.54,0xc45c3b);
-          for(const d of sides){
-            B(s*10.29,2.6,z+d*1.56,.18,1.82,1.21,0x316072);
-            B(s*10.17,2.6,z+d*1.56,.14,.13,1.34,cream);
-            B(s*10.17,2.6,z+d*1.56,.16,1.95,.1,cream);
-          }
-          palm(s*9.5,z+3.16);staticCyl(s*9.5,2.8,z+3.16,2.8,.29,wall);
+          staticBox(x,2.12,z,1.5,2.12,3.2,wall);
+          Scenery.place('bungalow',x,0,z,{yaw:s*Math.PI/2,tint:[0xf6b397,0xf7dfae,0xa9d8cf,0xf3c0c8][(i+(s>0)*2)%4]});
+          palm(s*9.5,z+3.16,i*2.3+s);staticCyl(s*9.5,2.8,z+3.16,2.8,.29,wall);
           seats(s*8.03,z,2.02,0x58b8b7);
         }
         for(let i=0;i<7;i++){
           const x=s*(4.21+i*.43);
-          bulb(x,1.43,24.3,1.32,0x457d37);
+          Scenery.place('bush',x,0,24.3,{yaw:i*1.9,scale:1.75});
         }
       }
       body(5.67,1.07,4,'Golf cart',339,cube(3.13,2.08,1.75),(b,c)=>{
@@ -674,7 +649,6 @@ const Locations=(()=>{
   for(const [id,data] of Object.entries(sets)){
     Roadshow.register(id,data,{
       floor:(g,w,h,...colors)=>floor(id,g,w,h,...colors),
-      track:hex(id==='court'||id==='wedding'||id==='funeral'?data[7]:dark),
       build:kit=>buildSet(id,kit),groundAt:ground[id],crowd:crowd[id]
     });
   }

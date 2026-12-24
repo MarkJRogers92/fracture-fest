@@ -228,6 +228,25 @@ const Look = (() => {
   }
   const rimTree = (root, opts) => root.traverse(o => { if (o.isMesh) for (const m of [o.material].flat()) rim(m, opts); });
 
+  // ---- foliage: the original courses look toward the sun, so every tree shows its shaded side. Let light through the
+  // leaves: a warm glow when the sun is behind them, plus a little scattered light all round. The x-ray switches it off.
+  const sunAt = { value: SUN_DIR };
+  function leafy(material, { glow = 0.5, fill = 0.12 } = {}) {
+    if (material.userData.lookLeaf) return material;
+    const prev = material.onBeforeCompile, prevKey = material.customProgramCacheKey.call(material), key = glow.toFixed(2) + fill.toFixed(2);
+    material.onBeforeCompile = function (sh, renderer) {
+      prev.call(this, sh, renderer);
+      sh.uniforms.lookSun = sunTint; sh.uniforms.lookSunAt = sunAt;
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 lookSun, lookSunAt;')
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  float lookThrough = saturate(dot(-(viewMatrix * vec4(lookSunAt, 0.0)).xyz, normalize(vViewPosition)));
+  totalEmissiveRadiance += diffuseColor.rgb * lookSun * (${fill.toFixed(3)} + ${glow.toFixed(3)} * lookThrough * lookThrough);`);
+    };
+    material.customProgramCacheKey = () => prevKey + '|leaf' + key;
+    material.userData.lookLeaf = true; material.needsUpdate = true;
+    return material;
+  }
+
   // ---- outlines: an inverted hull, a back-face copy pushed out along the normals (skinned meshes keep their skeleton)
   const outlineMats = new Map(), shells = [];
   let outlinesOn = true;
@@ -252,7 +271,7 @@ const Look = (() => {
   function setOutlines(on) { outlinesOn = on; for (const s of shells) s.visible = on; }
 
   return {
-    rim, rimTree, outline, setOutlines, sunTint, set xray(on) { xray = !!on; },
+    rim, rimTree, leafy, outline, setOutlines, sunTint, set xray(on) { xray = !!on; },
     bake, shaded: shadedMat, shadeGroup, box, contact, update, set course(id) { course = id; },
     get contactMesh() { return mesh; },
     debug: () => ({ shaded, bevelled: { ...bevelled }, contacts: contactDebug(), rimmed, outlines: shells.length }),

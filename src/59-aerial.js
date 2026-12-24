@@ -447,7 +447,13 @@ const Aerial = (() => {
     dodge() {
       if (airPanel.hidden) return;
       const faded = hint.classList.contains('fade-out');
-      if (!panelRect || faded !== hintFaded) panelRect = airPanel.getBoundingClientRect();
+      if (!panelRect || faded !== hintFaded) {
+        panelRect = airPanel.getBoundingClientRect();
+        // Captions ride above the card, except where the card sits off to one side.
+        const middle = panelRect.left < innerWidth / 2 && panelRect.right > innerWidth / 2;
+        $('hud').classList.toggle('card-middle', middle);
+        $('hud').style.setProperty('--caption-floor', innerHeight - panelRect.top + 10 + 'px');
+      }
       hintFaded = faded;
       airPanel.classList.toggle('dodge', Dodge.over(airPanel, panelRect, marker.visible && marker.position));
     },

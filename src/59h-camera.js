@@ -641,6 +641,7 @@ function updateCamera(dt) {
     if (over > 0) { C.tgt.lerp(_v.copy(riderCenter(_v)), Math.min(0.5, over * 6 * dt)); C.dist *= 1 + Math.min(0.05, over * 2 * dt); }
   } else if (G.frameFix) G.frameFix = G.state === 'ragdoll' ? Math.max(0, G.frameFix - 0.5 * dt) : 0;
   updateSeeThrough(dt);
+  const watched = Arrival.view(dt, chaseLook);
   sky.position.copy(camera.position);
-  placeSunShadows(C.tgt);
+  placeSunShadows(watched === chaseLook ? C.tgt : watched);
 }

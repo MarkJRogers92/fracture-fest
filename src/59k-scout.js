@@ -126,5 +126,5 @@ const Scout = (() => {
     else if (just(4) || just(5)) change(just(5) ? 1 : -1);
     else { UI.pad(gamepad, pressed, just); if (just(0)) UI.press(); }
   }
-  return { get active() { return dialog.open; }, view, pad };
+  return { get active() { return dialog.open; }, view, pad, views: id => shots[id] };
 })();

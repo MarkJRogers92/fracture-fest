@@ -358,9 +358,9 @@ const GradeShader = {
     col *= mix(1., vig, uVig + uXray*0.35 + uSlow*0.25);
     if (uSpeedLines > 0.01) {
       float ang = atan(c.y, c.x);
-      float streak = pow(abs(sin(ang * 34. + floor(uTime * 18.) * 2.1)), 12.);
-      float edgeMask = smoothstep(0.32, 0.72, r);
-      col += vec3(0.95, 0.97, 1.0) * streak * edgeMask * uSpeedLines * 0.24;
+      float streak = pow(abs(sin(ang * 34. + floor(uTime * 18.) * 2.1)), 20.);
+      float edgeMask = smoothstep(0.42, 0.86, r);
+      col += vec3(0.95, 0.97, 1.0) * streak * edgeMask * uSpeedLines * 0.15;
     }
     col += uFlash*vec3(0.8,0.9,1.0);
     gl_FragColor = vec4( ACESFilmicToneMapping( col ), 1.0 );

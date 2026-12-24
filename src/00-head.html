@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fracture Fest</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2315233a'/%3E%3Cpath fill='%23ffca32' d='M15 3h11l-9 11h8L7 30l5-12H5z'/%3E%3C/svg%3E">
-<meta name="application-version" content="2.18.1">
+<meta name="application-version" content="2.19.0">
 <meta name="claude:search" content="Fracture Fest is a 3D ragdoll physics crash game: launch a shopping cart or a hospital wheelchair down stairs, ramps, a parking garage and a car wash, bail at the edge and score points for every bruise and broken bone. It has a Crash Arcade with combos, air tricks, mutators and a daily challenge, and Safety Trials where you brake and brace to land softly. Cartoon city courses with an X-ray hit camera and an ER report card. Similar to stair-dismount and ragdoll stunt games.">
 <script>
   let reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1432,6 +1432,11 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
 #hud #pop small{line-height:1.15;margin-top:4px;font-size:clamp(13px,1.5vw,18px)}
 #hud:has(#pop.show) :is(#called-chip,.score-multipliers){visibility:hidden}
 #hud #voice-caption{max-width:min(640px,calc(100vw - 312px));text-wrap:balance;overflow-wrap:anywhere}
+/* While the flight card is up, a caption sits on top of it instead of behind it. */
+#hud.card-middle:not(.bounce-open,.roll-open):has(#air-panel:not([hidden])) #voice-caption{bottom:max(clamp(90px,15vh,145px),var(--caption-floor))}
+#hud.safety-hud.card-middle:has(#air-panel:not([hidden])):has(#hint:not(.fade-out):not(:empty)) #voice-caption{bottom:max(calc(var(--safety-base,26px) + var(--guide-height,130px) + 15px),var(--caption-floor))}
+/* The called shot takes its own line, so POINTS stays centred under the score. */
+#hud #called-chip:not([hidden]){display:block;width:fit-content;margin-inline:auto}
 #hud #feed .card{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:6px;align-items:center}
 #hud #feed .card .pts{position:static;grid-column:2;grid-row:1;white-space:nowrap}
 #hud #feed .card b,#hud #feed .card em{width:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

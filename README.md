@@ -1,12 +1,22 @@
 # Fracture Fest
 
-[Play Fracture Fest](https://markjrogers92.github.io/fracture-fest/) · [2.18.1 build notes](HANDOFF-2.18.1.md) · [Development guide](AGENTS.md)
+[Play Fracture Fest](https://markjrogers92.github.io/fracture-fest/) · [2.19.0 build notes](HANDOFF-2.19.0.md) · [Development guide](AGENTS.md)
 
 GitHub Pages is the official home of Fracture Fest. Challenges, ghost races and setups all open here. For an offline copy from GitHub, run `npm ci` and `npm run build` in the project folder. This creates **index.html** at the root. The ready-to-host build is in **dist/**.
 
 Open **index.html** in a current desktop Chrome or Mac Safari browser. After the splash screen, press any key (or tap, or press a controller button) to start. Choose **Crash Arcade**, **Safety Trials** or **Career**, select a course or contract and start your run. The built game runs offline with no installation or local server.
 
 Use the arrows to browse courses or select the course picture to see the whole lineup. Your ride button opens vehicles and the collection. **Stunt Book** is beside **Scout** in Crash Arcade. **All modes** opens the same menu from all three tabs. Choose a game under Stunts & tours, Rescue, Multiplayer or Challenges. Hall of Shame and FF TV are at the bottom. Back returns to the setup you left. Escape or the controller back button closes an open panel.
+
+## New in 2.19.0 · Fresh Paint
+
+All 17 Road trip venues have been rebuilt to look like themselves. Every one has its own ramp: a water slide, a casino table, a gingham picnic cloth, a strip of film, a two-metre shopping receipt. Cones and boxes have given way to modelled trees, houses, slot machines, wrecked cars and a windmill.
+
+The light is better on every course. The sun no longer whites out the floor in front of you, and leaves glow against the light instead of turning black.
+
+The first time you play a course in a session, the shot opens on its landmark and flies back over the run to your cart. Press anything to skip it. Reduce motion turns it off.
+
+Captions now sit above the flight card, **POINTS** stays centred under the score, and the speed lines are softer.
 
 ## New in 2.18.1 · Solid hills
 
