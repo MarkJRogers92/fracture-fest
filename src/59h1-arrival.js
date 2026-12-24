@@ -39,8 +39,7 @@ const Arrival = (() => {
     seen.add(id);
     if (settings.motion || G.state !== 'aim' || Tutorial.active || Dispatch.active || DoubleTake.active || Dressing.view() || !opening()) return;
     active = true; time = 0; fov = camera.aspect < .85 ? 72 : 56;
-    // A skip cuts to the cart in the middle of a launch, so have everything around it ready before leaving.
-    keepHome(); Warm.view();
+    keepHome();
     if (!$('pop').classList.contains('show')) HUD.pop(activeCourse.name.toUpperCase());
   }
   // Put the normal camera back at once: the stick turns the view from wherever the camera is.
@@ -53,9 +52,13 @@ const Arrival = (() => {
   // Called once the normal camera is in place. Returns what the shot looks at while it is flying.
   function view(dt, target) {
     if (!active) return target;
+    const leaving = !time;
     time += dt;
     if (time >= SECONDS || G.state !== 'aim' || G.charging || settings.motion || G.cam.manualView || Dressing.view()) { active = false; return target; }
     keepHome();
+    // A skip cuts to the cart in the middle of a launch, so have everything around it ready before leaving,
+    // the aiming arrow included.
+    if (leaving) Warm.view();
     const k = ease(time / SECONDS);
     camera.position.lerpVectors(eye, at.copy(camera.position), k);
     aim.lerpVectors(look, target, k);
