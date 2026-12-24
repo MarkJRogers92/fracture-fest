@@ -127,6 +127,9 @@ const Mall = (() => {
       if (SFX.play('mall_chime', { gain: 0.3, vary: 0 }) && chimes++ % 2 === 0) paIn = 1.8;
     }
     if (paIn > 0 && (paIn -= Math.min(dt, 0.1)) <= 0) SFX.announce();
+    flowWater(dt);
+  }
+  function flowWater(dt) {
     flow += Math.min(dt, 0.1);
     animate(G.simT, bursts, flow);
   }
@@ -171,9 +174,9 @@ const Mall = (() => {
   }
   // arriving at the mall: the speakers chime a few seconds in, and that first chime is announced
   function enter() { chimeIn = 8; chimes = 0; paIn = 0; }
-  function reset() { splashT = -Infinity; bursts = []; animate(0); Glass.reset(); }
+  function reset() { splashT = -Infinity; bursts = []; flow = 0; animate(0); Glass.reset(); }
   return {
-    step, update, hit, reset, splash, enter,
+    step, update, flowWater, hit, reset, splash, enter,
     setTreads(down, up) { treads = down; upTreads = up; }, initDrops, clock, ripple, poolHit, animate, get bursts() { return bursts; },
     get belt() { return belt; }, set belt(on) { belt = !!on; }, treadSpeed: TREAD_SPEED,
     get splashes() { return splashes; }, set splashes(n) { splashes = n; },

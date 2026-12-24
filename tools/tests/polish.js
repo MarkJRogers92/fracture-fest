@@ -1,4 +1,5 @@
 // 2.10 recommendations and remapped play use the same inputs as a real keyboard.
+const legacyMode = require('./legacy-modes.cjs');
 const assert = require('node:assert/strict');
 const {chromium} = require('playwright');
 const origin = require('./game-origin.cjs');
@@ -38,7 +39,7 @@ const origin = require('./game-origin.cjs');
     await load();
     assert.match(await page.innerText('[data-next]'),/rail inspector/i);
     await shot('suggestion');
-    await page.click('[data-mode=safety]');
+    await legacyMode(page, 'safety');
     assert.match(await page.innerText('.trial-target'),/first medal/i);
     await page.click('[data-mode=career]');
     await page.click('[data-suggest]');

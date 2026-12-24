@@ -39,7 +39,10 @@ const {pathToFileURL}=require('node:url');
         chest:FF.RB.chest.translation(),credit:FF.Gear.balance(),offered:!!document.querySelector('#double-take')};
     });
     assert.equal(original.state,'report');
-    assert.equal(original.offered,true);
+    assert.equal(original.offered,false,'free play should leave rescue planning to the dedicated mode');
+    // Exercise the retained instant rescue branch separately from the public report.
+    await page.evaluate(() => FF.DoubleTake.offer());
+    assert.ok(await page.isVisible('#double-take'));
     await shot('offer');
     await page.click('#double-take');
     const status=()=>page.evaluate(()=>FF.DoubleTake.status);

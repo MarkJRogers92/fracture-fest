@@ -1,4 +1,5 @@
 // A real push, brace, landing and report, followed by controlled record checks.
+const legacyMode = require('./legacy-modes.cjs');
 const assert = require('node:assert/strict');
 const {chromium} = require('playwright');
 const path = require('node:path');
@@ -44,9 +45,8 @@ const {pathToFileURL} = require('node:url');
       return visited.size===visible && FF.course.id===startId && FF.courseGroup!==first &&
         !first.parent && FF.courseGroup.children.length>0 && FF.cachedCourses.at(-1)===startId;
     },visible),true);
-    await page.click('#more-modes'); await shot('modes');
-    await page.click('#mode-drawer .drawer-back');
-    await page.click('[data-mode=safety]'); await shot('trials');
+    assert.equal(await page.isVisible('#more-modes'), false);
+    await legacyMode(page, 'safety'); await shot('trials');
     await page.click('#startbtn'); await shot('aim');
     const original=await page.evaluate(()=>{
       const {G,key,advance}=FF, get=id=>document.getElementById(id);
@@ -54,7 +54,7 @@ const {pathToFileURL} = require('node:url');
       advance(.4,60,false);
       const power=FF.SafetyMat.power();
       key('Space');
-      for(let i=0;i<90 && G.charge<(power[0]+power[1])/2;i++)advance(1/60,60,false);
+      for(let i=0;i<90 && G.charge<power[1]-1/60;i++)advance(1/60,60,false);
       key('Space','keyup'); advance(1/60,60,false);
       const armed=get('rescue-strip').dataset.phase;
       let pressed=false;

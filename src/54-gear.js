@@ -247,8 +247,8 @@ const Gear = (() => {
     document.body.append(shop);
   }
 
-  function showTab() {
-    tab = typeof Wardrobe !== 'undefined' ? 'wardrobe' : 'safety';
+  function showTab(next = typeof Wardrobe !== 'undefined' ? 'wardrobe' : 'safety') {
+    tab = next;
     for (const button of tabs) {
       const on = button.dataset.gearTab === tab;
       button.setAttribute('aria-selected', String(on)); button.tabIndex = on ? 0 : -1;

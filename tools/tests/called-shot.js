@@ -10,7 +10,7 @@ const { pathToFileURL } = require('node:url');
 const { chromium } = require('playwright');
 
 const MOVES = {
-  none: [[], false], backflip: [['ArrowDown'], true], frontflip: [['ArrowUp'], true],
+  none: [[], false], forwardRight: [['ArrowUp', 'ArrowRight'], true], frontflip: [['ArrowUp'], true],
   diagonal: [['ArrowDown', 'ArrowRight'], true],
 };
 const LONG = /×2 · LONG SHOT/;
@@ -18,12 +18,12 @@ const ODDS_TEXT = {
   plaza: { hands: LONG, tailbone: LONG, knees: LONG },
   'loading-dock': { feet: /×1\.25 · SAFE BET/, knees: LONG },
 };
-// Fixed input lines measured after 2.5 froze the aim clock and tucked the rider's knees.
+// Fixed input lines measured with the automatic perfect bail.
 const CASES = [
-  { course: 'plaza', want: 'hands', move: 'diagonal', charge: 0.8, hit: true },
-  { course: 'plaza', want: 'tailbone', move: 'backflip', charge: 0.6, hit: true },
+  { course: 'plaza', want: 'hands', move: 'diagonal', charge: 0.75, hit: true },
+  { course: 'plaza', want: 'tailbone', move: 'forwardRight', charge: 0.9, hit: true },
   { course: 'loading-dock', want: 'feet', move: 'frontflip', hit: true },
-  { course: 'loading-dock', want: 'knees', move: 'frontflip', charge: 0.7, hit: true },
+  { course: 'loading-dock', want: 'knees', move: 'frontflip', charge: 0.95, hit: true },
   { course: 'plaza', want: 'knees', move: 'none', hit: false },
 ];
 

@@ -1,3 +1,4 @@
+const legacyMode = require('./legacy-modes.cjs');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -55,6 +56,7 @@ async function main() {
     const today = await page.evaluate(() => FF.Daily.plan());
     cases.push({ mode: 'arcade', ride: 'cart', course: today.course, daily: true });
     for (const scenario of cases) {
+      if (scenario.mode === 'safety') await legacyMode(page, 'safety');
       const result = await page.evaluate(({ mode, ride, course, daily }) => {
         function click(selector) {
           const button = document.querySelector(selector);
@@ -67,10 +69,11 @@ async function main() {
           if (FF.G.state !== state) throw new Error('Expected ' + state + ', reached ' + FF.G.state);
         }
         expectState('title');
-        click('[data-mode="' + mode + '"]');
+        if (mode === 'arcade') click('[data-mode="arcade"]');
+        if (FF.mode !== mode) throw Error('Wrong game mode: ' + FF.mode);
         click('#ride-change');
         click('[data-ride="' + ride + '"]');
-        if (daily) { click('#more-modes'); click('#pick-day'); click('#dailybtn'); }
+        if (daily) click('#daily-home #dailybtn');
         else {
           click('#venue-change');
           click('[data-course="' + course + '"]');

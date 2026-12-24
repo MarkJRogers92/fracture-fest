@@ -5,6 +5,7 @@
 // - Safety Trials switch a new ride back to the cart and lock the new buttons as Arcade only.
 // - Every new ride reaches the report on every Arcade course, and its own surface can register.
 // - The office chair's perfect bail adds a flat spin; the gurney's bail throws further than the cart's.
+const legacyMode = require('./legacy-modes.cjs');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -94,7 +95,7 @@ const run = (page, { charge = 0.9, bail = false } = {}) => page.evaluate(([charg
       await page.click('#ride-change'); await page.click('[data-ride="wagon"]');
       assert.deepEqual(await page.evaluate(() => [FF.Vehicles.current.id, localStorage.getItem('ff-ride-v1'), document.getElementById('tagline').textContent]),
         ['wagon', 'wagon', "Kids' wagon. Borrowed without asking."]);
-      await page.click('[data-mode="safety"]');
+      await legacyMode(page, 'safety');
       const safety = await page.evaluate(() => [FF.Vehicles.current.id, ...['wagon', 'chair', 'gurney', 'scooter'].map(id => { const b = document.querySelector(`[data-ride="${id}"]`); return b.disabled && /Arcade only/.test(b.title); })]);
       assert.deepEqual(safety, ['cart', true, true, true, true]);
       await page.click('[data-mode="arcade"]');

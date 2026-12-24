@@ -10,7 +10,8 @@ const Rebound = (() => {
   }
   function press() {
     if (!available()) return false;
-    RUN.style.reboundTap = RUN.style.window;
+    // The direction key can be released before the next physics step.
+    RUN.style.reboundTap = { window: RUN.style.window, side: steerInput(), lean: foreAftInput() };
     return true;
   }
   function hide() {

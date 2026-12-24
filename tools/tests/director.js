@@ -101,7 +101,7 @@ async function checkSightlines() {
       FF.manualFrames = true;
       const el = id => document.getElementById(id), click = id => el(id).click();
       click('startbtn'); FF.advance(.4, 60, false);
-      FF.key('Space'); FF.advance(.4, 60, false); FF.G.charge = 1; FF.key('Space', 'keyup');
+      FF.key('Space'); FF.advance(.4, 60, false); FF.G.charge = .75; FF.key('Space', 'keyup');
       for (let i = 0; i < 900 && FF.G.state === 'rolling'; i++) {
         FF.advance(1 / 120, 120, false);
         if (!el('huckCue').hidden && !el('huckCue').classList.contains('bail-soon')) {

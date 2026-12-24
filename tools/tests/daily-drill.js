@@ -4,6 +4,7 @@
 //   the mat in the drill's lane; a retry keeps the mat in exactly the same spot.
 // - The report shows a drill score and saves today's best. Leaving for the course picker ends the drill.
 // - Starting the Safety lesson from a paused drill must also end it.
+const legacyMode = require('./legacy-modes.cjs');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -36,9 +37,10 @@ const { chromium } = require('playwright');
     assert.deepEqual(plans.lanes, [-1, 0, 1]);
     assert.ok(plans.windy > 10 && plans.windy < 50, `wind on ${plans.windy} of 60 days`);
 
+    await legacyMode(page, 'safety');
+    await legacyMode(page, 'drill');
     const run = await page.evaluate(() => {
       for (let i = 0; i < 4 && FF.G.state !== 'title'; i++) { document.getElementById('coursesbtn')?.click(); FF.advance(0.05, 60, false); }
-      document.querySelector('[data-mode=safety]').click();
       FF.advance(0.05, 60, false);
       const plan = FF.Drill.plan(), card = document.querySelector('.daily-shift.drill')?.innerText ?? '';
       document.getElementById('drillbtn').click(); FF.advance(0.3, 60, false);
@@ -93,7 +95,7 @@ const { chromium } = require('playwright');
       const w0 = FF.Gear.balance(), first = FF.Drill.finish({ passed: true }, 200), w1 = FF.Gear.balance(), second = FF.Drill.finish({ passed: true }, 200);
       const reward = { first: first.credits, paid: w1 - w0, second: second.credits, html: first.html.replace(/<[^>]+>/g, ' ') };
       document.getElementById('coursesbtn').click(); FF.advance(0.1, 60, false);
-      return { reward, active: FF.Drill.active, hud: document.getElementById('hud-course').textContent, card: !!document.getElementById('drillbtn') };
+      return { reward, active: FF.Drill.active, hud: document.getElementById('hud-course').textContent };
     });
     console.log('reward', JSON.stringify(left.reward));
     if (!paid) {
@@ -104,8 +106,8 @@ const { chromium } = require('playwright');
     assert.equal(left.reward.second, 0, 'the drill paid twice in one day');
     assert.equal(left.active, null, 'the course picker did not end the drill');
     assert.doesNotMatch(left.hud, /Daily drill/);
-    assert.ok(left.card, 'the drill card is gone from the Safety title screen');
-
+    await legacyMode(page, 'drill');
+    assert.ok(await page.isVisible('#drillbtn'), 'the drill card is gone from the Safety briefing');
     const lesson = await page.evaluate(() => {
       document.getElementById('drillbtn').click();
       const started = !!FF.Drill.active;
@@ -116,7 +118,7 @@ const { chromium } = require('playwright');
       return { started, lesson: FF.Tutorial.active, mode: FF.mode, drill: FF.Drill.active,
         wind: FF.Wind.current(), targetHidden: document.getElementById('iron-hud').hidden };
     });
-    assert.deepEqual(lesson, { started: true, lesson: true, mode: 'safety', drill: null, wind: 0, targetHidden: true });
+    assert.deepEqual(lesson, { started: true, lesson: true, mode: 'arcade', drill: null, wind: 0, targetHidden: true });
 
     assert.deepEqual(errors, []);
     console.log('PASS daily-drill');

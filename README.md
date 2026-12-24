@@ -1,12 +1,18 @@
 # Fracture Fest
 
-[Play Fracture Fest](https://markjrogers92.github.io/fracture-fest/) · [2.21.1 build notes](HANDOFF-2.21.1.md) · [Development guide](AGENTS.md)
+[Play Fracture Fest](https://markjrogers92.github.io/fracture-fest/) · [2.21.2 build notes](HANDOFF-2.21.2.md) · [Development guide](AGENTS.md)
 
 GitHub Pages is the official home of Fracture Fest. Challenges, ghost races and setups all open here. For an offline copy from GitHub, run `npm ci` and `npm run build` in the project folder. This creates **index.html** at the root. The ready-to-host build is in **dist/**.
 
 Open **index.html** in a current desktop Chrome or Mac Safari browser. After the splash screen, press any key (or tap, or press a controller button) to start. Choose **Crash Arcade**, **Overdrive** or **Career**, or open **Party** for local multiplayer and ghost links. The built game runs offline with no installation or local server.
 
 Use the arrows to browse courses or select the course picture to filter by **All**, **Classics**, **Road Trip** or **Chain Reaction**. Your ride button opens vehicles and the collection, and **Stunt Book** sits right beside it. **Controls**, **Shop** and **Medical File** sit along the bottom bar; **Scout course** is inside Pause. Escape or the controller back button closes an open panel.
+
+## New in 2.21.2 · Course Scout and Impact Bounce
+
+**Scout course** lets you look around while the run stays paused. Close it to return to the same view. A quick direction tap with **Bounce** now keeps your aim even if you release both buttons immediately.
+
+The unfinished course count follows your filter. **Party** is easier to tap on a small screen, and the Bail Focus setting stays in sync with older Simple saves.
 
 ## New in 2.21.1 · Flight instructions
 

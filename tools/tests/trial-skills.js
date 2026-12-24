@@ -1,4 +1,5 @@
 // Exercise the optional challenges with actual cart physics, player input and medal grading.
+const legacyMode = require('./legacy-modes.cjs');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -21,17 +22,16 @@ const { chromium } = require('playwright');
     await page.waitForFunction(() => window.FF && FF.G.state === 'title', null, { timeout: 180000 });
     await page.evaluate(() => { FF.manualFrames = true; });
     assert.equal(await page.isVisible('#ts-open'), false);
-    await page.locator('[data-mode=safety]').click();
+    await legacyMode(page, 'safety');
     const bounds = await page.evaluate(() => [...document.querySelectorAll('#title .menu-actions button:not([hidden])')].map(el => {
       const { top, bottom, left, right } = el.getBoundingClientRect();
       return top >= 0 && bottom <= innerHeight && left >= 0 && right <= innerWidth;
     }));
     assert.equal(bounds.length, 4);
-    await page.click('#more-modes');
-    await page.click('#pick-skill');
+    await legacyMode(page, 'skill');
     assert.ok(await page.isVisible('#skill-start'));
     await page.click('#mode-brief [data-back]');
-    await page.click('#mode-drawer .drawer-back');
+    assert.equal(await page.isVisible('#mode-drawer'), false);
     assert.ok(bounds.every(Boolean));
     const ride = async (id, mode = 'timed') => page.evaluate(({ id, mode }) => {
       const { key, G } = FF, click = q => document.querySelector(q).click();

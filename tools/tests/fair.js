@@ -41,7 +41,7 @@ const {chromium}=require('playwright');
       select();const reset=FF.run.trip.bells||0;
       // A side bail can send the rider and cart into different lanes.
       // After setting the launch, use only normal controls and simulation.
-      FF.G.aimYaw=.074;step(2/60);
+      // Aim straight and split the lanes with the rightward bail.
       FF.key('Space');step(3/60);FF.G.charge=.55;FF.key('Space','keyup');
       const cue=document.getElementById('huckCue');
       for(let i=0;i<245&&FF.G.state==='rolling'&&(cue.hidden||cue.classList.contains('bail-soon'));i++)step(1/60);

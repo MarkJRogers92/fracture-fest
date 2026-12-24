@@ -1,4 +1,5 @@
 // Exercise actual phone controls, including a fresh recipient with no tutorial save.
+const legacyMode = require('./legacy-modes.cjs');
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const path=require('node:path'),{pathToFileURL}=require('node:url');
 (async()=>{
@@ -25,10 +26,10 @@ const path=require('node:path'),{pathToFileURL}=require('node:url');
   };
   await load();
   const click=q=>p.locator(q).click({timeout:12000});
-  await click('#more-modes');await click('#hh-open');await shot('hall');
+  await legacyMode(p,'hall');await shot('hall');
   assert.equal(await p.locator('.hh-item').count(),12);
   await click('[data-tab="moves"]');assert.equal(await p.locator('.hh-item').count(),7);
-  await click('#hh-close');await click('#mode-drawer .drawer-back');await click('#venue-change');
+  await click('#hh-close');await click('#venue-change');
   await p.evaluate(()=>FF.Themes.set(true,false));await shot('gallery');
   await click('[data-course="plaza"]');
   await click('#startbtn');await shot('after-hours');

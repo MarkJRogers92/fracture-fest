@@ -2,6 +2,7 @@
 // automatic render resolution, illustrated routes and import recovery.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const path=require('node:path');
+const legacyMode=require('./legacy-modes.cjs');
 (async()=>{
  const url=await require('./game-origin.cjs')()+'?nointro&balanceSeed=premiere';
  const b=await chromium.launch({executablePath:process.env.FF_CHROMIUM_PATH||undefined,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
@@ -22,24 +23,23 @@ const path=require('node:path');
   const click=async s=>p.locator(s).click({timeout:15000});
   await snap('title');
   assert.equal(await p.locator('button[data-course] svg.venue').count(),29);
-  await click('#more-modes');await snap('shows');
-  for(const [id,api] of [['companybtn','Studio'],['multiplayerbtn','Party']]){
-    await click('#'+id);
+  assert.equal(await p.isVisible('#more-modes'),false);
+  for(const api of ['Studio','Party']){
+    if(api==='Party')await click('#party-open');
+    else await legacyMode(p,'studio');
     assert.equal(await p.evaluate(k=>FF[k].visible,api),true);
     await snap(api);
     await p.keyboard.press('Escape');
     await p.waitForFunction(k=>!FF[k].visible,api,{timeout:5000});
-    if(await p.locator('#mode-drawer').isVisible())await click('#mode-drawer .drawer-back');
-    await click('#more-modes');
+    assert.equal(await p.isVisible('#mode-drawer'),false);
   }
-  await click('#mode-drawer .drawer-back');
   await p.setViewportSize({width:375,height:740});
-  await click('[data-mode="safety"]');await snap('safety');
+  await legacyMode(p,'safety');await snap('safety');
   {
-    await click('#save-feature');await snap('rescue');await p.keyboard.press('Escape');
+    await legacyMode(p,'rescue');assert.ok(await p.isVisible('#rk-brief'));await snap('rescue');await p.keyboard.press('Escape');
   }
-  await click('[data-mode="arcade"]');await click('#more-modes');await snap('phone-modes');
-  await click('#mode-drawer .drawer-back');await click('#venue-change');await snap('venues');
+  await click('[data-mode="arcade"]');await snap('phone-modes');
+  await click('#venue-change');await snap('venues');
   await click('#venue-jump');await snap('new-venues');
   assert.equal(await p.evaluate(()=>document.activeElement.dataset.course),'scrapyard');
   await click('[data-course="wedding"]');await snap('wedding');

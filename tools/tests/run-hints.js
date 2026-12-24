@@ -50,7 +50,11 @@ const PROFILES = {
         if (controller) FF.G.padSeen = true; // switch input device before leaving the lip
         for (let i = 0; i < 200 && FF.G.state === 'rolling'; i++) step();
         step(8);
-        const air = {state: FF.G.state, hint: text('hint')};
+        const air = {state: FF.G.state, hint: text('hint'), keys: text('air-keys')};
+        FF.key('ShiftLeft'); step(3);
+        air.pose = text('hint');
+        air.poseKeys = text('air-keys');
+        FF.key('ShiftLeft', 'keyup');
         return {bail, air};
       }, name === 'controller');
       assert.deepEqual(errors, [], name + ' page errors');
@@ -61,33 +65,22 @@ const PROFILES = {
     for (const [name, {bail, air}] of Object.entries(seen)) {
       assert.equal(bail.state, 'rolling', name + ' reached the bail window');
       assert.equal(air.state, 'ragdoll', name + ' bailed');
-      // the basics are always there
       assert.match(bail.hint, /Bail when the .* turns orange/, name + ' bail prompt');
-      assert.match(bail.hint, /Space to bail/, name + ' bail key');
-      assert.match(bail.cue, /^BAIL WINDOW/, name + ' bail banner');
+      assert.match(bail.hint, /Space \+ arrow for trick bail · CART TORPEDO/i, name + ' trick bail');
+      assert.doesNotMatch(bail.hint, /Shift|load/i, 'no obsolete load command');
+      assert.equal(bail.style, '', name + ' no extra load reminder');
+      assert.equal(bail.cue, name === 'returning' ? 'BAIL WINDOW · HOLD + ARROW TO FLIP' : 'BAIL WINDOW');
+      assert.equal(air.hint, '', name + ' no duplicate hint beside the flight card');
+      if (name === 'controller') {
+        assert.match(air.keys, /A Hold to flail.*LT Hold to pose/i);
+        assert.doesNotMatch(air.keys, /Space|Shift/);
+      } else {
+        assert.match(air.keys, /Space Hold to flail.*Shift Hold to pose/i);
+      }
+      // The physical keyboard input switches the controller profile back to keyboard labels too.
+      assert.match(air.poseKeys, /Shift Pose.*dive.*tuck.*kick/i);
+      assert.match(air.pose, /Release Shift before impact · Tap Space to bounce/i);
     }
-    // a new player: bail on orange, then steer; nothing about Load, flips, poses or rebounds yet
-    const fresh = seen.fresh;
-    assert.doesNotMatch(fresh.bail.hint, /Shift|torpedo/i, 'no Load trick in the new player\'s bail hint');
-    assert.equal(fresh.bail.style, '', 'no Load reminder under the score for a new player');
-    assert.equal(fresh.bail.cue, 'BAIL WINDOW', 'no flip keys on the new player\'s bail banner');
-    assert.match(fresh.air.hint, /steer your landing/i, 'a new player is told how to steer');
-    assert.doesNotMatch(fresh.air.hint, /pose|rebound/i, 'no pose or rebound prompt for a new player');
-    assert.match(seen.controller.air.hint, /left stick to steer/i);
-    assert.doesNotMatch(seen.controller.air.hint, /hold A|arrows/i);
-    // a returning player who has not learned the tricks sees every trick prompt
-    const back = seen.returning;
-    assert.match(back.bail.hint, /Hold Shift \+ bail · CART TORPEDO/i, 'the ride trick appears after a few runs');
-    assert.match(back.bail.style, /HOLD SHIFT \/ LT TO LOAD/, 'the Load reminder appears after a few runs');
-    assert.equal(back.bail.cue, 'BAIL WINDOW · HOLD + ARROW TO FLIP');
-    assert.match(back.air.hint, /Hold Shift to pose · Release before impact/);
-    assert.match(back.air.hint, /Tap Shift on the rebound cue/);
-    // a player with Silver or better on every trick is not reminded of them
-    const pro = seen.mastered;
-    assert.doesNotMatch(pro.bail.hint, /Shift|torpedo/i, 'mastered: no Load trick prompt');
-    assert.equal(pro.bail.style, '', 'mastered: no Load reminder');
-    assert.equal(pro.bail.cue, 'BAIL WINDOW', 'mastered: no flip keys');
-    assert.doesNotMatch(pro.air.hint, /pose|rebound/i, 'mastered: no pose or rebound prompt');
     console.log('PASS run hints: new, returning and mastered players');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

@@ -154,11 +154,12 @@ async function shopChecks(browser, errors) {
   assert.equal(await page.getAttribute('[data-gear-tab="wardrobe"]', 'aria-selected'), 'true');
   assert.equal(await page.isVisible('[role=tabpanel][data-gear-panel="wardrobe"]'), true);
   assert.equal(await page.evaluate(() => document.querySelector('.gear-shop').classList.contains('wardrobe')), true);
-  // arrow keys move between the tabs
-  await page.focus('[data-gear-tab="wardrobe"]');
-  await page.keyboard.press('ArrowLeft');
+  // Public Shop has no tab switcher. Exercise the retained gear panels in isolation.
+  assert.equal(await page.isVisible('.gear-tabs'), false);
+  const changeTab = (id, key) => page.dispatchEvent('#gear-tab-' + id, 'keydown', { key });
+  await changeTab('wardrobe', 'ArrowLeft');
   assert.equal(await page.getAttribute('[data-gear-tab="safety"]', 'aria-selected'), 'true');
-  await page.keyboard.press('ArrowRight');
+  await changeTab('safety', 'ArrowRight');
   assert.equal(await page.getAttribute('[data-gear-tab="wardrobe"]', 'aria-selected'), 'true');
   // the fitting room: the camera frames the rider, clear of the shop on the right
   await page.waitForFunction(() => document.body.classList.contains('fitting'));
@@ -255,7 +256,7 @@ async function shopChecks(browser, errors) {
     return states;
   });
   assert.deepEqual(peek, [true, false, true, false], 'a quick follow-up tap or key returns from preview');
-  await phone.click('[data-gear-tab="safety"]');
+  await phone.evaluate(() => document.getElementById('gear-tab-safety').click());
   await shot(phone, 'shop-safety-phone');
   await phone.context().close();
 
@@ -263,7 +264,7 @@ async function shopChecks(browser, errors) {
   const desk = await open(browser, seed({ credits: 500 }), errors);
   await openShop(desk);
   assert.equal(await desk.isVisible('#ward-preview'), false);
-  await desk.click('[data-gear-tab="safety"]');
+  await desk.evaluate(() => document.getElementById('gear-tab-safety').click());
   assert.equal(await desk.isVisible('[data-gear-card="helmet"]'), true);
   await shot(desk, 'shop-safety-desktop');
   await desk.context().close();

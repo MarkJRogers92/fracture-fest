@@ -1,4 +1,5 @@
 // Exercise a real steering and Load history. A retake must not farm any progress.
+const legacyMode = require('./legacy-modes.cjs');
 const assert = require('node:assert/strict');
 const {chromium}=require('playwright');
 const origin=require('./game-origin.cjs');
@@ -72,7 +73,7 @@ const origin=require('./game-origin.cjs');
     await p.click('[data-rider=zero]');assert.match(await p.innerText('#cast-tasks'),/Tilt County Fair/);
     await shot('goals');
     await p.setViewportSize({width:320,height:568});await shot('compact');
-    await p.click('#roster-back');await p.click('[data-mode=safety]');await p.click('#startbtn');
+    await p.click('#roster-back');await legacyMode(p,'safety');await p.click('#startbtn');
     await p.evaluate(()=>{const {step,key,end}=takeTest;step();key('Space');step(32);key('Space',true);end()});
     assert.equal(await p.locator('#retake-bail').count(),0);
     assert.deepEqual(errors,[]);

@@ -124,17 +124,18 @@ const Style=(()=>{
         pose(flightInput.pose,h);
       return;
     }
-    const tapped=t.window>0 && t.reboundTap===t.window;
+    const tap=t.reboundTap;
     t.held=held; t.reboundTap=null;
     if(G.state==='rolling') return;
     if(G.state!=='ragdoll')return;
+    const tapped=t.window>0 && tap?.window===t.window;
     if(!tapped&&t.window>0&&t.window<G.simT){
       t.window=-1;
     }
     if(t.window>0&&tapped){
       t.rebounds++;t.window=-1;t.cool=G.simT+.4;
       const boost=Math.max(2,6-RB.chest.linvel().y);
-      const side=steerInput(), lean=foreAftInput(), tilt=Math.hypot(side,lean);
+      const {side,lean}=tap, tilt=Math.hypot(side,lean);
       let dx=0, dz=0, aimed=false;
       if(tilt>.3){
         const facing=camera.getWorldDirection(V3());

@@ -1,5 +1,6 @@
 // Play all three legs using real game controls. A retry must replace the current
 // score, and exiting to the picker must put the player's setup back.
+const legacyMode = require('./legacy-modes.cjs');
 const { chromium, devices } = require('playwright');
 const assert = require('node:assert/strict');
 const { pathToFileURL } = require('node:url');
@@ -31,9 +32,9 @@ const path = require('node:path');
     });
     await click('#venue-change');
     await click('[data-course="mall"]');
-    await click('#more-modes');
-    assert.ok(await page.isVisible('#circuitbtn'), 'Crash Circuit is missing from Arcade');
-    await click('#circuitbtn');
+    await page.focus('#venue-change');
+    await legacyMode(page, 'circuit');
+    assert.ok(await page.isVisible('#circuit'));
     assert.equal(await page.locator('[data-tour]').count(),3);
     const fits = () => page.evaluate(() => {
       const d = document.getElementById('circuit');
@@ -41,8 +42,8 @@ const path = require('node:path');
     });
     assert.ok(await fits());
     await page.keyboard.press('Escape');
-    assert.equal(await page.evaluate(() => document.activeElement.id), 'circuitbtn');
-    await click('#circuitbtn'); await click('#tour-start');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'venue-change');
+    await legacyMode(page, 'circuit'); await click('#tour-start');
     assert.deepEqual(await state(), ['aim','plaza',[],1,0]);
     const initial=await play(); assert.equal(initial.sum,initial.score+initial.bonus);
     await click('#againbtn');
@@ -60,8 +61,7 @@ const path = require('node:path');
     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('ff-circuit-v1')).street.best), c.sum);
     await click('#coursesbtn');
     assert.deepEqual(await state(),['title','mall',['glass'],0,0]);
-    await click('#more-modes');
-    await click('#circuitbtn'); await click('[data-tour="medic"]'); await click('#tour-start');
+    await legacyMode(page, 'circuit'); await click('[data-tour="medic"]'); await click('#tour-start');
     assert.equal(await page.evaluate(()=>document.querySelector('[data-ride=wheelchair]').getAttribute('aria-pressed')),'true');
     await click('#settingsbtn'); await click('#exit-run');
     assert.deepEqual(await state(),['title','mall',['glass'],0,0]);

@@ -97,8 +97,12 @@ const Premiere=(()=>{
       }
     }
     const skill=key==='skill';
-    $('special-play').hidden=skill||key==='chain';
-    for(const [i,e] of [...$('special-play').children].entries())e.hidden=['day','drill','iron'][i]!==key;
+    const special=$('special-play');
+    special.hidden=skill||key==='chain';
+    // Build the selected briefing on demand, without duplicating the Daily Shift on Home.
+    special.innerHTML=key==='drill'?Drill.previewHTML():key==='iron'?Iron.cardHTML():'';
+    if(key==='drill')$('drillbtn').onclick=()=>play('safety',startDrill);
+    if(key==='iron' && $('ironbtn'))$('ironbtn').onclick=()=>{if(Iron.unlocked())play('safety',startIron)};
     $('skill-choice').hidden=!skill;
     if(skill){
       const from=Home.course.id;

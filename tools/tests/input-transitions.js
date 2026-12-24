@@ -1,3 +1,4 @@
+const legacyMode = require('./legacy-modes.cjs');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -30,8 +31,9 @@ const { chromium } = require('playwright');
     await click('#dailybtn');
     assert.deepEqual(await state(), ['aim', 'arcade', await page.evaluate(() => FF.Daily.active.course), false, true, false, false]);
     await quit();
-    await click('[data-mode="safety"]');
-    await click('#ironbtn');
+    await legacyMode(page, 'safety');
+    await legacyMode(page, 'iron');
+    await page.click('#ironbtn');
     assert.deepEqual(await state(), ['aim', 'safety', 'plaza', false, false, true, false]);
     await quit();
     await click('[data-mode="career"]');

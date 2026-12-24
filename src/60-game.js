@@ -441,8 +441,12 @@ function updateLandHint() {
     crossed:!flightStage() && Safety.reached(activeCourse.id,RUN,G.furthestZ)});
   if (phase !== G.landPhase) { G.landPhase = phase; HUD.hint(landHint(phase)); }
 }
+// Old Simple saves keep a separate Bail Focus preference under the unified controls.
+function bailFocusKey() {
+  return settings.arcadeControls === 'simple' ? 'simpleFocus' : 'bailFocus';
+}
 function bailFocusEnabled() {
-  return !isSafety() && !Dispatch.active && !Tutorial.active && (simpleArcade() ? settings.simpleFocus : settings.bailFocus);
+  return !isSafety() && !Dispatch.active && !Tutorial.active && settings[bailFocusKey()];
 }
 function showRollHint() {
   const meter = '<div id="bail-meter" aria-hidden="true"><i></i></div>';
@@ -1877,7 +1881,7 @@ function applySettings() {
   $('impact-detail').value = settings.impactDetail;
   $('landing-guide').checked = settings.landingGuide;
   $('arcade-controls').value = settings.arcadeControls;
-  $('bail-focus').checked = settings.arcadeControls === 'simple' ? settings.simpleFocus : settings.bailFocus;
+  $('bail-focus').checked = settings[bailFocusKey()];
   updateControlTip();
   $('air-slow').checked = settings.airSlow;
   $('ghost').checked = settings.ghost;
@@ -1915,7 +1919,7 @@ function changeSettings() {
   settings.impactDetail = $('impact-detail').value;
   settings.landingGuide = $('landing-guide').checked;
   const changedControls = settings.arcadeControls !== $('arcade-controls').value;
-  const focusKey = settings.arcadeControls === 'simple' ? 'simpleFocus' : 'bailFocus';
+  const focusKey = bailFocusKey();
   const changedFocus = settings[focusKey] !== $('bail-focus').checked;
   settings[focusKey] = $('bail-focus').checked;
   settings.arcadeControls = $('arcade-controls').value;
@@ -1967,6 +1971,7 @@ function showPausePane(name) {
     $('help-crashdown').hidden = G.state !== 'title' && !Crashdown.eligible();
     if (isSafety()) {
       const stage = Safety.stage(activeCourse.id);
+      $('help-brace').hidden = !flightStage();
       const approach = flightStage() ? 'Aim at the ✚ beacon.' : stage.aim + '.';
       const ride = TrialSkills.help() || (Circuit.care && flightStage() ? 'Optional · Send the cart before the edge for a shot at Zero Copay.' : stage.seat);
       const finish = stage.cross ?? `Guide your rider onto the mat. Hold ${braceKey()} when the ring turns green.`;
@@ -2253,10 +2258,6 @@ function updateCoursePicker() {
   if (!isSafety()) Contracts.bindPreview($('course-goals'), activeCourse.id);
   const dailyButton = dailyHome?.querySelector('#dailybtn') || $('dailybtn');
   if (dailyButton) dailyButton.onclick = () => { Home.close(); if (Career.viewing || mode !== 'arcade') chooseMode('arcade'); startDailyShift(); };
-  const ironButton = $('ironbtn');
-  if (ironButton) ironButton.onclick = () => { if(Iron.unlocked())Premiere.play('safety',startIron); };
-  const drillButton = $('drillbtn');
-  if (drillButton) drillButton.onclick = () => Premiere.play('safety',startDrill);
   $('gearbtn').hidden = false;
   TrialSkills.pick();
   Home.refresh(career);
@@ -2796,6 +2797,11 @@ function frame(now) {
   if (window.FF?.manualFrames) return;
   pollGamepad(dt);
   if (Roster.visible) { Roster.frame(now); return; }
+  if (pauseDialog.open && Scout.active) {
+    update(dt);
+    composer.render(dt);
+    return;
+  }
   if (!pauseDialog.open) Tutorial.update(dt);
   // the report freezes the scene, except while the medic is still on her way over or checking on the rider
   // (and the car wash attendant, still jogging over to make his call, and the guard with his ticket)
@@ -2846,6 +2852,12 @@ function runTick(dt) {
   return G.state !== 'report' && G.state !== 'title' && !Replay.active && !DoubleTake.active;
 }
 function update(dt, paceDisplay = false) {
+  // Preview only the camera and scenery. Leave the paused run and its clock untouched.
+  if (pauseDialog.open && Scout.active) {
+    Scout.view(dt);
+    if (activeCourse.id === 'mall') Mall.flowWater(dt);
+    return true;
+  }
   // One warm-up slice per display frame, even after a missed frame.
   if (!DoubleTake.active && !pauseDialog.open && !Gear.isOpen() && !Stats.isOpen()) warmWhenQuiet();
   if (G.state === 'title' || G.state === 'report' || Replay.active || DoubleTake.active) {

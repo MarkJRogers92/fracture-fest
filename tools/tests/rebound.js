@@ -50,9 +50,9 @@ const path = require('node:path');
     const after=await p.evaluate(()=>{
       FF.key('ArrowRight');FF.key('Space');FF.key('Space','keyup');FF.key('ArrowRight','keyup');
       FF.advance(.25,60,false);
-      return [FF.run.style.rebounds,FF.run.style.moves.includes('rebound'),document.getElementById('bounce-coach').hidden];
+      return [FF.run.style.rebounds,FF.run.style.moves.includes('rebound'),document.getElementById('bounce-coach').hidden,FF.run.aftertouch.roll?.label];
     });
-    assert.deepEqual(after,[1,true,true]);
+    assert.deepEqual(after,[1,true,true,'right'],'a directional tap between physics steps must keep its aim');
     await p.setViewportSize({width:375,height:667});
     await p.evaluate(()=>{FF.key('KeyR');FF.key('KeyR','keyup')});
     const again=await land();

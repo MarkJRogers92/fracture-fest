@@ -81,15 +81,18 @@ const Scout = (() => {
     $('scout-count').textContent = 'Course scout  /  0' + (index + 1) + ' of 03';
     $('scout-title').textContent = activeCourse.name;
     $('scout-name').textContent = name;
-    $('scout-tip').textContent = isSafety() ? safe : tip;
+    $('scout-tip').textContent = isSafety() ? safe ?? Safety.stage(activeCourse.id).goal : tip;
     [...$('scout-steps').children].forEach((el, i) => el.classList.toggle('selected', i === index));
   }
-  let fromPause = false;
+  let pausedView = null;
   function open(pause = false) {
     if (dialog.open) return;
     if (!pause && (G.state !== 'title' || Career.viewing)) return;
     if (pause && (Replay.active || DoubleTake.active)) return;
-    fromPause = pause;
+    if (pause) pausedView = {
+      position: camera.position.clone(), rotation: camera.quaternion.clone(), fov: camera.fov,
+      sky: sky.position.clone(), shadows: sun.target.position.clone(),
+    };
     index = 0; change(0);
     $('scout-play').textContent = pause ? 'Resume' : $('startbtn').textContent;
     document.body.classList.add('scouting');
@@ -98,8 +101,15 @@ const Scout = (() => {
   function close(play = false) {
     document.body.classList.remove('scouting');
     dialog.close();
-    if (fromPause) {
-      fromPause = false;
+    if (pausedView) {
+      camera.position.copy(pausedView.position);
+      camera.quaternion.copy(pausedView.rotation);
+      camera.fov = pausedView.fov;
+      camera.updateProjectionMatrix();
+      sky.position.copy(pausedView.sky);
+      placeSunShadows(pausedView.shadows);
+      pausedView = null;
+      composer.render(0);
       if (play) $('pause')?.open && $('pause').close();
       else $('pause')?.open && $('pm-scout')?.focus({ preventScroll: true });
       return;

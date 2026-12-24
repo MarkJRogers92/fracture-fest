@@ -1,4 +1,5 @@
 // Exercise the shipped setup flow, all five Load moves and all four TV destinations.
+const legacyMode = require('./legacy-modes.cjs');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -93,10 +94,10 @@ const { chromium } = require('playwright');
       await page.clock.setFixedTime(new Date(Date.UTC(2026, 11, day, 12)));
       await page.evaluate(() => FF.refreshTitle());
       const pill = page.locator('#tonight-pill');
-      assert.ok(await pill.isVisible());
+      assert.equal(await pill.isVisible(), false);
       const mode = await pill.getAttribute('data-show');
       seen.add(mode);
-      await pill.click();
+      await legacyMode(page, 'spotlight');
       if (mode === 'barn-wreck') {
         assert.deepEqual(await page.evaluate(() => [FF.G.state, FF.course.id, FF.Wreck.active, FF.run.spotlight]),
           ['aim', 'barn', true, mode]);

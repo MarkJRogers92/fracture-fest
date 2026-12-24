@@ -28,7 +28,9 @@ const Home = (() => {
     }
   }
   function setCategory(next) {
-    category = next;
+    const safety = isSafety();
+    category = safety ? 'all' : next;
+    $('course-cats').hidden = safety;
     for (const b of catButtons) b.setAttribute('aria-pressed', String(b.dataset.cat === category));
     const isChain = category === 'chain';
     if (isChain) buildChainPicker();
@@ -39,10 +41,13 @@ const Home = (() => {
       const hideGroup = category !== 'all' && group !== category;
       b.classList.toggle('cat-hidden', hideGroup);
     }
-    unfinished.hidden = isChain || !picker.querySelector('.course:not(.mastered):not([hidden]):not(.cat-hidden)');
-    if (isChain) filterCourses(false);
+    const eligible = courseButtons.filter(b => !b.hidden && !b.disabled && !b.classList.contains('cat-hidden'));
+    const left = eligible.filter(b => !b.classList.contains('mastered')).length;
+    unfinished.hidden = isChain || safety || !left || left === eligible.length;
+    unfinished.textContent = 'Unfinished · ' + left;
+    if (unfinished.hidden) filterCourses(false);
     const jump = $('venue-jump');
-    if (jump) jump.hidden = isChain || category === 'classic';
+    if (jump) jump.hidden = safety || isChain || category === 'classic';
     const ah = $('after-hours');
     if (ah) ah.hidden = isChain;
   }
@@ -79,7 +84,6 @@ const Home = (() => {
   function markCourses(){
     filterCourses(false);
     const arcade=!isSafety(), records=arcade ? storedCourseRecords() : {};
-    let left=0, total=0;
     for(const button of courseButtons){
       delete button.dataset.progress;
       button.classList.remove('mastered');
@@ -87,15 +91,12 @@ const Home = (() => {
       if(!arcade || button.hidden || button.disabled)continue;
       const id=button.dataset.course, record=courseRecord(id,records);
       const done=record.cleared.length, count=courseChallenges[id].length;
-      total++;
-      if(done<count)left++;else button.classList.add('mastered');
+      if(done>=count)button.classList.add('mastered');
       if(done||record.best){
         button.dataset.progress=done+'/'+count;
         button.setAttribute('aria-description',done+' of '+count+' challenges cleared');
       }
     }
-    unfinished.hidden = category === 'chain' || !left || left === total;
-    unfinished.textContent='Unfinished · '+left;
     setCategory(category);
   }
   function close(refocus=false) {

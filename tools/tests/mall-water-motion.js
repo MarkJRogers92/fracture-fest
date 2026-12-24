@@ -36,12 +36,12 @@ const html = process.env.FF_TEST_HTML || path.resolve(__dirname, '../../index.ht
     assert.equal(await page.evaluate(() => FF.course.id), 'mall');
     const title = await flow(page);
     assert.ok(title > 0.9 && title < 1.1, `the fountain flows on the title (${title})`);
-    await page.click('#practice-open');
-    await page.click('#scout-open');
+    await page.click('#startbtn');
+    await page.click('#settingsbtn');
+    await page.click('#pm-scout');
     const scout = await flow(page);
     assert.ok(scout > 0.9 && scout < 1.1, `and in Course Scout (${scout})`);
-    await page.click('#scout-close');
-    await page.click('#startbtn');
+    await page.click('#scout-play');
     await page.evaluate(() => FF.advance(0.2, 60, false));
     assert.equal(await page.evaluate(() => FF.G.state), 'aim');
     const aim = await flow(page);
@@ -52,8 +52,9 @@ const html = process.env.FF_TEST_HTML || path.resolve(__dirname, '../../index.ht
 
     const still = await open(true);
     assert.equal(await flow(still), 0, 'reduced motion holds the water still on the title');
-    await still.click('#practice-open');
-    await still.click('#scout-open');
+    await still.click('#startbtn');
+    await still.click('#settingsbtn');
+    await still.click('#pm-scout');
     assert.equal(await flow(still), 0, 'and in Course Scout');
     const reduced = await splash(still);
     assert.ok(reduced.age > 0 && reduced.shader < 0, 'reduced motion preserves the hit without animating the pool');

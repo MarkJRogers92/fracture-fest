@@ -1,4 +1,5 @@
 // Full browser runs, using the same charge, bail, brace and draft controls as the player.
+const legacyMode = require('./legacy-modes.cjs');
 const assert=require('node:assert/strict'),path=require('node:path');
 const {pathToFileURL}=require('node:url');
 const {chromium}=require('playwright');
@@ -39,7 +40,7 @@ const {chromium}=require('playwright');
         if(care&&air===42)down('ShiftLeft');
         if(care&&air===46)up('ShiftLeft');
         if(!care&&!rebound&&FF.run.style.window>G.simT){
-          up('Space');down('ShiftLeft');rebound=true;
+          up('Space');down('Space');up('Space');rebound=true;
         }
       }
       FF.advance(1/60,60,false);
@@ -49,12 +50,12 @@ const {chromium}=require('playwright');
     if(!care && FF.Circuit.result.score!==FF.Style.score()+FF.Circuit.bonuses(FF.run).reduce((n,row)=>n+row[2],0))throw Error('Stunt total includes non-stunt points');
     return {course:FF.course.id,result:FF.Circuit.result,style:FF.run.style?.moves,rescue:FF.run.recovered,copay:FF.run.copay,cart:FF.run.cartWrecks||0,air,landing:FF.run.safe?.target?.grade,range,charge:G.charge,miss:FF.run.safe?.target?.miss};
   },fraction);
-  await click('[data-mode=safety]');await click('#more-modes');
-  assert.ok(await p.isVisible('#carebtn'),'Missing Critical Condition in Safety');
+  await legacyMode(p,'safety');
   for (const kind of ['care','stunt']){
     const care=kind==='care';
-    if(!care){await click('[data-mode=arcade]');await click('#more-modes');}
-    await click(care?'#carebtn':'#circuitbtn');
+    if(!care)await click('[data-mode=arcade]');
+    await legacyMode(p,care?'care':'circuit');
+    assert.ok(await p.isVisible('#circuit'));
     if(!care)await click('#stunt-card');
     await click('#risk-start');
     const saved=()=>p.evaluate(()=>['ff-course-records-v1','ff-safety-records-v1','ff-ghost-v1'].map(k=>localStorage.getItem(k)));
@@ -106,7 +107,7 @@ const {chromium}=require('playwright');
     await click('#coursesbtn');assert.equal((await state())[2],0);
     assert.equal((await state())[1],'plaza');
   }
-  await click('#more-modes');await click('#circuitbtn');await click('#book-btn');
+  await legacyMode(p,'circuit');await click('#book-btn');
   assert.ok(await p.locator('.stunt-entry').count()>=12);
   assert.deepEqual(errors,[]);console.log('PASS Critical Condition, Stunt Circuit, retry, goals, book and record isolation');
  }finally{await b.close()}

@@ -33,7 +33,7 @@ const COURSES = (process.env.FF_COURSES || 'plaza,loading-dock,skatepark').split
         for (let i = 0; i < 4 && FF.G.state !== 'title'; i++) { document.getElementById('coursesbtn')?.click(); FF.advance(0.05, 60, false); }
         document.querySelector('[data-mode=arcade]').click(); document.querySelector(`[data-course="${course}"]`).click();
         document.getElementById('startbtn').click(); FF.advance(0.3, 60, false);
-        FF.key('Space'); FF.advance(1 / 60, 60, false); FF.G.charge = 0.9; FF.key('Space', 'keyup');
+        FF.key('Space'); FF.advance(1 / 60, 60, false); FF.G.charge = 0.8; FF.key('Space', 'keyup');
         const cue = document.getElementById('huckCue');
         for (let i = 0; i < 900 && FF.G.state === 'rolling'; i++) { FF.advance(1 / 60, 60, false); if (!cue.hidden && !cue.classList.contains('bail-soon')) { FF.key('Space'); FF.advance(1 / 60, 60, false); FF.key('Space', 'keyup'); break; } }
         // the bail locks in and goes at the lip (1.31.1): ride on until the rider leaves the cart

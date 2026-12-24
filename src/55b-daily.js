@@ -119,13 +119,15 @@ const Daily = (() => {
     return `<section class="daily-shift daily-compact${met ? ' met' : ''}" aria-label="Daily shift">
       <div class="daily-row">
         <span class="daily-main"><span class="daily-kicker">${icon('calendar')} Daily Shift · Target ${fmt(p.target)}</span>
-        <strong>${COURSES[p.course].name} · ${mutatorNames(p)}</strong><small class="daily-rules">${p.mutators.map(id => Mutators.LIST[id].detail).join(' ')}</small>${set ? `<small class="daily-set">Today's set · ${set}</small>` : ''}</span>
+        <strong>${COURSES[p.course].name} · ${mutatorNames(p)}</strong></span>
         ${dotsHTML()}
         <button class="quiet daily-toggle" type="button" aria-expanded="${moreOpen}" aria-controls="daily-more">${icon('info')}<span class="vh">Daily shift details</span></button>
         <button class="quiet" type="button" id="dailybtn" aria-label="${met ? 'Play the daily shift again' : 'Start the daily shift'}">${met ? 'Again' : 'Start'}</button>
       </div>
       <div class="daily-more" id="daily-more"${moreOpen ? '' : ' hidden'}>
         <small>Target ${fmt(p.target)}${b ? ` · Today's best ${fmt(b)}` : ''}${s ? ` · Streak ${s} day${s === 1 ? '' : 's'}` : ''}</small>
+        <small class="daily-rules">${p.mutators.map(id => Mutators.LIST[id].detail).join(' ')}</small>
+        ${set ? `<small class="daily-set">Today's set · ${set}</small>` : ''}
         ${weekHTML()}
         ${Friends.cardHTML()}
       </div>

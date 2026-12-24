@@ -75,7 +75,7 @@ const pick = (page, id) => page.evaluate(id => { const s = document.getElementBy
     {
       const { page, errors } = await open(browser, { 'ff-course-records-v1': starsFixture(12) });
       const cases = [
-        { course: 'plaza', id: 'swivel-shift', ride: 'chair', name: 'Swivel Shift', opts: { charge: 0.95 } },
+        { course: 'plaza', id: 'swivel-shift', ride: 'chair', name: 'Swivel Shift', opts: { charge: 0.9 } },
         { course: 'loading-dock', id: 'recall-notice', ride: 'wagon', name: 'Recall Notice', opts: { charge: 0.9, side: 'ArrowLeft' } },
         { course: 'garage', id: 'code-blue', ride: 'gurney', name: 'Code Blue', opts: { charge: 1 } },
       ];

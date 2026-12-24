@@ -48,7 +48,6 @@
 #title #daily-home .daily-row{display:flex;align-items:center;gap:8px;flex-wrap:nowrap}
 #title #daily-home .daily-main{min-width:0;flex:1 1 auto}
 #title #daily-home .daily-main strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
-#title #daily-home .daily-main small.daily-rules,#title #daily-home .daily-main small.daily-set{display:none}
 #title #daily-home #dailybtn{min-height:36px;padding:6px 14px;background:#ffcf4c;color:#10172a;border:0;border-radius:6px;font:800 12px Inter,system-ui;cursor:pointer}
 #title #daily-home #dailybtn:hover{background:#ffe07e}
 #title #daily-home .daily-toggle{min-width:34px;min-height:34px;padding:0}
@@ -58,7 +57,7 @@
 @media(max-width:620px){
   #title .chip-row{gap:6px}#title .next-up{gap:6px;font-size:12px;padding:6px 8px;min-height:38px}#title .next-up span{font-size:10px}#title .chip-row .course-best{order:3}
   #title #mode-picker #party-open span{display:none}
-  #title #mode-picker #party-open{padding-inline:9px;min-height:44px}
+  #title #mode-picker #party-open{padding-inline:9px;min-width:44px;min-height:44px;justify-content:center}
   #title #course-cats button{min-height:40px;font-size:11px;padding:4px 9px}
   #title #chain-picker{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
   #title #daily-home .daily-dots{display:none}

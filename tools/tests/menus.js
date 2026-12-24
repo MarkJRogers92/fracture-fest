@@ -5,6 +5,7 @@
 //   report  one merged note, the achievement inside the rank card, challenges as chips with progress, fewer words
 //   (FF_RECORD=1 prints the visible word counts, for WORDS_148 and REPORT_WORDS_148, from a 1.48 build)
 const assert = require('node:assert/strict');
+const legacyMode = require('./legacy-modes.cjs');
 const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
@@ -105,29 +106,31 @@ async function title(browser, errors) {
 
   // the bottom buttons keep their full names for screen readers
   const actions = await page.evaluate(() => ({ gear: document.getElementById('gearbtn').getAttribute('aria-label') || document.getElementById('gearbtn').textContent, learn: document.getElementById('learnbtn').getAttribute('aria-label') || document.getElementById('learnbtn').textContent, coin: !!document.querySelector('#gearbtn use[href="#i-coin"]') }));
-  assert.match(actions.gear, /Gear Shop/); assert.match(actions.gear, /credits/); assert.ok(actions.coin, 'coin icon on the Gear Shop');
+  assert.match(actions.gear, /Shop/); assert.match(actions.gear, /credits/); assert.ok(actions.coin, 'coin icon on the Gear Shop');
   assert.match(actions.learn, /Learn the controls/);
 
   // the Daily Shift row: Start in the row, the rest behind More
   await page.click('.chip[data-chip="challenges"]');
-  await page.click('#more-modes');
-  await page.click('#pick-day');
+  assert.ok(await page.isVisible('#daily-home #dailybtn'));
   const daily = await page.evaluate(() => { const row = document.querySelector('.daily-row'), more = document.querySelector('.daily-more'), toggle = document.querySelector('.daily-shift [aria-controls="daily-more"]');
     return { row: !!row, start: !!row?.querySelector('#dailybtn'), moreHidden: more?.hidden, toggle: toggle?.getAttribute('aria-expanded') }; });
   assert.deepEqual(daily, { row: true, start: true, moreHidden: true, toggle: 'false' });
-  // the closed row names today's set piece
-  const set = await page.evaluate(() => { const p = FF.Daily.plan(); return { want: FF.Dressing.describe(p.date, p.course) || '', row: document.querySelector('.daily-row')?.innerText.replace(/\s+/g, ' ') || '' }; });
-  if (set.want) assert.ok(set.row.includes(set.want), `the Daily row names the set piece "${set.want}" (${set.row})`);
+  // Keep the row compact. Opening Details must reveal the actual rules and today's set.
+  const dailyPlan = await page.evaluate(() => {
+    const p = FF.Daily.plan();
+    return { set: FF.Dressing.describe(p.date,p.course), rules: p.mutators.map(id=>FF.Mutators.LIST[id].detail) };
+  });
   await page.click('.daily-shift [aria-controls="daily-more"]');
+  const details = await page.innerText('#daily-more');
+  for (const rule of dailyPlan.rules) assert.ok(details.includes(rule), 'missing Daily Shift rule: ' + rule);
+  if (dailyPlan.set) assert.ok(details.includes(dailyPlan.set), 'missing Daily Shift set: ' + dailyPlan.set);
   assert.equal(await page.isVisible('[data-fr=add]'), true, 'the friend-code action opens on tap');
   // Escape inside the Daily details closes them only: not Settings, not an open Challenges list
   await page.focus('[data-fr=add]'); await page.keyboard.press('Escape');
   const esc = await page.evaluate(() => ({ more: document.getElementById('daily-more').hidden, pause: document.getElementById('pause').open,
     challenges: document.querySelector('.chip[data-chip="challenges"]').getAttribute('aria-expanded'), focus: document.activeElement?.classList.contains('daily-toggle') }));
   assert.deepEqual(esc, { more: true, pause: false, challenges: 'true', focus: true }, 'Escape in the Daily details');
-  await page.keyboard.press('Escape');
   assert.equal(await page.isVisible('#mode-brief'),false);
-  await page.keyboard.press('Escape');
   assert.equal(await page.isVisible('#mode-drawer'), false);
   await page.click('.chip[data-chip="challenges"]');
 
@@ -150,7 +153,7 @@ async function title(browser, errors) {
   assert.equal(await page.evaluate(() => document.getElementById('pause').open), false, 'Escape did not open Settings');
   assert.equal(await page.locator('#overdrivebtn').count(), 1);
   assert.equal(await page.locator('#boot-tip, .splash-bar').count(), 0, 'the splash is fully dismissed');
-  await page.click('#more-modes'); await page.click('#partybtn');
+  await legacyMode(page, 'lanes');
   assert.deepEqual(await page.evaluate(() => [FF.course.id, document.activeElement.dataset.bowlers]), ['bowling', '2']);
   await page.click('#venue-change'); await page.click('[data-course="barn"]');
   assert.equal(await page.textContent('#tv-venue-name'), 'Bulk Barn Superstore');
@@ -186,7 +189,8 @@ async function shop(browser, errors) {
   const page = await open(browser, errors);
   const shown = () => page.evaluate(() => [...document.querySelectorAll('.gear-shop .desc')].filter(d => d.getClientRects().length).map(d => d.closest('[data-gear-card],[data-ward]')?.dataset.gearCard || d.closest('[data-ward]')?.dataset.ward));
   await page.click('#gearbtn');
-  await page.click('[data-gear-tab="safety"]');
+  assert.equal(await page.isVisible('#gear-tab-safety'), false);
+  await page.evaluate(() => document.getElementById('gear-tab-safety').click());
   await page.waitForSelector('.gear-shop [data-gear-card]', { state: 'visible' });
   // Safety Gear keeps every coverage line: it says what the item protects, and an unaffordable item's button cannot take focus
   const coverage = await page.evaluate(() => [...document.querySelectorAll('.gear-shop [data-gear-card] h3 + p')].filter(p => p.getClientRects().length && p.textContent.trim()).length);
@@ -197,7 +201,7 @@ async function shop(browser, errors) {
     assert.ok(p.coin, `price shows the coin (${p.text})`);
     assert.match(p.label, /for \d+ credits$/, 'the name keeps the word credits');
   }
-  await page.click('[data-gear-tab="wardrobe"]');
+  await page.evaluate(() => document.getElementById('gear-tab-wardrobe').click());
   await page.waitForSelector('[data-ward="cap"] .ward-act', { state: 'visible' });
   assert.ok((await shown()).length <= 1, `one line at a time in the Wardrobe (${await shown()})`);
   await page.hover('[data-ward="cone"]');

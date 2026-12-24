@@ -55,7 +55,7 @@ const { chromium } = require('playwright');
       out.off = launch(0.75, false, false);
       out.on = launch(0.75);
       out.full = launch(1);
-      out.arrival = launch(0.75, true);
+      out.arrival = launch(0.55, true);
       const smashed = out.arrival.glass[0];
       if (smashed) {
         const pose = () => ({ pane:Airport.glass.info(smashed).visible, spray:Airport.glass.sprayCount });
@@ -72,7 +72,7 @@ const { chromium } = require('playwright');
         const p = Airport.glass.info(key); return p.solid && p.visible;
       }) && Destruction.info().targets.every(t => t.solid && t.visible);
       FF.chooseRide('wheelchair');
-      out.chair = launch(1, true);
+      out.chair = launch(0.5, true);
       click('coursesbtn'); step(0.1);
       out.transitions = [];
       for (const career of [false,true]) {

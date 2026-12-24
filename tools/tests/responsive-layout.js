@@ -37,13 +37,14 @@ const oneRow = page => page.evaluate(() => {
         });
         assert.equal(await titleFits(), true, 'The action row has its own unobstructed space.');
         if (!touch) assert.deepEqual(await oneRow(page), [], 'Every title action shares one row on a desktop screen.');
-        await page.click('#more-modes');
-        const daily = page.locator('#pick-day');
+        assert.equal(await page.isVisible('#more-modes'), false);
+        const daily = page.locator('#daily-home #dailybtn');
+        assert.ok(await daily.isVisible());
         if (!touch) assert.equal(await daily.evaluate(el => {
           const r = el.getBoundingClientRect();
           return el.contains(document.elementFromPoint(r.x + r.width/2, r.y + r.height/2));
         }), true, 'The first Daily shift action is directly reachable at 720p.');
-        await page.click('#mode-drawer .drawer-back');
+        assert.equal(await page.isVisible('#mode-drawer'), false);
         await page.click('#ride-change');
         const options = page.locator('.rider-options');
         const summary = options.locator('summary');

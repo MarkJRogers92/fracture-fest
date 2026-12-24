@@ -1,5 +1,6 @@
 // Full ten-stop Crash Crown on phone controls. Play real attempts, including a
 // retry after a redraw. Verify committed scores, route stakes and isolation.
+const legacyMode = require('./legacy-modes.cjs');
 const assert=require('node:assert/strict');
 const {pathToFileURL}=require('node:url');
 const path=require('node:path');
@@ -48,7 +49,7 @@ const {chromium}=require('playwright');
       if(G.state!=='report')throw Error('No report');
       return {...FF.Circuit.result,style:FF.run.style.moves};
     });
-    await click('#more-modes');await click('#circuitbtn');await fit();await click('#champion-card');await fit();
+    await legacyMode(page,'circuit');await fit();await click('#champion-card');await fit();
     await click('#tour-back');assert.equal(await page.evaluate(()=>document.activeElement.id),'champion-card');
     await click('#champion-card');await click('#risk-start');
     const before=await saved(),venues=new Set(),perks=new Set();

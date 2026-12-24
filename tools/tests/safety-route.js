@@ -38,7 +38,8 @@ const { chromium } = require('playwright');
       await page.evaluate(() => document.querySelector('#learnbtn').click());
       await shot('controls');
       assert.match(await page.innerText('#pause-help'), /EXIT/);
-      assert.doesNotMatch(await page.innerText('#pause-help'), /bail|launch/i);
+      assert.doesNotMatch(await page.innerText('#pause-help'), /bail|launch|bounce|brace on green/i);
+      if (!touch) assert.match(await page.innerText('#pause-help'), /Brake\s+Hold Shift\s+Hold LT/);
       await page.evaluate(() => document.querySelector('#help-back').click());
       await page.evaluate(() => document.querySelector('#startbtn').click());
       await advance(.4);
@@ -75,7 +76,7 @@ const { chromium } = require('playwright');
       };
       await press('ArrowRight', true); await advance(.8); await press('ArrowRight', false);
       assert.match(await hint(), /EXIT lined up/i);
-      await press('Space', true); await advance(.16);
+      await press('Space', true); await advance(.18);
       await shot('push');
       assert.match(await hint(), /1[89]%/);
       await press('Space', false); await advance(.1);
@@ -100,7 +101,7 @@ const { chromium } = require('playwright');
       if (!touch) {
         await page.evaluate(() => {
           document.querySelector('#againbtn').click();
-          FF.key('Space'); FF.advance(.16,60,false); FF.key('Space','keyup');
+          FF.key('Space'); FF.advance(.18,60,false); FF.key('Space','keyup');
           for(let i=0;i<1800 && FF.G.state!=='report';i++) FF.advance(1/60,60,false);
         });
         const miss = await page.innerText('#report .safety-trial');

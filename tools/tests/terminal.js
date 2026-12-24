@@ -1,4 +1,5 @@
 // Terminal Velocity. Run five stops on a phone with actual launch controls.
+const legacyMode = require('./legacy-modes.cjs');
 const { chromium, devices } = require('playwright');
 const assert = require('node:assert/strict');
 const { pathToFileURL } = require('node:url');
@@ -31,9 +32,9 @@ const path = require('node:path');
 
     await click('#venue-change');
     await click('[data-course="mall"]');
-    await click('#more-modes');
-    assert.ok(await page.isVisible('#circuitbtn'), 'Crash Circuit is missing from Arcade');
-    await click('#circuitbtn');
+    await page.focus('#venue-change');
+    await legacyMode(page, 'circuit');
+    assert.ok(await page.isVisible('#circuit'));
     assert.ok(await page.isVisible('#tv-start'), 'Missing Terminal Velocity');
     await click('#tv-start');
     const read = key => page.evaluate(k => localStorage.getItem(k), key);

@@ -64,7 +64,12 @@ const ALL = [...COURSES,...EXPANSION];
           const cue = document.getElementById('huckCue');
           for (let i = 0; i < 900 && FF.G.state === 'rolling'; i++) { await step(); if (!cue.hidden && !cue.classList.contains('bail-soon')) { FF.key('Space'); await step(); FF.key('Space', 'keyup'); break; } }
           for (let i = 0; i < 240 && FF.G.state !== 'ragdoll'; i++) await step();
-          for (let i = 0; i < 240; i++) { await step(); xray = Math.max(xray, FF.G.xray || 0); }
+          // A perfect bail can keep the rider in flight for over four seconds.
+          // Include the actual landing and first X-ray in the shader audit.
+          for (let i = 0; i < 600; i++) {
+            await step(); xray = Math.max(xray, FF.G.xray || 0);
+            if (i >= 239 && (expansion || xray > 0.9 || FF.G.state === 'report')) break;
+          }
           for (const p of info.programs) if (!programs.has(p)) built.push(`${p.name || p.cacheKey.split(',').slice(0, 2).join(',')} (crash ${tries + 1})`);
         }
         return { course: FF.course.id, state: FF.G.state, xray, tries, built, hits:[...FF.run.surfaces] };

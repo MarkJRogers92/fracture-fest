@@ -39,15 +39,14 @@ async function player(browser, bests, errors) {
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 180000 });
   await page.waitForFunction(() => window.FF && FF.G.state === 'title', null, { timeout: 180000 });
   await page.evaluate(() => { FF.manualFrames = true; });
-  await page.click('#more-modes');
-  await page.click('#pick-day');
+  assert.ok(await page.isVisible('#daily-home #dailybtn'));
   const more = page.locator('.daily-shift [aria-controls="daily-more"]');
   if (await more.count() && await more.getAttribute('aria-expanded') === 'false') await more.click();
   return page;
 }
 let url;
 const friends = page => page.evaluate(() => localStorage.getItem('ff-friends-v1'));
-const card = page => page.textContent('#special-play .daily-shift');
+const card = page => page.textContent('#daily-home .daily-shift');
 async function paste(page, code) {
   if (!await page.isVisible('#fr-paste')) await page.click('[data-fr=add]');
   await page.fill('#fr-paste', code);

@@ -23,7 +23,12 @@ async function checkDrawer(){
   check(document.activeElement===card('scrapyard')&&visible(card('plaza')),'jump failed to clear filter');
   click('unfinished-courses');card('garage').click();
   check(FF.course.id==='garage'&&!el('course-picker').classList.contains('unfinished'),'selection did not restore lineup');
+  click('venue-change');
+  document.querySelector('#course-cats [data-cat="chain"]').click();
+  check(visible(el('chain-picker')),'missing chain courses');
+  el('venue-drawer').querySelector('.drawer-back').click();
   document.querySelector('[data-mode="safety"]').click();click('venue-change');
+  check(visible(card('plaza'))&&!visible(el('chain-picker'))&&!visible(el('course-cats')),'chain courses leaked into trials');
   check(!visible(el('unfinished-courses'))&&!card('garage').dataset.progress,'arcade state leaked into trials');
   el('venue-drawer').querySelector('.drawer-back').click();
   document.querySelector('[data-mode="arcade"]').click();

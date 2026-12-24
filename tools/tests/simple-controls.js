@@ -39,42 +39,48 @@ function checkControls() {
   }
   function retry() { down('KeyR'); up('KeyR'); step(3); }
   ok(modes.value==='advanced' && !el('bail-focus').checked,'Advanced default');
-  ok(modes.options[0].value==='advanced' && el('title-controls').textContent.includes('Shift'),'manual pose on title');
+  ok(!modes.getClientRects().length && /Tap Space on impact to bounce/.test(el('title-controls').textContent), 'unified title controls');
   el('startbtn').click();
+  // A legacy Simple preference keeps its own Bail Focus setting, but uses current controls.
   mode('simple');
-  ok(modes.value==='simple' && el('bail-focus').checked,'Simple available with focus');
-  roll(.65);
-  ok(G.bailFocusActive && el('huckPrompt').textContent==='HOLD SPACE','focused edge');
+  ok(modes.value==='simple' && el('bail-focus').checked, 'saved Simple focus');
+  roll(1);
+  ok(G.bailFocusActive && el('huckPrompt').textContent==='PRESS SPACE', 'focused edge');
   down('Space'); fly();
   ok(G.wantsFlail && FF.Aerial.read().flail, 'held bail flails');
-  down('ArrowUp'); step(7); up('ArrowUp'); step(2);
-  ok(G.timeScale<.42,'first second slow');
-  up('Space'); step(32);
-  ok(FF.run.style.pose==='reach' && FF.run.style.poses===1 && !FF.run.style.held && !FF.run.style.rebounds,'high dive without brake');
-  retry();
+  down('ArrowUp'); step(7); up('Space'); step(2);
+  ok(!G.wantsFlail && !FF.run.style.pose, 'release stops flailing');
+  down('ShiftLeft'); step(32);
+  ok(FF.run.style.pose==='reach' && FF.run.style.poses===1 && !FF.run.style.rebounds,'high dive');
+  up('ShiftLeft'); up('ArrowUp'); retry();
   ok(!FF.run.style.pose && !G.wantsFlail && !G.actionHeld,'clean retry');
-  roll(.65);
-  down('Space'); down('ArrowDown'); up('ArrowDown'); up('Space');
+  el('bail-focus').click();
+  roll(1);
+  ok(!G.bailFocusActive, 'focus can be turned off on a legacy save');
+  down('Space'); up('Space');
   ok(G.bailQueued && !G.actionHeld, 'early release queued');
-  fly(); step(23);
-  ok(FF.run.style.pose==='tuck' && FF.run.style.poses===1,'queued tuck');
-  retry();
+  fly(); down('ShiftLeft'); down('ArrowDown'); step(32);
+  ok(FF.run.style.pose==='tuck' && FF.run.style.poses===1,'tuck');
+  up('ArrowDown'); up('ShiftLeft'); retry();
+  el('bail-focus').click();
   mode('advanced');
-  ok(!el('bail-focus').checked && !el('charge-prompt'),'original settings');
-  roll(1.15);
+  ok(!el('bail-focus').checked, 'separate focus preference');
+  roll(1);
   ok(!G.bailFocusActive, 'no forced focus');
   down('Space'); fly(); up('Space'); step(3);
   ok(!FF.run.style.pose && !G.wantsFlail, 'manual release');
-  down('ShiftLeft'); down('ArrowRight'); step(23);
+  down('ShiftLeft'); down('ArrowRight'); step(32);
   ok(FF.run.style.pose==='kick' && FF.run.style.poses===1,'manual kick');
   up('ShiftLeft'); up('ArrowRight'); retry();
   mode('simple');
-  ok(el('bail-focus').checked && !!el('charge-prompt'),'restore Simple');
-  roll(.65);
-  down('Space'); fly(); up('Space'); step(34);
+  ok(el('bail-focus').checked, 'restore saved focus');
+  roll(1);
+  down('Space'); fly(); up('Space'); down('ShiftLeft'); step(34);
   ok(FF.run.style.pose==='star' && FF.run.style.poses===1, 'starfish');
-  step(220);
-  ok(!FF.run.style.pose && !FF.run.style.rebounds, 'first impact ends pose');
+  for (let i=0;i<600 && !FF.run.style.offered && G.state==='ragdoll';i++) step();
+  ok(FF.run.style.offered && !FF.run.style.rebounds, 'a held pose never spends a bounce');
+  up('ShiftLeft'); step(12);
+  ok(!FF.run.style.pose && !FF.run.style.rebounds, 'pose ends without a bounce');
   return results;
 }
 
@@ -97,7 +103,8 @@ function checkControls() {
     await page.waitForFunction(()=>window.FF && !FF.G.splash,null,{timeout:120000});
     assert.equal(await savedMode(),'simple','Simple survived reload');
     assert.equal(await page.inputValue('#arcade-controls'),'simple');
-    assert.match(await page.textContent('#title-controls'),/release to pose/i);
+    assert.equal(await page.isChecked('#bail-focus'),true);
+    assert.match(await page.textContent('#title-controls'),/tap space on impact to bounce/i);
     assert.deepEqual(errors,[]);
   } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1});

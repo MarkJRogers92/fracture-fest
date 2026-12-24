@@ -216,7 +216,8 @@ const want = process.argv.slice(2).length ? process.argv.slice(2) : ALL;
         for (let i = 0; i < 4; i++) { T.start({ mode: 'safety' }); const m = FF.SafetyMat.current; out.mats.push(m && { x: m.x, z: m.z }); }
         T.toTitle(); document.querySelector('[data-mode=arcade]').click(); FF.advance(0.05, 60, false);
         // Career chapter 4 and Called Shot
-        out.career = FF.Career.CONTRACTS.filter(c => c.course === 'mall').map(c => ({ ch: c.ch, mode: c.mode, goals: c.goals.length }));
+        out.career = FF.Career.CONTRACTS.filter(c => c.course === 'mall' || c.id === 'wishing-well')
+          .map(c => [c.id, c.course, c.ch, c.mode, c.goals.length]);
         out.called = FF.CalledShot.ODDS.mall ? Object.keys(FF.CalledShot.ODDS.mall) : null;
         // ghost: a finished mall run is raced on the next attempt
         T.start(); T.run({ charge: 0.7 }); T.start(); out.ghost = FF.Ghost.best;
@@ -243,8 +244,12 @@ const want = process.argv.slice(2).length ? process.argv.slice(2) : ALL;
         assert.ok(Math.abs(m.x) - 1.15 > 0.42, 'mat clear of the jet plinth');
       }
       assert.ok(new Set(r.mats.map(m => Math.sign(m.x))).size === 2, 'the mat changes side between attempts');
-      assert.equal(r.career.length, 3, 'three mall Career contracts'); assert.ok(r.career.every(c => c.ch === 4), 'all in chapter 4');
-      assert.deepEqual(r.career.map(c => c.mode).sort(), ['arcade', 'arcade', 'safety']);
+      // The old Wishing Well save slot now tracks Steel Rain on the construction site.
+      assert.deepEqual(r.career, [
+        ['final-sale', 'mall', 4, 'arcade', 3],
+        ['wishing-well', 'site', 4, 'arcade', 3],
+        ['shopfitter', 'mall', 4, 'arcade', 3],
+      ]);
       assert.ok(r.called, 'Called Shot has a mall entry');
       assert.ok(r.ghost && r.ghost.frames > 10, 'the next mall attempt races a ghost');
     });
