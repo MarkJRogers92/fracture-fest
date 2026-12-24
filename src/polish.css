@@ -102,12 +102,23 @@
      between that card and the score on short landscape screens. */
   #hud:has(#drop-guide:not([hidden])) :is(#called-chip,.score-multipliers){visibility:hidden}
   #hud:has(#drop-guide:not([hidden])) #feed{top:12px;max-height:calc(100dvh - 146px)}
-  #hud #pop.bail-badge.show{top:87px;font-size:12px}
 }
 @media(pointer:coarse) and (orientation:portrait){
   #hud:not(.safety-hud):has(#hint:empty) #air-panel{bottom:123px}
 }
-#hud #pop.bail-badge.show{top:139px;max-width:90vw;background:linear-gradient(108deg,transparent 5%,#ff9a36 5%,#ffda45 91%,transparent 91% 92%,#ffcf37 92% 95%,transparent 95%);color:#15182c;padding:5px 25px 6px 20px;font:400 19px/1 Bungee,system-ui;-webkit-text-stroke:0;text-shadow:none;filter:drop-shadow(0 3px 0 #0f1628);animation-duration:1.05s}
+/* On a narrow phone, keep the venue over Settings and give the digits
+   room to grow on impact. The full wordmark stays on the title screen. */
+@media(max-width:480px){
+  #hud:not(.safety-hud) #logo{font-size:0;width:calc(24vw - 10px);transform:none}
+  #hud:not(.safety-hud) #hud-course{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;overflow-wrap:anywhere;text-wrap:balance;margin:0;font-size:clamp(9px,2.5vw,10px);line-height:1.06;letter-spacing:.035em}
+  #hud:not(.safety-hud) #score{font-size:min(35px,7.5vw)}
+}
+#scorebox #pop:not(.show){display:none}
+#hud #pop.bail-badge.show{position:static;margin:6px auto 0;max-width:90vw;transform:none;background:linear-gradient(108deg,transparent 5%,#ff9a36 5%,#ffda45 91%,transparent 91% 92%,#ffcf37 92% 95%,transparent 95%);color:#15182c;padding:5px 25px 6px 20px;font:400 19px/1 Bungee,system-ui;-webkit-text-stroke:0;text-shadow:none;filter:drop-shadow(0 3px 0 #0f1628);animation:bail-stamp 1.05s ease-out forwards}
+@keyframes bail-stamp{0%,75%{opacity:1}100%{opacity:0}}
 @media(max-width:620px),(max-height:520px){
-  #hud #pop.bail-badge.show{top:103px;font-size:14px;padding:4px 20px 4px 17px}
+  #hud #pop.bail-badge.show{font-size:14px;padding:4px 20px 4px 17px}
+}
+@media(pointer:coarse) and (orientation:landscape) and (max-height:520px){
+  #hud #pop.bail-badge.show{font-size:12px;margin-top:4px}
 }

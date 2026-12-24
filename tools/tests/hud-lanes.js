@@ -56,6 +56,41 @@ const url = process.env.FF_TEST_URL || pathToFileURL(process.env.FF_TEST_HTML ||
       if (mode === 'arcade') {
         assert.ok(Math.abs(r.points.mid - r.score.mid) < 3, `${name}: POINTS sits under the score (${r.points.mid} vs ${r.score.mid})`);
         assert.ok(r.called.top >= r.points.bottom - 1, name + ': the called shot has its own line');
+        // A practice instruction wraps on phones. The launch badge still
+        // needs its own space while the player reads the next step.
+        const launch = await hud.evaluate(async () => {
+          await document.fonts.ready;
+          const el = id => document.getElementById(id);
+          el('exit-run').click(); FF.advance(.1, 60, false);
+          el('schoolbtn').click();
+          document.querySelector('#stunt-school [data-stunt="aftershock"]').click();
+          document.querySelector('#stunt-school [data-practice]').click();
+          FF.advance(.1, 60, false);
+          FF.key('Space'); FF.advance(.75, 60, false); FF.key('Space', 'keyup');
+          for (let i = 0; i < 600 && FF.G.state === 'rolling' && FF.cart.translation().z < FF.course.lip - .6; i++) FF.advance(1/60, 60, false);
+          FF.key('Space'); FF.key('Space', 'keyup');
+          FF.advance(.45, 60, false);
+          const badge = el('pop'), tip = el('style-line');
+          const b = badge.getBoundingClientRect(), t = tip.getBoundingClientRect();
+          return {badge: badge.innerText, tip: tip.innerText, gap: b.top - t.bottom,
+            visible: b.width > 0 && t.width > 0 && b.left >= 0 && b.right <= innerWidth && b.bottom < innerHeight};
+        });
+        assert.equal(launch.badge, 'PERFECT BAIL');
+        assert.match(launch.tip, /alone in midair/i);
+        assert.ok(launch.visible && launch.gap >= 0, `${name}: bail badge clears the lesson ${JSON.stringify(launch)}`);
+        if (name === 'phone') {
+          await hud.setViewportSize({width: 320, height: 568});
+          const gap = await hud.evaluate(() => {
+            const score = document.getElementById('score'), digits = document.createRange();
+            score.textContent = '888,888';
+            score.style.transition = 'none';
+            score.classList.add('bump');
+            digits.selectNodeContents(score);
+            const course = document.getElementById('hud-course').getBoundingClientRect();
+            return [digits.getBoundingClientRect().left - course.right, document.getElementById('settingsbtn').getBoundingClientRect().top - course.bottom, course.height];
+          });
+          assert.ok(gap[0] > 0 && gap[1] > 0 && gap[2] > 0, 'Course name clears large scores and Settings on a small phone: ' + gap);
+        }
       }
       assert.ok(r.card, name + ': the flight card is up');
       assert.ok(apart(r.caption, r.card), `${name}: the caption clears the flight card ${JSON.stringify(r)}`);

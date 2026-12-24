@@ -58,6 +58,10 @@ const HUD = {
   },
   pop(big, small, bail = false) {
     const p = $('pop');
+    // Keep the launch stamp in the score stack, below any wrapped lesson.
+    // Impact calls still use the full screen and follow the camera.
+    if (bail) $('called-chip').before(p);
+    else if (p.parentElement !== $('hud')) $('hud').append(p);
     p.onanimationend = e => { if (e.target === p) p.classList.remove('show'); };
     p.innerHTML = big + (small ? `<small>${small}</small>` : '');
     p.classList.toggle('bail-badge', bail);

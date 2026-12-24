@@ -1,6 +1,6 @@
 # Fracture Fest · Project guide
 
-**Release branch** · [main](https://github.com/MarkJRogers92/fracture-fest/tree/main) · [Shared instructions](AGENTS.md) · [2.21.0](HANDOFF-2.21.0.md) · [Player guide](README.md) · [Play](https://markjrogers92.github.io/fracture-fest/)
+**Release branch** · [main](https://github.com/MarkJRogers92/fracture-fest/tree/main) · [Shared instructions](AGENTS.md) · [2.21.1](HANDOFF-2.21.1.md) · [Player guide](README.md) · [Play](https://markjrogers92.github.io/fracture-fest/)
 
 ### Build and check
 
