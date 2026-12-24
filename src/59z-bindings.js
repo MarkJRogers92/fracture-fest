@@ -2,7 +2,7 @@
 // continue using the original actions. Menu navigation and arrows stay fixed.
 const Bindings = (() => {
   const actions = {
-    Space:'Charge / bail / flip / bounce', ShiftLeft:'Pose (optional)',
+    Space:'Charge / bail / flip / Crashdown / bounce', ShiftLeft:'Pose (optional)',
     KeyW:'Forward', KeyS:'Back', KeyA:'Left', KeyD:'Right', KeyR:'Retry'
   };
   const ids = Object.keys(actions);

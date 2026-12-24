@@ -9,11 +9,12 @@ const Dodge = (() => {
     const x = (v.x + 1) * size.x / 2, y = (1 - v.y) * size.y / 2;
     return x >= r.left - margin && x <= r.right + margin && y >= r.top - margin && y <= r.bottom + margin;
   }
-  function over(el, rect, spot) {
+  function over(el, rect, spot, drop) {
     if (!rect.width || !rect.height) return false;
     renderer.getSize(size);
-    if (seen(RV.pelvis.g.position, rect, BODY) || seen(RV.head.g.position, rect, BODY) || (spot && seen(spot, rect, SPOT))) {
-      until.set(el, G.simT + HOLD);
+    if (seen(RV.pelvis.g.position, rect, BODY) || seen(RV.head.g.position, rect, BODY) ||
+        (spot && seen(spot, rect, SPOT)) || (drop && seen(drop, rect, BODY))) {
+      until.set(el, G.simT + (drop ? .12 : HOLD));
     }
     return G.simT < (until.get(el) ?? -1);
   }

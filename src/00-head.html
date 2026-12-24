@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fracture Fest</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2315233a'/%3E%3Cpath fill='%23ffca32' d='M15 3h11l-9 11h8L7 30l5-12H5z'/%3E%3C/svg%3E">
-<meta name="application-version" content="2.20.0">
+<meta name="application-version" content="2.21.0">
 <meta name="claude:search" content="Fracture Fest is a 3D ragdoll physics crash game: launch a shopping cart or a hospital wheelchair down stairs, ramps, a parking garage and a car wash, bail at the edge and score points for every bruise and broken bone. It has a Crash Arcade with combos, air tricks, mutators and a daily challenge, and Safety Trials where you brake and brace to land softly. Cartoon city courses with an X-ray hit camera and an ER report card. Similar to stair-dismount and ragdoll stunt games.">
 <script>
   let reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -743,14 +743,20 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
 #bounce-coach:not([hidden]){position:absolute;z-index:5;left:50%;bottom:23px;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:9px;overflow:hidden;white-space:nowrap;background:#071b29f7;color:#75f7ff;border:2px solid;border-radius:11px;box-shadow:0 4px 14px #03102188;padding:8px 12px 12px;font:clamp(13px,3.6vw,19px)/1 Bungee,sans-serif}
 #bounce-action{color:#142339;background:#ffdc44;padding:5px 8px;border-radius:5px;font:inherit}
 #bounce-clock{position:absolute;bottom:0;left:0;width:100%;height:5px;background:currentColor;transform-origin:left}
-#touch-controls #touch-brake.bounce-lit{color:#112231;background:#ffdc44;border-color:#fff4b9;box-shadow:0 0 0 3px #0d2336,0 0 0 5px #79faff}
+#touch-controls #touch-action.bounce-lit{color:#112231;background:#ffdc44;border-color:#fff4b9;box-shadow:0 0 0 3px #0d2336,0 0 0 5px #79faff}
 #hud.bounce-open #voice-caption{bottom:max(96px,15vh)}
 @media(pointer:coarse) and (min-height:521px){
   #bounce-coach:not([hidden]){bottom:142px}
   #hud.bounce-open #voice-caption{bottom:207px}
 }
-@media(max-width:380px){#bounce-coach:not([hidden]){gap:5px;padding-inline:8px}}
+@media(max-width:440px){#bounce-coach:not([hidden]){gap:5px;padding-inline:8px;font-size:clamp(11px,3.2vw,14px)}}
+@media(max-width:355px){#bounce-coach>span{display:none}}
 @media(max-height:520px){#bounce-coach:not([hidden]){font-size:13px;bottom:16px}}
+@media(pointer:coarse) and (orientation:landscape) and (max-width:760px){
+  #bounce-coach:not([hidden]){gap:4px;max-width:calc(100vw - 350px);padding:5px 6px 10px;white-space:normal;font-size:12px}
+  #bounce-coach>span{display:none}
+  #bounce-action{text-align:center;line-height:1.15}
+}
 #style-line{margin-inline:auto;color:#ffdf70;font:14px/1.25 Bungee,system-ui;text-shadow:1px 2px 1px #041423;margin-top:4px;max-width:255px}
 #circuit .risk-links{display:grid;grid-template-columns:3fr 2fr;gap:9px;margin-top:12px}
 .risk-links button{border-radius:9px;min-height:46px;cursor:pointer;font:15px/1.1 Bungee,system-ui;color:#ffefcc;background:#243759;border:1px solid #587490}
@@ -969,7 +975,7 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
   .tv-footer{font-size:13px}
 }
 /* FF TV • Overdrive. The selection rail stays separate from the live camera. */
-#pm-restart[hidden],#help-roll[hidden],#overdrivebtn[hidden],#partybtn[hidden],#tv-venue[hidden]{display:none!important}
+#pm-restart[hidden],#help-crashdown[hidden],#overdrivebtn[hidden],#partybtn[hidden],#tv-venue[hidden]{display:none!important}
 .tv-head{display:flex;align-items:center;gap:14px;justify-content:space-between}
 .tv-brand{min-width:0}
 #title h1{transform:skewX(-9deg);transform-origin:bottom left;padding-left:.07em;text-shadow:0 .09em 0 #ef4320,0 .14em 0 #87193f,0 .21em .36em #0009}
@@ -1268,10 +1274,13 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
 #report .case-file .report-actions :is(#againbtn,#tour-next,#career-next):is([data-pad-default],:only-child),
 #report .case-file .report-actions:not(:has([data-pad-default])) #againbtn,
 #report .case-file .report-actions #double-take[data-pad-default]{background:#e64322;border-color:#ca331a;color:white;font:15px/1.1 Bungee,sans-serif;padding-inline:19px;box-shadow:0 2px 0 #9d2d19}
-#report .case-file :is(#fracturebtn,#chainbtn){grid-column:1/-1;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:3px 8px;margin-top:9px;padding:8px;min-height:39px;box-shadow:none;background:#e6eff5;color:#16466b;border:1px solid #9cb6c9;border-radius:6px;font:800 14px/1.3 Inter,sans-serif;text-shadow:none;text-transform:none;letter-spacing:0}
-#report .case-file :is(#fracturebtn,#chainbtn)::before{content:"▶";font-size:11px}
-#report .case-file :is(#fracturebtn,#chainbtn) span{font-weight:600}
-#report .case-file :is(#fracturebtn,#chainbtn):hover{background:#cfe4f2}
+.case-highlights{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));column-gap:7px}
+#report .case-file :is(#fracturebtn,#chainbtn,#dropbtn){display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:3px 8px;margin-top:9px;padding:8px;min-height:39px;box-shadow:none;background:#e6eff5;color:#16466b;border:1px solid #9cb6c9;border-radius:6px;font:800 14px/1.3 Inter,sans-serif;text-shadow:none;text-transform:none;letter-spacing:0}
+#report .case-file :is(#fracturebtn,#chainbtn,#dropbtn)::before{content:"▶";font-size:11px}
+#report .case-file :is(#fracturebtn,#chainbtn,#dropbtn) span{font-weight:600}
+#report .case-file :is(#fracturebtn,#chainbtn,#dropbtn):hover{background:#cfe4f2}
+#report .case-file #dropbtn{color:#782506;background:#ffdfac;border-color:#e39953}
+#report .case-file #dropbtn:hover{background:#ffca7c}
 #report .board:not(.case-file) :is(#fracturebtn,#chainbtn) span{display:none}
 .case-file #againbtn kbd{font:800 12px/1 Inter,sans-serif;border:1px solid #ffffff99;border-radius:3px;padding:3px;color:inherit;background:none}
 #report .case-file .report-actions button:hover,#report .case-file .report-actions #double-take:hover{filter:brightness(.91);border-color:#304c68}
@@ -1318,12 +1327,7 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
 .case-links{border-top:1px solid var(--rule);display:flex;align-items:center;flex-wrap:wrap;gap:0 20px}
 #report .case-file .case-links button{border:0;border-radius:0;cursor:pointer;background:none;padding:4px 0;min-height:42px;color:#245577;box-shadow:none;font:750 14px/1.2 Inter;transform:none}
 .case-links button:hover,.case-scan:hover span{text-decoration:underline}
-@media (pointer:coarse){#report .case-file :is(#fracturebtn,#chainbtn){grid-column:1/-1;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:3px 8px;margin-top:9px;padding:8px;min-height:39px;box-shadow:none;background:#e6eff5;color:#16466b;border:1px solid #9cb6c9;border-radius:6px;font:800 14px/1.3 Inter,sans-serif;text-shadow:none;text-transform:none;letter-spacing:0}
-#report .case-file :is(#fracturebtn,#chainbtn)::before{content:"▶";font-size:11px}
-#report .case-file :is(#fracturebtn,#chainbtn) span{font-weight:600}
-#report .case-file :is(#fracturebtn,#chainbtn):hover{background:#cfe4f2}
-#report .board:not(.case-file) :is(#fracturebtn,#chainbtn) span{display:none}
-.case-file #againbtn kbd{display:none}}
+@media (pointer:coarse){.case-file #againbtn kbd{display:none}}
 @media (max-width:780px){
   .case-main{grid-template-columns:minmax(0,1fr) 132px;column-gap:16px}
   #report .case-file .paper{padding:0 18px 6px}
@@ -1349,6 +1353,9 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
   .case-bill{margin-top:6px;display:flex;flex-flow:row wrap;justify-content:start;align-items:baseline;gap:2px 6px;border:0;padding:0;font-size:16px}
   .case-file .totals .lbl{font-size:11px;margin-bottom:1px;letter-spacing:.4px}
   .case-best{font-size:12px}
+  #report .case-file .case-highlights{grid-column:1/-1;grid-template-columns:repeat(auto-fit,minmax(min(100%,132px),1fr));gap:0 6px}
+  #report .case-file .case-highlights button::before{display:none}
+  #report .case-file .case-highlights button{font-size:12px;min-height:44px;margin-top:6px;line-height:1.2;gap:2px 5px;padding:7px 4px}
   #report .case-file .case-main .report-actions{grid-column:1/-1;margin:11px 0 0;gap:6px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
   #report .case-file .case-main .report-actions button{padding:6px 4px;min-height:42px}
   #report .case-main .report-actions #coursesbtn{border-color:#9eabb7}
@@ -1578,7 +1585,7 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
     <div class="brace-meter"><i></i></div><small id="brace-caption">Brace reserve</small>
     <div id="rescue-strip" hidden><svg width="15" height="16" viewBox="0 0 20 22" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M10 0 19 4V10 Q18 18 10 22 Q2 18 1 10V4Z M8.5 5V8.5H5V11.5H8.5V15H11.5V11.5H15V8.5H11.5V5Z"/></svg><span></span><b></b></div>
   </div>
-  <div id="air-panel" hidden><strong id="air-mode">Air control</strong><div id="air-meter" aria-hidden="true"><i></i></div><div id="air-keys" aria-hidden="true"></div><div id="air-call" hidden></div></div>
+  <div id="air-panel" hidden><strong id="air-mode">Air control</strong><div id="air-meter" aria-hidden="true"><i></i></div><div id="drop-guide" hidden><svg aria-hidden="true" viewBox="0 0 26 26"><path fill="currentColor" d="M2 2l11 5L24 2v6l-11 5L2 8zm0 10 11 5 11-5v6l-11 6L2 18z"/></svg><b>Crashdown</b><span id="drop-action"></span></div><div id="air-keys" aria-hidden="true"></div><div id="air-call" hidden></div></div>
   <div id="xtag">X-RAY<small id="scan-detail"></small></div>
   <div id="pop"></div>
 </div>
@@ -1965,7 +1972,7 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
         <tr><td>Flip / spin in air</td><td>Hold <kbd>Space</kbd> + arrow</td><td>Hold <kbd>A</kbd> + left stick</td></tr>
         <tr><td>Impact bounce</td><td>Tap <kbd>Space</kbd> (+ arrow to aim)</td><td>Tap <kbd>A</kbd> (+ stick)</td></tr>
         <tr><td>Pose (optional)</td><td>Hold <kbd>Shift</kbd> (+ arrow for pose)</td><td>Hold <kbd>LT</kbd> (+ stick)</td></tr>
-        <tr hidden id="help-roll"><td></td><td></td><td></td></tr>
+        <tr class="arcade-key" id="help-crashdown"><td>Crashdown · first flight</td><td>Tap <kbd>Space</kbd> alone over the target</td><td>Tap <kbd>A</kbd> with the stick centered</td></tr>
         <tr><td>Retry</td><td><kbd>R</kbd></td><td><kbd>Y</kbd></td></tr>
         <tr><td>Pause</td><td><kbd>Esc</kbd> <kbd>P</kbd></td><td><kbd>Start</kbd></td></tr>
         <tr><td>Replay camera path</td><td>E edits · drag to orbit · K pins an angle</td><td>LT edits · right stick aims · RT pins</td></tr>

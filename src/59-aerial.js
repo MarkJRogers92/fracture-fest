@@ -41,7 +41,7 @@ const Aerial = (() => {
   const invalidatePanel = () => { panelRect = null; };
   const panelSize = new ResizeObserver(invalidatePanel);
   panelSize.observe(airPanel);
-  const hint = $('hint');
+  const hint = $('hint'), dropGuide = $('drop-guide'), dropAction = $('drop-action'), touchAction = $('touch-action');
   panelSize.observe(hint);
   let hintFaded = false;
   addEventListener('resize', invalidatePanel);
@@ -91,6 +91,8 @@ const Aerial = (() => {
     marker.visible = false; arc.visible = false;
     steerAx = steerAz = steerFor = 0;
     airPanel.hidden = true;
+    dropGuide.hidden = true;
+    touchAction.classList.remove('slam-ready');
     keysFor = '';
     airPanel.classList.remove('dodge'); Dodge.reset(airPanel); invalidatePanel();
     spotted = false;
@@ -304,10 +306,11 @@ const Aerial = (() => {
 
   // Only rebuild the key row and its matching hint on a change of move or input device.
   function drawKeys(action) {
-    const mode = action + (simpleArcade() ? '-simple-'+flightInput.next : '') + (G.padSeen ? '-pad' : coarsePointer.matches ? '-touch' : '');
+    const slam = touchAction.classList.contains('slam-ready');
+    const mode = action + (slam ? '-slam' : '') + (simpleArcade() ? '-simple-'+flightInput.next : '') + (G.padSeen ? '-pad' : coarsePointer.matches ? '-touch' : '');
     if (mode !== keysFor) {
       keysFor = mode;
-      const flail = safetyKey('Space','A','Flail'), pose = safetyKey('Shift','LT','Pose');
+      const flail = safetyKey('Space','A',slam ? 'Slam' : 'Flail'), pose = safetyKey('Shift','LT','Pose');
       const flips = [['up', '<kbd>↑</kbd>', 'front flip'], ['down', '<kbd>↓</kbd>', 'back flip'], ['side', '<kbd>←</kbd><kbd>→</kbd>', 'roll']];
       let rows;
       if (action === 'safety') {
@@ -320,8 +323,8 @@ const Aerial = (() => {
         else rows = G.padSeen ? [['act','Left stick','↑ ↓ flip · ← → roll']] : flips;
       } else if (action === 'choose') {
         const touch = coarsePointer.matches && !G.padSeen;
-        rows = [['act', `<kbd>${flail}</kbd>`, touch ? 'to flip' : 'Flail to flip'],
-          ['pose', `<kbd>${pose}</kbd>`, touch ? 'for style' : 'Pose for style']];
+        rows = [['act', `<kbd>${flail}</kbd>`, touch && !slam ? 'Hold to flip' : 'Hold to flail'],
+          ['pose', `<kbd>${pose}</kbd>`, touch ? 'for style' : 'Hold to pose']];
       } else if (action === 'pose' || action === 'free') {
         rows = [['pose', `<kbd>${pose}</kbd>`, pose === 'Pose' ? '' : 'Pose'],
           ['up','<kbd>↑</kbd>', 'dive'], ['down','<kbd>↓</kbd>', 'tuck'], ['side','<kbd>←</kbd><kbd>→</kbd>', 'kick']];
@@ -345,9 +348,31 @@ const Aerial = (() => {
     for (const [id, el] of Object.entries(keyChips)) el.classList.toggle('on', !!lit[id] && (air.reserve > 0 || !!pose));
   }
 
+  function drawDrop(state, hide) {
+    const ready = state === 'ready' && !hide && !air.flail && !currentPose();
+    const falling = state === 'falling' && !hide;
+    const slam = ready && coarsePointer.matches && !G.padSeen;
+    if (touchAction.classList.contains('slam-ready') !== slam) {
+      touchAction.classList.toggle('slam-ready', slam);
+      updateTouchControls();
+    }
+    const hidden = !ready && !falling;
+    if (dropGuide.hidden !== hidden) {
+      dropGuide.hidden = hidden;
+      invalidatePanel();
+    }
+    if (hidden) return;
+    dropGuide.classList.toggle('diving', falling);
+    const key = safetyKey('Space','A','Slam');
+    setHudText(dropAction, falling ? RUN.crashdown.target?.name || 'Diving!' :
+      (air.inSide || air.inLean) ? G.padSeen ? 'Center stick' : 'Release arrows' : 'Tap '+key+' alone');
+  }
+
   function draw(dt, showGuide, xray) {
     const live = G.state === 'ragdoll' && air.airborne;
     const hide = !live || xray;
+    const drop = Crashdown.update();
+    drawDrop(drop, hide);
     if (airPanel.hidden !== hide) {
       airPanel.hidden = hide;
       invalidatePanel();
@@ -359,7 +384,7 @@ const Aerial = (() => {
       setHudText(airMode, action === 'spent' ? 'Air control spent' : action === 'free' ? 'Free poses' :
         currentPose() ? 'Pose · ' + Style.entries[currentPose()][0] :
         air.flail ? (air.lean > 0.3 ? 'Front flip!' : air.lean < -0.3 ? 'Back flip!' : Math.abs(air.side) > 0.3 ? 'Barrel roll!' : 'Flailing') :
-        air.tip ? (air.lean < 0 ? 'Tipping back' : 'Tipping forward') : air.brace ? 'Braced' : air.steer ? 'Steering' : air.reserve > 0 ? (isSafety() ? 'Air control' : RUN.style ? 'Hold one button' : 'Air time') : 'Air control spent');
+        air.tip ? (air.lean < 0 ? 'Tipping back' : 'Tipping forward') : air.brace ? 'Braced' : air.steer ? 'Steering' : air.reserve > 0 ? (isSafety() ? 'Air control' : RUN.style || Career.active ? (G.padSeen ? 'Left stick to steer' : 'Arrows to steer') : 'Air time') : 'Air control spent');
       drawKeys(action);
     }
     const point = live ? predict() : null;
@@ -387,7 +412,7 @@ const Aerial = (() => {
       airCall.hidden = !call;
       invalidatePanel();
     }
-    if (point && (!showGuide || xray)) { marker.visible = false; arc.visible = false; spotted = false; return; }
+    if (point && (!showGuide || xray || drop === 'falling')) { marker.visible = false; arc.visible = false; spotted = false; return; }
     marker.visible = !!point;
     if (!point) { spotted = false; arc.visible = false; return; }
     if (spotted) marker.position.lerp(point, 1 - Math.exp(-15 * dt));
@@ -455,7 +480,7 @@ const Aerial = (() => {
         $('hud').style.setProperty('--caption-floor', innerHeight - panelRect.top + 10 + 'px');
       }
       hintFaded = faded;
-      airPanel.classList.toggle('dodge', Dodge.over(airPanel, panelRect, marker.visible && marker.position));
+      airPanel.classList.toggle('dodge', Dodge.over(airPanel, panelRect, marker.visible && marker.position, Crashdown.aimPoint));
     },
     get cardBounds() { return airPanel.hidden ? null : panelRect; },
     landing: () => marker.visible ? marker.position.toArray() : null,

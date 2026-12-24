@@ -16,7 +16,10 @@ test('Stunt Book preserves legacy discoveries and validates imported ranks',()=>
   const {s,save}=fixture();
   save.set(unlocked,'["eject","side","kick","unknown","kick"]');
   save.set(counts,'{"side":-3,"kick":"5","tuck":3,"unknown":5}');
-  assert.equal(Object.keys(s.progress()).length,19);
+  // The two new stamps join the original 19 without granting either to an old save.
+  assert.equal(Object.keys(s.progress()).length,21);
+  assert.equal(s.progress().crashdown,0);
+  assert.equal(s.progress().aftershock,0);
   assert.equal(s.progress().eject,1);
   assert.equal(s.progress().side,1);
   assert.equal(s.progress().kick,1);
@@ -61,4 +64,21 @@ test('Mastery requires an eligible run and storage errors do not corrupt scores'
   assert.equal(s.finish(),500);
   assert.equal(s.progress().rebound,0);
   assert.ok(!ctx.RUN.style.fresh);
+});
+
+test('Crashdown and Aftershock use the existing style, mastery and single-signature rules',()=>{
+  const {s,ctx}=fixture();
+  s.reset();s.credit('eject');s.credit('crashdown');
+  assert.equal(s.progress().crashdown,0);
+  s.credit('rebound');
+  assert.equal(ctx.RUN.style.signature,'aftershock');
+  assert.equal(s.finish(),(300+450+500+1000)*2);
+  assert.equal(s.progress().crashdown,1);
+  assert.equal(s.progress().aftershock,1);
+  s.reset();
+  for(const id of ['dive','reach','crashdown','rebound'])s.credit(id);
+  s.finish();
+  assert.equal(ctx.RUN.style.signature,'express');
+  assert.equal(s.progress().crashdown,2);
+  assert.equal(s.progress().aftershock,1);
 });

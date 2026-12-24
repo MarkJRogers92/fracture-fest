@@ -159,6 +159,21 @@ const Replay = (() => {
     run.wreckage = Destruction.events;
     if (typeof Cascade !== 'undefined') run.cascade = Cascade.snapshot();
     run.kit = CrashKit.events;
+    if (RUN.crashdown?.hit != null) {
+      // Keep the dive, shockwave and first rebound together, using the
+      // recording clock so hit-stop and slow motion are included.
+      const d = run.crashdown = RUN.crashdown;
+      const start = run.frames.find(f => f.sim >= d.start);
+      const impact = run.frames.find(f => f.sim >= d.hit);
+      const bounce = run.frames.find(f => f.rebounds > 0);
+      if (impact) run.dropClip = {
+        start: start.time, impact: impact.time, bounce: bounce?.time,
+        low: Math.max(0, start.time - .65),
+        high: Math.min(run.end, Math.max(impact.time + 1.8, (bounce?.time ?? 0) + 1.25)),
+        title: RUN.style?.signature === 'aftershock' ? 'Aftershock' : 'Crashdown',
+        detail: (d.count ? d.count + (d.count === 1 ? ' prop' : ' props') : Math.max(0,d.from.y-d.point.y).toFixed(1)+' m') + ' · ' + d.surface,
+      };
+    }
     Crowd.record(run.kit);
     if (run.course === 'mall') run.mall = { bursts: Mall.bursts, sprays: Glass.sprays };
     if (run.course === 'carwash') run.suds = Suds.events;
@@ -205,6 +220,45 @@ const Replay = (() => {
     playback.marks = marks;
   }
 
+  // The short cut follows the dive from the side, rises over the impact,
+  // then sweeps behind the rebound. Every pose is seekable.
+  function dropLens(run, side, time, rider, eye, look) {
+    const cut = run.dropClip, point = run.crashdown.point;
+    const approach = THREE.MathUtils.smoothstep(time, cut.low, cut.impact + .2);
+    const rise = THREE.MathUtils.smoothstep(time, cut.impact + .2, cut.high);
+    const yaw = run.heading + Math.PI - side * (1.14 - .68*approach - .84*rise);
+    // If scenery blocks both sides, shoot from above the course.
+    const pitch = side ? .57 + .55*approach - .57*rise : 1.12 + .22*approach - .24*rise;
+    const height = Math.max(0, rider.y - point.y);
+    const portrait = camera.aspect < .85;
+    const distance = (portrait ? 9 : 7.1) + Math.min(height,18)*.68 - 2.3*rise;
+    look.copy(rider);
+    look.y -= Math.min(height,12) * (.26 + .21*approach) * (1-rise);
+    const flat = distance*Math.cos(pitch);
+    eye.set(look.x + Math.sin(yaw)*flat, look.y + Math.sin(pitch)*distance, look.z + Math.cos(yaw)*flat);
+    const floor = groundAt(eye.x,eye.z);
+    if (Number.isFinite(floor)) eye.y = Math.max(eye.y, floor + .6);
+    limitBackWall(eye);
+  }
+  // Pick the clear side once. Switching sides during a seek would make
+  // consecutive frames jump. Keep the recorded shot inside tight rooms.
+  function planDropShot(run) {
+    const i = (2 + ORDER.indexOf('chest')) * 7;
+    const rider = V3(), eye = V3(), look = V3();
+    const cut = run.dropClip;
+    const frames = [cut.low,cut.start,cut.impact,cut.impact+.3,cut.high]
+      .map(t=>run.frames.find(f=>f.time>=t) ?? run.frames.at(-1));
+    for (const side of [1,-1,0]) {
+      if (frames.every(f=>{
+        rider.fromArray(f.transforms,i);
+        dropLens(run,side,f.time,rider,eye,look);
+        eye.sub(rider);
+        const length = eye.length();
+        return chaseReach(rider,eye.normalize(),length+.2,true) >= length;
+      })) return side;
+    }
+    return null;
+  }
   function showFrame(a, b, blend, wide = false, closeup = playback.closeup) {
     const mix = (first, second) => lerp(first, second, blend);
     playback.nodes.forEach((node, index) => {
@@ -282,7 +336,14 @@ const Replay = (() => {
     }
     let fov = wide ? 54 : closeup ? 46 : mix(a.fov, b.fov);
     const chainView=a!==playback.saved && playback.mode==='chain';
+    const dropView=a!==playback.saved && playback.mode==='drop';
     if (manual) fov = manual.fov ?? 52;
+    else if (dropView && !wide && playback.dropSide != null) {
+      dropLens(playback.run,playback.dropSide,playback.time,RV.chest.g.position,camera.position,scratchTarget);
+      camera.lookAt(scratchTarget);
+      camera.rotateX(innerHeight<480 ? -.115 : -.055);
+      fov = camera.aspect < .85 ? 56 : 51;
+    }
     else if (chainView && !wide) {
       // Look down the open approach to the post, clear of the side scenery.
       // Use a fixed shot for reduced motion. Other replays keep the X-ray.
@@ -298,13 +359,21 @@ const Replay = (() => {
     // Start each seek from the recorded pose. Rotate within the same line
     // of sight; moving the camera could put it inside intervening scenery.
     else if (a !== playback.saved && !wide && !closeup) {
-      clipRider.subVectors(RV.chest.g.position, camera.position).applyQuaternion(nextRotation.copy(camera.quaternion).invert());
-      const shot = playback.run.apexShot;
+      clipRider.copy(RV.chest.g.position);
+      if (dropView) {
+        // In tight spaces the clear eye may be close to one limb. Centre
+        // the torso and keep at least 37 degrees of horizontal field.
+        clipRider.lerp(RV.pelvis.g.position,.55);
+        const fit = 2*Math.atan(.34/camera.aspect)*180/Math.PI;
+        fov = clamp(Math.max(fov*1.45,fit),55,86);
+      }
+      clipRider.sub(camera.position).applyQuaternion(nextRotation.copy(camera.quaternion).invert());
+      const shot = !dropView && playback.run.apexShot;
       const focus = shot && !settings.motion ? shot.strength * THREE.MathUtils.smoothstep(1 - Math.abs(playback.originalTime - shot.time) / shot.width, 0, 1) : 0;
       fov *= 1 - 0.5 * focus;
       const h = -clipRider.z * Math.tan(fov * Math.PI / 360);
       if (h > 0.01) {
-        const w = h * camera.aspect * lerp(camera.aspect < 0.85 ? 0.34 : 0.52, 0.13, focus);
+        const w = h * camera.aspect * (dropView ? .11 : lerp(camera.aspect < 0.85 ? 0.34 : 0.52, 0.13, focus));
         nextTarget.set(clamp(clipRider.x, -w, w), clamp(clipRider.y, -h * 0.12, h * 0.46), clipRider.z);
         if (!nextTarget.equals(clipRider)) camera.quaternion.multiply(nextRotation.setFromUnitVectors(nextTarget.normalize(), clipRider.normalize()));
       }
@@ -319,13 +388,18 @@ const Replay = (() => {
       grade.uniforms[key].value = settings.motion && motionKeys.has(key) ? 0 : mix(a.grade[index], b.grade[index]);
     });
     grade.uniforms.uImpactUV.value.set(mix(a.impactUV[0], b.impactUV[0]), mix(a.impactUV[1], b.impactUV[1]));
-    if(chainView) {
+    // In the dedicated shot, keep the flying props and the wave in
+    // colour. Full replay keeps the recorded X-ray and injury close-ups.
+    if(dropView) grade.uniforms.uFlash.value=0;
+    if(chainView || dropView) {
       grade.uniforms.uXray.value=0;
       grade.uniforms.uRadial.value=0;
       grade.uniforms.uSpeedLines.value=0;
     }
     const xray = grade.uniforms.uXray.value;
     setXray(xray > 0.35);
+    if (a === playback.saved) CrashdownFX.clear();
+    else CrashdownFX.draw(playback.sim,playback.run.crashdown,null,RV.chest.g.position);
     animateExpression(playback.sim);
     const pose = MeshyRider.facialPose;
     if (a.expression && b.expression) {
@@ -372,6 +446,9 @@ const Replay = (() => {
         if (strength) run.apexShot = { time, width, strength };
       }
     }
+    const drop=run.crashdown;
+    if (run.dropClip) add(frames.find(f => f.sim >= drop.hit),'crashdown','Slam',
+      'Crashdown · ' + run.dropClip.detail,'#ff8545');
     if(run.demolition)add(run.demolition.peak,'chain','Chain',run.demolition.name,'#ffd456');
     if (run.peak) add(frames.find(f => f.time >= run.peak.time) ?? frames.at(-1), 'hit', 'Hit', run.peak.surface ? 'Hit · ' + run.peak.surface : 'Strongest impact', '#ffac76');
     const x = gradeKeys.indexOf('uXray');
@@ -396,7 +473,13 @@ const Replay = (() => {
       bar(hit.time).style.height = (3 + 10 * hit.speed / run.peak.speed) + 'px';
     }
     if (bail) return;   // this view already has the dedicated press / release controls
-    for (const m of run.moments) if (m.time >= low && m.time <= high) {
+    const cut = playback.mode==='drop' && run.dropClip;
+    const cues = cut ? [
+      {time:cut.start, id:'dive', label:'Dive', description:'Crashdown', color:'#ffd451'},
+      {time:cut.impact, id:'crashdown', label:'Slam', description:cut.detail, color:'#ff8545'},
+      {time:cut.bounce, id:'bounce', label:'Bounce', description:cut.title, color:'#74f6ef'},
+    ] : run.moments;
+    for (const m of cues) if (m.time >= low && m.time <= high) {
       if(playback.mode==='chain'&&m.id==='xray')continue;
       const btn = document.createElement('button');
       btn.type = 'button'; btn.dataset.moment = m.id;
@@ -551,8 +634,10 @@ const Replay = (() => {
       #ff-replay .replay-step svg{width:16px;fill:currentColor}
       #replay-moments,#replay-bail-jumps{flex:1}
       #replay-moments:empty,#replay-tools{display:none}
-      #ff-replay.reel #replay-tools{display:block;margin-left:auto}
-      #ff-replay.reel:not(.tools-open) #replay-desk{display:none}
+      #ff-replay:is(.reel,.drop):not(.editing) #replay-tools{display:block;margin-left:auto}
+      #ff-replay:is(.reel,.drop):not(.tools-open) #replay-desk{display:none}
+      #ff-replay.drop #replay-title{color:#ffb13d}
+      #ff-replay.drop #replay-impact{color:#ffcf73}
       #ff-replay [data-moment]{flex:1;min-width:40px;padding-inline:2px;box-shadow:inset 0 -3px var(--cue);font-variant-numeric:tabular-nums}
       #ff-replay [data-moment] small{font-weight:600;margin-left:8px;color:var(--cue);font-size:12px}
       #ff-replay [data-moment]:is([aria-current=true],:hover){color:#081426;background:var(--cue);border-color:var(--cue)}
@@ -867,7 +952,7 @@ const Replay = (() => {
     $('replay-best').hidden = !bestRuns.has(latest.key) || bestRuns.get(latest.key) === latest;
     $('replay-highlight').hidden = !latest.peak && !latest.injuries.length;
     controls.hidden = false;
-    select(latest, mode === 'chain' && latest.demolition ? 'chain' : mode === 'fracture' && latest.fracture ? 'fracture' : mode === 'trick' && latest.bestTrick ? 'trick' : mode === 'bail' && latest.bail?.release != null ? 'bail' : 'full');
+    select(latest, mode === 'drop' && latest.dropClip ? 'drop' : mode === 'chain' && latest.demolition ? 'chain' : mode === 'fracture' && latest.fracture ? 'fracture' : mode === 'trick' && latest.bestTrick ? 'trick' : mode === 'bail' && latest.bail?.release != null ? 'bail' : 'full');
     $('replay-play').focus({ preventScroll: true });
   }
 
@@ -899,15 +984,19 @@ const Replay = (() => {
     if (!controls.dataset.manualFormat) $('replay-format').value = reel ? 'portrait' : 'view';
     $('replay-cinema').hidden = !reel;
     $('replay-tv').hidden = !reel || settings.motion;
-    if (reel) tools(false);
+    const drop = mode === 'drop' && run.dropClip;
+    controls.classList.toggle('drop', !!drop);
+    if (reel || drop) tools(false);
     const chain = mode==='chain' && run.demolition;
+    const segment = drop || chain;
+    playback.dropSide = drop && !settings.motion ? planDropShot(run) : null;
     const fracture = mode === 'fracture' ? run.fracture : null;
     const highlight = mode === 'highlight', best = mode === 'trick' ? run.bestTrick : null;
     const bail = mode === 'bail' ? run.bail : null;
     if ((mode === 'trick' && !best) || (mode === 'bail' && bail?.release == null)) return;
     Object.assign(playback, { run, mode, bail, playing: true, shot: null,
-      low: chain ? chain.low : fracture ? Math.max(0, fracture.time - .85) : bail ? Math.max(0, bail.press - 0.75) : best ? Math.max(0, best.start - 0.25) : highlight ? Math.max(0, run.highlight - 1.5) : 0,
-      high: chain ? chain.high : fracture ? Math.min(run.end, fracture.time + 2.15) : bail ? Math.min(run.end, bail.release + 1) : best ? Math.min(run.end, best.time + 0.9) : highlight ? Math.min(run.end, run.highlight + 3.2) : run.end,
+      low: segment ? segment.low : fracture ? Math.max(0, fracture.time - .85) : bail ? Math.max(0, bail.press - 0.75) : best ? Math.max(0, best.start - 0.25) : highlight ? Math.max(0, run.highlight - 1.5) : 0,
+      high: segment ? segment.high : fracture ? Math.min(run.end, fracture.time + 2.15) : bail ? Math.min(run.end, bail.release + 1) : best ? Math.min(run.end, best.time + 0.9) : highlight ? Math.min(run.end, run.highlight + 3.2) : run.end,
       closeup: !!best && !settings.motion,
     });
     if (best) {
@@ -918,13 +1007,16 @@ const Replay = (() => {
       playback.orbit = Math.atan2(p[2] - p[chest + 2], p[0] - p[chest]) - .95;
     }
     // the best trick plays at half speed (on top of any slow motion recorded in the run)
-    if (best || chain || playback.trickSpeed) { playback.speed = best ? 0.5 : chain ? .75 : playback.userSpeed ?? 1; $('replay-speed').value = String(playback.speed); }
-    playback.trickSpeed = !!(best||chain);
+    if (best || segment || playback.trickSpeed) {
+      playback.speed = best ? .5 : segment ? .75 : playback.userSpeed ?? 1;
+      $('replay-speed').value = String(playback.speed);
+    }
+    playback.trickSpeed = !!(best || segment);
     CM.shirt.color.set(run.shirt);
     CM.cap.color.set(run.cap);
     const bestLabel = !run.safety ? `${fmt(run.total)} pts` : `${run.frames.at(-1).score}% condition`;
-    $('replay-mode').textContent = chain ? 'Chain Reaction · '+chain.name : fracture ? 'Worst fracture · ' + fracture.injury.label : bail ? `Bail timing · ${bail.verdict}` : best ? `Best trick · ${best.name} · ${fmt(best.pts)} pts` : mode === 'best' ? `Session best · ${bestLabel}` : highlight ? 'Biggest hit' : 'Last run';
-    $('replay-title').textContent = reel ? 'CRASH DIRECTOR' : 'INSTANT REPLAY';
+    $('replay-mode').textContent = drop ? drop.title + ' · ' + drop.detail : chain ? 'Chain Reaction · '+chain.name : fracture ? 'Worst fracture · ' + fracture.injury.label : bail ? `Bail timing · ${bail.verdict}` : best ? `Best trick · ${best.name} · ${fmt(best.pts)} pts` : mode === 'best' ? `Session best · ${bestLabel}` : highlight ? 'Biggest hit' : 'Last run';
+    $('replay-title').textContent = reel ? 'CRASH DIRECTOR' : drop ? 'IMPACT CAM' : 'INSTANT REPLAY';
     $('replay-reel').setAttribute('aria-pressed', String(reel));
     $('replay-trick').setAttribute('aria-pressed', String(!!best));
     $('replay-trick').hidden = !run.bestTrick;
@@ -1021,6 +1113,12 @@ const Replay = (() => {
       }
     }
     if (bail) caption = time < bail.press ? 'Approaching' : time < bail.release ? 'Bail pressed' : 'Rider released';
+    else if (playback.mode==='drop') {
+      const cut = run.dropClip;
+      if (time >= cut.bounce) caption = cut.title === 'Aftershock' ? 'Aftershock!' : 'Rebound';
+      else if (time >= cut.impact) caption = cut.detail;
+      else if (time >= cut.start) caption = 'Crashdown';
+    }
     else if (playback.mode==='chain'&&!xray){
       const event=run.demolition.cues.filter(c=>c.time<=time).at(-1);
       if(event)caption=event.name+' ×'+event.mult+' · +'+fmt(event.points);
@@ -1439,6 +1537,7 @@ const Replay = (() => {
     get riderAttached() { return playback ? playback.attached !== false : G.riderAttached; },
     get playing() { return Boolean(playback?.playing); },
     reportButtons: () => latest ? '<button class="btn ff-replay-launch" id="replaybtn" type="button">Watch replay</button>'
+      + (latest.dropClip ? `<button class="btn ff-replay-launch" id="dropbtn" type="button">Replay ${latest.dropClip.title} <span>${latest.dropClip.detail}</span></button>` : '')
       + (latest.demolition ? `<button class="btn ff-replay-launch" id="chainbtn" type="button">Replay chain <span>${latest.demolition.name} · ${latest.demolition.cues.length} linked</span></button>` : '')
       + (latest.fracture ? `<button class="btn ff-replay-launch" id="fracturebtn" type="button">Replay worst fracture <span>${latest.fracture.injury.label}</span></button>` : '')
       + (latest.bestTrick ? '<button class="btn ff-replay-launch" id="trickbtn" type="button">Best trick</button>' : '') : '',
@@ -1447,6 +1546,7 @@ const Replay = (() => {
     bindReport() {
       const button = $('replaybtn'); if (button) button.onclick = () => open('full', button);
       const bail = $('bailreplay'); if (bail) bail.onclick = () => open('bail', bail);
+      const drop = $('dropbtn'); if (drop) drop.onclick = () => open('drop', drop);
       const chain=$('chainbtn');if(chain)chain.onclick=()=>open('chain',chain);
       const fracture = $('fracturebtn'); if (fracture) fracture.onclick = () => open('fracture', fracture);
       const t = $('trickbtn'); if (t) t.onclick = () => open('trick', t);

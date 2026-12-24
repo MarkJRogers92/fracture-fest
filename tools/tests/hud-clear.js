@@ -1,5 +1,5 @@
 // The HUD must not hide the crash it describes. On every airborne frame of a Crash Arcade
-// flight, if the rider or the landing marker is behind the air card or the security-camera
+// flight, if the rider or either landing marker is behind the air card or the security-camera
 // inset, that panel has stepped aside. It steps aside only for them: the card never fades
 // while nothing has come near it. In a short landscape phone view the air card sits beside
 // the action, clear of the Settings button and the arrows.
@@ -57,6 +57,8 @@ const NEAR = 36, LATELY = 0.55;
           const under = (el, p, m = 0) => { const b = el.getBoundingClientRect(); return p && b.width > 0 && p.x >= b.left - m && p.x <= b.right + m && p.y >= b.top - m && p.y <= b.bottom + m; };
           const panel = document.getElementById('air-panel'), feed = document.getElementById('cctv');
           let insetProbed = false;
+          const target = FF.scene.getObjectByName('Crashdown target');
+          let drops = 0;
           let overflow = false, avoid, frames = 0, card = 0, inset = 0, cardCovers = 0, feedCovers = 0, place = null, marked = 0, faded = 0, needless = 0, near = -Infinity;
           for (let i = 0; i < 240 && FF.G.state === 'ragdoll'; i++) {
             FF.advance(1 / 30, 30, false);
@@ -66,6 +68,7 @@ const NEAR = 36, LATELY = 0.55;
             const points = [screen(FF.RV.pelvis.g.position), screen(FF.RV.head.g.position)];
             const spot = FF.Aerial.landing();
             if (spot) { marked++; points.push(screen({x: spot[0], y: spot[1], z: spot[2]})); }
+            if (target.visible) { drops++; points.push(screen(target.position)); }
             if (!panel.hidden) {
               card++;
               if (!place) {
@@ -82,7 +85,7 @@ const NEAR = 36, LATELY = 0.55;
             }
             if (feed.classList.contains('on')) {
               inset++;
-              if (points.slice(0, 2).some(p => under(feed, p))) feedCovers++;
+              if (points.slice(0, 2).some(p => under(feed, p)) || (target.visible && under(feed, screen(target.position)))) feedCovers++;
               // A seeded flight may never cross the inset. Move just the rendered head
               // there once, then restore it before the next simulation tick.
               if (W === 1280 && !keys.length && !insetProbed) {
@@ -96,7 +99,7 @@ const NEAR = 36, LATELY = 0.55;
             }
           }
           for (const k of keys) FF.key(k, 'keyup');
-          const result = {frames, card, inset, cardCovers, feedCovers, marked, faded, needless, place, W, H, avoid, overflow, insetProbed};
+          const result = {frames, card, inset, cardCovers, feedCovers, marked, drops, faded, needless, place, W, H, avoid, overflow, insetProbed};
           for (let i = 0; i < 900 && FF.G.state !== 'report'; i++) FF.advance(1 / 30, 30, false);
           FF.manualFrames = false;
           document.querySelector('#report [data-action=courses], #report .courses, #coursesbtn')?.click();
@@ -106,9 +109,10 @@ const NEAR = 36, LATELY = 0.55;
         if (name === 'desktop' && input === 'none' && (!r.insetProbed || r.inset < 2)) problems.push('The security camera must appear, clear the head and return');
         if (!r.frames) problems.push(`${name} ${input}: no airborne frames`);
         if (!r.marked) problems.push(`${name} ${input}: no landing marker to check`);
+        if (!r.drops) problems.push(name + ' ' + input + ': no Crashdown target to check');
         if (r.needless) problems.push(`${name} ${input}: the air card faded with nothing behind it on ${r.needless} of ${r.faded} faded frames`);
         if (r.cardCovers) problems.push(`${name} ${input}: the air card covered the rider or the landing on ${r.cardCovers} of ${r.card} frames`);
-        if (r.feedCovers) problems.push(`${name} ${input}: the security feed covered the rider on ${r.feedCovers} of ${r.inset} frames`);
+        if (r.feedCovers) problems.push(`${name} ${input}: the security feed covered the rider or drop target on ${r.feedCovers} of ${r.inset} frames`);
         if (!r.card) problems.push(name + ' ' + input + ': no visible air card');
         if (r.overflow) problems.push(name + ' ' + input + ': flip keys overflow their card');
         if (name.startsWith('landscape') && r.place) {

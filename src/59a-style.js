@@ -25,6 +25,7 @@ const Style=(()=>{
     back:['Backflip','Hold Space + ↓ for one turn',450],
     roll:['Barrel Roll','Hold Space + either side',400],
     spin:['Flat Spin','Finish a 360° twist',450],
+    crashdown:['Crashdown','Tap Space alone in midair to slam down',450],
     rebound:['Rebound','Tap Space on impact (+ arrow to aim)',500],
   };
   const signatures={
@@ -33,6 +34,7 @@ const Style=(()=>{
     ninja:['Spin Cycle','Sidewinder → Flying Kick','side','kick'],
     firework:['Firework','Ejector → Starfish → Rebound','eject','star','rebound'],
     rewind:['Return to Sender','Frontflip → Backflip','front','back'],
+    aftershock:['Aftershock','Crashdown → Rebound','crashdown','rebound'],
     rebounder:['Second Act','Rebound → any pose','rebound','pose'],
   };
   function reset(){
@@ -103,7 +105,6 @@ const Style=(()=>{
     if(!t||G.state!=='ragdoll'||dv<3.2||G.releaseT<.09||G.simT<(t.cool??0)||t.rebounds>=(RUN.odKit?DriveKit.taps(RUN.odKit):Circuit.has('spring')?2:1)||t.window>0)return;
     t.reboundDuration=RUN.odKit ? DriveKit.windowTime(RUN.odKit) : .65;
     t.window=G.simT+t.reboundDuration;
-    if(coarsePointer.matches)$('touch-action').textContent='Bounce!';
   }
   function step(h){
     const held=!!brakeInput();
@@ -129,7 +130,6 @@ const Style=(()=>{
     if(G.state!=='ragdoll')return;
     if(!tapped&&t.window>0&&t.window<G.simT){
       t.window=-1;
-      if(coarsePointer.matches)$('touch-action').textContent='Hold to flail';
     }
     if(t.window>0&&tapped){
       t.rebounds++;t.window=-1;t.cool=G.simT+.4;
@@ -150,13 +150,13 @@ const Style=(()=>{
       const push=aimed ? 5.5*(RUN.odKit?DriveKit.roll(RUN.odKit):1) : 0;
       const up=Math.min(10,boost)*(Circuit.has('chiro')?1.3:1);
       for(const k of ORDER)RB[k].applyImpulse({x:dx*push*RB[k].mass(),y:up*RB[k].mass(),z:dz*push*RB[k].mass()},true);
+      const priorSignature = t.signature;
       Aerial.refill(RUN.odKit ? DriveKit.recharge(RUN.odKit) : .55);credit('rebound');
       if(RUN.odKit?.rules>=4)DriveKit.rebound(RUN.odKit,t.rebounds);
       SFX.rebound?.();
       const flip=RUN.odKit?.crooked&&t.rebounds===3;
       if(flip)RUN.odKit.invertUntil=G.simT+.33;
-      HUD.pop(flip?'GRAVITY REVERSED':aimed?'AIM BOUNCE!':'BOUNCE!','air control recharged');
-      if(coarsePointer.matches)$('touch-action').textContent='Hold to flail';
+      if(flip || priorSignature === t.signature) HUD.pop(flip?'GRAVITY REVERSED':aimed?'AIM BOUNCE!':'BOUNCE!','air control recharged');
       return;
     }
     // A pose is separate from the brake input, so it cannot prime a load or fire a rebound.

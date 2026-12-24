@@ -51,3 +51,28 @@ test('A closeup checks edges in flight and returns to the original side when cle
   assert.equal(choose(chest, direction, 5), Infinity);
   assert.equal(G.chaseSide, false);
 });
+
+test('Drop framing lifts a low target, protects the head and releases the tilt', () => {
+  const camera = new THREE.PerspectiveCamera(54, 390/844, .01, 100);
+  const head = new THREE.Vector3(0, .8, -10);
+  const frameDrop = runInNewContext(helpers + '\nframeDrop', {
+    THREE, camera, innerHeight:844, clamp:THREE.MathUtils.clamp, damp:THREE.MathUtils.damp,
+    RB:{head:{translation:()=>head}},
+  });
+  const state = {fov:camera.fov};
+  const target = new THREE.Vector3(0, -3, -10);
+  const projectY = p => p.clone().project(camera).y;
+  const low = projectY(target);
+  frameDrop(state,target,1);
+  camera.updateMatrixWorld();
+  assert.ok(projectY(target)>low && projectY(target)>-.33);
+  assert.ok(projectY(head)<.58);
+  camera.quaternion.identity();
+  frameDrop(state,new THREE.Vector3(0,-60,-10),1);
+  camera.updateMatrixWorld();
+  assert.ok(projectY(head)<.58,'a distant target must not displace the rider');
+  camera.quaternion.identity();
+  frameDrop(state,null,1);
+  assert.equal(state.dropTilt,0);
+  assert.equal(camera.quaternion.w,1);
+});

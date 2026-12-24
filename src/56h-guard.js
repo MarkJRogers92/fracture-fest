@@ -136,7 +136,7 @@ const Guard = (() => {
     if (!active) feedRect = null;
     const r = active ? (feedRect ??= frame.getBoundingClientRect()) : null;
     const aside = (narrow.matches && !airPanel.hidden) || G.xray > 0.05 ||
-      (active && G.state === 'ragdoll' && Dodge.over(frame, r));
+      (active && G.state === 'ragdoll' && Dodge.over(frame, r, null, Crashdown.aimPoint));
     const on = active && !aside;
     frame.classList.toggle('on', on);
     // stepping aside for the air card is instant: a fade would leave the feed's labels showing through the card

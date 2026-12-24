@@ -367,9 +367,34 @@ function crashCutWeight(seconds) {
   return THREE.MathUtils.smoothstep(seconds, 0, .24);
 }
 
+// Tilt within the current clear shot to keep the orange spot above the
+// controls. Cap that tilt at the rider's head. Damp it over moving props.
+const dropView = new THREE.Quaternion(), dropLocal = new THREE.Vector3();
+function frameDrop(C, spot, dt) {
+  let tilt = 0;
+  if (spot) {
+    dropView.copy(camera.quaternion).invert();
+    const angle = p => {
+      dropLocal.copy(p).sub(camera.position).applyQuaternion(dropView);
+      return Math.atan2(dropLocal.y, -dropLocal.z);
+    };
+    const portrait = camera.aspect < .85;
+    const bottom = portrait ? clamp(1-250/innerHeight, .55, .66) : .73;
+    const half = Math.tan(C.fov * Math.PI / 360);
+    const aim = angle(spot) - Math.atan((1-2*bottom)*half);
+    const head = angle(RB.head.translation()) - Math.atan(.57*half);
+    tilt = clamp(Math.max(head, aim), -.33, 0);
+  }
+  C.dropTilt = damp(C.dropTilt || 0, tilt, 13, dt);
+  if (Math.abs(C.dropTilt) > .0001) camera.rotateX(C.dropTilt);
+  else C.dropTilt = 0;
+}
+
 function updateCamera(dt) {
   if (Scout.active) { Scout.view(dt); return; }
   const C = G.cam; let target = _v2, yaw, pitch, dist, fov = 50;
+  const wave = Crashdown.showingWave();
+  const drop = G.state === 'ragdoll' && !settings.motion ? Crashdown.aimPoint : null;
   const follow = G.state==='ragdoll' && !settings.motion && !C.manualView && !(G.cut?.t>0) && G.focusT<=0 && !isSafety();
   const wall = follow && Aerial.airborne() ? 1-THREE.MathUtils.smoothstep(RiderMotion.interceptTime,.035,.3) : 0;
   C.interceptMix = follow ? damp(C.interceptMix||0,wall,wall?16:10,dt) : 0;
@@ -450,7 +475,17 @@ function updateCamera(dt) {
     if (!settings.motion && G.state === 'ragdoll' && G.slowT <= 0 && G.timeScale < 0.95) { const k = (1 - G.timeScale) / 0.7; dist *= 1 - 0.2 * k; fov = 50 - 7 * k; }
     // in flight, frame the predicted landing too: the target leans toward it and the camera rises a little, so
     // the marker sits in the middle of the screen instead of under the HUD. Reduce motion uses a fixed lift instead.
-    if (G.state === 'ragdoll' && Aerial.airborne()) {
+    if (drop && RUN.crashdown) {
+      // Hold the takeoff side through the dive. Looking along the new, nearly
+      // vertical velocity would swing the camera just as the target is hit.
+      const portrait = camera.aspect < .85;
+      yaw = C.yaw;
+      pitch = portrait ? .81 : .63;
+      fov = 52;
+      const h = Math.max(0, target.y-drop.y);
+      dist = Math.max(portrait ? 8.5 : 7.1, h*1.45+3);
+      target.lerp(drop,.6);
+    } else if (G.state === 'ragdoll' && Aerial.airborne()) {
       const spot = Aerial.landing(), portrait = camera.aspect < 0.85;
       if (spot && !settings.motion) {
         _v.set(spot[0], spot[1], spot[2]);
@@ -469,14 +504,34 @@ function updateCamera(dt) {
         }
         yaw = C.yaw + Math.atan2(Math.sin(yaw - C.yaw), Math.cos(yaw - C.yaw));
         dist = clamp(Math.max(dist, gap * (portrait ? 1.05 : 0.85) + 2.5), dist, 19);
+        if (drop) {
+          // Fit both routes. A tall screen needs clear space above the touch
+          // arrows, particularly when the rider is high over a stairwell.
+          const rise = Math.max(0, RB.chest.translation().y - drop.y);
+          dist = Math.max(dist, Math.min(22, rise * (portrait ? 1.82 : 1.55) + 4));
+          // Looking straight down a long arc puts the far marker behind
+          // the score. Use a shallower angle while there's still a long
+          // distance to travel, then rise gently as the two spots meet.
+          pitch = portrait ? .38 + .27 * (1-THREE.MathUtils.smoothstep(flat,6,21)) : Math.max(pitch,.5);
+          fov = Math.max(fov, portrait ? 58 : 49);
+          target.lerp(drop,portrait ? .46 : .24);
+        }
       } else if (settings.motion) { pitch += 0.1; dist += 0.8;
         if(activeCourse.trip){yaw=G.aimYaw+Math.PI-(portrait?0:.53);pitch=.48;}
+        if (Crashdown.aimPoint) {
+          // Reduced motion uses a single wider angle for the whole flight.
+          yaw = G.aimYaw + Math.PI - (portrait ? 0 : .94);
+          pitch = portrait ? .55 : .5;
+          dist = 17;
+          fov = 55;
+          target.y = lerp(target.y, Crashdown.aimPoint.y, .48);
+        }
       }
     }
     // Slide down to a low shoulder as a hard landing approaches. Use the
     // existing terrain prediction even when the drawn landing guide is off.
     // No extra casts, hard cuts or changes to turn input or simulation time.
-    if (G.state === 'ragdoll' && !isSafety() && !settings.motion && G.focusT <= 0 && Aerial.airborne()) {
+    if (G.state === 'ragdoll' && !isSafety() && !settings.motion && G.focusT <= 0 && Aerial.airborne() && !(drop && RUN.crashdown)) {
       const push = ReplayAngles.approach(Aerial.landIn(), v.y, Mutators.gravity());
       const room = push * (camera.aspect < .85 ? .5 : 1) * clamp(1 - (G.frameFix || 0) * 3, 0, 1);
       pitch -= .135 * room;
@@ -490,7 +545,7 @@ function updateCamera(dt) {
     // A shop window, gate or stack can interrupt the forecast landing.
     // Frame the near collision first, then follow a fast skid without
     // swinging the camera around every time the ragdoll changes direction.
-    if (follow && C.interceptMix>.001) {
+    if (follow && C.interceptMix>.001 && !(drop && RUN.crashdown)) {
       const mix=C.interceptMix;
       target.lerp(RiderMotion.intercept,mix*.57);
       dist=lerp(dist,Math.min(dist,camera.aspect<.85?7.4:6.3),mix*.65);
@@ -521,7 +576,7 @@ function updateCamera(dt) {
     const o = activeCourse.camera?.(target);
     if (o) { pitch = o.pitch; dist = o.dist; if (o.yaw != null && G.state === 'ragdoll') yaw = o.yaw; }
   }
-  if (!manual && !settings.motion && G.focusT > 0 && G.focus) {
+  if (!manual && !settings.motion && !wave && G.focusT > 0 && G.focus) {
     // the punch-in only happens if the camera's line to the hit is clear (not through the cart or a wall)
     const t = RB[G.focus].translation();
     // Previously a clear close-up could fly behind a door or prop while
@@ -535,7 +590,7 @@ function updateCamera(dt) {
     if (G.focusClear) { target.lerp(_v.set(t.x, t.y, t.z), 0.7); dist *= camera.aspect < 0.85 ? 0.78 : 0.5; fov = camera.aspect < 0.85 ? 46 : 40; }
   } else G.focusClear = null;
   if (settings.motion) G.cut = null;
-  const cut = G.cut && G.cut.t > 0 && G.state !== 'title' ? G.cut : null;
+  const cut = !wave && G.cut && G.cut.t > 0 && G.state !== 'title' ? G.cut : null;
   if (cut) {
     cut.t -= dt;
     const weight = crashCutWeight(cut.t);
@@ -556,7 +611,7 @@ function updateCamera(dt) {
   // the spectator the long way around the rider.
   if (!manual && !C.snap && !cut?.fresh) yaw = C.yaw + Math.atan2(Math.sin(yaw - C.yaw), Math.cos(yaw - C.yaw));
   // the chase camera trails a falling rider a little, so big tumbles have weight
-  const k = manual ? 16 : cut ? 12 : G.state === 'title' ? 1.5 : G.state === 'ragdoll' ? 3.4 + (follow ? 2*C.interceptMix + (Aerial.airborne()?0:1.1) : 0) : 5;
+  const k = manual ? 16 : cut ? 12 : drop && RUN.crashdown ? 7 : G.state === 'title' ? 1.5 : G.state === 'ragdoll' ? 3.4 + (follow ? 2*C.interceptMix + (Aerial.airborne()?0:1.1) : 0) : 5;
   // Cut to a newly loaded course instead of flying through its architecture.
   if (C.snap || (G.state === 'title' && settings.motion)) {
     C.snap = false;
@@ -571,7 +626,7 @@ function updateCamera(dt) {
     C.tgt.copy(target); C.yaw = yaw; C.pitch = pitch; C.dist = dist; C.fov = fov;
   }
   C.tgt.x = damp(C.tgt.x, target.x, k, dt); C.tgt.y = damp(C.tgt.y, target.y, k, dt); C.tgt.z = damp(C.tgt.z, target.z, k, dt);
-  const hold = manual ? 7 : cut ? 9 : 1;
+  const hold = manual ? 7 : cut ? 9 : drop && RUN.crashdown ? 1.7 : 1;
   C.yaw = damp(C.yaw, yaw, 2.5 * hold, dt); C.pitch = damp(C.pitch, pitch, 3 * hold, dt); C.dist = damp(C.dist, dist, (G.focusT > 0 ? 6 : 2.5) * hold, dt); C.fov = damp(C.fov, fov, G.fovKick > 0.5 ? 18 : 5, dt);
   const cp = Math.cos(C.pitch);
   camera.position.set(C.tgt.x + Math.sin(C.yaw) * cp * C.dist, C.tgt.y + Math.sin(C.pitch) * C.dist, C.tgt.z + Math.cos(C.yaw) * cp * C.dist);
@@ -628,6 +683,8 @@ function updateCamera(dt) {
   // The bowling backstop is solid. Don't put the eye behind its front panel.
   limitBackWall(camera.position);
   camera.lookAt(chaseLook);
+  if (manual || cut || settings.motion || G.state !== 'ragdoll') C.dropTilt = 0;
+  else if (drop || C.dropTilt) frameDrop(C, drop, dt);
   if (Math.abs(camera.fov - C.fov) > 0.01) { camera.fov = C.fov; camera.updateProjectionMatrix(); }
   // HUD projections also need the new orientation on the first frame of a camera cut.
   camera.updateMatrixWorld();

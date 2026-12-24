@@ -56,12 +56,13 @@ const HUD = {
     if (this.readout) setHudText(this.readout, Math.round(value * 100) + '%');
     this.chargeMarker.style.left = `calc(${percent} - 2px)`;
   },
-  pop(big, small) {
+  pop(big, small, bail = false) {
     const p = $('pop');
     p.onanimationend = e => { if (e.target === p) p.classList.remove('show'); };
     p.innerHTML = big + (small ? `<small>${small}</small>` : '');
+    p.classList.toggle('bail-badge', bail);
     p.classList.remove('show', 'low'); void p.offsetWidth; p.classList.add('show');
-    G.popPlace = 1;   // placed a frame later, once the impact camera has cut in (updateFX)
+    G.popPlace = bail ? 0 : 1;   // placed a frame later, once the impact camera has cut in (updateFX)
   },
 };
 
@@ -107,6 +108,7 @@ function simpleArcade() {
   return false;
 }
 function rememberFlightDirection() {
+  Crashdown.observe();
   if (flightInput.held) flightInput.remember(steerInput(), foreAftInput());
 }
 const BRACE_LIMIT = 1.85;
@@ -452,17 +454,17 @@ function showRollHint() {
 function airHint(action) {
   const flail = safetyKey('Space','A','Flail'), pose = safetyKey('Shift','LT','Pose');
   if (action === 'spent') return '';
-  if (action === 'flail' || action === 'both') {
-    return `<span class="air-sub">${G.padSeen ? 'Left stick flips or rolls' : 'Arrows flip or roll'} · Tap ${flail} on impact to bounce</span>`;
+  if (RUN.style) {
+    // The flight card already lists the controls. Only add the transition
+    // that matters when the player is holding a button.
+    if (action === 'both') return `<span class="air-sub">Release ${flail} to pose</span>`;
+    if (action === 'flail') return `<span class="air-sub">Release ${flail}, then hold ${pose} to pose</span>`;
+    if (action === 'pose') return `<span class="air-sub">Release ${pose} before impact · Tap ${safetyKey('Space','A','Bounce')} to bounce</span>`;
+    return '';
   }
-  if (action === 'pose') return `<span class="air-sub">Holding ${pose} pose · Tap ${flail} on impact to bounce</span>`;
-  const tricks = RUN.style ? [
-    `Hold ${flail} + arrow to flip · ${pose} to pose`,
-    `Tap ${flail} on impact to bounce (+ arrow to aim)`,
-  ] : [];
+  if (Career.active) return '';
   const steer = G.padSeen ? 'Use the left stick to steer your landing' : 'Arrows alone steer your landing';
-  const tip = coarsePointer.matches && !G.padSeen ? tricks[0] : tricks.join('<br>');
-  return `<span class="air-sub">${tip || steer}</span>`;
+  return `<span class="air-sub">${steer}</span>`;
 }
 function updateBailCue() {
   G.bailFocusActive = false;
@@ -547,6 +549,7 @@ function resetVisuals() {
   setXray(false);
   Feedback.reset();
   Aerial.reset();
+  Crashdown.reset();
   Tricks.reset();
   for (const k of ORDER) {
     const R = RV[k];
@@ -635,13 +638,22 @@ function startRun(rehearsal = false) {
   else if (isSafety()) updateSafetyAim();
   else updateArcadeAim();
 }
+function chargePrompt() {
+  if (G.charging) return 'Release to launch';
+  if (coarsePointer.matches && !G.padSeen) return 'Hold to charge · Release to launch';
+  return 'Hold '+safetyKey('Space','A','Charge')+' to charge';
+}
 function updateArcadeAim() {
   const objective = pinnedGoal && !Tutorial.active && !Circuit.active && !Career.active && !Daily.active
     ? '<strong>'+pinnedGoal.name+'</strong> · '+pinnedGoal.detail : '';
   const title = LaneParty.active ? LaneParty.hint() : Circuit.active ? '<span class="tour-objective">'+Circuit.goalText()+'</span>' : 'Aim the '+Vehicles.current.noun;
-  const prompt = simpleArcade() ? '<span id="charge-prompt">Hold '+safetyKey('Space','A','Charge')+' to charge</span>' : title+' · Release to launch';
+  const prompt = LaneParty.active || Circuit.active ? title+' · Release to launch' :
+    '<span id="charge-prompt">'+chargePrompt()+'</span>';
+  const aim = Crashdown.eligible()
+    ? safetyKey('← →','Left stick','‹ ›') + ' aim · Bail on orange · Tap ' + safetyKey('Space','A','Slam') + ' in the air to drop'
+    : G.padSeen ? 'Hold A to charge · Left stick to aim · Right stick to look · R3 to center' : Bindings.text('The meter swings while you hold &nbsp; · &nbsp; ← / → aim &nbsp; · &nbsp; Space or A');
   const guide = simpleArcade() ? (LaneParty.active || Circuit.active ? title : activeCourse.aimTip || 'Try 75% power · Release to roll') : '';
-  HUD.hint(`${prompt}<div class="power-track"><div id="meter" aria-hidden="true"><i></i><b></b></div><span class="power-value" aria-hidden="true">0%</span></div><small class="key-hint">${(RUN.demolition ? 'Try 35% · Hit the striped beam or post to release the ball' : '') || objective || Wreck.tip() || guide || (activeCourse.trip ? activeCourse.tip+' · Try 75% and bail on orange' : activeCourse.aimTip || (activeCourse.id === 'barn' ? 'Try 75% power · Aim down the aisle · Bail on orange' : activeCourse.id === 'bowling' ? 'Hold ' + safetyKey('Space','A','Charge') + ' · Try 90% power · Aim just off center' : G.padSeen ? 'Hold A to charge · Left stick to aim · Right stick to look · R3 to center' : Bindings.text('The meter swings while you hold &nbsp; · &nbsp; ← / → aim &nbsp; · &nbsp; Space or A')))}</small>`);
+  HUD.hint(`${prompt}<div class="power-track"><div id="meter" aria-hidden="true"><i></i><b></b></div><span class="power-value" aria-hidden="true">0%</span></div><small class="key-hint">${(RUN.demolition ? 'Try 35% · Hit the striped beam or post to release the ball' : '') || objective || Wreck.tip() || guide || (activeCourse.trip ? activeCourse.tip+' · Try 75% and bail on orange' : activeCourse.aimTip || (activeCourse.id === 'barn' ? 'Try 75% power · Aim down the aisle · Bail on orange' : activeCourse.id === 'bowling' ? 'Hold ' + safetyKey('Space','A','Charge') + ' · Try 90% power · Aim just off center' : aim))}</small>`);
 }
 
 function launch() {
@@ -696,8 +708,9 @@ function releaseRider(bail, cause = bail ? 'bail' : 'unknown') {
   const edgeSqueeze = edgeThrow && edgeSpeed > EDGE_PIVOT ? (EDGE_PIVOT + (edgeSpeed - EDGE_PIVOT) * EDGE_EASE) / edgeSpeed : 1;
   if (huck) {
     RUN.huck = true; AU.whoosh();
-    const c = RB.chest.translation(); spawnText(V3(c.x, c.y + 0.6, c.z), 'HUCK IT!', 'perfect bail', '#7cf0ff', true);
-    HUD.pop(RUN.sideBail ? 'SIDE HUCK' : 'PERFECT BAIL', RUN.sideBail ? 'kicked sideways off the lip' : 'launched off the lip');
+    // Keep the landing lane clear. One compact confirmation lives under
+    // the score instead of a second floating label over the aiming spot.
+    HUD.pop(RUN.sideBail ? 'SIDE HUCK' : 'PERFECT BAIL', '', true);
   }
   // the lift a perfect bail and a plain one add; the car wash kicker already throws the cart upward at its lip, so both add less
   const lift = Vehicles.current.huckLiftScale ?? 1;
@@ -752,6 +765,7 @@ function releaseRider(bail, cause = bail ? 'bail' : 'unknown') {
   // the press that bails (or one already held when the rider flies off) carries straight into the flip/flail hold
   if (G.actionHeld && !isSafety()) G.wantsFlail = true;
   Aerial.begin(G.aimYaw);
+  Crashdown.begin(bail);
   if (bail) Freestyle.bail(huck,sideBail);
   if (bail && RUN.odKit) DriveKit.bail(RUN.odKit,huck);
   // In Safety a throw starts a forward tumble, more of a turn for a harder launch: tip back (↓) to get your feet under you
@@ -969,7 +983,7 @@ function handleForce(e) {
     if (!cur || dv > cur.dv) {
       // Rapier lends the event only for this callback. Keep the surface
       // direction for a glancing landing, even when there is no rebound.
-      const contact = { dv, surf: surfByHandle.get(other) || SURF.ground };
+      const contact = { dv, other, surf: surfByHandle.get(other) || SURF.ground };
       if (dv >= 2) {
         const into = p1 ? 1 : -1;
         contact.into = V3(n.x*into, n.y*into, n.z*into);
@@ -1211,6 +1225,7 @@ function physicsStep(simDt) {
     Cascade.step();
     if(RUN.reaction)Wreck.step();
     Tricks.step(h);
+    if (pending.size) Crashdown.contact(pending);
     if (G.riderAttached) {
       poseRiderInCart(G.state === 'rolling' ? Math.sin(G.simT * 40) * 0.004 : 0, G.braced ? BRACE_POSE : SEAT_POSE);
       if (G.state === 'rolling') stepQueuedBail();
@@ -1593,7 +1608,7 @@ function showReport() {
   const headlineScore = courseFirst ? baseTotal : total;
   // The score, next action and one piece of coaching stay on the first sheet.
   // The original point sources remain separate to avoid double-counting bonuses.
-  const resultLines = ChainReaction.report()+Wreck.ledger()+Parks.report() + Roadshow.report()
+  const resultLines = Crashdown.report() + ChainReaction.report()+Wreck.ledger()+Parks.report() + Roadshow.report()
     + [RUN.rideMove, RUN.gimmick].filter(Boolean).map(m => `<p class="lane-score"><b>${m.title}</b> · +${fmt(m.pts)} pts</p>`).join('')
     + (RUN.smashChain?.points ? `<p class="lane-score"><b>Domino · ${RUN.smashChain.best} breaks linked</b> · +${fmt(RUN.smashChain.points)} pts</p>` : '')
     + (RUN.pinCount != null ? `<p class="lane-score"><b>${RUN.strike ? 'STRIKE! · ' : ''}${RUN.pinCount}/10 pins</b> · +${fmt(RUN.pinBonus)} pts</p>` : '')
@@ -1655,8 +1670,13 @@ function showReport() {
   const paper = $('report').querySelector('.paper');
   const links = paper.querySelector('.case-links');
   if ($('trickbtn')) links.prepend($('trickbtn'));
-  if ($('chainbtn')) paper.querySelector('.report-actions').after($('chainbtn'));
-  if ($('fracturebtn')) paper.querySelector('.report-actions').after($('fracturebtn'));
+  const highlights = [$('dropbtn'), $('fracturebtn'), $('chainbtn')].filter(Boolean);
+  if (highlights.length) {
+    const row = document.createElement('div');
+    row.className = 'case-highlights';
+    row.append(...highlights);
+    paper.querySelector('.report-actions').after(row);
+  }
   const lesson = paper.querySelector('.school-result');
   if (lesson) paper.querySelector('.case-main').after(lesson);
   const breakdown = $('case-score');
@@ -1918,6 +1938,7 @@ for (const name of ['arcade-controls', 'quality', 'tod', 'rider-style', 'volume'
 function cancelInput() {
   flightInput.reset();
   Aftertouch.cancel();
+  Crashdown.cancel();
   if (RUN?.style) RUN.style.reboundTap = null;
   G.keys = {}; G.charging = false; G.wantsBrace = false; G.wantsFlail = false; G.actionHeld = false; G.braced = false; G.charge = G.state === 'aim' ? 0 : G.charge;
   padSteer = 0; padForward = 0; padBrake = false; padOwnsCharge = false; drag = null;
@@ -1939,7 +1960,7 @@ function showPausePane(name) {
     $('pause-help').classList.toggle('safe-help', isSafety());
     $('pause-help').classList.toggle('simple-help', simpleArcade());
     $('pause-help').classList.toggle('style-help', !!RUN?.style);
-    $('help-roll').hidden = !RUN?.aftertouch;
+    $('help-crashdown').hidden = G.state !== 'title' && !Crashdown.eligible();
     if (isSafety()) {
       const stage = Safety.stage(activeCourse.id);
       const approach = flightStage() ? 'Aim at the ✚ beacon.' : stage.aim + '.';
@@ -2399,13 +2420,13 @@ function actionDown() {
   else if (isSafety() && (G.state === 'rolling' || G.state === 'ragdoll')) G.wantsBrace = true;
   else if (G.state === 'rolling') bailPress();
   else if (G.state === 'ragdoll') {
-    if (RUN?.style?.window > 0 && RUN.style.window >= G.simT) Rebound.press();
-    G.wantsFlail = true;
+    G.wantsFlail = Rebound.press() || !Crashdown.press();
   }
   else if (G.state === 'settle' && G.endT > 0.35) G.reportPending = true;
   else if (G.state === 'report') retryFromReport();
 }
 function actionUp() {
+  if (G.actionHeld) Crashdown.release();
   if (G.actionHeld && flightInput.held && (G.state === 'ragdoll' || (G.state === 'rolling' && G.bailQueued))) {
     flightInput.release(steerInput(), foreAftInput());
   }
@@ -2417,6 +2438,7 @@ function actionUp() {
 function leavePadHints() {
   if (!G.padSeen) return;
   G.padSeen = false;
+  if (G.state === 'aim' && !isSafety() && !Dispatch.active) updateArcadeAim();
   updateTouchControls();
   updateControlTip();
 }
@@ -2493,7 +2515,7 @@ for (const button of document.querySelectorAll('[data-drive]')) {
     if (code === 'Space') {
       if (launchIfCharging) { actionUp(); if (simpleArcade() && G.state==='ragdoll') updateTouchControls(); }
       else {
-        flightInput.reset();
+        flightInput.reset(); Crashdown.cancel();
         G.charging = false; G.actionHeld = false; G.wantsBrace = G.wantsFlail = false;
         if (G.state === 'aim') G.charge = 0;
         if (G.state==='ragdoll' && simpleArcade()) updateTouchControls();
@@ -2519,15 +2541,15 @@ function updateTouchControls() {
   $('touch-controls').classList.toggle('downhill', downhill);
   $('touch-brake').hidden = !(G.state==='rolling'&&isSafety() || falling&&(Circuit.care||style));
   $('touch-brake').textContent=falling ? Circuit.care?'Recover':'Pose' : 'Brake';
-  const bounceOpen = falling && RUN?.style?.window > 0 && RUN.style.window >= G.simT;
-  $('touch-action').textContent = G.state === 'aim' ? (isSafety() ? 'Push' : 'Hold to charge') : isSafety() ? (G.state === 'rolling' && flightStage() ? Circuit.care?'Send cart':'Brace in the air' : downhill ? 'Brace' : 'Hold to brace') : G.state === 'rolling' ? 'Bail' : bounceOpen ? 'Bounce!' : 'Hold to flail';
+  const bounceOpen = Rebound.available();
+  $('touch-action').textContent = G.state === 'aim' ? (isSafety() ? 'Push' : 'Hold to charge') : isSafety() ? (G.state === 'rolling' && flightStage() ? Circuit.care?'Send cart':'Brace in the air' : downhill ? 'Brace' : 'Hold to brace') : G.state === 'rolling' ? 'Bail' : bounceOpen ? 'Bounce!' : $('touch-action').classList.contains('slam-ready') ? 'Slam' : 'Hold to flail';
   if (isSafety()) {
     if (Dispatch.active) Dispatch.touch();
     $('title-controls').innerHTML = `Hold <kbd>${pushKey()}</kbd> and release to start rolling. Your rider stays seated until a drop or impact throws them out.`;
     return;
   }
   const charge = safetyKey('Space','A','Charge'), bail = safetyKey('Space','A','Bail');
-  $('title-controls').innerHTML = `Hold <kbd>${charge}</kbd> to launch · Tap <kbd>${bail}</kbd> on orange to bail · Tap <kbd>${bail}</kbd> on impact to bounce.`;
+  $('title-controls').innerHTML = `Hold <kbd>${charge}</kbd> to launch · Tap <kbd>${bail}</kbd> on orange to bail · Tap <kbd>${safetyKey('Space','A','Bounce')}</kbd> on impact to bounce.`;
 }
 $('touch-report').onclick = () => {
   if (G.state === 'settle' && G.endT > 0.35 && !pauseDialog.open) G.reportPending = true;
@@ -2537,7 +2559,7 @@ function pollGamepad(dt) {
   const pad = Array.from(navigator.getGamepads?.() || []).find(p => p?.mapping === 'standard');
   if (!pad) {
     if (padOwnsCharge) {
-      flightInput.reset();
+      flightInput.reset(); Crashdown.cancel();
       padOwnsCharge = false; G.charging = false; G.actionHeld = false; G.wantsBrace = G.wantsFlail = false;
       if (G.state === 'aim') G.charge = 0;
     }
@@ -2553,7 +2575,9 @@ function pollGamepad(dt) {
     G.padSeen = true;
     updateTouchControls(); updateControlTip();
     // A display frame may poll the pad before the next 60 Hz simulation tick.
-    if (G.state === 'aim' && isSafety()) updateSafetyAim();
+    if (G.state === 'aim' && !Dispatch.active) {
+      if (isSafety()) updateSafetyAim(); else updateArcadeAim();
+    }
   }
   // splash: any button starts
   if (G.splash) { if (pressed.some((p, i) => p && !previousPad[i])) G.splashDismiss?.(); previousPad = pressed; return; }
@@ -2623,9 +2647,8 @@ function pollGamepad(dt) {
       padSteer = pressed[15] ? 1 : pressed[14] ? -1 : Math.abs(axis) > 0.24 ? axis : 0;
       const vertical = -(pad.axes[1] || 0);
       padForward = pressed[12] ? 1 : pressed[13] ? -1 : Math.abs(vertical) > 0.24 ? vertical : 0;
+      padBrake = (pad.buttons[6]?.value ?? 0) > 0.3;
       rememberFlightDirection();
-      const trigger = (pad.buttons[6]?.value ?? 0) > 0.3;
-      padBrake = trigger;
       if (just(0)) { padOwnsCharge = isDriving(); actionDown(); }
       if (padOwnsCharge && !pressed[0] && previousPad[0]) { padOwnsCharge = false; actionUp(); }
       if (just(3) && !Circuit.overdrive) startRun();
@@ -2872,7 +2895,7 @@ function updateFrame(dt) {
     // depend on how long somebody reads the instructions before launching.
     if (G.state === 'aim') {
       const prompt = $('charge-prompt');
-      if (prompt) setHudText(prompt, G.charging ? 'Release to launch' : 'Hold '+safetyKey('Space','A','Charge')+' to charge');
+      if (prompt) setHudText(prompt, chargePrompt());
       HUD.charge(G.charge);
       // Charge and steering are visual poses. The release always starts
       // from the ride's authored anchors, even on a very short tap.
@@ -2960,7 +2983,7 @@ function updateFrame(dt) {
     ImpactSound.update(dt, G.state, cs, ride, G.state === 'rolling' && brakeInput() ? 1 : 0, G.charge);
   }
   // x-ray + grading
-  G.xray = damp(G.xray, G.xrayT > 0 ? 1 : 0, G.xrayT > 0 ? 12 : 4, dt);
+  G.xray = damp(G.xray, G.xrayT > 0 && !Crashdown.showingWave() ? 1 : 0, G.xrayT > 0 ? 12 : 4, dt);
   setXray(G.xray > 0.35);
   $('xtag').style.opacity = G.xray > 0.35 ? 1 : 0;
   G.flash = damp(G.flash, 0, 6, dt); G.shake = damp(G.shake, 0, 5, dt); G.kickT = Math.max(0, (G.kickT || 0) - dt);

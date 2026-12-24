@@ -69,3 +69,45 @@
   #title #daily-home .daily-kicker{display:none}
   #title #daily-home .daily-shift{padding:4px 8px}
 }
+
+/* Flight controls share one card. Make the short tap a distinct action. */
+#hud:not(.safety-hud) #air-panel{background:#0e1629ee;border-color:#abc1e590;box-shadow:0 3px 0 #07102199,0 7px 22px #02081a40}
+#hud:not(.safety-hud) #air-panel:not([hidden]){display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:10px}
+#hud:not(.safety-hud) #air-meter{margin:0;width:100%}
+#hud:not(.safety-hud) :is(#air-keys,#air-call,#drop-guide){grid-column:1/-1}
+#hud:not(.safety-hud) #air-call[data-k=meh]{background:#34405a;color:#ffe398}
+#drop-guide:not([hidden]){display:flex;align-items:center;gap:7px;min-height:30px;padding:3px 9px 3px 5px;margin:5px -4px 0;border-radius:4px;color:#141727;background:linear-gradient(109deg,#ff8038,#ffd444 62%);text-shadow:none}
+#drop-guide svg{width:21px;flex:none}
+#drop-guide b{font:400 15px/1 Bungee,system-ui;transform:skew(-7deg)}
+#drop-action{margin-left:auto;font:900 13px/1.15 Inter,system-ui;text-align:right;overflow-wrap:anywhere}
+#drop-guide.diving{background:#ff5927;color:white;text-shadow:0 1px 1px #631b16}
+#touch-controls #touch-action.slam-ready{background:linear-gradient(130deg,#ff8038,#ffd444);border-color:#ffeb95;color:#141727;font:400 16px/1 Bungee,system-ui}
+#touch-controls #touch-action.slam-ready:after{content:'Hold to flail';display:block;font:800 10px/1 Inter,system-ui;margin-top:4px}
+@media(pointer:fine) and (min-width:621px){
+  #hud:not(.safety-hud):has(#hint:empty) #air-panel{bottom:20px}
+}
+@media(max-width:620px),(pointer:coarse){
+  #drop-guide:not([hidden]){min-height:25px;margin-top:4px;gap:4px}
+  #drop-guide b{font-size:13px}
+  #drop-action{font-size:12px}
+  #drop-guide svg{width:17px}
+}
+@media(pointer:coarse) and (orientation:landscape) and (max-height:520px){
+  #hud:not(.safety-hud) #air-panel:not([hidden]){column-gap:4px}
+  #drop-guide:not([hidden]){margin-inline:-3px;padding-inline:4px}
+  #drop-guide b{font-size:11px}
+  #drop-action{font-size:10px}
+  #drop-guide svg{display:none}
+  /* The flight card already calls the landing. Clear the rider's path
+     between that card and the score on short landscape screens. */
+  #hud:has(#drop-guide:not([hidden])) :is(#called-chip,.score-multipliers){visibility:hidden}
+  #hud:has(#drop-guide:not([hidden])) #feed{top:12px;max-height:calc(100dvh - 146px)}
+  #hud #pop.bail-badge.show{top:87px;font-size:12px}
+}
+@media(pointer:coarse) and (orientation:portrait){
+  #hud:not(.safety-hud):has(#hint:empty) #air-panel{bottom:123px}
+}
+#hud #pop.bail-badge.show{top:139px;max-width:90vw;background:linear-gradient(108deg,transparent 5%,#ff9a36 5%,#ffda45 91%,transparent 91% 92%,#ffcf37 92% 95%,transparent 95%);color:#15182c;padding:5px 25px 6px 20px;font:400 19px/1 Bungee,system-ui;-webkit-text-stroke:0;text-shadow:none;filter:drop-shadow(0 3px 0 #0f1628);animation-duration:1.05s}
+@media(max-width:620px),(max-height:520px){
+  #hud #pop.bail-badge.show{top:103px;font-size:14px;padding:4px 20px 4px 17px}
+}

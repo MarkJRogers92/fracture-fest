@@ -11,7 +11,7 @@ const StuntSchool=(()=>{
   const bails=['eject','dive','cannon','side'],poses=['star','reach','tuck','kick'];
   const groups=[
     ['Perfect bails',bails,'#7fe7ff'],['Air poses',poses,'#67efbe'],
-    ['Impact bounce',['rebound'],'#ffaf85'],
+    ['Impact moves',['crashdown','rebound'],'#ffaf85'],
     ['Rotations',['front','back','roll','spin'],'#c6acff'],
     ['Signatures',Object.keys(signatures),'#ffdc71'],
   ];
@@ -19,9 +19,9 @@ const StuntSchool=(()=>{
   const combo=(id,key)=>dirs[id]?(dirs[id].length>1?'← / →':dirs[id])+' + '+key:key;
   const name=id=>entries[id][0];
   const sequence=id=>signatures[id]?.slice(2)??[id];
-  const keyboard={charge:'Space',bail:'Space',flail:'Space',load:'Shift',pose:'Shift',bounce:'Space',retry:'R'};
-  const gamepad={charge:'A',bail:'A',flail:'A',load:'LT',pose:'LT',bounce:'A',retry:'Y'};
-  const touch={charge:'Charge',bail:'Bail',flail:'Flail',load:'Load',pose:'Pose',bounce:'Bounce',retry:'Restart'};
+  const keyboard={charge:'Space',bail:'Space',flail:'Space',pose:'Shift',bounce:'Space',retry:'R'};
+  const gamepad={charge:'A',bail:'A',flail:'A',pose:'LT',bounce:'A',retry:'Y'};
+  const touch={charge:'Charge',bail:'Bail',flail:'Flail',pose:'Pose',bounce:'Bounce',retry:'Restart'};
   const keys=()=>UI.padMode||G.padSeen?gamepad:coarsePointer.matches?touch:bindingsForSchool();
   function bindingsForSchool(){
     return Object.fromEntries(Object.entries(keyboard).map(([id,key])=>[id,key==='R'?Bindings.label('KeyR'):Bindings.text(key)]));
@@ -34,7 +34,9 @@ const StuntSchool=(()=>{
     list.push([perfect?name(launch):'Bail',`At the orange cue, tap ${bail}${launch==='eject'?' with no direction':''}.`]);
     for(const move of seq){
       if(bails.includes(move))continue;
-      if(move==='rebound'){
+      if(move==='crashdown'){
+        list.push(['Crashdown',`Release the direction controls. When the orange target is over loose props, tap ${k===touch?'Slam':k.flail} once to dive straight down. The shockwave knocks them away.`]);
+      }else if(move==='rebound'){
         list.push(['Impact bounce',`At the cue after a hard hit, tap ${k.bounce} (+ arrow to aim) within 0.65 s to bounce up.`]);
       }else if(poses.includes(move)||move==='pose'){
         const neutral=move==='star'||move==='pose';
@@ -64,6 +66,8 @@ const StuntSchool=(()=>{
       back:'M8 16A13 13 0 1 1 8 26 M16 13l-8 4-2-9 M24 22l-7-5',
       roll:'M26 7C11 0 4 22 8 31s14 4 17-4 M26 7v7l-8-1 M34 7q4 11-3 20',
       spin:'M28 12C-2 7-5 28 18 29s26-14 2-10 M22 13l-6 6 6 5',
+      crashdown:'M20 4v22 M10 16l10 10 10-10 M9 24l-6 7 17 5 17-5-6-7 M6 6l3 8 M34 6l-3 8',
+      aftershock:'M9 5l8 19L30 6m-9 2 9-2 2 9 M3 22l5 3-4 4 11 4m18-11-5 3 5 4-12 4',
       rebound:'M4 10l14 20L33 6 M22 8l11-2 1 11 M9 34h19',
       express:'M3 17L36 5l-9 30-9-10-5 6-1-10 24-16 M12 21l6 4',
       human:'M20 4a16 16 0 1 1-.1 0 M15 14h1 M22 12h1 M19 20h1',
@@ -80,15 +84,15 @@ const StuntSchool=(()=>{
   const points=id=>signatures[id]?'1,000':entries[id][2];
   function book(){
     const counts=progress(),all=Object.values(counts),k=keys();
-    const bounce=`Tap ${k.bounce} (+ arrow to aim) on impact.`;
+    const bounce=`Tap ${k.bounce} on impact. Add a direction to aim.`;
     const list=groups.map(([title,ids,ink])=>`<section style="--stunt-ink:${ink}">
       <h3>${title} <span>${ids.filter(id=>counts[id]).length} / ${ids.length}</span></h3>
       <div class="school-grid">${ids.map(id=>{
         const n=counts[id];
         return `<button type="button" class="stunt-entry ${n?'found':''}" data-stunt="${id}" aria-label="${name(id)}, ${rank(n)}, ${n} of 5. See controls">
           ${art(id)}<span><b>${name(id)}</b><span class="school-level" data-level="${rank(n)}">${n?rank(n)+' · '+n+'/5':'+'+points(id)+' style'}</span></span>
-          ${id==='rebound'?'<span class="school-bounce">'+bounce+'</span>':''}</button>`;
-      }).join('')}</div></section>`).join('');
+          </button>`;
+      }).join('')}</div>${ids.includes('crashdown')?`<p>Tap ${k===touch?'Slam':k.flail} alone in midair to crash down. ${bounce}</p>`:''}</section>`).join('');
     return `<div class="school-book">
       <div class="school-meter"><strong>${all.filter(Boolean).length} / ${all.length} collected</strong><b>${all.filter(n=>n===5).length} gold</b></div>
       <div class="school-track" aria-hidden="true">${all.map(n=>`<i data-level="${rank(n)}"></i>`).join('')}</div>
@@ -163,6 +167,9 @@ const StuntSchool=(()=>{
   modal.addEventListener('cancel',e=>{e.preventDefault();back()});
   modal.addEventListener('keydown',e=>{
     e.stopPropagation();
+    // A browser can make repeated native dialog cancels non-cancelable.
+    // Handle Escape once, before it can also close the whole book.
+    if(e.code==='Escape'){e.preventDefault();if(!e.repeat)back();return}
     if(!e.code.startsWith('Arrow'))return;
     e.preventDefault();
     UI.move(e.code==='ArrowRight'?1:e.code==='ArrowLeft'?-1:0,e.code==='ArrowDown'?1:e.code==='ArrowUp'?-1:0);
@@ -198,7 +205,8 @@ const StuntSchool=(()=>{
       if(!bails.includes(bail))return 'On orange · '+k.bail;
       return 'Orange · '+combo(bail,k.bail);
     }
-    if(missed(t,id)||G.state==='settle')return name(current)+' · '+(k.retry==='Restart'?'Pause to retry':k.retry+' to retry');
+    if(missed(t,id)||G.state==='settle'||(id==='crashdown'&&!Crashdown.openForDrop))return name(current)+' · '+(k.retry==='Restart'?'Pause to retry':k.retry+' to retry');
+    if(id==='crashdown')return RUN.crashdown ? 'Crashdown · incoming' : 'Tap '+(k===touch?'Slam':k.flail)+' alone in midair';
     if(id==='rebound')return 'Hit → tap '+k.bounce+' (+ arrow)';
     if(id==='spin')return 'Let go · twist 360°';
     if(id==='pose'||poses.includes(id))return 'Hold '+combo(id,k.pose);
@@ -214,6 +222,7 @@ const StuntSchool=(()=>{
     }
     else if(!id)tip='Only your first signature counts. Try this chain first.';
     else if(missed(t,id))tip='Follow the direction cue on orange, then keep the chain in order.';
+    else if(id==='crashdown')tip=`After bailing, let go of all directions and tap ${k===touch?'Slam':k.flail} while the rider is high in the air.`;
     else if(id==='rebound')tip=`Tap ${k.bounce} (+ arrow to aim) at the impact cue.`;
     else if(poses.includes(id)||id==='pose')tip=`Hold ${combo(id,k.pose)} in the air.`;
     else tip='Try more speed and bail right on orange for extra airtime.';
@@ -241,7 +250,7 @@ schoolStyle.textContent=`
 .school-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
 .school-grid > :only-child{grid-column:1 / -1}
 .school-book .stunt-entry{cursor:pointer;text-align:left;display:flex;align-items:center;gap:8px;min-width:0;background:linear-gradient(112deg,#233850,#18283e);color:#ccddf2;border:1px solid #3a4e67;padding:9px 8px;border-radius:9px;font:600 12px/1.3 Inter,system-ui}
-.school-bounce{max-width:56%;margin-left:auto;color:#ffd2b9}
+.school-grid:has([data-stunt=crashdown]){grid-template-columns:repeat(2,minmax(0,1fr))}
 .school-book .stunt-entry.found{border-color:#497277;background:#173345}
 .school-book .stunt-entry:is(:hover,:focus-visible){background:#2d4260;border-color:var(--stunt-ink)}
 .school-book .stunt-entry b{font-size:14px;line-height:1.15;margin-bottom:4px;color:#fff}

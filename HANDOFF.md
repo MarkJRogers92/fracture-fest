@@ -1,6 +1,6 @@
 # Fracture Fest · Project guide
 
-**Release branch** · [main](https://github.com/MarkJRogers92/fracture-fest/tree/main) · [Shared instructions](AGENTS.md) · [2.20.0](HANDOFF-2.20.0.md) · [Player guide](README.md) · [Play](https://markjrogers92.github.io/fracture-fest/)
+**Release branch** · [main](https://github.com/MarkJRogers92/fracture-fest/tree/main) · [Shared instructions](AGENTS.md) · [2.21.0](HANDOFF-2.21.0.md) · [Player guide](README.md) · [Play](https://markjrogers92.github.io/fracture-fest/)
 
 ### Build and check
 
@@ -13,6 +13,10 @@ npm run build
 sha256sum -c WEB-SHA256.txt
 node --test tools/tests/*.test.mjs
 npx --prefix tools/tests playwright install chromium
+node tools/tests/lean-fest.js
+node tools/tests/crashdown.js
+node tools/tests/stunt-school.js
+SCHOOL_TOUCH=1 node tools/tests/stunt-school.js
 node tools/tests/out-of-bounds.js
 node tools/tests/chain-reaction.js
 node tools/tests/simple-controls.js
@@ -42,6 +46,7 @@ For a new version, update `package.json`, both package versions in `package-lock
 
 - `src/00-head.html`, `src/roster.css`, `src/polish.css`, `src/setups.css` and `src/perfect.css` contain the interface and styles.
 - `src/10-core.js`, `src/14-warm.js` and `src/50b-sfx.js` handle assets, shader warm-up and sampled sound.
+- `src/59a3-crashdown.js` handles the dive, raycast and prop impulses. `src/59c1-crashdown-fx.js` draws the target and shockwave. `src/57-replay.js` handles Impact Cam.
 - `src/59z-retake.js` handles practice and matched starts. `src/59r15-mastery.js` tracks rider goals.
 - `src/57b-ghost.js` and `src/58d-save.js` handle ghost playback and portable saves.
 - `src/59g-dressing.js`, `src/37-mutators.js` and `src/59z-bindings.js` handle setups, rules and keyboard actions.

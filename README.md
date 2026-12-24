@@ -1,12 +1,22 @@
 # Fracture Fest
 
-[Play Fracture Fest](https://markjrogers92.github.io/fracture-fest/) · [2.20.0 build notes](HANDOFF-2.20.0.md) · [Development guide](AGENTS.md)
+[Play Fracture Fest](https://markjrogers92.github.io/fracture-fest/) · [2.21.0 build notes](HANDOFF-2.21.0.md) · [Development guide](AGENTS.md)
 
 GitHub Pages is the official home of Fracture Fest. Challenges, ghost races and setups all open here. For an offline copy from GitHub, run `npm ci` and `npm run build` in the project folder. This creates **index.html** at the root. The ready-to-host build is in **dist/**.
 
 Open **index.html** in a current desktop Chrome or Mac Safari browser. After the splash screen, press any key (or tap, or press a controller button) to start. Choose **Crash Arcade**, **Overdrive** or **Career**, or open **Party** for local multiplayer and ghost links. The built game runs offline with no installation or local server.
 
 Use the arrows to browse courses or select the course picture to filter by **All**, **Classics**, **Road Trip** or **Chain Reaction**. Your ride button opens vehicles and the collection, and **Stunt Book** sits right beside it. **Controls**, **Shop** and **Medical File** sit along the bottom bar; **Scout course** is inside Pause. Escape or the controller back button closes an open panel.
+
+## New in 2.21.0 · Crashdown
+
+**Pick your landing.** Try Freight Yard in Crash Arcade. Bail on orange and steer toward the cartons. The white ring shows where you’ll coast. The orange bolt shows where you’ll land if you dive. The broken circle marks the reach of the shockwave.
+
+1. Let go of the directions and Pose. Give **Space** a quick tap while the orange target is up to slam down. Use **A** on a controller or **Slam** on touch. You get one dive on your first flight. Hold the same button to flail as before.
+2. Tap again at the **Bounce** cue to launch back out of the wreck. Land Crashdown → Rebound as your first signature to earn **Aftershock**. Open **Stunt Book → Aftershock** for a guided run.
+3. Choose the orange **Replay Aftershock** or **Replay Crashdown** button on the ER report. Impact Cam follows the dive and swings over the flying props. Jump to **Dive**, **Slam** or **Bounce**. **More → Full run** brings back the original camera and X-rays.
+
+Crashdown works in Crash Arcade, Chain Reaction, Overdrive and Career. Career keeps its contract scoring. Daily Shift and Party keep their existing rules. Turn off **Landing guide** to hide the targets or use **Reduce motion and flashes** to cut the extra effects.
 
 ## New in 2.20.0 · Main Event
 

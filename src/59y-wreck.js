@@ -259,7 +259,6 @@ const Wreck=(()=>{
       // The second link changes the next action, with no forced movement.
       if(effect==='rebound'&&!RUN.style.rebounds){
         RUN.style.window=Math.max(RUN.style.window,G.simT+.72);
-        if(coarsePointer.matches)$('touch-brake').textContent='Bounce';
         RUN.style.reboundDuration=Math.max(RUN.style.reboundDuration||0,.72);
       }
       if(!settings.motion)spawnDust(V3(p.x,p.y,p.z),7,2.8,0x78dcfc);

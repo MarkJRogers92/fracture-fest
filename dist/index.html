@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<link rel="modulepreload" href="game.js?v=2.20.0">
+<link rel="modulepreload" href="game.js?v=2.21.0">
 <link rel="preload" href="rapier.wasm" as="fetch" crossorigin>
 <link rel="preload" href="models/rider.json" as="fetch" crossorigin>
 <link rel="preload" href="models/rider-0.jpg" as="fetch" crossorigin>
@@ -10,7 +10,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fracture Fest</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2315233a'/%3E%3Cpath fill='%23ffca32' d='M15 3h11l-9 11h8L7 30l5-12H5z'/%3E%3C/svg%3E">
-<meta name="application-version" content="2.20.0">
+<meta name="application-version" content="2.21.0">
 <meta name="claude:search" content="Fracture Fest is a 3D ragdoll physics crash game: launch a shopping cart or a hospital wheelchair down stairs, ramps, a parking garage and a car wash, bail at the edge and score points for every bruise and broken bone. It has a Crash Arcade with combos, air tricks, mutators and a daily challenge, and Safety Trials where you brake and brace to land softly. Cartoon city courses with an X-ray hit camera and an ER report card. Similar to stair-dismount and ragdoll stunt games.">
 <script>
   let reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -752,14 +752,20 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
 #bounce-coach:not([hidden]){position:absolute;z-index:5;left:50%;bottom:23px;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:9px;overflow:hidden;white-space:nowrap;background:#071b29f7;color:#75f7ff;border:2px solid;border-radius:11px;box-shadow:0 4px 14px #03102188;padding:8px 12px 12px;font:clamp(13px,3.6vw,19px)/1 Bungee,sans-serif}
 #bounce-action{color:#142339;background:#ffdc44;padding:5px 8px;border-radius:5px;font:inherit}
 #bounce-clock{position:absolute;bottom:0;left:0;width:100%;height:5px;background:currentColor;transform-origin:left}
-#touch-controls #touch-brake.bounce-lit{color:#112231;background:#ffdc44;border-color:#fff4b9;box-shadow:0 0 0 3px #0d2336,0 0 0 5px #79faff}
+#touch-controls #touch-action.bounce-lit{color:#112231;background:#ffdc44;border-color:#fff4b9;box-shadow:0 0 0 3px #0d2336,0 0 0 5px #79faff}
 #hud.bounce-open #voice-caption{bottom:max(96px,15vh)}
 @media(pointer:coarse) and (min-height:521px){
   #bounce-coach:not([hidden]){bottom:142px}
   #hud.bounce-open #voice-caption{bottom:207px}
 }
-@media(max-width:380px){#bounce-coach:not([hidden]){gap:5px;padding-inline:8px}}
+@media(max-width:440px){#bounce-coach:not([hidden]){gap:5px;padding-inline:8px;font-size:clamp(11px,3.2vw,14px)}}
+@media(max-width:355px){#bounce-coach>span{display:none}}
 @media(max-height:520px){#bounce-coach:not([hidden]){font-size:13px;bottom:16px}}
+@media(pointer:coarse) and (orientation:landscape) and (max-width:760px){
+  #bounce-coach:not([hidden]){gap:4px;max-width:calc(100vw - 350px);padding:5px 6px 10px;white-space:normal;font-size:12px}
+  #bounce-coach>span{display:none}
+  #bounce-action{text-align:center;line-height:1.15}
+}
 #style-line{margin-inline:auto;color:#ffdf70;font:14px/1.25 Bungee,system-ui;text-shadow:1px 2px 1px #041423;margin-top:4px;max-width:255px}
 #circuit .risk-links{display:grid;grid-template-columns:3fr 2fr;gap:9px;margin-top:12px}
 .risk-links button{border-radius:9px;min-height:46px;cursor:pointer;font:15px/1.1 Bungee,system-ui;color:#ffefcc;background:#243759;border:1px solid #587490}
@@ -978,7 +984,7 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
   .tv-footer{font-size:13px}
 }
 /* FF TV • Overdrive. The selection rail stays separate from the live camera. */
-#pm-restart[hidden],#help-roll[hidden],#overdrivebtn[hidden],#partybtn[hidden],#tv-venue[hidden]{display:none!important}
+#pm-restart[hidden],#help-crashdown[hidden],#overdrivebtn[hidden],#partybtn[hidden],#tv-venue[hidden]{display:none!important}
 .tv-head{display:flex;align-items:center;gap:14px;justify-content:space-between}
 .tv-brand{min-width:0}
 #title h1{transform:skewX(-9deg);transform-origin:bottom left;padding-left:.07em;text-shadow:0 .09em 0 #ef4320,0 .14em 0 #87193f,0 .21em .36em #0009}
@@ -1277,10 +1283,13 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
 #report .case-file .report-actions :is(#againbtn,#tour-next,#career-next):is([data-pad-default],:only-child),
 #report .case-file .report-actions:not(:has([data-pad-default])) #againbtn,
 #report .case-file .report-actions #double-take[data-pad-default]{background:#e64322;border-color:#ca331a;color:white;font:15px/1.1 Bungee,sans-serif;padding-inline:19px;box-shadow:0 2px 0 #9d2d19}
-#report .case-file :is(#fracturebtn,#chainbtn){grid-column:1/-1;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:3px 8px;margin-top:9px;padding:8px;min-height:39px;box-shadow:none;background:#e6eff5;color:#16466b;border:1px solid #9cb6c9;border-radius:6px;font:800 14px/1.3 Inter,sans-serif;text-shadow:none;text-transform:none;letter-spacing:0}
-#report .case-file :is(#fracturebtn,#chainbtn)::before{content:"▶";font-size:11px}
-#report .case-file :is(#fracturebtn,#chainbtn) span{font-weight:600}
-#report .case-file :is(#fracturebtn,#chainbtn):hover{background:#cfe4f2}
+.case-highlights{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));column-gap:7px}
+#report .case-file :is(#fracturebtn,#chainbtn,#dropbtn){display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:3px 8px;margin-top:9px;padding:8px;min-height:39px;box-shadow:none;background:#e6eff5;color:#16466b;border:1px solid #9cb6c9;border-radius:6px;font:800 14px/1.3 Inter,sans-serif;text-shadow:none;text-transform:none;letter-spacing:0}
+#report .case-file :is(#fracturebtn,#chainbtn,#dropbtn)::before{content:"▶";font-size:11px}
+#report .case-file :is(#fracturebtn,#chainbtn,#dropbtn) span{font-weight:600}
+#report .case-file :is(#fracturebtn,#chainbtn,#dropbtn):hover{background:#cfe4f2}
+#report .case-file #dropbtn{color:#782506;background:#ffdfac;border-color:#e39953}
+#report .case-file #dropbtn:hover{background:#ffca7c}
 #report .board:not(.case-file) :is(#fracturebtn,#chainbtn) span{display:none}
 .case-file #againbtn kbd{font:800 12px/1 Inter,sans-serif;border:1px solid #ffffff99;border-radius:3px;padding:3px;color:inherit;background:none}
 #report .case-file .report-actions button:hover,#report .case-file .report-actions #double-take:hover{filter:brightness(.91);border-color:#304c68}
@@ -1327,12 +1336,7 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
 .case-links{border-top:1px solid var(--rule);display:flex;align-items:center;flex-wrap:wrap;gap:0 20px}
 #report .case-file .case-links button{border:0;border-radius:0;cursor:pointer;background:none;padding:4px 0;min-height:42px;color:#245577;box-shadow:none;font:750 14px/1.2 Inter;transform:none}
 .case-links button:hover,.case-scan:hover span{text-decoration:underline}
-@media (pointer:coarse){#report .case-file :is(#fracturebtn,#chainbtn){grid-column:1/-1;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:3px 8px;margin-top:9px;padding:8px;min-height:39px;box-shadow:none;background:#e6eff5;color:#16466b;border:1px solid #9cb6c9;border-radius:6px;font:800 14px/1.3 Inter,sans-serif;text-shadow:none;text-transform:none;letter-spacing:0}
-#report .case-file :is(#fracturebtn,#chainbtn)::before{content:"▶";font-size:11px}
-#report .case-file :is(#fracturebtn,#chainbtn) span{font-weight:600}
-#report .case-file :is(#fracturebtn,#chainbtn):hover{background:#cfe4f2}
-#report .board:not(.case-file) :is(#fracturebtn,#chainbtn) span{display:none}
-.case-file #againbtn kbd{display:none}}
+@media (pointer:coarse){.case-file #againbtn kbd{display:none}}
 @media (max-width:780px){
   .case-main{grid-template-columns:minmax(0,1fr) 132px;column-gap:16px}
   #report .case-file .paper{padding:0 18px 6px}
@@ -1358,6 +1362,9 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
   .case-bill{margin-top:6px;display:flex;flex-flow:row wrap;justify-content:start;align-items:baseline;gap:2px 6px;border:0;padding:0;font-size:16px}
   .case-file .totals .lbl{font-size:11px;margin-bottom:1px;letter-spacing:.4px}
   .case-best{font-size:12px}
+  #report .case-file .case-highlights{grid-column:1/-1;grid-template-columns:repeat(auto-fit,minmax(min(100%,132px),1fr));gap:0 6px}
+  #report .case-file .case-highlights button::before{display:none}
+  #report .case-file .case-highlights button{font-size:12px;min-height:44px;margin-top:6px;line-height:1.2;gap:2px 5px;padding:7px 4px}
   #report .case-file .case-main .report-actions{grid-column:1/-1;margin:11px 0 0;gap:6px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
   #report .case-file .case-main .report-actions button{padding:6px 4px;min-height:42px}
   #report .case-main .report-actions #coursesbtn{border-color:#9eabb7}
@@ -1757,6 +1764,48 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
   #title #daily-home .daily-shift{padding:4px 8px}
 }
 
+/* Flight controls share one card. Make the short tap a distinct action. */
+#hud:not(.safety-hud) #air-panel{background:#0e1629ee;border-color:#abc1e590;box-shadow:0 3px 0 #07102199,0 7px 22px #02081a40}
+#hud:not(.safety-hud) #air-panel:not([hidden]){display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:10px}
+#hud:not(.safety-hud) #air-meter{margin:0;width:100%}
+#hud:not(.safety-hud) :is(#air-keys,#air-call,#drop-guide){grid-column:1/-1}
+#hud:not(.safety-hud) #air-call[data-k=meh]{background:#34405a;color:#ffe398}
+#drop-guide:not([hidden]){display:flex;align-items:center;gap:7px;min-height:30px;padding:3px 9px 3px 5px;margin:5px -4px 0;border-radius:4px;color:#141727;background:linear-gradient(109deg,#ff8038,#ffd444 62%);text-shadow:none}
+#drop-guide svg{width:21px;flex:none}
+#drop-guide b{font:400 15px/1 Bungee,system-ui;transform:skew(-7deg)}
+#drop-action{margin-left:auto;font:900 13px/1.15 Inter,system-ui;text-align:right;overflow-wrap:anywhere}
+#drop-guide.diving{background:#ff5927;color:white;text-shadow:0 1px 1px #631b16}
+#touch-controls #touch-action.slam-ready{background:linear-gradient(130deg,#ff8038,#ffd444);border-color:#ffeb95;color:#141727;font:400 16px/1 Bungee,system-ui}
+#touch-controls #touch-action.slam-ready:after{content:'Hold to flail';display:block;font:800 10px/1 Inter,system-ui;margin-top:4px}
+@media(pointer:fine) and (min-width:621px){
+  #hud:not(.safety-hud):has(#hint:empty) #air-panel{bottom:20px}
+}
+@media(max-width:620px),(pointer:coarse){
+  #drop-guide:not([hidden]){min-height:25px;margin-top:4px;gap:4px}
+  #drop-guide b{font-size:13px}
+  #drop-action{font-size:12px}
+  #drop-guide svg{width:17px}
+}
+@media(pointer:coarse) and (orientation:landscape) and (max-height:520px){
+  #hud:not(.safety-hud) #air-panel:not([hidden]){column-gap:4px}
+  #drop-guide:not([hidden]){margin-inline:-3px;padding-inline:4px}
+  #drop-guide b{font-size:11px}
+  #drop-action{font-size:10px}
+  #drop-guide svg{display:none}
+  /* The flight card already calls the landing. Clear the rider's path
+     between that card and the score on short landscape screens. */
+  #hud:has(#drop-guide:not([hidden])) :is(#called-chip,.score-multipliers){visibility:hidden}
+  #hud:has(#drop-guide:not([hidden])) #feed{top:12px;max-height:calc(100dvh - 146px)}
+  #hud #pop.bail-badge.show{top:87px;font-size:12px}
+}
+@media(pointer:coarse) and (orientation:portrait){
+  #hud:not(.safety-hud):has(#hint:empty) #air-panel{bottom:123px}
+}
+#hud #pop.bail-badge.show{top:139px;max-width:90vw;background:linear-gradient(108deg,transparent 5%,#ff9a36 5%,#ffda45 91%,transparent 91% 92%,#ffcf37 92% 95%,transparent 95%);color:#15182c;padding:5px 25px 6px 20px;font:400 19px/1 Bungee,system-ui;-webkit-text-stroke:0;text-shadow:none;filter:drop-shadow(0 3px 0 #0f1628);animation-duration:1.05s}
+@media(max-width:620px),(max-height:520px){
+  #hud #pop.bail-badge.show{top:103px;font-size:14px;padding:4px 20px 4px 17px}
+}
+
 /* Set Dressing keeps the main controls compact. The library opens only on request. */
 #dress-panel .dp-library {
   width:100%; margin-top:5px; padding:6px 8px; border:1px solid #617798; border-radius:7px;
@@ -1918,7 +1967,7 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
     <div class="brace-meter"><i></i></div><small id="brace-caption">Brace reserve</small>
     <div id="rescue-strip" hidden><svg width="15" height="16" viewBox="0 0 20 22" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M10 0 19 4V10 Q18 18 10 22 Q2 18 1 10V4Z M8.5 5V8.5H5V11.5H8.5V15H11.5V11.5H15V8.5H11.5V5Z"/></svg><span></span><b></b></div>
   </div>
-  <div id="air-panel" hidden><strong id="air-mode">Air control</strong><div id="air-meter" aria-hidden="true"><i></i></div><div id="air-keys" aria-hidden="true"></div><div id="air-call" hidden></div></div>
+  <div id="air-panel" hidden><strong id="air-mode">Air control</strong><div id="air-meter" aria-hidden="true"><i></i></div><div id="drop-guide" hidden><svg aria-hidden="true" viewBox="0 0 26 26"><path fill="currentColor" d="M2 2l11 5L24 2v6l-11 5L2 8zm0 10 11 5 11-5v6l-11 6L2 18z"/></svg><b>Crashdown</b><span id="drop-action"></span></div><div id="air-keys" aria-hidden="true"></div><div id="air-call" hidden></div></div>
   <div id="xtag">X-RAY<small id="scan-detail"></small></div>
   <div id="pop"></div>
 </div>
@@ -2305,7 +2354,7 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
         <tr><td>Flip / spin in air</td><td>Hold <kbd>Space</kbd> + arrow</td><td>Hold <kbd>A</kbd> + left stick</td></tr>
         <tr><td>Impact bounce</td><td>Tap <kbd>Space</kbd> (+ arrow to aim)</td><td>Tap <kbd>A</kbd> (+ stick)</td></tr>
         <tr><td>Pose (optional)</td><td>Hold <kbd>Shift</kbd> (+ arrow for pose)</td><td>Hold <kbd>LT</kbd> (+ stick)</td></tr>
-        <tr hidden id="help-roll"><td></td><td></td><td></td></tr>
+        <tr class="arcade-key" id="help-crashdown"><td>Crashdown · first flight</td><td>Tap <kbd>Space</kbd> alone over the target</td><td>Tap <kbd>A</kbd> with the stick centered</td></tr>
         <tr><td>Retry</td><td><kbd>R</kbd></td><td><kbd>Y</kbd></td></tr>
         <tr><td>Pause</td><td><kbd>Esc</kbd> <kbd>P</kbd></td><td><kbd>Start</kbd></td></tr>
         <tr><td>Replay camera path</td><td>E edits · drag to orbit · K pins an angle</td><td>LT edits · right stick aims · RT pins</td></tr>
@@ -2326,7 +2375,7 @@ body.scouting #title,body.scouting #settingsbtn{visibility:hidden}
 </div>
 <div id="report" class="hidden" inert></div>
 <script>window.__ffFiles = {"rapier":"rapier.wasm","models":{"meshy-rider-glb":"models/rider.json","meshy-medic-glb":"models/medic.json","meshy-patient-glb":"models/patient.json","tripo-zero-glb":"models/zero.json","tripo-punk-glb":"models/punk.json","tripo-crew-glb":"models/crew.json","tripo-gram-glb":"models/gram.json","tripo-pops-glb":"models/pops.json","tripo-disco-glb":"models/disco.json","meshy-guard-glb":"models/guard.json","meshy-attendant-glb":"models/attendant.json","meshy-crown-glb":"models/crown.json","meshy-rocket-glb":"models/rocket-pack.json","meshy-fan-a-glb":"models/fan-a.json","meshy-fan-b-glb":"models/fan-b.json","meshy-fan-c-glb":"models/fan-c.json","meshy-fan-d-glb":"models/fan-d.json","meshy-fan-e-glb":"models/fan-e.json"},"sfx":["amb_airport","amb_barn","amb_bowling","amb_carwash","amb_garage","amb_plaza","amb_ramp","amb_skate","amb_yard","bench","birds","bullet","car","cart","cast_reactions","cheer","crack1","crack2","fall","foam","glass","hit_chair","hit_gurney","hit_wagon","mall_amb","mall_chime","oof","ooh","pa_aisle","pa_cart","pa_escalator","pa_paramedic","pa_sale","ribs","rider_v1","roll_chair","roll_gurney","roll_wagon","scream","slam","splash","vo_arm","vo_back","vo_breathe","vo_chair","vo_gurney","vo_head","vo_leg","vo_meant","vo_okay","vo_ow","vo_wagon","whoosh"],"voice":["008c28eb","00b68031","00f58895","01350433","02dea0fe","03054fc5","0335fd99","03e164a5","03f57904","046d0789","056bafe5","05b169ff","05c60159","07334926","0742368f","07561346","093d2d1f","096c78d4","0a3c7a2a","0bb46bbc","0be1d468","0c657ff3","0d0d2fcc","0e666f44","111791fe","11ffdb32","130b0cce","133f9457","145fe4e5","14f0de12","15432a3b","166366be","168fe363","16f075d2","171028c1","1753645e","190ba82f","19412e58","19e2fa09","19ff484c","1aa3d587","1ab8a13c","1ba3567b","1bf9d8a8","1c2510b0","1c4412f4","1d538ec4","1faf11f3","21b60655","21ba9a54","21bb985c","229df78a","22a99931","22b988c0","22c9f0c6","23cc2e9e","24b19948","262f7fd6","265ad682","26a81cdd","2821f978","2959052c","29817f5b","29e4ad66","2c475377","2e232bd1","2e934a10","2eb972f9","2fa487fd","2fdfa009","300abd66","301147a0","312c14e0","3183ea37","32b45e9e","331b6d4d","3368bfb6","33852a72","34f4c3f9","38680d77","393c5220","3a0e3b59","3aa3b731","3aad4908","3c609b3e","3cbe0840","3cc28ecb","3f2e8c5d","3f6d8795","3f7f71f4","4005d540","402ee209","413f3ac2","41a3db98","42fdcffe","43ffa8fc","447491c9","44cf3da9","45b3354a","46a9f836","47b4ca9c","4809774f","4a4366ab","4b86541d","4bdecd13","4de9d3d8","4ecbaeaa","4f61a1a5","4f8007a3","50c518c0","51741b92","52f48511","530c5528","531c4791","53d2c289","5458f859","545c0e57","54df920e","57a60e6b","57d2a4a6","58387a5e","5862b911","59f24aa2","5c2ec34a","5c461f45","5de1ea12","5f342af2","61028356","6147ca54","61a4b009","62b43cef","64282315","6460a2a0","64ab7822","657e4443","65b94488","65d26cf8","6644977a","66ee0242","6702ee1e","67411e2a","675d0215","67eb188a","68be3ff5","69456552","6adf962d","6bd19cf3","6bfe94df","6c013faf","6c4be067","6cc87b86","6d2068ff","6e0b7069","6e12b24c","6f4db280","6fc08767","6fc4601c","708e1b75","7113c820","7131c53d","71add475","72920a21","7318ba3a","73d5cbad","74733866","74fa2ca2","762e7896","76a79470","76ac8cc0","786abcc5","787e514e","78f406f9","78f9ccc1","79fa3250","7b81d6aa","7cecc94a","7d95b116","7e4d42f9","7fdd2edb","7fddf81e","81517bb9","82a0ff5c","82ccbe5c","82f53cef","8353f49e","837654fd","84835f83","8487ebcc","84914a34","858ffbfb","85ee19ad","865e684d","86c5e37c","8758a6a2","8808b48c","88699a8f","892a5ef9","8a068cfc","8ba891af","8c96260d","8cada690","8d729ed5","8f0c526f","8fa9dc76","8feb9030","91183969","91199bb3","913cf1a2","915106c3","9225561b","92d405de","932964d1","93b92adc","941eb711","94a3c867","94d6fca6","94deb2ac","953f10e6","95ec9d35","961551cb","96aa5828","9713271a","97882b2f","98a0147d","98c810d3","99bac62d","99fc6dae","9b64e6bc","9c78a74e","9c88798e","9cda6590","9eac869a","9f2d4335","9f436617","a0046244","a05686b7","a2579709","a3f8558e","a505ae44","a56b05e0","a6e729df","a7d8b4a4","a82553e8","a8314de5","aad8f067","ab12d670","ab877757","ac2a1a66","ac44f10a","ad0178d1","ad37cd05","ae4bbe8e","af24accf","afb60fb3","b0280795","b0352832","b1df8013","b21f2a77","b2e8c687","b372602e","b5779453","b5bb0dec","b69bcd96","b6a54e08","b6c9f04a","b6edf4f0","b6fd1734","b71efd67","b796c0f6","b7f54f88","b80b62fc","ba50d85f","ba63074b","bbe1f3ee","bbe26e06","bc46687b","bca4d9a9","bcf262ec","bd073541","bd179eac","bf1c637a","bfcc6cc4","c00eb5dd","c078d8ae","c0a0d5a3","c2dcdb6a","c38191e0","c44bd204","c4f0212e","c508a10d","c6b8e24a","c6eec07e","c74af6ac","c853c7f8","c9dea388","ca3486bf","ca3a531f","caa680ed","cb0c7311","cbdbd2b5","cc0de3c7","cc2e8b85","cd8167a0","cdc9e2c5","cf595f23","cf5f06a2","cf8fced1","cfe627fe","cff34915","d0f3ed58","d1ab7ab4","d2887531","d33d627b","d4eff295","d5ac7d12","d60a3518","d7013f10","d761fbf7","d775bdb8","d82992fa","d8c0a86f","d905f806","d9fd0fe2","da5da124","da7ef57b","db6482b2","db991758","dbab1af8","dd658adc","de24f746","de4ab57e","de82de78","df085768","dfd8b3d2","e024f457","e05e71ab","e275e246","e29b6ce3","e37ac251","e37c35b0","e3a8c843","e4769767","e4ac1e4d","e562e1f3","e7ce00e8","e7f80014","e873036b","ea3470a6","eabbcc32","eb1094b1","eb86837c","eb8e3f4f","ebf820bd","ec06b937","ed5df80c","ed8a13ab","ee6a5956","eed5e552","ef226a61","efc2de64","f0c8cc1c","f0ea0d33","f14bb49f","f1cce25a","f1dc6e81","f22784ce","f23e9181","f280d1c7","f3d5f0f2","f41e8b22","f4bd8e54","f516be8c","f558d5ed","f58c7a03","f5a644fd","f5e0cec8","f7927a74","f87b3bf5","f8bc971d","f8f34ef2","fa54ebe9","fa74a6b6","fa78ffdb","faf034fe","fb940e24","fbd785be","fd5b1883","fe0f89cf","fe68dd8e","fef81d65","ff3c9103","ff8d45c6"]};</script>
-<script type="module" src="game.js?v=2.20.0"></script>
+<script type="module" src="game.js?v=2.21.0"></script>
 <!--
 Three.js
 The MIT License
