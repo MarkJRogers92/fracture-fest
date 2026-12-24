@@ -309,6 +309,7 @@ function moveOrbit(owner, move, heading, chest) {
 }
 
 function liveOrbit(move) {
+  Arrival.skip();
   const C = G.cam;
   moveOrbit(C, move, G.aimYaw, RB.chest.translation());
   C.userYaw = C.userPitch = 0;

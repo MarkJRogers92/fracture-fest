@@ -125,8 +125,16 @@ const Warm = (() => {
     return !left;
   }
 
+  // Draw what the camera sees once, off screen, so a cut back to this view finds everything ready.
+  function view() {
+    const previous = renderer.getRenderTarget();
+    target ??= new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType });
+    try { renderer.setRenderTarget(target); renderer.render(scene, camera); }
+    finally { renderer.setRenderTarget(previous); renderer.shadowMap.needsUpdate = true; }
+  }
+
   return {
-    run,
+    run, view,
     // something new has arrived (a model, a course): warm it at the next quiet moment
     soon() { pending = true; },
     get pending() { return pending; },

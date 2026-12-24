@@ -58,6 +58,19 @@ const url = process.env.FF_TEST_URL || pathToFileURL(process.env.FF_TEST_HTML ||
       await page.keyboard.up('Space');
       const away = await page.evaluate(() => { FF.advance(.1, 60, true); return FF.G.state; });
       assert.ok(!held.active && held.charging && held.near < 12, 'The key that skips the shot also charges the push: ' + JSON.stringify(held));
+
+      // A light push on the right stick, too small to count as a skip on its own, still turns the view behind the cart.
+      const turned = await page.evaluate(async () => {
+        const pad = {mapping: 'standard', buttons: Array.from({length: 17}, () => ({pressed: false, value: 0})), axes: [0, 0, 0, 0]};
+        navigator.getGamepads = () => [pad];
+        const frames = async n => { FF.manualFrames = false; for (let i = 0; i < n; i++) await new Promise(r => requestAnimationFrame(r)); FF.manualFrames = true; };
+        pick('garage'); FF.advance(.2, 60, true);
+        const active = FF.Arrival.active;
+        pad.axes[2] = .35; await frames(3); pad.axes[2] = 0; await frames(1);
+        const chest = FF.RB.chest.translation();
+        return {active, after: FF.Arrival.active, behind: FF.camera.position.z < chest.z, yaw: FF.G.cam.manualView?.yaw};
+      });
+      assert.ok(turned.active && !turned.after && turned.behind && Math.abs(turned.yaw) > 2, 'The stick turns the view from behind the cart: ' + JSON.stringify(turned));
       assert.equal(away, 'rolling');
 
       // every course: the flight never passes through anything solid, and always lands on the normal view

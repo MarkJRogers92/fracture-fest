@@ -5,6 +5,8 @@ const Arrival = (() => {
   const seen = new Set();
   const eye = new THREE.Vector3(), look = new THREE.Vector3(), at = new THREE.Vector3(), aim = new THREE.Vector3(), way = new THREE.Vector3();
   let time = 0, active = false, fov = 56;
+  const home = { p: new THREE.Vector3(), q: new THREE.Quaternion(), fov: 0 };   // the normal camera behind the flight
+  const keepHome = () => { home.p.copy(camera.position); home.q.copy(camera.quaternion); home.fov = camera.fov; };
   // Smootherstep: the camera leaves and arrives at rest.
   const ease = k => k * k * k * (k * (k * 6 - 15) + 10);
   // The path runs in a straight line, so one sweep says whether anything solid is in the way.
@@ -37,14 +39,23 @@ const Arrival = (() => {
     seen.add(id);
     if (settings.motion || G.state !== 'aim' || Tutorial.active || Dispatch.active || DoubleTake.active || Dressing.view() || !opening()) return;
     active = true; time = 0; fov = camera.aspect < .85 ? 72 : 56;
+    // A skip cuts to the cart in the middle of a launch, so have everything around it ready before leaving.
+    keepHome(); Warm.view();
     if (!$('pop').classList.contains('show')) HUD.pop(activeCourse.name.toUpperCase());
   }
-  function skip() { if (active) { active = false; $('pop').classList.remove('show'); } }
+  // Put the normal camera back at once: the stick turns the view from wherever the camera is.
+  function skip() {
+    if (!active) return;
+    active = false; $('pop').classList.remove('show');
+    camera.position.copy(home.p); camera.quaternion.copy(home.q); camera.fov = home.fov;
+    camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+  }
   // Called once the normal camera is in place. Returns what the shot looks at while it is flying.
   function view(dt, target) {
     if (!active) return target;
     time += dt;
     if (time >= SECONDS || G.state !== 'aim' || G.charging || settings.motion || G.cam.manualView || Dressing.view()) { active = false; return target; }
+    keepHome();
     const k = ease(time / SECONDS);
     camera.position.lerpVectors(eye, at.copy(camera.position), k);
     aim.lerpVectors(look, target, k);
